@@ -123,8 +123,6 @@ class PestanaPendientes:
         if nuevo_id:
             self.combo_checklist_todo.setCurrentIndex(0)
             self.in_todo_t.clear(); self.in_todo_d.clear(); self.galeria_todo.set_nombres([]); self.combo_prioridad_todo.setCurrentIndex(1); self.refresh_todos()
-            if hasattr(self, 'servidor') and self.servidor:
-                self.servidor.pendiente_actualizado.emit()
 
     def reasignar_todo(self):
         """Cambia el técnico asignado y/o la especialidad del pendiente seleccionado.
@@ -167,8 +165,6 @@ class PestanaPendientes:
             ok = False
         if ok:
             self.refresh_todos()
-            if hasattr(self, 'servidor') and self.servidor:
-                self.servidor.pendiente_actualizado.emit()
 
     def _menu_contextual_todos(self, pos):
         """Menú con clic derecho sobre la lista de trabajos: eliminar o asignar
@@ -220,8 +216,6 @@ class PestanaPendientes:
             except ValueError:
                 pass
             self.refresh_todos()
-            if hasattr(self, 'servidor') and self.servidor:
-                self.servidor.pendiente_actualizado.emit()
 
     def _asignar_todos_masivo(self, ids):
         """Asigna uno o varios trabajos pendientes a un técnico y/o a una
@@ -277,8 +271,6 @@ class PestanaPendientes:
         except ValueError:
             return
         self.refresh_todos()
-        if hasattr(self, 'servidor') and self.servidor:
-            self.servidor.pendiente_actualizado.emit()
 
     def refresh_todos(self, *_):
         self.todo_list.clear()
@@ -334,7 +326,7 @@ class PestanaPendientes:
 
                 # Botones personalizados
                 btn_si = msg.addButton(t("btn_si"), QMessageBox.ButtonRole.YesRole)
-                btn_no = msg.addButton(t("btn_no"), QMessageBox.ButtonRole.NoRole)
+                msg.addButton(t("btn_no"), QMessageBox.ButtonRole.NoRole)
 
                 msg.exec()
 

@@ -22,7 +22,7 @@
 completar o editar un trabajo, y el selector de artículos del almacén (que
 propone primero los repuestos de la máquina elegida)."""
 
-from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTableWidget,
+from PyQt6.QtWidgets import (QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTableWidget,
                              QTableWidgetItem, QHeaderView, QAbstractItemView, QDialog, QLineEdit,
                              QDoubleSpinBox, QDialogButtonBox, QGroupBox)
 from PyQt6.QtCore import Qt

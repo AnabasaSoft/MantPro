@@ -298,14 +298,6 @@ class PestanaHistorial:
         self.s_table = QTableWidget(); self.setup_table(self.s_table); self.configurar_deseleccion(self.s_table); self.s_table.cellDoubleClicked.connect(lambda r, c: self.edit_rec(self.s_table)); l.addWidget(self.s_table)
         bl = QHBoxLayout(); bl.addWidget(QPushButton(t("btn_editar"), clicked=lambda: self.edit_rec(self.s_table))); bl.addWidget(QPushButton(t("btn_borrar_seleccionado"), clicked=lambda: self.del_rec(self.s_table))); l.addLayout(bl); self.tab_search.setLayout(l)
 
-    def _es_mi_registro(self, tarea_id):
-        """Comprueba si el registro pertenece al usuario actual."""
-        d = self.db.obtener_tarea_por_id(tarea_id)
-        if not d:
-            return False
-        uid_registro = d[4] if len(d) > 4 else None
-        return uid_registro == usuarios.id_actual()
-
     def _puede_modificar(self, tarea_id):
         """Admin puede todo; técnico solo sus registros (lo decide el núcleo, igual que en MantPro Web)."""
         return trabajos.puede_modificar(usuarios.SESION_ACTUAL, self.db.obtener_tarea_por_id(tarea_id))
@@ -372,8 +364,6 @@ class PestanaHistorial:
         # Lo hace el núcleo, igual que MantPro Web: el aviso del que venía queda sin completar y la foto se borra
         trabajos.borrar(self.db, usuarios.SESION_ACTUAL, permitidos, carpeta_fotos=self.carpeta_fotos)
         self.refresh_all()
-        if hasattr(self, 'servidor') and self.servidor:
-            self.servidor.pendiente_actualizado.emit()
 
     def revertir_a_pendiente(self, tabla_widget):
         """Deshace la finalización de un trabajo: lo saca del historial y lo
@@ -414,8 +404,6 @@ class PestanaHistorial:
             return
         self.refresh_todos()
         self.refresh_all()
-        if hasattr(self, 'servidor') and self.servidor:
-            self.servidor.pendiente_actualizado.emit()
         self.statusBar().showMessage(tt("msg_revertido_pendiente", "Trabajo movido de nuevo a Pendientes."), 4000)
 
     def ver_checklist(self, tarea_id):

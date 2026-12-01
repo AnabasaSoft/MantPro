@@ -182,7 +182,7 @@ class GestorBaseDatos:
             if contador:
                 contadores.fijar_aviso(nuevo_id, contador)
             return nuevo_id
-        except Exception as e: return False
+        except Exception: return False
 
     def actualizar_aviso(self, id_aviso, titulo, fecha_inicio, frecuencia, duracion, asignado_a=None, asignado_nombre=None, especialidad_id=None,
                          contador=False):

@@ -36,8 +36,6 @@ Fase 3 de «Varias sedes» (ROADMAP.md). Reglas:
     artículo aún no está en el destino se crea copiando sus datos.
 """
 
-from datetime import datetime
-
 from . import almacen
 from . import usuarios as _usuarios
 

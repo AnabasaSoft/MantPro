@@ -24,7 +24,7 @@ pequeños ayudantes de widgets."""
 import sys
 import os
 from PyQt6.QtWidgets import QCheckBox
-from PyQt6.QtCore import QSettings, QTranslator, QLibraryInfo, QDate
+from PyQt6.QtCore import QSettings, QTranslator, QLibraryInfo
 from .qt_traducciones_extra import COMPLEMENTOS, TRADUCCIONES, TraductorQtExtra
 
 from ..idiomas import t
@@ -214,19 +214,6 @@ def _poblar_combo_maquinas(combo, seleccion_id=None, sede=None):
 def traducir_tags_bd(tags_bd):
     from ..nucleo import historial            # lo mismo que enseña MantPro Web
     return historial.etiquetas_visibles(tags_bd, t)
-
-
-def traducir_prioridad(codigo):
-    claves = {"Baja": "prioridad_baja", "Media": "prioridad_media", "Alta": "prioridad_alta", "Crítica": "prioridad_critica"}
-    return tt(claves.get(codigo, "prioridad_media"), codigo or "Media")
-
-
-def avanzar_qdate(fecha, frecuencia):
-    """frecuencias.avanzar para un QDate (lo que usan las pestañas)."""
-    if not fecha.isValid():
-        return fecha
-    d = frecuencias.avanzar(fecha.toPyDate(), frecuencia)
-    return QDate(d.year, d.month, d.day)
 
 
 def combo_frecuencias(combo, actual=None):

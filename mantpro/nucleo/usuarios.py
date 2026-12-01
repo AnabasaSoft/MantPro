@@ -526,11 +526,6 @@ def id_actual():
     return SESION_ACTUAL["id"] if SESION_ACTUAL else None
 
 
-def especialidades_actuales():
-    """Ids de las especialidades del usuario en sesión (lista vacía si no tiene)."""
-    return SESION_ACTUAL.get("especialidad_ids") or [] if SESION_ACTUAL else []
-
-
 # ---------------------------------------------------------------- CRUD
 
 def listar_usuarios(incluir_inactivos=True):
@@ -593,7 +588,7 @@ def obtener_ultimo_usuario():
         return None
 
 
-def crear_usuario(login, nombre, password, roles=("tecnico",), debe_cambiar=True, especialidad_ids=None):
+def _crear_usuario_sin_registro(login, nombre, password, roles=("tecnico",), debe_cambiar=True, especialidad_ids=None):
     """Devuelve (ok, mensaje). `roles` acepta uno o varios valores de ROLES
     (p.ej. un usuario puede ser a la vez "tecnico" y "almacen"). `especialidad_ids`
     acepta cero, una o varias especialidades a la vez."""
@@ -629,7 +624,7 @@ def crear_usuario(login, nombre, password, roles=("tecnico",), debe_cambiar=True
         con.close()
 
 
-def actualizar_usuario(usuario_id, nombre=None, roles=None, activo=None, especialidad_ids=None):
+def _actualizar_usuario_sin_registro(usuario_id, nombre=None, roles=None, activo=None, especialidad_ids=None):
     """Si se indica `roles` (lista de valores de ROLES), sustituye por completo
     el conjunto de roles del usuario. `especialidad_ids` solo se toca si se pasa
     explícitamente (None es el valor por defecto que significa "no tocar"; pasa
@@ -689,7 +684,7 @@ def _es_ultimo_admin(con, usuario_id):
     return otros == 0
 
 
-def cambiar_password(usuario_id, password_nueva, password_actual=None, forzar=False):
+def _cambiar_password_sin_registro(usuario_id, password_nueva, password_actual=None, forzar=False):
     """Si forzar=False exige la contraseña actual (cambio por el propio usuario)."""
     if len(password_nueva or "") < 4:
         return False, "La contraseña debe tener al menos 4 caracteres."
@@ -730,7 +725,7 @@ def listar_especialidades():
     return [dict(f) for f in filas]
 
 
-def crear_especialidad(nombre):
+def _crear_especialidad_sin_registro(nombre):
     """Devuelve (ok, mensaje_o_id)."""
     nombre = (nombre or "").strip()
     if not nombre:
@@ -747,7 +742,7 @@ def crear_especialidad(nombre):
         con.close()
 
 
-def renombrar_especialidad(especialidad_id, nombre_nuevo):
+def _renombrar_especialidad_sin_registro(especialidad_id, nombre_nuevo):
     nombre_nuevo = (nombre_nuevo or "").strip()
     if not nombre_nuevo:
         return False, "El nombre de la especialidad es obligatorio."
@@ -788,7 +783,7 @@ def establecer_especialidades_usuario(usuario_id, especialidad_ids, con=None):
         con.close()
 
 
-def borrar_especialidad(especialidad_id):
+def _borrar_especialidad_sin_registro(especialidad_id):
     """Borra la especialidad y desvincula a quien la tuviera asignada (usuarios,
     pendientes/trabajos y avisos recurrentes), en vez de dejar referencias rotas."""
     con = _conn()
@@ -872,16 +867,6 @@ def revocar_token(token):
     con.execute("DELETE FROM sesiones WHERE token = ? OR huella = ?", (token, huella_token(token)))
     con.commit()
     con.close()
-
-
-def sesiones_de(usuario_id):
-    con = _conn()
-    filas = con.execute(
-        "SELECT dispositivo, creado, expira FROM sesiones WHERE usuario_id = ? "
-        "ORDER BY creado DESC", (usuario_id,)
-    ).fetchall()
-    con.close()
-    return [dict(f) for f in filas]
 
 
 def listar_sesiones():
@@ -1236,14 +1221,6 @@ def _foto_usuario(usuario_id):
 
 def _objeto_usuario(foto):
     return f"{foto.get('nombre', '')} ({foto.get('login', '')})" if foto else ""
-
-
-_crear_usuario_sin_registro = crear_usuario
-_actualizar_usuario_sin_registro = actualizar_usuario
-_cambiar_password_sin_registro = cambiar_password
-_crear_especialidad_sin_registro = crear_especialidad
-_renombrar_especialidad_sin_registro = renombrar_especialidad
-_borrar_especialidad_sin_registro = borrar_especialidad
 
 
 def crear_usuario(login, nombre, password, roles=("tecnico",), debe_cambiar=True, especialidad_ids=None):

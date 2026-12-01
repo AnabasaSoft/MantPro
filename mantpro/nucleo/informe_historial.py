@@ -381,7 +381,7 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
                        cab(_t("hdr_foto_antes")), cab(_t("hdr_foto_despues"))]]
 
         for fila_pdf in trabajo["datos"]:
-            fecha, desc, tags = fila_pdf[0], fila_pdf[1], fila_pdf[2]
+            fecha, desc = fila_pdf[0], fila_pdf[1]
             autor = fila_pdf[3] if len(fila_pdf) > 3 and fila_pdf[3] else usuarios.ETIQUETA_HISTORICO
             maquina_nombre = mapa_maquinas.get(fila_pdf[4], "-") if len(fila_pdf) > 4 and fila_pdf[4] else "-"
             fecha_formateada = idiomas.formato_fecha_localizada(fecha)

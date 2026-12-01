@@ -127,10 +127,6 @@ class PestanaAvisos:
                     return
                 self.refresh_avisos(); self.update_calendar_list()
 
-    def _avisos_visibles(self):
-        """Los avisos de la sede elegida que ve el usuario (el calendario también los usa)."""
-        return avisos_nucleo.visibles(self.db.obtener_avisos(sede=self.sede_filtro()), usuarios.SESION_ACTUAL)
-
     def refresh_avisos(self):
         """La tabla la calcula el núcleo (nucleo/avisos.py), igual que en MantPro Web: el admin ve todos los
         avisos; cada trabajador, los suyos y los sin asignar de sus especialidades (o sin ninguna)."""

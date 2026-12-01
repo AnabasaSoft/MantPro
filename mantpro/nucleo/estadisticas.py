@@ -23,7 +23,7 @@
 Se calculan a partir del historial (tabla tareas, que guarda quién hizo cada
 trabajo) y de los pendientes asignados. Sin Qt: solo lee la base de datos."""
 
-from .conexion_bd import sqlite3, conectar
+from .conexion_bd import conectar
 
 from . import usuarios
 

@@ -67,10 +67,6 @@ class GestorFestivos:
         pais = self.obtener_config_pais()
         return os.path.join(DATA_DIR, f"festivos_cache_{pais}_{self.year}.json")
 
-    def _url_api(self):
-        pais = self.obtener_config_pais()
-        return f"https://date.nager.at/api/v3/publicholidays/{self.year}/{pais}"
-
     def obtener_festivos(self):
         """Los festivos de este año para el país y la región configurados (lo hace nucleo/festivos.py, igual que
         MantPro Web)."""

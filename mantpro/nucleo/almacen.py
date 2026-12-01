@@ -592,8 +592,8 @@ def obtener_ubicacion_texto(seccion_id, formato_balda="Balda {n}", texto_suelo="
 
 # ---------------------------------------------------------------- materiales
 
-def crear_material(codigo, nombre, descripcion, unidad, stock_minimo, seccion_id, foto,
-                    stock_inicial=0, usuario_id=None, usuario_nombre=None, almacen_id=None):
+def _crear_material_sin_registro(codigo, nombre, descripcion, unidad, stock_minimo, seccion_id, foto,
+                                stock_inicial=0, usuario_id=None, usuario_nombre=None, almacen_id=None):
     from . import almacenes
     if seccion_id:   # ubicado: está en el almacén de su ubicación
         almacen_id = almacen_de_seccion(seccion_id) or almacen_id
@@ -612,8 +612,8 @@ def crear_material(codigo, nombre, descripcion, unidad, stock_minimo, seccion_id
     return material_id
 
 
-def actualizar_material(material_id, codigo, nombre, descripcion, unidad, stock_minimo, seccion_id, foto,
-                         usuario_id=None, usuario_nombre=None):
+def _actualizar_material_sin_registro(material_id, codigo, nombre, descripcion, unidad, stock_minimo, seccion_id, foto,
+                                      usuario_id=None, usuario_nombre=None):
     con = _conn()
     seccion_anterior = con.execute(
         "SELECT seccion_id FROM materiales WHERE id=?", (material_id,)).fetchone()["seccion_id"]
@@ -650,7 +650,7 @@ def _registrar_traslado(material_id, origen, destino, usuario_id, usuario_nombre
     con.close()
 
 
-def borrar_material(material_id):
+def _borrar_material_sin_registro(material_id):
     con = _conn()
     fila = con.execute("SELECT seccion_id FROM materiales WHERE id=?", (material_id,)).fetchone()
     seccion_id = fila["seccion_id"] if fila else None
@@ -677,7 +677,7 @@ def repuestos_de_maquina(maquina_id):
     return [dict(f) for f in filas]
 
 
-def guardar_repuesto(maquina_id, material_id, cantidad=1, notas=""):
+def _guardar_repuesto_sin_registro(maquina_id, material_id, cantidad=1, notas=""):
     """Vincula el artículo a la máquina, o cambia su cantidad y notas si ya lo estaba."""
     con = _conn()
     con.execute("""
@@ -688,7 +688,7 @@ def guardar_repuesto(maquina_id, material_id, cantidad=1, notas=""):
     con.close()
 
 
-def quitar_repuesto(maquina_id, material_id):
+def _quitar_repuesto_sin_registro(maquina_id, material_id):
     con = _conn()
     con.execute("DELETE FROM maquina_repuestos WHERE maquina_id=? AND material_id=?", (maquina_id, material_id))
     con.commit()
@@ -724,7 +724,7 @@ def repuestos_de_material(material_id):
     return {f["maquina_id"]: (f["cantidad"], f["notas"] or "") for f in filas}
 
 
-def fijar_maquinas_de_material(material_id, vinculos):
+def _fijar_maquinas_sin_registro(material_id, vinculos):
     """Deja el artículo vinculado exactamente a las máquinas de «vinculos»
     ({maquina_id: (cantidad, notas)}), quitando las que ya no estén."""
     con = _conn()
@@ -920,14 +920,6 @@ def _nombre_maquina(maquina_id):
     return maquinas.mapa_rutas_completas().get(maquina_id, str(maquina_id))
 
 
-_crear_material_sin_registro = crear_material
-_actualizar_material_sin_registro = actualizar_material
-_borrar_material_sin_registro = borrar_material
-_guardar_repuesto_sin_registro = guardar_repuesto
-_quitar_repuesto_sin_registro = quitar_repuesto
-_fijar_maquinas_sin_registro = fijar_maquinas_de_material
-
-
 def crear_material(codigo, nombre, descripcion, unidad, stock_minimo, seccion_id, foto,
                    stock_inicial=0, usuario_id=None, usuario_nombre=None, precio=None, almacen_id=None):
     material_id = _crear_material_sin_registro(codigo, nombre, descripcion, unidad, stock_minimo, seccion_id, foto,
@@ -1032,7 +1024,6 @@ _envolver_estructura("crear_estanteria", "crear", lambda nombre, num_baldas, *a:
 _envolver_estructura("editar_estanteria", "editar", lambda eid, nombre, num_baldas, *a: f"Estantería «{nombre}» ({num_baldas} baldas)")
 _envolver_estructura("renombrar_estanteria", "editar", lambda eid, nombre, *a: f"Estantería «{_nombre_estanteria(eid)}» → «{nombre}»")
 _envolver_estructura("eliminar_estanteria", "borrar", lambda eid, *a: f"Estantería «{_nombre_estanteria(eid)}»")
-
 
 
 def _fijar_precio(material_id, precio):

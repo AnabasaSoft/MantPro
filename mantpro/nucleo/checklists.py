@@ -196,7 +196,7 @@ def obtener_plantilla(plantilla_id):
     return next((p for p in listar_plantillas() if p["id"] == plantilla_id), None)
 
 
-def guardar_plantilla(plantilla_id, nombre, puntos):
+def _guardar_plantilla_sin_registro(plantilla_id, nombre, puntos):
     """Crea (plantilla_id None) o actualiza una plantilla con sus puntos
     [{texto, tipo, unidad, minimo, maximo, desequilibrio_max, punto_uid}]. Devuelve su id.
     Cada punto conserva su punto_uid (el editor lo arrastra aunque se renombre o se mueva);
@@ -236,7 +236,7 @@ def guardar_plantilla(plantilla_id, nombre, puntos):
     return plantilla_id
 
 
-def borrar_plantilla(plantilla_id):
+def _borrar_plantilla_sin_registro(plantilla_id):
     """Borra la plantilla y la quita de los avisos y pendientes que la usaban.
     Lo ya rellenado en el historial se conserva."""
     con = _conn()
@@ -279,7 +279,7 @@ def checklists_de(tipo):
     return {f[0]: f[1] for f in filas}
 
 
-def asignar(tipo, item_id, plantilla_id):
+def _asignar_sin_registro(tipo, item_id, plantilla_id):
     con = _conn()
     con.execute(f"UPDATE {_tabla(tipo)} SET checklist_id=? WHERE id=?", (plantilla_id or None, item_id))
     con.commit()
@@ -492,16 +492,6 @@ def resultado_de(tarea_id):
     return resultados_de([tarea_id]).get(int(tarea_id)) if tarea_id is not None else None
 
 
-def borrar_resultado(tarea_id, con=None):
-    propia = con is None
-    if propia:
-        con = _conn()
-    con.execute("DELETE FROM checklist_resultados WHERE tarea_id=?", (tarea_id,))
-    if propia:
-        con.commit()
-        con.close()
-
-
 def recuento(items):
     """{"ok", "mal", "na", "sin"} de una lista rellenada."""
     r = {"ok": 0, "mal": 0, "na": 0, "sin": 0}
@@ -675,10 +665,6 @@ def _foto_plantilla(plantilla_id):
 
 
 _ETIQ_PLANTILLA = {"nombre": "Nombre", "puntos": "Puntos"}
-
-_guardar_plantilla_sin_registro = guardar_plantilla
-_borrar_plantilla_sin_registro = borrar_plantilla
-_asignar_sin_registro = asignar
 
 
 def guardar_plantilla(plantilla_id, nombre, puntos):

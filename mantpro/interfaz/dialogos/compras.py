@@ -41,10 +41,6 @@ def nombres_estado():
                                                        compras.ESTADO_RECIBIDO, compras.ESTADO_CANCELADO)}
 
 
-def nombres_canal():
-    return {c: ficha_pedidos.nombre_canal(c) for c in compras.CANALES}
-
-
 COLORES = {"recibido": "#2e8b57", "cancelado": "#888888", "sin_enviar": "#d98a00", "retraso": "#c0392b",
            "sube": "#c0392b", "baja": "#2e8b57"}
 

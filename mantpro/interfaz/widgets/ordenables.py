@@ -20,9 +20,9 @@
 
 """Elementos de árbol y tabla con orden natural por ubicación."""
 
-import re
 from PyQt6.QtWidgets import QTableWidgetItem, QTreeWidgetItem
 from PyQt6.QtCore import Qt
+
 
 class _ItemArbolOrdenable(QTreeWidgetItem):
     """QTreeWidgetItem que, si la columna tiene una clave de orden guardada en
@@ -37,14 +37,6 @@ class _ItemArbolOrdenable(QTreeWidgetItem):
         if clave_propia is not None and clave_otro is not None:
             return clave_propia < clave_otro
         return super().__lt__(otro)
-
-
-def _clave_orden_ubicacion(ubicacion, nombre=""):
-    """Clave de texto para ordenar ubicaciones de forma natural ("Estantería 2"
-    antes que "Estantería 10"), con el nombre del material como desempate y
-    los materiales sin ubicación al final."""
-    natural = lambda t: re.sub(r"\d+", lambda m: m.group().zfill(8), (t or "").lower())
-    return ("\uffff" if not ubicacion else natural(ubicacion)) + "\x00" + natural(nombre)
 
 
 class _ItemTablaOrdenable(QTableWidgetItem):

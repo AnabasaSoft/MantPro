@@ -123,15 +123,6 @@ def agregar_zona(nombre):
     return fila[0] if fila else None
 
 
-def borrar_zona(id_zona):
-    """Borra la zona. Las máquinas que la tenían asignada quedan sin zona."""
-    con = _conn()
-    con.execute("UPDATE maquinas SET zona_id=NULL WHERE zona_id=?", (id_zona,))
-    con.execute("DELETE FROM zonas WHERE id=?", (id_zona,))
-    con.commit()
-    con.close()
-
-
 def zonas_disponibles(sede=None):
     """Zonas (id, nombre) con al menos una máquina asignada (de [sede]; None = todas), por nombre."""
     con = _conn()
@@ -146,7 +137,7 @@ def zonas_disponibles(sede=None):
 
 # ---------------------------------------------------------------- CRUD máquinas
 
-def agregar_maquina(nombre, padre_id=None, notas="", foto=None, zona_id=None, sede_id=None):
+def _agregar_maquina_sin_registro(nombre, padre_id=None, notas="", foto=None, zona_id=None, sede_id=None):
     con = _conn()
     cur = con.execute(
         "INSERT INTO maquinas (nombre, padre_id, notas, creado, foto, zona_id) VALUES (?, ?, ?, ?, ?, ?)",
@@ -163,7 +154,7 @@ def agregar_maquina(nombre, padre_id=None, notas="", foto=None, zona_id=None, se
     return nuevo
 
 
-def actualizar_maquina(id_maquina, nombre, padre_id, notas, foto=None, zona_id=None):
+def _actualizar_maquina_sin_registro(id_maquina, nombre, padre_id, notas, foto=None, zona_id=None):
     con = _conn()
     con.execute(
         "UPDATE maquinas SET nombre=?, padre_id=?, notas=?, foto=?, zona_id=? WHERE id=?",
@@ -293,7 +284,7 @@ def descendientes_ids(id_maquina):
     return ids
 
 
-def borrar_maquina(id_maquina):
+def _borrar_maquina_sin_registro(id_maquina):
     """Borra la máquina y sus submáquinas. Los trabajos ya registrados en ellas
     no se eliminan: simplemente quedan sin máquina asignada."""
     con = _conn()
@@ -574,11 +565,6 @@ def _foto_maquina(id_maquina):
 
 _ETIQ_MAQUINA = {"nombre": "Nombre", "superior": "Máquina superior", "zona": "Zona", "notas": "Notas", "foto": "Foto"}
 
-_agregar_maquina_sin_registro = agregar_maquina
-_actualizar_maquina_sin_registro = actualizar_maquina
-_borrar_maquina_sin_registro = borrar_maquina
-_borrar_zona_sin_registro = borrar_zona
-
 
 def agregar_maquina(nombre, padre_id=None, notas="", foto=None, zona_id=None, sede_id=None):
     nuevo = _agregar_maquina_sin_registro(nombre, padre_id, notas, foto, zona_id, sede_id)
@@ -605,11 +591,3 @@ def borrar_maquina(id_maquina):
                       detalle=(f"Con {n_sub} submáquinas; " if n_sub > 0 else "") +
                               "sus trabajos se conservan, sin máquina asignada")
 
-
-def borrar_zona(id_zona):
-    con = _conn()
-    fila = con.execute("SELECT nombre FROM zonas WHERE id=?", (id_zona,)).fetchone()
-    con.close()
-    _borrar_zona_sin_registro(id_zona)
-    _usuarios.auditar("maquinas", "borrar", f"Zona «{fila[0] if fila else id_zona}»",
-                      detalle="Las máquinas que la tenían quedan sin zona")

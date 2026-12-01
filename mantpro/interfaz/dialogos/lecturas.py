@@ -102,11 +102,6 @@ class DialogoLecturasChecklist(QDialog):
         self.combo_punto.currentIndexChanged.connect(lambda _i: self._pintar())
         self._cargar()
 
-    # ------------------------------------------------------------------ datos
-    def _ids_elegidos(self):
-        elegida = self.combo_maquina.currentData()
-        return self._ids if elegida is None else [elegida]
-
     def _cargar(self):
         anterior = self.combo_punto.currentText()
         self._puntos = informe_lecturas.puntos(self.maquina_id, self.combo_maquina.currentData())

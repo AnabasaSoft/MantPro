@@ -371,11 +371,6 @@ TABLAS_LOCALES = {
 }
 
 
-def tablas_sincronizables(base):
-    """Nombres de las tablas de [base] ("mant" o "alma") que se sincronizan."""
-    return list(TABLAS[base])
-
-
 def preparar_base(con, base):
     """Prepara el registro de cambios y todas las tablas sincronizables de
     [base] en la conexión [con] (que debe ser de esa base). Idempotente: hay que

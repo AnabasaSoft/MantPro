@@ -367,8 +367,6 @@ class AccionesCopias:
                                                                         self.carpeta_fotos)
 
             self.refresh_all()
-            if hasattr(self, 'servidor') and self.servidor:
-                self.servidor.pendiente_actualizado.emit()
             QMessageBox.information(self, tt("title_tiempo_guardado", "Tiempo máximo de guardado de trabajos"),
                 tt("msg_trabajos_antiguos_borrados",
                    "Se han borrado {n} trabajos y {f} fotos.\n\nCopia de seguridad previa:\n{ruta}").format(

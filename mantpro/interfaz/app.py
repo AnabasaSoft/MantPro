@@ -342,7 +342,6 @@ class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistra
                          tt("lbl_qr_instalar_paso3", "3. Abre el fichero descargado e instálalo (Android puede pedir permitir la instalación).")]).exec()
 
     def mostrar_about(self):
-        import webbrowser
         texto = f"""
         <h2>MantPro {'v' + APP_VERSION if APP_VERSION[:1].isdigit() else APP_VERSION}</h2>
         <p><b>AnabasaSoft</b></p>

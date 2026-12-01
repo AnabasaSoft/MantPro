@@ -1055,8 +1055,6 @@ class ServidorSincronizacion(QThread):
                 c.execute("SELECT titulo, fecha_inicio, frecuencia, duracion_dias, ultima_completada FROM avisos_recurrentes WHERE "
                           + donde_sede)
                 avisos = c.fetchall()
-                n_avisos = 0
-                hoy = datetime.now().date() # Usamos objeto date de Python para calcular rápido aquí
 
                 # (Nota: Replicar lógica exacta de recurrencia en SQL puro es complejo,
                 # enviamos el total de avisos configurados como dato simple o hacemos un cálculo aproximado)
