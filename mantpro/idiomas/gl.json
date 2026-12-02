@@ -1432,6 +1432,8 @@
   "btn_nube_pagar": "Pagar a licenza",
   "btn_nube_espacio": "Comprar máis espazo",
   "btn_nube_luego": "Máis tarde",
+  "title_nube_anuncio": "Anuncio de MantPro Cloud",
+  "btn_nube_entendido": "Entendido",
   "nube_aviso_licencia_gracia": "A licenza de MantPro Cloud caducou. Págaa antes de que remate a marxe de graza para non perder a sincronización.",
   "nube_aviso_licencia_vencida": "A licenza de MantPro Cloud caducou e este PC xa non sincroniza coa nube. Págaa para volver sincronizar.",
   "nube_aviso_licencia_suspendida": "A conta de MantPro Cloud está suspendida. Volve contratala desde «A miña conta» para recuperar a sincronización.",

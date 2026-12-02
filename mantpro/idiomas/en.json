@@ -1432,6 +1432,8 @@
   "btn_nube_pagar": "Pay for the licence",
   "btn_nube_espacio": "Buy more storage",
   "btn_nube_luego": "Later",
+  "title_nube_anuncio": "MantPro Cloud announcement",
+  "btn_nube_entendido": "Understood",
   "nube_aviso_licencia_gracia": "Your MantPro Cloud licence has expired. Pay for it before the grace period ends so you don't lose synchronisation.",
   "nube_aviso_licencia_vencida": "Your MantPro Cloud licence has expired and this PC no longer syncs with the cloud. Pay for it to sync again.",
   "nube_aviso_licencia_suspendida": "Your MantPro Cloud account is suspended. Subscribe again from \"My account\" to get synchronisation back.",

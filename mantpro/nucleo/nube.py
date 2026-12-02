@@ -35,6 +35,7 @@ Qué se guarda en este PC:
 Los errores se devuelven como CÓDIGOS (segundo valor de la tupla), nunca como
 texto: la interfaz los traduce a cada idioma."""
 
+import hashlib
 import json
 import re
 import os
@@ -280,6 +281,9 @@ def comprobar_licencia(carpeta=None, ahora=None):
     cuenta, error_cuenta = _peticion("GET", "/cuenta", token_=tk)
     if not error_cuenta and isinstance(cuenta.get("uso_mb"), (int, float)):
         actual["espacio"] = {"uso_mb": float(cuenta["uso_mb"]), "comprobado": actual["comprobada"]}
+    # Anuncios del operador activos (si el servidor es antiguo y no los trae, se queda lo último que hubiera)
+    if not error_cuenta and isinstance(cuenta.get("anuncios"), list):
+        actual["anuncios"] = [a for a in cuenta["anuncios"] if isinstance(a, dict)]
     _guardar_sesion(actual, carpeta)
     return actual, None
 
@@ -295,6 +299,68 @@ def cerrar_sesion(carpeta=None, avisar=True):
         os.remove(_ruta_datos(carpeta))
     except OSError:
         pass
+
+
+# ---------------------------------------------------------------- anuncios del operador
+
+_FMT_ANUNCIO = "%Y-%m-%dT%H:%M:%SZ"
+
+
+def huella_usuario(login):
+    """Huella de un usuario para decirle al servidor que ha entendido un anuncio sin darle su nombre. IDÉNTICA a la
+    del servidor (MantPro Cloud, servidor/anuncios.py, huella): si una cambia, la otra también."""
+    return hashlib.sha256(("mantpro-anuncio:" + (login or "").strip().casefold()).encode("utf-8")).hexdigest()
+
+
+def _texto_anuncio(textos, idioma):
+    """(título, texto) del anuncio en [idioma] o, si ese idioma no tiene nada, en español."""
+    par = (textos or {}).get(idioma) if isinstance(textos, dict) else None
+    if not (isinstance(par, dict) and (par.get("titulo") or par.get("texto"))):
+        par = (textos or {}).get("es") if isinstance(textos, dict) else None
+    par = par if isinstance(par, dict) else {}
+    return str(par.get("titulo") or ""), str(par.get("texto") or "")
+
+
+def anuncios_pendientes(datos, login, idioma, ahora=None, vistos_locales=()):
+    """Los anuncios del operador (los últimos guardados por comprobar_licencia) que ese usuario aún no ha entendido,
+    como [{id, nivel, titulo, texto}], por fecha de inicio. Se descartan los que ya han acabado (o aún no empiezan)
+    según el reloj de este PC, los que el servidor dice que ese usuario ya vio (por su huella) y los de
+    [vistos_locales] (ids que este PC ya mostró, por si el aviso al servidor no llegó). [ahora]: datetime UTC sin zona."""
+    if not isinstance(datos, dict) or not isinstance(datos.get("anuncios"), list) or not (login or "").strip():
+        return []
+    ahora = ahora or datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+    mia, locales = huella_usuario(login), {i for i in vistos_locales}
+    salida = []
+    for a in datos["anuncios"]:
+        try:
+            desde = datetime.strptime(a["desde"], _FMT_ANUNCIO)
+            hasta = datetime.strptime(a["hasta"], _FMT_ANUNCIO)
+            ident = int(a["id"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        if not (desde <= ahora < hasta) or ident in locales:
+            continue
+        if mia in (a.get("vistos") if isinstance(a.get("vistos"), list) else []):
+            continue
+        titulo, texto = _texto_anuncio(a.get("textos"), idioma)
+        if not (titulo or texto):
+            continue
+        salida.append({"id": ident, "nivel": "importante" if a.get("nivel") == "importante" else "info",
+                       "titulo": titulo, "texto": texto, "_desde": a["desde"]})
+    salida.sort(key=lambda x: (x["_desde"], x["id"]))
+    for x in salida:
+        del x["_desde"]
+    return salida
+
+
+def marcar_anuncio_visto(anuncio_id, login, carpeta=None):
+    """Le dice al servidor que [login] ha entendido el anuncio. Si falla (sin conexión, sesión...), da igual: no
+    bloquea y el PC ya se acuerda de haberlo enseñado. Devuelve True si el servidor lo apuntó."""
+    tk = token(carpeta)
+    if not tk:
+        return False
+    _, error = _peticion("POST", f"/anuncios/{int(anuncio_id)}/visto", {"huella": huella_usuario(login)}, token_=tk)
+    return error is None
 
 
 # ---------------------------------------------------------------- licencia

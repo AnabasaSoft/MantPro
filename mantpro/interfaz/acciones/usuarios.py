@@ -158,6 +158,8 @@ class AccionesUsuarios:
 
     def _refrescar_tras_cambio_usuario(self):
         """Reconstruye el menú (permisos según rol) y el título tras un login en caliente."""
+        if hasattr(self, "_comprobar_cuenta_nube"):      # los anuncios de MantPro Cloud son por usuario
+            self._comprobar_cuenta_nube()
         self.menuBar().clear()
         self.crear_menu()
         titulo_base = t("title_control_mantenimiento")

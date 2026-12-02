@@ -1432,6 +1432,8 @@
   "btn_nube_pagar": "Pagar la llicència",
   "btn_nube_espacio": "Comprar més espai",
   "btn_nube_luego": "Més tard",
+  "title_nube_anuncio": "Anunci de MantPro Cloud",
+  "btn_nube_entendido": "Entès",
   "nube_aviso_licencia_gracia": "La llicència de MantPro Cloud ha caducat. Paga-la abans que s'acabi el marge de gràcia per no perdre la sincronització.",
   "nube_aviso_licencia_vencida": "La llicència de MantPro Cloud ha caducat i aquest PC ja no se sincronitza amb el núvol. Paga-la per tornar a sincronitzar.",
   "nube_aviso_licencia_suspendida": "El compte de MantPro Cloud està suspès. Torna a contractar-lo des de «El meu compte» per recuperar la sincronització.",

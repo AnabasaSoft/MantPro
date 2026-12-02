@@ -153,6 +153,26 @@ def mostrar_avisos_cuenta(parent, codigos):
         abrir_cuenta("" if pagar else "espacio")
 
 
+def mostrar_anuncio(parent, anuncio):
+    """Un anuncio del operador de MantPro Cloud ({nivel, titulo, texto}): título en negrita y texto, un solo botón
+    «Entendido». El texto es plano: se escapa, nunca se interpreta como HTML. Cerrar con la X cuenta como «Entendido»."""
+    from html import escape
+    caja = QMessageBox(parent)
+    caja.setIcon(QMessageBox.Icon.Warning if anuncio.get("nivel") == "importante" else QMessageBox.Icon.Information)
+    caja.setWindowTitle(tt("title_nube_anuncio", "Anuncio de MantPro Cloud"))
+    caja.setTextFormat(Qt.TextFormat.RichText)
+    partes = []
+    if anuncio.get("titulo"):
+        partes.append(f"<b>{escape(anuncio['titulo'])}</b>")
+    if anuncio.get("texto"):
+        partes.append(escape(anuncio["texto"]).replace("\n", "<br>"))
+    caja.setText("<br><br>".join(partes))
+    boton = caja.addButton(tt("btn_nube_entendido", "Entendido"), QMessageBox.ButtonRole.AcceptRole)
+    caja.setDefaultButton(boton)
+    caja.setEscapeButton(boton)
+    caja.exec()
+
+
 class DialogoNube(QDialog):
     """Sin sesión: formulario de acceso. Con sesión: cuenta, empresa y licencia."""
 

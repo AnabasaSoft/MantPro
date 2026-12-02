@@ -41,6 +41,15 @@ ERRORES_DE_CUENTA = {"licencia_caducada": None, "licencia_suspendida": "licencia
                      "almacenamiento_lleno": "espacio_lleno"}   # error de sincronización -> aviso (None: según la licencia)
 
 
+def _clave_anuncio(anuncio_id, login):
+    """Clave en QSettings de «este usuario ya entendió este anuncio» (con la huella, no el nombre)."""
+    return f"nube/anuncio_{anuncio_id}_{nube.huella_usuario(login)[:16]}"
+
+
+def _anuncio_visto_aqui(anuncio_id, login):
+    return QSettings("MyCompany", "MantenimientoApp").value(_clave_anuncio(anuncio_id, login), "") == "1"
+
+
 class AccionesNube:
     """Temporizador de la sincronización con MantPro Cloud (sube lo nuevo y baja lo de otros). Solo hace
     algo si este PC tiene sesión iniciada: sin ella MantPro funciona igual que siempre. La red va en un
@@ -65,6 +74,7 @@ class AccionesNube:
         # Licencia y espacio: al abrir y cada pocas horas, en un hilo; si hay que pagar o queda poco
         # espacio, un aviso emergente a los administradores (como mucho una vez al día por aviso)
         self._avisos_cuenta = None
+        self._anuncios_nube = None
         self.temporizador_cuenta_nube = QTimer(self)
         self.temporizador_cuenta_nube.timeout.connect(self._comprobar_cuenta_nube)
         self.temporizador_cuenta_nube.start(SEGUNDOS_COMPROBAR_CUENTA * 1000)
@@ -129,12 +139,34 @@ class AccionesNube:
         """En un hilo: pregunta la licencia y el espacio y deja los avisos para la ventana."""
         if nube.sesion() is None:
             return
+        # Quién es el usuario y en qué idioma se le habla, de la ventana (el hilo no toca nada de la interfaz)
+        from ... import idiomas
+        from ...nucleo import usuarios
+        login = (usuarios.SESION_ACTUAL or {}).get("login")
+        idioma = idiomas.get_idioma()
 
         def trabajo():
             datos, _error = nube.comprobar_licencia()
             # sin conexión: lo último que se sabía (la licencia también caduca sin conexión)
-            self._avisos_cuenta = nube.avisos(datos or nube.sesion())
+            datos = datos or nube.sesion()
+            self._avisos_cuenta = nube.avisos(datos)
+            # Anuncios del operador que este usuario aún no ha entendido (los ve cualquier usuario, no solo administradores)
+            vistos = {a["id"] for a in (datos or {}).get("anuncios", []) if isinstance(a, dict) and isinstance(a.get("id"), int)
+                      and login and _anuncio_visto_aqui(a["id"], login)}
+            pendientes = nube.anuncios_pendientes(datos, login, idioma, vistos_locales=vistos)
+            if pendientes:
+                self._anuncios_nube = (login, pendientes)
         threading.Thread(target=trabajo, daemon=True).start()
+
+    def _mostrar_anuncios_nube(self, login, anuncios):
+        """Un cuadro por anuncio del operador. Al pulsar «Entendido» (o cerrar con la X) se recuerda en este PC, para no
+        repetirlo aunque falle el aviso al servidor, y se le dice al servidor en un hilo (sin bloquear la ventana)."""
+        from ..dialogos.nube import mostrar_anuncio
+        ajustes = QSettings("MyCompany", "MantenimientoApp")
+        for anuncio in anuncios:
+            mostrar_anuncio(self, anuncio)
+            ajustes.setValue(_clave_anuncio(anuncio["id"], login), "1")
+            threading.Thread(target=nube.marcar_anuncio_visto, args=(anuncio["id"], login), daemon=True).start()
 
     def _mostrar_avisos_cuenta(self, codigos):
         """Aviso emergente de licencia o espacio, solo a administradores y una vez al día por aviso."""
@@ -156,6 +188,11 @@ class AccionesNube:
         avisos_cuenta, self._avisos_cuenta = getattr(self, "_avisos_cuenta", None), None
         if avisos_cuenta:
             self._mostrar_avisos_cuenta(avisos_cuenta)
+        anuncios, self._anuncios_nube = getattr(self, "_anuncios_nube", None), None
+        if anuncios:
+            from ...nucleo import usuarios
+            if (usuarios.SESION_ACTUAL or {}).get("login") == anuncios[0]:     # calculados para otro usuario: se descartan
+                self._mostrar_anuncios_nube(*anuncios)
         recogido, self._resultado_nube = self._resultado_nube, None
         if recogido is None:
             return

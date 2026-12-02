@@ -1432,6 +1432,8 @@
   "btn_nube_pagar": "Lizenz bezahlen",
   "btn_nube_espacio": "Mehr Speicherplatz kaufen",
   "btn_nube_luego": "Später",
+  "title_nube_anuncio": "Ankündigung von MantPro Cloud",
+  "btn_nube_entendido": "Verstanden",
   "nube_aviso_licencia_gracia": "Die MantPro-Cloud-Lizenz ist abgelaufen. Bezahlen Sie sie vor Ende der Kulanzfrist, damit die Synchronisierung nicht verloren geht.",
   "nube_aviso_licencia_vencida": "Die MantPro-Cloud-Lizenz ist abgelaufen, und dieser PC synchronisiert nicht mehr mit der Cloud. Bezahlen Sie sie, um wieder zu synchronisieren.",
   "nube_aviso_licencia_suspendida": "Das MantPro-Cloud-Konto ist gesperrt. Schließen Sie es unter „Mein Konto“ erneut ab, um die Synchronisierung wiederherzustellen.",
