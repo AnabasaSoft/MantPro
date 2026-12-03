@@ -174,4 +174,6 @@ const Map<String, String> traduccionesEu = {
     "msg_revision_completa": "✅ Berrikuspena osatu da: artikulu guztiak ({total}) egiaztatu dituzu.",
     "lbl_revision_stock": "Biltegiaren berrikuspena",
     "login_operario_sin_stock": "Zure erabiltzailea operadorea da: egiteko lanak MantPro aplikaziotik abisatu ditzake soilik.",
+    "title_nube_anuncio": "MantPro Cloud-en iragarpena",
+    "btn_nube_entendido": "Ulertuta",
 };

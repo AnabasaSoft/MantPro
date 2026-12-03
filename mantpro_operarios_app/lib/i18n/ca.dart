@@ -133,4 +133,6 @@ const Map<String, String> traduccionesCa = {
   "vinc_avisos_anteriores": "Hi ha {n} avisos sense enviar de la vinculació anterior. Vols enviar-los a aquesta o esborrar-los?",
   "btn_enviar": "Envia",
   "btn_borrar": "Esborra",
+  "title_nube_anuncio": "Anunci de MantPro Cloud",
+  "btn_nube_entendido": "Entès",
 };

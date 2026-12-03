@@ -353,6 +353,44 @@ def anuncios_pendientes(datos, login, idioma, ahora=None, vistos_locales=()):
     return salida
 
 
+def textos_anuncio_validos(textos):
+    """Solo los idiomas con título o texto, como {idioma: {titulo, texto}} de cadenas (lo que se manda al móvil)."""
+    salida = {}
+    for idioma, par in (textos.items() if isinstance(textos, dict) else ()):
+        if isinstance(idioma, str) and isinstance(par, dict) and (par.get("titulo") or par.get("texto")):
+            salida[idioma] = {"titulo": str(par.get("titulo") or ""), "texto": str(par.get("texto") or "")}
+    return salida
+
+
+def anuncios_para_movil(datos, login, ahora=None):
+    """Los anuncios del operador que [login] aún no ha entendido, para las apps móviles (GET /api/anuncios del PC):
+    [{id, nivel, textos, hasta}] con los textos en todos los idiomas, porque el móvil los enseña sin conexión y en el
+    idioma que tenga puesto en ese momento; con `hasta` deja de enseñarlos él solo cuando acaban. Salen de lo último
+    que guardó comprobar_licencia ([datos]); misma criba que anuncios_pendientes."""
+    if not isinstance(datos, dict) or not isinstance(datos.get("anuncios"), list) or not (login or "").strip():
+        return []
+    ahora = ahora or datetime.now(timezone.utc).replace(tzinfo=None, microsecond=0)
+    mia = huella_usuario(login)
+    salida = []
+    for a in datos["anuncios"]:
+        try:
+            desde = datetime.strptime(a["desde"], _FMT_ANUNCIO)
+            hasta = datetime.strptime(a["hasta"], _FMT_ANUNCIO)
+            ident = int(a["id"])
+        except (KeyError, ValueError, TypeError):
+            continue
+        if not (desde <= ahora < hasta) or mia in (a.get("vistos") if isinstance(a.get("vistos"), list) else []):
+            continue
+        textos = textos_anuncio_validos(a.get("textos"))
+        if textos:
+            salida.append({"id": ident, "nivel": "importante" if a.get("nivel") == "importante" else "info",
+                           "textos": textos, "hasta": a["hasta"], "_desde": a["desde"]})
+    salida.sort(key=lambda x: (x["_desde"], x["id"]))
+    for x in salida:
+        del x["_desde"]
+    return salida
+
+
 def marcar_anuncio_visto(anuncio_id, login, carpeta=None):
     """Le dice al servidor que [login] ha entendido el anuncio. Si falla (sin conexión, sesión...), da igual: no
     bloquea y el PC ya se acuerda de haberlo enseñado. Devuelve True si el servidor lo apuntó."""

@@ -297,4 +297,6 @@ const Map<String, String> traduccionesFr = {
     "lbl_pendientes_avisados": "Tâches en attente que vous avez signalées",
     "msg_sin_pendientes_avisados": "Vous n'avez encore signalé aucune tâche en attente, ou elles ont toutes été faites.",
     "btn_avisar_pendiente": "Signaler",
+    "title_nube_anuncio": "Annonce de MantPro Cloud",
+    "btn_nube_entendido": "Compris",
 };

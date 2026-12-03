@@ -174,4 +174,6 @@ const Map<String, String> traduccionesEn = {
     "msg_revision_completa": "✅ Check complete: you have checked all {total} items.",
     "lbl_revision_stock": "Warehouse check",
     "login_operario_sin_stock": "Your user is an operator: it can only report pending jobs from the MantPro app.",
+    "title_nube_anuncio": "MantPro Cloud announcement",
+    "btn_nube_entendido": "Understood",
 };

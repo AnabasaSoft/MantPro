@@ -133,4 +133,6 @@ const Map<String, String> traduccionesDe = {
   "vinc_avisos_anteriores": "Es gibt {n} nicht gesendete Meldungen aus der vorherigen Verknüpfung. An diese senden oder löschen?",
   "btn_enviar": "Senden",
   "btn_borrar": "Löschen",
+  "title_nube_anuncio": "Ankündigung von MantPro Cloud",
+  "btn_nube_entendido": "Verstanden",
 };

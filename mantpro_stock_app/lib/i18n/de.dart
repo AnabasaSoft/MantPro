@@ -159,4 +159,6 @@ const Map<String, String> traduccionesDe = {
   "msg_revision_completa": "✅ Prüfung abgeschlossen: Sie haben alle {total} Artikel geprüft.",
   "lbl_revision_stock": "Lagerprüfung",
   "login_operario_sin_stock": "Ihr Benutzer ist Bediener: Er kann nur offene Arbeiten über die App MantPro melden.",
+    "title_nube_anuncio": "Ankündigung von MantPro Cloud",
+    "btn_nube_entendido": "Verstanden",
 };

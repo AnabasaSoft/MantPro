@@ -31,6 +31,7 @@ import 'package:http/http.dart' as http;
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'anuncios.dart';
 import 'api.dart';
 import 'cola.dart';
 import 'conexion_segura.dart';
@@ -286,6 +287,9 @@ class Sincronizador {
       huboRespuesta = huboRespuesta || r != 'sin_conexion';
       error = r;
     }
+    // Anuncios del operador de MantPro Cloud para el administrador que vinculó la tablet (anuncios.dart). Solo se
+    // enseñan en la pantalla de administración, nunca en el quiosco (igual que en MantPro Web).
+    if (error == null) await Anuncios.sincronizar('$esquemaPC://$ip', AuthService.cabeceras(), AuthService.login);
 
     if (error == null) {
       final ahora = DateTime.now();

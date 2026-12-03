@@ -36,6 +36,7 @@ import 'api.dart';
 import 'rutas_servidor.dart';
 import 'sincronizador.dart';
 import 'almacenes.dart';
+import 'anuncios.dart';
 import 'pantallas/pantalla_almacen.dart';
 import 'pantallas/pantalla_buscar.dart';
 import 'pantallas/pantalla_bajo_minimo.dart';
@@ -702,6 +703,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       _sincronizando.value = false;
     }
     evaluarNotificacionStock();
+    // Anuncios de MantPro Cloud aún no entendidos (de lo guardado: también sin conexión)
+    if (mounted) unawaited(Anuncios.mostrarPendientes(context, AuthService.login));
   }
 
   Future<void> _sincronizarPeriodico() async {
@@ -712,6 +715,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       await StockSincronizador.sincronizarTodo(ip, silencioso: true);
     } catch (_) {}
     evaluarNotificacionStock();
+    // Anuncios de MantPro Cloud aún no entendidos (de lo guardado: también sin conexión)
+    if (mounted) unawaited(Anuncios.mostrarPendientes(context, AuthService.login));
   }
 
   Future<void> _cerrarSesion() async {

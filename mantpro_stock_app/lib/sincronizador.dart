@@ -26,6 +26,7 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'almacenes.dart';
+import 'anuncios.dart';
 
 /// Sincroniza con el PC todo lo que se haya guardado en el móvil mientras no
 /// había conexión: artículos nuevos, ediciones y movimientos de stock. Sigue
@@ -375,6 +376,8 @@ class StockSincronizador {
       if (res.statusCode == 200) await prefs.setString(kStockCacheRepuestos, res.body);
     } catch (_) {}
     await AuthService.refrescarRoles();
+    // Anuncios del operador de MantPro Cloud: los «Entendido» pendientes y los anuncios de ahora (anuncios.dart)
+    await Anuncios.sincronizar('$esquemaPC://$ip', AuthService.cabeceras(), AuthService.login);
 
     if (!ConexionPC.sinConexion) datosSincronizadosNotifier.value++;
   }

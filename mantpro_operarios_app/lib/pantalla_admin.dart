@@ -24,6 +24,8 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'anuncios.dart';
+import 'api.dart' show AuthService;
 import 'formatos.dart';
 import 'i18n/strings.dart';
 import 'main.dart' show kAppVersion, comprobarActualizacionGitHub;
@@ -68,6 +70,10 @@ class _PantallaAdminState extends State<PantallaAdmin> {
     SharedPreferences.getInstance().then((p) {
       if (mounted) setState(() => _sedeId = p.getInt('sede_id'));
     });
+    // Anuncios de MantPro Cloud aún no entendidos por el administrador (de lo guardado: también sin conexión)
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) unawaited(Anuncios.mostrarPendientes(context, AuthService.login));
+    });
   }
 
   Future<void> _elegirSede(int? id) async {
@@ -90,6 +96,7 @@ class _PantallaAdminState extends State<PantallaAdmin> {
     setState(() => _resultado = null);
     final r = await Sincronizador.sincronizar(manual: true);
     if (!mounted) return;
+    unawaited(Anuncios.mostrarPendientes(context, AuthService.login));
     setState(() {
       _resultadoBueno = r == null;
       _resultado = switch (r) {

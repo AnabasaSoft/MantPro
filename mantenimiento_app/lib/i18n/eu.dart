@@ -280,4 +280,6 @@ const Map<String, String> traduccionesEu = {
     "lbl_pendientes_avisados": "Zuk abisatutako egitekoak",
     "msg_sin_pendientes_avisados": "Oraindik ez duzu egiteko lanik abisatu, edo guztiak eginda daude jada.",
     "btn_avisar_pendiente": "Abisatu",
+    "title_nube_anuncio": "MantPro Cloud-en iragarpena",
+    "btn_nube_entendido": "Ulertuta",
 };

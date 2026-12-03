@@ -45,6 +45,7 @@ from ..nucleo import fotos as fotos_nucleo
 from ..nucleo import avisos as avisos_nucleo
 from ..nucleo import pendientes as pendientes_nucleo
 from ..nucleo import subidas_temporales
+from ..nucleo import nube
 from ..nucleo import trabajos as trabajos_nucleo
 
 PUERTO_POR_DEFECTO = 5000
@@ -85,7 +86,8 @@ def _quitar_datos_de_compras(material):
 # Lo único de la API que puede usar un operario (usuarios.es_operario): entrar y salir, su sesión, las sedes y
 # especialidades (para el formulario), avisar de un pendiente y ver los que ha avisado él.
 RUTAS_OPERARIO = frozenset(("/api/logout", "/api/yo", "/api/desconectar", "/api/tls", "/api/ping", "/api/sedes",
-                            "/api/especialidades", "/api/pendientes", "/api/agregar_pendiente"))
+                            "/api/especialidades", "/api/pendientes", "/api/agregar_pendiente",
+                            "/api/anuncios", "/api/anuncios/visto"))
 
 class ServidorSincronizacion(QThread):
     registro_recibido = pyqtSignal(str, str, str, str, str)
@@ -104,6 +106,12 @@ class ServidorSincronizacion(QThread):
         super().__init__()
         self.carpeta_destino = carpeta_destino
         self.db_path = db_path
+        # Anuncios del operador de MantPro Cloud para las apps móviles (GET /api/anuncios). En el PC salen de lo último
+        # que trajo la comprobación de la licencia; el trabajador de la nube (MantPro-Cloud/servidor/movil_trabajador.py)
+        # los cambia por los de su control.db. anuncio_visto_movil(id, login) devuelve "ok", "no_encontrado" o
+        # "sin_conexion" (el móvil lo deja en su cola y lo reintenta).
+        self.anuncios_movil = lambda login: nube.anuncios_para_movil(nube.sesion(), login)
+        self.anuncio_visto_movil = self._anuncio_visto_pc
         self.app = Flask(__name__)
         # Tamaño máximo de cada envío (un trabajo con su colección de fotos);
         # lo que pase de ahí se rechaza antes de leerlo entero.
@@ -492,6 +500,27 @@ class ServidorSincronizacion(QThread):
             return jsonify({"status": "ok", "usuario": g.usuario_mantpro,
                             "movil_adjudicado": usuarios.movil_adjudicado(
                                 usuarios.dispositivo_id_de_token(_token_peticion()))})
+
+        # --- ANUNCIOS DEL OPERADOR DE MANTPRO CLOUD (los ve cualquier usuario, también el operario) ---
+        @self.app.route('/api/anuncios', methods=['GET'])
+        @requiere_token
+        def api_anuncios():
+            return jsonify({"status": "ok", "anuncios": self.anuncios_movil(g.usuario_mantpro.get("login"))})
+
+        @self.app.route('/api/anuncios/visto', methods=['POST'])
+        @requiere_token
+        def api_anuncio_visto():
+            datos = request.get_json(silent=True) or {}
+            try:
+                anuncio_id = int(datos.get("id"))
+            except (TypeError, ValueError):
+                return jsonify({"status": "error", "error": "id_no_valido"}), 400
+            resultado = self.anuncio_visto_movil(anuncio_id, g.usuario_mantpro.get("login"))
+            if resultado == "ok":
+                return jsonify({"status": "ok"})
+            if resultado == "no_encontrado":           # ya acabó o no es para esta empresa: el móvil lo olvida
+                return jsonify({"status": "error", "error": "no_encontrado"}), 404
+            return jsonify({"status": "error", "error": "sin_conexion"}), 503
 
         @self.app.route('/api/desconectar', methods=['POST'])
         @requiere_token
@@ -2047,6 +2076,13 @@ inp.onchange=async function(){
             ip = s.getsockname()[0]; s.close()
             return ip
         except: return "127.0.0.1"
+
+    @staticmethod
+    def _anuncio_visto_pc(anuncio_id, login):
+        """«Entendido» de un móvil sincronizado con este PC: el PC se lo pasa a MantPro Cloud con su sesión."""
+        if not any(a["id"] == anuncio_id for a in nube.anuncios_para_movil(nube.sesion(), login)):
+            return "no_encontrado"
+        return "ok" if nube.marcar_anuncio_visto(anuncio_id, login) else "sin_conexion"
 
     def run(self):
         # Silencia el log de peticiones HTTP de Werkzeug (una línea por cada

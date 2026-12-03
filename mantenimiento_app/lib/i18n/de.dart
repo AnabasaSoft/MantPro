@@ -294,4 +294,6 @@ const Map<String, String> traduccionesDe = {
   "lbl_pendientes_avisados": "Von Ihnen gemeldete offene Arbeiten",
   "msg_sin_pendientes_avisados": "Sie haben noch keine offene Arbeit gemeldet, oder alle sind bereits erledigt.",
   "btn_avisar_pendiente": "Melden",
+    "title_nube_anuncio": "Ankündigung von MantPro Cloud",
+    "btn_nube_entendido": "Verstanden",
 };

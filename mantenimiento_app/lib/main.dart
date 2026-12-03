@@ -47,6 +47,7 @@ import 'checklists.dart';
 import 'contadores.dart';
 import 'lecturas.dart';
 import 'sedes.dart';
+import 'anuncios.dart';
 
 
 // ==========================================================================
@@ -1616,6 +1617,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     }
     // Avisamos a las pestañas de que la caché ya está fresca.
     datosSincronizadosNotifier.value++;
+    // Anuncios de MantPro Cloud aún no entendidos (de lo guardado: también sin conexión)
+    if (mounted) unawaited(Anuncios.mostrarPendientes(context, AuthService.login));
   }
 
   /// Ruta (PC o nube) en la última comprobación: si cambia, se actualiza el texto de la notificación.
@@ -1638,6 +1641,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       // cuanto se entre en ellas, ya que su caché ya estará al día).
       try { await SincronizadorGlobal.sincronizarTodo(ip); } catch (_) {}
       datosSincronizadosNotifier.value++;
+      if (mounted) unawaited(Anuncios.mostrarPendientes(context, AuthService.login));
     }
     if (ok != _conectadoPC || RutasServidor.enNube.value != _ultimaEnNube) ServicioConexion.actualizar(ok);
     _ultimaEnNube = RutasServidor.enNube.value;
@@ -4167,6 +4171,8 @@ class SincronizadorGlobal {
     progreso(tt('msg_sync_enviando', 'Enviando cambios al PC…'));
     try {
       await _sincronizarTodo(ip, prefs, progreso);
+      // Anuncios del operador de MantPro Cloud: los «Entendido» pendientes y los anuncios de ahora (anuncios.dart)
+      await Anuncios.sincronizar("$esquemaPC://$ip", AuthService.cabeceras(), AuthService.login);
     } finally {
       progresoSincronizacion.value = null;
     }

@@ -282,4 +282,6 @@ const Map<String, String> traduccionesEn = {
     "lbl_pendientes_avisados": "Pending jobs you have reported",
     "msg_sin_pendientes_avisados": "You have not reported any pending job yet, or they have all been done.",
     "btn_avisar_pendiente": "Report",
+    "title_nube_anuncio": "MantPro Cloud announcement",
+    "btn_nube_entendido": "Understood",
 };

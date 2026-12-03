@@ -160,4 +160,6 @@ const Map<String, String> traduccionesPt = {
     "msg_revision_completa": "✅ Revisão completa: você conferiu os {total} itens.",
     "lbl_revision_stock": "Revisão do almoxarifado",
     "login_operario_sin_stock": "Seu usuário é de operador: só pode avisar de trabalhos pendentes pelo aplicativo MantPro.",
+    "title_nube_anuncio": "Aviso do MantPro Cloud",
+    "btn_nube_entendido": "Entendi",
 };

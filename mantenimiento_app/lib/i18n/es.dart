@@ -282,4 +282,6 @@ const Map<String, String> traduccionesEs = {
     "lbl_pendientes_avisados": "Pendientes que has avisado",
     "msg_sin_pendientes_avisados": "Todavía no has avisado de ningún trabajo pendiente, o ya están todos hechos.",
     "btn_avisar_pendiente": "Avisar",
+    "title_nube_anuncio": "Anuncio de MantPro Cloud",
+    "btn_nube_entendido": "Entendido",
 };

@@ -176,4 +176,6 @@ const Map<String, String> traduccionesCa = {
     "msg_revision_completa": "✅ Revisió completa: has comprovat els {total} articles.",
     "lbl_revision_stock": "Revisió del magatzem",
     "login_operario_sin_stock": "El teu usuari és d'operari: només pot avisar de treballs pendents des de l'app MantPro.",
+    "title_nube_anuncio": "Anunci de MantPro Cloud",
+    "btn_nube_entendido": "Entès",
 };

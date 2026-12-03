@@ -133,4 +133,6 @@ const Map<String, String> traduccionesEn = {
   "vinc_avisos_anteriores": "There are {n} unsent notices from the previous link. Send them to this one, or delete them?",
   "btn_enviar": "Send",
   "btn_borrar": "Delete",
+  "title_nube_anuncio": "MantPro Cloud announcement",
+  "btn_nube_entendido": "Understood",
 };

@@ -133,4 +133,6 @@ const Map<String, String> traduccionesEu = {
   "vinc_avisos_anteriores": "{n} abisu bidali gabe daude aurreko loturakoak. Lotura honetara bidali nahi dituzu, ala ezabatu?",
   "btn_enviar": "Bidali",
   "btn_borrar": "Ezabatu",
+  "title_nube_anuncio": "MantPro Cloud-en iragarpena",
+  "btn_nube_entendido": "Ulertuta",
 };
