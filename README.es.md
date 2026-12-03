@@ -929,6 +929,7 @@ MantPro es y seguirá siendo **gratuito y de código abierto**: todo lo que se e
 - **Los móviles sincronizan desde cualquier sitio** (4G o cualquier wifi), no solo en la red de la oficina. Si la nube no está disponible, siguen sincronizando con el PC como siempre.
 - **Fotos y vídeos en la nube**, compartidos entre PCs y móviles.
 - **Copias de seguridad automáticas fuera de la planta**, además de las que hace tu PC.
+- **Datos cifrados en servidores en España**: las bases de datos de tu empresa se guardan cifradas en el servidor (SQLCipher, AES-256), las copias de seguridad también van cifradas y toda la conexión va por HTTPS.
 - **Prueba gratuita de 30 días.**
 - **Licencia y espacio a la vista**: en `Herramientas` > `☁️ MantPro Cloud…` ves el espacio usado de tu plan y tienes botones para pagar la licencia y comprar más espacio; MantPro avisa a los administradores si la licencia caduca o si queda poco espacio.
 - **MantPro Web, sin instalar nada:** entra desde el navegador del PC de la oficina o de una tablet en [app.mantpro-cloud.com](https://app.mantpro-cloud.com) con el nombre de tu empresa y tu usuario y contraseña de MantPro (los mismos del PC), con los mismos permisos y sedes. Tiene las mismas pestañas, menús y botones que el PC, y lo que se haga en ella llega a los PCs y a los móviles, y al revés; la pantalla se actualiza sola cuando alguien cambia algo.

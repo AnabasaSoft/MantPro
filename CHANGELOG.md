@@ -7,6 +7,7 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 ## Sin publicar
 
 ### Novedades
+- MantPro Cloud guarda cifradas en el servidor (SQLCipher, AES-256) las bases de datos de cada empresa y sus copias de seguridad; los README, la web y los textos legales lo explican en los 8 idiomas.
 - Anuncios de MantPro Cloud: desde el panel de la nube se pueden publicar avisos (por ejemplo, un corte programado del servidor) para todas las empresas o solo algunas, con texto en español y opcionalmente en los otros idiomas y con fecha de inicio y fin. El programa de PC los muestra en una ventana al comprobar la cuenta con la nube y MantPro Web al entrar; cada usuario lo ve hasta que pulsa «Entendido», y si lo hace en la web ya no le sale en el PC (y al revés).
 
 ## 3.10.13 — 2026-11-28

@@ -931,6 +931,7 @@ MantPro ist und bleibt **kostenlos und Open Source**: Alles, was in diesem READM
 - **Handys synchronisieren von überall** (4G oder jedes WLAN), nicht nur im Büronetz. Ist die Cloud nicht erreichbar, synchronisieren sie wie gewohnt mit dem PC.
 - **Fotos und Videos in der Cloud**, gemeinsam für PCs und Handys.
 - **Automatische Sicherungen außerhalb des Betriebs**, zusätzlich zu denen Ihres PCs.
+- **Verschlüsselte Daten auf Servern in Spanien**: Die Datenbanken Ihres Unternehmens werden auf dem Server verschlüsselt gespeichert (SQLCipher, AES-256), auch die Sicherungen sind verschlüsselt, und jede Verbindung läuft über HTTPS.
 - **30 Tage kostenlos testen.**
 - **Lizenz und Speicherplatz im Blick**: unter `Werkzeuge` > `☁️ MantPro Cloud…` sehen Sie den belegten Speicherplatz Ihres Tarifs und haben Schaltflächen, um die Lizenz zu bezahlen und mehr Speicherplatz zu kaufen; MantPro warnt die Administratoren, wenn die Lizenz abläuft oder der Speicherplatz knapp wird.
 - **MantPro Web, ohne Installation:** Melden Sie sich im Browser des Büro-PCs oder eines Tablets unter [app.mantpro-cloud.com](https://app.mantpro-cloud.com) mit dem Namen Ihres Unternehmens und Ihrem MantPro-Benutzer und -Passwort an (dieselben wie am PC), mit denselben Rechten und Standorten. Sie hat dieselben Reiter, Menüs und Schaltflächen wie der PC, und was dort getan wird, landet auf den PCs und Smartphones – und umgekehrt; die Ansicht aktualisiert sich von selbst, wenn jemand etwas ändert.
