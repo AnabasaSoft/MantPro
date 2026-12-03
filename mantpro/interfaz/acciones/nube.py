@@ -183,8 +183,7 @@ class AccionesNube:
         from ..dialogos.nube import mostrar_avisos_cuenta
         mostrar_avisos_cuenta(self, nuevos)
 
-    def _revisar_resultado_nube(self):
-        """En el hilo de la ventana: recoge el resultado de la sincronización de fondo."""
+    def _mostrar_avisos_y_anuncios_nube(self):
         avisos_cuenta, self._avisos_cuenta = getattr(self, "_avisos_cuenta", None), None
         if avisos_cuenta:
             self._mostrar_avisos_cuenta(avisos_cuenta)
@@ -193,6 +192,14 @@ class AccionesNube:
             from ...nucleo import usuarios
             if (usuarios.SESION_ACTUAL or {}).get("login") == anuncios[0]:     # calculados para otro usuario: se descartan
                 self._mostrar_anuncios_nube(*anuncios)
+
+    def _revisar_resultado_nube(self):
+        """En el hilo de la ventana: recoge el resultado de la sincronización de fondo."""
+        # Avisos y anuncios solo con la ventana a la vista y activa: al arrancar llegan antes de que se cierre el
+        # splash, y un cuadro abierto antes que su ventana se queda detrás de ella (en Wayland no hay forma de
+        # subirlo después). Mientras, se guardan para la siguiente vuelta.
+        if self.isVisible() and not self.isMinimized() and self.isActiveWindow():
+            self._mostrar_avisos_y_anuncios_nube()
         recogido, self._resultado_nube = self._resultado_nube, None
         if recogido is None:
             return

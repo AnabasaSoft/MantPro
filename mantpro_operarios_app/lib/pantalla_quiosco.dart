@@ -31,6 +31,7 @@ import 'package:image_picker/image_picker.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'anuncios.dart';
 import 'api.dart';
 import 'boton_idioma.dart';
 import 'cola.dart';
@@ -114,6 +115,9 @@ class _PantallaQuioscoState extends State<PantallaQuiosco> {
     _detalles.addListener(_tocado);
     Sincronizador.usuarios.addListener(_reResolver);
     Sincronizador.especialidades.addListener(_reResolver);
+    // Anuncios de MantPro Cloud: también aquí, sin entrar en administración (al abrir y tras cada sincronización)
+    Sincronizador.ultimaCorrecta.addListener(_mostrarAnuncios);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _mostrarAnuncios());
     _cargarAncho();
     _bloquear();
     _tocado();
@@ -123,6 +127,7 @@ class _PantallaQuioscoState extends State<PantallaQuiosco> {
   void dispose() {
     Sincronizador.usuarios.removeListener(_reResolver);
     Sincronizador.especialidades.removeListener(_reResolver);
+    Sincronizador.ultimaCorrecta.removeListener(_mostrarAnuncios);
     _temporizadorExito?.cancel();
     _relojInactividad?.cancel();
     _limite.dispose();
@@ -209,6 +214,13 @@ class _PantallaQuioscoState extends State<PantallaQuiosco> {
   }
 
   /// Ejecuta [f] (un diálogo, el selector de fotos...) sin que el formulario se limpie por inactividad.
+  /// Los anuncios de MantPro Cloud aún no entendidos (de lo guardado: también sin conexión). Solo cuenta como diálogo
+  /// abierto si hay alguno, para no alargar el reloj de inactividad en cada sincronización.
+  Future<void> _mostrarAnuncios() async {
+    if ((await Anuncios.pendientes(AuthService.login)).isEmpty || !mounted) return;
+    await _conDialogo(() => Anuncios.mostrarPendientes(context, AuthService.login));
+  }
+
   Future<T> _conDialogo<T>(Future<T> Function() f) async {
     _dialogosAbiertos++;
     try {

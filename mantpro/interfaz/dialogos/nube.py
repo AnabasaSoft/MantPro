@@ -170,6 +170,10 @@ def mostrar_anuncio(parent, anuncio):
     boton = caja.addButton(tt("btn_nube_entendido", "Entendido"), QMessageBox.ButtonRole.AcceptRole)
     caja.setDefaultButton(boton)
     caja.setEscapeButton(boton)
+    # Delante de MantPro: modal y como hija de la ventana, que ya está a la vista y activa (lo espera quien la llama,
+    # acciones/nube.py). No se sube ni se activa la ventana principal aquí: en Wayland el gestor lo aplica con
+    # retraso, ya con el cuadro abierto, y la ventana acaba encima de él. «Siempre delante» no funciona en Wayland.
+    caja.setWindowModality(Qt.WindowModality.ApplicationModal)
     caja.exec()
 
 

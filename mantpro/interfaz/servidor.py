@@ -28,6 +28,7 @@ import re
 import secrets
 import logging
 import threading
+import time
 from datetime import datetime, timedelta
 from flask import Flask, Response, request, jsonify, make_response, send_from_directory, g
 from werkzeug.datastructures import ImmutableMultiDict, MultiDict
@@ -49,6 +50,8 @@ from ..nucleo import nube
 from ..nucleo import trabajos as trabajos_nucleo
 
 PUERTO_POR_DEFECTO = 5000
+# Cada cuánto, como mucho, pide el PC los anuncios a MantPro Cloud cuando un móvil sincroniza (GET /api/anuncios)
+SEGUNDOS_REFRESCAR_ANUNCIOS = 30
 
 
 def puerto_libre(puerto):
@@ -110,7 +113,9 @@ class ServidorSincronizacion(QThread):
         # que trajo la comprobación de la licencia; el trabajador de la nube (MantPro-Cloud/servidor/movil_trabajador.py)
         # los cambia por los de su control.db. anuncio_visto_movil(id, login) devuelve "ok", "no_encontrado" o
         # "sin_conexion" (el móvil lo deja en su cola y lo reintenta).
-        self.anuncios_movil = lambda login: nube.anuncios_para_movil(nube.sesion(), login)
+        self._anuncios_refrescados = None           # cuándo se pidieron por última vez a la nube (time.monotonic)
+        self._cerrojo_anuncios = threading.Lock()
+        self.anuncios_movil = self._anuncios_pc
         self.anuncio_visto_movil = self._anuncio_visto_pc
         self.app = Flask(__name__)
         # Tamaño máximo de cada envío (un trabajo con su colección de fotos);
@@ -2076,6 +2081,17 @@ inp.onchange=async function(){
             ip = s.getsockname()[0]; s.close()
             return ip
         except: return "127.0.0.1"
+
+    def _anuncios_pc(self, login):
+        """Anuncios para un móvil sincronizado con este PC. Si hace más de SEGUNDOS_REFRESCAR_ANUNCIOS que no se piden
+        a la nube, se piden ahora (timeout corto); si no, o si falla, sale lo guardado en la sesión."""
+        datos = None
+        with self._cerrojo_anuncios:
+            ahora = time.monotonic()
+            if self._anuncios_refrescados is None or ahora - self._anuncios_refrescados >= SEGUNDOS_REFRESCAR_ANUNCIOS:
+                self._anuncios_refrescados = ahora
+                datos = nube.refrescar_anuncios()
+        return nube.anuncios_para_movil(datos if datos is not None else nube.sesion(), login)
 
     @staticmethod
     def _anuncio_visto_pc(anuncio_id, login):

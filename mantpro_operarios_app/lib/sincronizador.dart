@@ -287,8 +287,8 @@ class Sincronizador {
       huboRespuesta = huboRespuesta || r != 'sin_conexion';
       error = r;
     }
-    // Anuncios del operador de MantPro Cloud para el administrador que vinculó la tablet (anuncios.dart). Solo se
-    // enseñan en la pantalla de administración, nunca en el quiosco (igual que en MantPro Web).
+    // Anuncios del operador de MantPro Cloud para el administrador que vinculó la tablet (anuncios.dart). Se enseñan
+    // en el quiosco y en la pantalla de administración.
     if (error == null) await Anuncios.sincronizar('$esquemaPC://$ip', AuthService.cabeceras(), AuthService.login);
 
     if (error == null) {

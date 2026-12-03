@@ -288,6 +288,23 @@ def comprobar_licencia(carpeta=None, ahora=None):
     return actual, None
 
 
+def refrescar_anuncios(carpeta=None, timeout=3):
+    """Trae solo los anuncios activos (GET /cuenta) y los guarda en la sesión, para el GET /api/anuncios de los
+    móviles: comprobar_licencia va cada pocas horas y un anuncio nuevo tardaría eso en llegarles. Timeout corto porque
+    el móvil espera la respuesta. Devuelve la sesión: la nueva o, si falla (sin conexión, servidor antiguo), la de
+    antes. Nunca cierra la sesión: de eso se ocupa comprobar_licencia."""
+    actual = sesion(carpeta)
+    tk = token(carpeta)
+    if not actual or not tk:
+        return actual
+    cuenta, error = _peticion("GET", "/cuenta", token_=tk, timeout=timeout)
+    if error or not isinstance(cuenta.get("anuncios"), list):
+        return actual
+    actual["anuncios"] = [a for a in cuenta["anuncios"] if isinstance(a, dict)]
+    _guardar_sesion(actual, carpeta)
+    return actual
+
+
 def cerrar_sesion(carpeta=None, avisar=True):
     """Cierra la sesión en este PC (siempre) y, si hay conexión, en el servidor
     (para que el token deje de valer). Nunca toca los datos de mantenimiento."""
