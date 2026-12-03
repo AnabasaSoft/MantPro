@@ -151,7 +151,13 @@ _COMPLEMENTO_ES = {
 }
 _COMPLEMENTO_PT = {
     "&Look in:": "&Procurar em:", "Files of &type:": "Arquivos do &tipo:",
-    "Drive": "Unidade",
+    "Drive": "Unidade", "Folder": "Pasta", "Unknown": "Desconhecido",
+}
+_COMPLEMENTO_CA = {
+    "&Look in:": "&Cerca a:", "Files of &type:": "Fitxers de &tipus:",
+}
+_COMPLEMENTO_DE = {
+    "&Look in:": "&Suchen in:", "Files of &type:": "Dateien des &Typs:",
 }
 _COMPLEMENTO_FR = {
     "&Look in:": "&Voir dans\u00a0:", "Files of &type:": "Fichiers de &type\u00a0:",
@@ -161,7 +167,8 @@ _COMPLEMENTO_FR = {
 # Idiomas sin qtbase oficial: traducción completa a mano.
 TRADUCCIONES = {"eu": _EU, "gl": _GL}
 # Idiomas con qtbase oficial: solo lo que le falta.
-COMPLEMENTOS = {"es": _COMPLEMENTO_ES, "pt": _COMPLEMENTO_PT, "fr": _COMPLEMENTO_FR}
+COMPLEMENTOS = {"es": _COMPLEMENTO_ES, "pt": _COMPLEMENTO_PT, "fr": _COMPLEMENTO_FR,
+                "ca": _COMPLEMENTO_CA, "de": _COMPLEMENTO_DE}
 
 
 # --------------------------------------------------------------------
