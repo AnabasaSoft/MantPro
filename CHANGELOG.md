@@ -6,6 +6,8 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 
 ## Sin publicar
 
+## 3.10.14 — 2026-12-04
+
 ### Novedades
 - MantPro Cloud guarda cifradas en el servidor (SQLCipher, AES-256) las bases de datos de cada empresa y sus copias de seguridad; los README, la web y los textos legales lo explican en los 8 idiomas.
 - Anuncios de MantPro Cloud: desde el panel de la nube se pueden publicar avisos (por ejemplo, un corte programado del servidor) para todas las empresas o solo algunas, con texto en español y opcionalmente en los otros idiomas y con fecha de inicio y fin. El programa de PC los muestra en una ventana al comprobar la cuenta con la nube y MantPro Web al entrar; y las apps MantPro y MantPro Stock al sincronizar (con el PC o con la nube), también sin conexión desde lo último descargado; MantPro Operarios en la pantalla principal de la tablet y en la de administración. En el PC la ventana del anuncio sale delante de MantPro (espera a que la ventana principal esté a la vista y activa), y el PC consulta los anuncios a la nube cuando sincroniza un móvil (como mucho cada 30 segundos), así que un anuncio nuevo les llega aunque MantPro lleve tiempo abierto. Cada usuario lo ve hasta que pulsa «Entendido», y si lo hace en un sitio ya no le sale en los demás (el «Entendido» de una app sin conexión se envía al sincronizar). Rutas nuevas de la API del PC: `GET /api/anuncios` y `POST /api/anuncios/visto`.
