@@ -1757,5 +1757,7 @@
   "quiosco_web_enviadas": "{n} fotos enviadas. Você pode enviar mais ou voltar para a tela.",
   "quiosco_web_error": "Não foi possível enviar alguma foto.",
   "quiosco_web_caducado": "Este código não é mais válido. Leia de novo o QR da tela.",
-  "quiosco_solo_admin": "Só um administrador pode abrir a janela de avisos."
+  "quiosco_solo_admin": "Só um administrador pode abrir a janela de avisos.",
+  "lbl_borrador_trabajo": "🚧 Rascunho",
+  "msg_borrador_material_no_existe": "⚠ {nombre} ({cantidad}): não existe mais no almoxarifado e não será baixado"
 }

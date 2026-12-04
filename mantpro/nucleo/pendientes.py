@@ -29,12 +29,13 @@ un pendiente que ya existe. Los errores son códigos (ValueError), nunca texto.
 La descripción guarda marcas que no se enseñan: [REF:n] (la del móvil), [FOTO: x], [FOTO_DESPUES: y] y la colección
 [FOTOS: a, b]; al editar se conservan."""
 
+import json
 import os
 import re
 from datetime import datetime
 
 from .. import idiomas
-from . import checklists, consumos, fotos as _fotos, mano_obra, sedes, usuarios
+from . import almacen, checklists, consumos, fotos as _fotos, mano_obra, sedes, usuarios
 
 PRIORIDADES = ("Baja", "Media", "Alta", "Crítica")          # en el orden de los desplegables
 _ORDEN = {"Crítica": 0, "Alta": 1, "Media": 2, "Baja": 3}
@@ -66,11 +67,13 @@ def lista(db, sede=None, asignado=TODOS, carpeta_fotos=None):
     """Pendientes de [sede] (id, lista de ids o None = todas) ordenados por prioridad, como los enseña el PC.
     [asignado]: TODOS, None (sin asignar) o el id de un usuario. Cada uno es un dict con id, titulo, detalles
     (sin marcas), descripcion (con ellas), asignado_id, asignado_nombre, prioridad, especialidad_id, tiene_foto,
-    lista (nombre de su lista de comprobación o None) y a_medias ((hechos, total) o None)."""
+    lista (nombre de su lista de comprobación o None), a_medias ((hechos, total) o None) y borrador (True si es un
+    trabajo empezado en el móvil; los borradores van primero)."""
     filas = db.obtener_pendientes(sede=sede)
     if asignado != TODOS:
         filas = [f for f in filas if f[3] == asignado]
-    filas = sorted(filas, key=lambda f: _ORDEN.get(f[5], 2))
+    borradores = ids_con_borrador()
+    filas = sorted(filas, key=lambda f: (f[0] not in borradores, _ORDEN.get(f[5], 2)))   # borradores primero
     con_lista = checklists.checklists_de("pendiente")
     a_medias = checklists.resumen_borradores("pendiente")
     plantillas = {pl["id"]: pl["nombre"] for pl in checklists.listar_plantillas()}
@@ -80,7 +83,8 @@ def lista(db, sede=None, asignado=TODOS, carpeta_fotos=None):
         resultado.append({"id": pid, "titulo": titulo, "detalles": detalles_visibles(desc), "descripcion": desc or "",
                           "asignado_id": asig_id, "asignado_nombre": asig_nombre or "", "prioridad": prioridad,
                           "especialidad_id": especialidad_id, "tiene_foto": hay_foto(desc, carpeta_fotos),
-                          "lista": nombre_lista, "a_medias": a_medias.get(pid) if nombre_lista else None})
+                          "lista": nombre_lista, "a_medias": a_medias.get(pid) if nombre_lista else None,
+                          "borrador": pid in borradores})
     return resultado
 
 
@@ -104,6 +108,8 @@ def texto(fila):
     """El texto de un pendiente en la lista del PC (varias líneas), en el idioma activo."""
     t = idiomas.t
     linea = f"{ICONOS.get(fila['prioridad'], '⬜')} {fila['titulo']}"
+    if fila.get("borrador"):             # trabajo empezado en el móvil, por terminar (no es la lista a medias ☑️)
+        linea += "  " + t("lbl_borrador_trabajo")
     if fila["prioridad"] in ("Crítica", "Alta"):
         linea += f"  [{t(CLAVES_PRIORIDAD[fila['prioridad']])}]"
     if fila["detalles"]:
@@ -155,6 +161,166 @@ def _accesibles(db, usuario, ids):
     if not ids or any(i not in vistas for i in ids):
         raise ValueError("no_encontrado")
     return [vistas[i] for i in ids]
+
+
+# ---------------------------------------------------------------- borradores de trabajo
+
+def _tiene_uuid(con, tabla):
+    return "uuid" in {f[1] for f in con.execute(f"PRAGMA table_info({tabla})")}
+
+
+def _numero_o_none(valor):
+    try:
+        n = consumos.numero(valor)
+    except Exception:
+        return None
+    return n if n is not None and 0 < n < 1e9 else None
+
+
+def _entero(valor):
+    return valor if isinstance(valor, int) and not isinstance(valor, bool) else None
+
+
+def normalizar_borrador(datos):
+    """Los datos de un trabajo a medias, limpios: {"materiales": [{material_id, nombre, cantidad, unidad, material_uuid}],
+    "minutos_trabajo": int|None, "personas": int>=1, "tags": str}. Tolerante: lo que llega de la cola de un móvil
+    nunca se rechaza (se quedaría reintentándose para siempre); la basura se descarta. [datos]: dict o texto JSON.
+    Devuelve None si no hay nada que guardar."""
+    if isinstance(datos, (str, bytes)):
+        if not datos.strip():
+            return None
+        try:
+            datos = json.loads(datos)
+        except ValueError:
+            return None
+    if not isinstance(datos, dict):
+        return None
+    minutos = datos.get("minutos_trabajo")
+    minutos = minutos if _entero(minutos) is not None and 0 < minutos <= MAX_MINUTOS else None
+    personas = datos.get("personas")
+    personas = min(max(personas, 1), MAX_PERSONAS) if _entero(personas) is not None else 1
+    tags = datos.get("tags")
+    tags = tags.strip() if isinstance(tags, str) else ""
+    materiales = []
+    for m in datos.get("materiales") if isinstance(datos.get("materiales"), list) else []:
+        if not isinstance(m, dict):
+            continue
+        cantidad = _numero_o_none(m.get("cantidad"))
+        material_id = m.get("material_id")
+        material_id = material_id if _entero(material_id) is not None else None
+        uuid_m = str(m.get("material_uuid") or m.get("material_id_uuid") or "").strip().lower()
+        nombre = m.get("nombre")
+        nombre = nombre.strip() if isinstance(nombre, str) else ""
+        if cantidad is None or (material_id is None and not uuid_m):
+            continue
+        unidad = m.get("unidad")
+        unidad = unidad.strip()[:20] if isinstance(unidad, str) else ""
+        materiales.append({"material_id": material_id, "nombre": nombre, "cantidad": cantidad,
+                           "unidad": unidad, "material_uuid": uuid_m})
+    return {"materiales": materiales, "minutos_trabajo": minutos, "personas": personas, "tags": tags}
+
+
+def guardar_borrador(pendiente_id, datos):
+    """Guarda en el pendiente los datos del trabajo empezado (ver normalizar_borrador), añadiendo a cada
+    material su uuid (el mismo en el PC y en la nube) para encontrarlo aunque su id local sea otro. Los
+    materiales NO se descuentan del stock: eso solo ocurre al completar. [datos] None o vacío: no toca nada.
+    Devuelve True si guardó algo."""
+    limpio = normalizar_borrador(datos)
+    if limpio is None:
+        return False
+    con_alma = almacen._conn()
+    try:
+        con_uuid = _tiene_uuid(con_alma, "materiales")
+        for m in limpio["materiales"]:
+            if not m["material_uuid"] and m["material_id"] is not None and con_uuid:
+                f = con_alma.execute("SELECT uuid FROM materiales WHERE id = ?", (m["material_id"],)).fetchone()
+                m["material_uuid"] = (f[0] or "").lower() if f else ""
+    finally:
+        con_alma.close()
+    con = sedes._conn()
+    try:
+        cur = con.execute("UPDATE pendientes SET borrador = ? WHERE id = ?",
+                          (json.dumps(limpio, ensure_ascii=False), pendiente_id))
+        con.commit()
+        return cur.rowcount > 0
+    finally:
+        con.close()
+
+
+def resolver_borrador(texto):
+    """Los datos de un borrador (texto JSON guardado) con cada material resuelto a su id LOCAL: por
+    material_uuid y, si no hay uuid o no se encuentra, por el material_id guardado; si no existe de ninguna
+    forma, conserva nombre y cantidad con material_id None. None si [texto] no es un borrador."""
+    limpio = normalizar_borrador(texto)
+    if limpio is None:
+        return None
+    con_alma = almacen._conn()
+    try:
+        con_uuid = _tiene_uuid(con_alma, "materiales")
+        for m in limpio["materiales"]:
+            local = None
+            if m["material_uuid"] and con_uuid:
+                f = con_alma.execute("SELECT id FROM materiales WHERE lower(uuid) = ?", (m["material_uuid"],)).fetchone()
+                local = f[0] if f else None
+            # el material_id solo vale sin uuid: con uuid desconocido aquí podría ser el de OTRO artículo
+            if local is None and m["material_id"] is not None and not m["material_uuid"]:
+                f = con_alma.execute("SELECT id FROM materiales WHERE id = ?", (m["material_id"],)).fetchone()
+                local = f[0] if f else None
+            m["material_id"] = local
+            m.pop("material_uuid", None)
+            if local is not None and not m["nombre"]:
+                f = con_alma.execute("SELECT nombre FROM materiales WHERE id = ?", (local,)).fetchone()
+                m["nombre"] = f[0] if f else ""
+    finally:
+        con_alma.close()
+    return limpio
+
+
+def datos_borrador(pendiente_id):
+    """El borrador del pendiente (dict resuelto, ver resolver_borrador) o None si es un pendiente normal."""
+    con = sedes._conn()
+    try:
+        f = con.execute("SELECT borrador FROM pendientes WHERE id = ?", (pendiente_id,)).fetchone()
+    finally:
+        con.close()
+    return resolver_borrador(f[0]) if f and f[0] else None
+
+
+def ids_con_borrador():
+    """Conjunto de ids de pendientes que son borrador (uno con el JSON corrupto no cuenta)."""
+    con = sedes._conn()
+    try:
+        filas = con.execute("SELECT id, borrador FROM pendientes WHERE borrador IS NOT NULL AND TRIM(borrador) <> ''").fetchall()
+    finally:
+        con.close()
+    return {f[0] for f in filas if normalizar_borrador(f[1]) is not None}
+
+
+def borradores_de(ids):
+    """{id: borrador resuelto} de los [ids] que son borrador, con una sola consulta (el resto no aparece)."""
+    ids = list(ids)
+    if not ids:
+        return {}
+    con = sedes._conn()
+    try:
+        filas = []
+        for k in range(0, len(ids), 500):
+            lote = ids[k:k + 500]
+            filas += con.execute(f"SELECT id, borrador FROM pendientes WHERE borrador IS NOT NULL AND id IN ({','.join('?' * len(lote))})",
+                                 lote).fetchall()
+    finally:
+        con.close()
+    return {f[0]: d for f in filas if (d := resolver_borrador(f[1])) is not None}
+
+
+def maquina_de(pendiente_id):
+    """La máquina guardada en el pendiente (borrador de un trabajo) o None."""
+    con = sedes._conn()
+    try:
+        f = con.execute("SELECT maquina_id FROM pendientes WHERE id = ?", (pendiente_id,)).fetchone()
+    finally:
+        con.close()
+    return f[0] if f else None
 
 
 # ---------------------------------------------------------------- escribir
@@ -291,6 +457,19 @@ def etiquetas(rapidas=(), otras="", opciones=ETIQUETAS_RAPIDAS):
     return ", ".join(lista)
 
 
+def partir_etiquetas(tags, opciones=ETIQUETAS_RAPIDAS):
+    """Inversa de etiquetas(): de un texto de etiquetas («Urgente, Eléctrico, otra») saca (las rápidas marcadas,
+    el resto escrito a mano). Sirve para precargar el formulario de completar con las de un borrador."""
+    rapidas, otras = [], []
+    validas = {valor for valor, _ in opciones}
+    for parte in (tags or "").split(","):
+        parte = parte.strip()
+        if not parte:
+            continue
+        (rapidas if parte in validas else otras).append(parte)
+    return rapidas, ", ".join(otras)
+
+
 def _fecha(fecha):
     try:
         dia = datetime.strptime((fecha or "").strip(), "%Y-%m-%d")
@@ -342,7 +521,7 @@ def _tolerante(fecha, minutos, personas, repuestos):
 
 
 def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=None, personas=1, lista=None,
-              foto=None, fotos=MANTENER, foto_despues=None, texto=None, estricto=True):
+              foto=None, fotos=MANTENER, foto_despues=None, texto=None, estricto=True, maquina_id=None):
     """Pasa un pendiente al historial (lo que hace «✅ Completar» en el PC, en MantPro Web y en la app MantPro)
     y devuelve el id del trabajo nuevo.
     [fecha]: AAAA-MM-DD. [repuestos]: [{material_id, cantidad}], que se descuentan del stock. [minutos] y
@@ -350,7 +529,8 @@ def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=N
     comprobación rellenada; obligatoria si el pendiente tiene una. [foto] y [foto_despues]: nombres de fotos nuevas,
     que sustituyen a las que tenía (None = las de siempre). [fotos]: la colección (MANTENER = la que traía).
     [texto]: (título, detalles) escritos al completar (la app deja cambiarlos; los detalles ya traen la referencia
-    y la colección); None = los del pendiente. [estricto]=False: lo que llega de la cola de un móvil (ver
+    y la colección); None = los del pendiente. [maquina_id]: la del trabajo (None = la guardada en el pendiente).
+    [estricto]=False: lo que llega de la cola de un móvil (ver
     _tolerante; la lista tampoco es obligatoria)."""
     fila = _accesibles(db, usuario, [pendiente_id])[0]
     if estricto:
@@ -378,7 +558,7 @@ def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=N
     usuario_id = usuario["id"] if usuario else usuarios.id_actual()
     usuario_nombre = usuario["nombre"] if usuario else usuarios.nombre_actual()
     tarea_id = db.agregar_tarea(fecha, descripcion, tags or "", usuario_id, usuario_nombre,
-                                sede_id=sedes.sede_de("pendientes", pendiente_id))
+                                sede_id=sedes.sede_de("pendientes", pendiente_id), maquina_id=maquina_id if maquina_id else maquina_de(pendiente_id))
     if not tarea_id:
         raise ValueError("no_guardado")
     consumos.registrar_consumo(tarea_id, items, usuario_id, usuario_nombre, titulo, fecha)

@@ -1757,5 +1757,7 @@
   "quiosco_web_enviadas": "{n} Fotos gesendet. Du kannst weitere senden oder zum Bildschirm zurückkehren.",
   "quiosco_web_error": "Ein Foto konnte nicht gesendet werden.",
   "quiosco_web_caducado": "Dieser Code ist nicht mehr gültig. Scanne den QR-Code auf dem Bildschirm erneut.",
-  "quiosco_solo_admin": "Nur ein Administrator kann das Meldefenster öffnen."
+  "quiosco_solo_admin": "Nur ein Administrator kann das Meldefenster öffnen.",
+  "lbl_borrador_trabajo": "🚧 Entwurf",
+  "msg_borrador_material_no_existe": "⚠ {nombre} ({cantidad}): existiert nicht mehr im Lager und wird nicht abgebucht"
 }

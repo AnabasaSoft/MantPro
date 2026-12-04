@@ -1757,5 +1757,7 @@
   "quiosco_web_enviadas": "{n} photos sent. You can send more or go back to the screen.",
   "quiosco_web_error": "Some photo could not be sent.",
   "quiosco_web_caducado": "This code is no longer valid. Scan the QR on the screen again.",
-  "quiosco_solo_admin": "Only an administrator can open the notice window."
+  "quiosco_solo_admin": "Only an administrator can open the notice window.",
+  "lbl_borrador_trabajo": "🚧 Draft",
+  "msg_borrador_material_no_existe": "⚠ {nombre} ({cantidad}): no longer exists in the warehouse and will not be deducted"
 }

@@ -372,7 +372,9 @@ class DialogoEditarPendiente(QDialog):
 
 
 class CompleteDialog(QDialog):
-    def __init__(self, parent=None, titulo="", detalles=""):
+    def __init__(self, parent=None, titulo="", detalles="", borrador=None):
+        """[borrador]: datos de un trabajo empezado en el móvil (nucleo.pendientes.datos_borrador); precargan
+        etiquetas, tiempo, personas y repuestos, que se pueden cambiar antes de aceptar."""
         super().__init__(parent)
         self.carpeta_fotos = parent.carpeta_fotos if parent else ""
         self.foto_filename = None
@@ -394,9 +396,28 @@ class CompleteDialog(QDialog):
         l.addWidget(self.galeria)
         from ..widgets.repuestos import RepuestosUsadosWidget
         from ..widgets.tiempo import CampoTiempoTrabajo
-        self.tiempo = CampoTiempoTrabajo(self)
+        from ...nucleo import pendientes as _pend_nucleo, almacen as _almacen
+        borrador = borrador or {}
+        rapidas, otras = _pend_nucleo.partir_etiquetas(borrador.get("tags"))
+        self.chk_urgente.setChecked("Urgente" in rapidas); self.chk_electrico.setChecked("Eléctrico" in rapidas)
+        self.chk_mecanico.setChecked("Mecánico" in rapidas); self.chk_prev.setChecked("Preventivo" in rapidas)
+        self.tag.setText(otras)
+        self.tiempo = CampoTiempoTrabajo(self, minutos=borrador.get("minutos_trabajo"), personas=borrador.get("personas") or 1)
         l.addWidget(self.tiempo)
-        self.repuestos = RepuestosUsadosWidget(self)
+        iniciales, perdidos = [], []
+        for m in borrador.get("materiales") or []:
+            if m.get("material_id") is None:           # el artículo ya no existe: se avisa y nunca se descuenta
+                perdidos.append(m)
+                continue
+            ficha = _almacen.obtener_material(m["material_id"]) or {}
+            iniciales.append({"material_id": m["material_id"], "codigo": ficha.get("codigo"), "nombre": ficha.get("nombre") or m.get("nombre") or "",
+                              "unidad": ficha.get("unidad"), "cantidad": m["cantidad"], "precio": ficha.get("precio")})
+        self.repuestos = RepuestosUsadosWidget(self, iniciales=iniciales)
+        if perdidos:
+            aviso = QLabel("<br>".join(t("msg_borrador_material_no_existe").format(
+                nombre=m.get("nombre") or "?", cantidad=f"{m['cantidad']:g} {m.get('unidad') or ''}".strip()) for m in perdidos))
+            aviso.setWordWrap(True); aviso.setStyleSheet("color: #e67e22;")
+            l.addWidget(aviso)
         l.addWidget(self.repuestos)
         b = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel); b.button(QDialogButtonBox.StandardButton.Ok).setText(t("btn_aceptar")); b.button(QDialogButtonBox.StandardButton.Cancel).setText(t("btn_cancelar")); b.accepted.connect(self.accept); b.rejected.connect(self.reject); _montar_con_desplazamiento(self, l, b)
     def click_foto(self, e):

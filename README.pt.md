@@ -230,6 +230,7 @@ As mudanças de cada versão estão em [CHANGELOG.md](CHANGELOG.md).
 - **⏰ Lembretes diários**: notificação automática às 8:00 (horário local) se houver serviços pendentes não concluídos
 - **🧰 Material usado**: adicione ao serviço o material do almoxarifado que você usou, buscando pelo nome ou código; ele é descontado do estoque automaticamente ao salvar (veja [Material usado em um serviço](#-estoque-do-almoxarifado)). Ao concluir um aviso também é possível anotar peças, as da máquina aparecem primeiro, e ao corrigir um serviço do histórico o estoque é ajustado
 - **🏭 Vincular máquina**: escolha em uma lista a máquina ou submáquina em que o serviço foi feito, tanto ao criar um registro novo quanto ao editar um já sincronizado do histórico
+- **📝 Rascunhos**: deixe um trabalho pela metade (com fotos, materiais e tempo) e conclua depois a partir de qualquer celular, do PC ou da web, também sem conexão
 - **🏢 Seletor de sede**: com várias sedes, um seletor no topo filtra o painel, as pendências, os avisos, o histórico e as máquinas, também sem conexão; o que é criado vai para a sede escolhida. Cada técnico só vê as suas sedes
 - **🔄 Conectado em segundo plano**: enquanto o aplicativo está aberto, mesmo em segundo plano, ele continua sincronizando com o PC e mostra uma notificação («Conectado ao PC» / «Sem conexão com o PC») com um botão «Fechar». Ao fechá-lo totalmente, ele para de gastar bateria
 - **📶 Primeira sincronização com progresso**: barra de progresso ao baixar os dados e as fotos, com download em paralelo para ser mais rápido

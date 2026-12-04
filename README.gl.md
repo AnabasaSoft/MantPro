@@ -230,6 +230,7 @@ Os cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 - **⏰ Lembretes diarios**: notificación automática ás 8:00 (hora local) se hai traballos pendentes sen completar
 - **🧰 Material usado**: engade ao traballo o material do almacén que empregaches, buscándoo polo nome ou o código; descóntase só do stock ao gardar (ver [Material usado nun traballo](#-stock-do-almacén)). Ao completar un aviso tamén se poden apuntar recambios, saen primeiro os da máquina, e ao corrixir un traballo do historial axústase o stock
 - **🏭 Vincular máquina**: escolle nun despregable a máquina ou submáquina na que se fixo o traballo, tanto ao crear un rexistro novo como ao editar un xa sincronizado do historial
+- **📝 Borradores**: deixa a medias un traballo (con fotos, materiais e tempo) e remátao despois desde calquera móbil, o PC ou a web, tamén sen conexión
 - **🏢 Selector de sede**: con varias sedes, un selector arriba filtra o panel, os pendentes, os avisos, o historial e as máquinas, tamén sen conexión; o que se crea vai á sede escollida. Cada técnico só ve as súas sedes
 - **🔄 Conectada en segundo plano**: mentres a app está aberta, aínda que sexa en segundo plano, segue sincronizando co PC e mostra unha notificación («Conectado ao PC» / «Sen conexión co PC») cun botón «Pechar». Ao pechala de todo deixa de gastar batería
 - **📶 Primeira sincronización con progreso**: barra de progreso ao descargar os datos e as fotos, con descarga en paralelo para que sexa máis rápida

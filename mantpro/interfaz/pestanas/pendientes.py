@@ -349,7 +349,7 @@ class PestanaPendientes:
         detalles_originales = item.data(Qt.ItemDataRole.UserRole + 2)
 
         # Usamos la nueva clase de diálogo
-        dialogo = CompleteDialog(self, titulo, detalles_originales)
+        dialogo = CompleteDialog(self, titulo, detalles_originales, borrador=pendientes_nucleo.datos_borrador(id_pendiente))
 
         if dialogo.exec():
             fecha, tags, foto_nueva, fotos_coleccion = dialogo.get_data()

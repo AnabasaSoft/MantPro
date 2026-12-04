@@ -414,6 +414,47 @@ class ServidorSincronizacion(QThread):
                 return envoltorio
             return decorador
 
+        def _like_ref(ref):
+            """El patrón LIKE de la marca [REF:ref] con \\, % y _ escapados (usar con ESCAPE '\\')."""
+            seguro = ref.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
+            return f"%[REF:{seguro}]%"
+
+        def resuelve_ref_pendiente(estricto=False):
+            """Un pendiente creado SIN conexión en el móvil tiene un id temporal (<= 0) hasta que se sincroniza;
+            si al completarlo, editarlo o borrarlo llega su referencia («ref», la marca [REF:…] de sus detalles),
+            se busca el pendiente de este usuario con esa referencia (igual que el reenvío de agregar_pendiente) y
+            su id real sustituye al temporal en el formulario. Va ANTES de requiere_sede, que así comprueba la sede
+            del id real. Sin ref no toca nada. Sin coincidencia: con [estricto] responde 404 (el móvil lo deja en
+            su cola y reintenta); si no, sigue como antes (ya_completado si ya está en el historial, si no 404)."""
+            from functools import wraps
+
+            def decorador(func):
+                @wraps(func)
+                def envoltorio(*args, **kwargs):
+                    ref = (request.form.get('ref') or '').strip()
+                    try:
+                        id_form = int(request.form.get('id') or 0)
+                    except (TypeError, ValueError):
+                        id_form = 0
+                    if id_form <= 0 and re.fullmatch(r"[0-9A-Za-z_-]{1,40}", ref):
+                        uid = g.usuario_mantpro['id']
+                        conn = self._conn()
+                        try:
+                            fila = conn.execute(
+                                "SELECT id FROM pendientes WHERE (asignado_a = ? OR creado_por = ?) AND detalles LIKE ? ESCAPE '\\' "
+                                "ORDER BY id DESC LIMIT 1", (uid, uid, _like_ref(ref))).fetchone()
+                        finally:
+                            conn.close()
+                        if fila:
+                            form = MultiDict(request.form)
+                            form.setlist('id', [str(fila[0])])
+                            request.form = ImmutableMultiDict(form)
+                        elif estricto:
+                            return jsonify({"status": "error", "message": "El pendiente aún no está aquí."}), 404
+                    return func(*args, **kwargs)
+                return envoltorio
+            return decorador
+
         def _sede_para_alta():
             """(sede_id para guardar, None) de algo nuevo sin máquina: la que manda el móvil
             (sede_id) si el técnico la ve; si no manda, la principal o la primera de las suyas.
@@ -732,7 +773,7 @@ class ServidorSincronizacion(QThread):
                 u = g.usuario_mantpro
                 solo_mios = request.args.get('solo_mios', '') in ('1', 'true', 'True')
                 columnas = ("SELECT id, titulo, detalles, asignado_a, COALESCE(asignado_nombre,''), "
-                            "COALESCE(prioridad,'Media'), especialidad_id FROM pendientes")
+                            "COALESCE(prioridad,'Media'), especialidad_id, maquina_id FROM pendientes")
                 if usuarios.es_operario(u):
                     # Un operario solo ve los que ha avisado él
                     c.execute(columnas + " WHERE creado_por = ? ORDER BY id DESC", (u['id'],))
@@ -762,10 +803,12 @@ class ServidorSincronizacion(QThread):
                 conn.close()
                 especialidades_por_id = {e['id']: e['nombre'] for e in usuarios.listar_especialidades()}
                 con_lista = checklists.checklists_de("pendiente")
+                con_borrador = pendientes_nucleo.borradores_de([r[0] for r in filas])   # una consulta para todos
                 datos = [{"id": r[0], "titulo": r[1], "detalles": r[2],
                           "asignado_a": r[3], "asignado": r[4], "prioridad": r[5],
                           "especialidad_id": r[6], "especialidad": especialidades_por_id.get(r[6]),
                           "checklist_id": con_lista.get(r[0]),
+                          "maquina_id": r[7], "borrador": con_borrador.get(r[0]),
                           "sede_id": sedes.efectiva(sede_de_pendiente.get(r[0]))} for r in filas]
                 return jsonify(datos)
             except Exception as e: return jsonify({"error": str(e)}), 500
@@ -790,6 +833,7 @@ class ServidorSincronizacion(QThread):
 
         @self.app.route('/api/completar_pendiente', methods=['POST'])
         @requiere_token
+        @resuelve_ref_pendiente()
         @requiere_sede("pendientes")
         @requiere_tecnico
         def api_completar_pendiente():
@@ -836,6 +880,14 @@ class ServidorSincronizacion(QThread):
                 except ValueError:
                     personas = 1
                 lista = checklists.normalizar_items(request.form.get('checklist', ''))
+                # Máquina opcional del móvil (ya traducida por uuid): sustituye a la del pendiente si existe aquí
+                con_maq = self._conn()
+                try:
+                    maquina_completar = _maquina_valida(con_maq, request.form.get('maquina_id'))
+                finally:
+                    con_maq.close()
+                if _maquina_de_otra_sede(maquina_completar):
+                    maquina_completar = None          # tolerante: se conserva la del pendiente (la cola no se atasca)
                 # Lo hace el núcleo, igual que el PC y MantPro Web (en modo tolerante: lo que llega de la cola
                 # del móvil no se puede quedar atascado). Se queda en la sede del pendiente.
                 try:
@@ -845,7 +897,7 @@ class ServidorSincronizacion(QThread):
                         minutos=mano_obra.leer_duracion(minutos_txt + " min") if minutos_txt else None,
                         personas=personas, lista=(lista, request.form.get('checklist_plantilla', '')) if lista else None,
                         foto=filename or None, foto_despues=filename_d or None, fotos=galeria,
-                        texto=(titulo, detalles), estricto=False)
+                        texto=(titulo, detalles), estricto=False, maquina_id=maquina_completar)
                 except (ValueError, TypeError) as e:
                     # El pendiente no existe (id inválido, ya completado o aún no sincronizado desde el móvil)
                     # o no es de una sede del técnico: no se crea nada en el historial, para no duplicar.
@@ -868,6 +920,20 @@ class ServidorSincronizacion(QThread):
             with self._cerrojo_alta_pendiente:
                 return _agregar_pendiente_unico()
 
+        def _maquina_valida(conn, valor):
+            """El id de máquina del formulario si es un entero y existe en esta base; si no, None."""
+            try:
+                mid = int(valor)
+            except (TypeError, ValueError):
+                return None
+            return mid if conn.execute("SELECT 1 FROM maquinas WHERE id = ?", (mid,)).fetchone() else None
+
+        def _maquina_de_otra_sede(maquina_id):
+            """True si [maquina_id] es de una sede que el técnico no ve (como en /api/upload)."""
+            permitidas = sedes.permitidas(g.usuario_mantpro)
+            return bool(maquina_id and permitidas is not None and not sedes.de_la_sede(
+                (maquinas.obtener_maquina(maquina_id) or {}).get("sede_id"), permitidas))
+
         def _agregar_pendiente_unico():
             try:
                 titulo = request.form.get('titulo')
@@ -883,7 +949,7 @@ class ServidorSincronizacion(QThread):
                     conn = self._conn()
                     repetido = conn.execute(
                         "SELECT 1 FROM pendientes WHERE (asignado_a = ? OR creado_por = ?) AND detalles LIKE ? ESCAPE '\\'",
-                        (g.usuario_mantpro['id'], g.usuario_mantpro['id'], f"%[REF:{ref.group(1)}]%")).fetchone()
+                        (g.usuario_mantpro['id'], g.usuario_mantpro['id'], _like_ref(ref.group(1)))).fetchone()
                     conn.close()
                     if repetido:
                         return jsonify({"status": "ok", "duplicado": True})
@@ -903,13 +969,21 @@ class ServidorSincronizacion(QThread):
                 if error_sede is not None:
                     conn.close()
                     return error_sede
+                # Máquina del trabajo en borrador (ya traducida por uuid en before_request); solo si existe aquí
+                maquina_id = _maquina_valida(conn, request.form.get('maquina_id'))
+                if _maquina_de_otra_sede(maquina_id):
+                    conn.close()
+                    return _sede_no_permitida()
                 c.execute('INSERT INTO pendientes (titulo, detalles, asignado_a, asignado_nombre, prioridad, especialidad_id, sede_id, '
-                          'creado_por) VALUES (?,?,?,?,?,?,?,?)',
+                          'creado_por, maquina_id) VALUES (?,?,?,?,?,?,?,?,?)',
                           (titulo, detalles, None if operario else usuario['id'], None if operario else usuario['nombre'],
-                           prioridad, especialidad_id, sede_alta, usuario['id']))
+                           prioridad, especialidad_id, sede_alta, usuario['id'], maquina_id))
                 nuevo_id = c.lastrowid
                 conn.commit()
                 conn.close()
+                # Trabajo empezado en el móvil (borrador): un operario solo avisa, no lo guarda
+                if not operario and (request.form.get('borrador') or '').strip():
+                    pendientes_nucleo.guardar_borrador(nuevo_id, request.form.get('borrador'))
                 usuarios.auditar("pendientes", "crear", titulo,
                                  cambios=usuarios.diferencias({}, foto_pendiente(self._lector, nuevo_id), ETIQ_PENDIENTE))
 
@@ -976,7 +1050,7 @@ class ServidorSincronizacion(QThread):
                     conn = self._conn()
                     repetido = conn.execute(
                         "SELECT id FROM pendientes WHERE creado_por = ? AND detalles LIKE ? ESCAPE '\\'",
-                        (trabajador["id"], f"%[REF:{ref.group(1)}]%")).fetchone()
+                        (trabajador["id"], _like_ref(ref.group(1)))).fetchone()
                     conn.close()
                     if repetido:
                         return jsonify({"status": "ok", "duplicado": True, "id": repetido[0]})
@@ -1008,6 +1082,7 @@ class ServidorSincronizacion(QThread):
 
         @self.app.route('/api/editar_pendiente', methods=['POST'])
         @requiere_token
+        @resuelve_ref_pendiente(estricto=True)
         @requiere_sede("pendientes")
         @requiere_tecnico
         def api_editar_pendiente():
@@ -1035,8 +1110,26 @@ class ServidorSincronizacion(QThread):
                     c.execute('UPDATE pendientes SET titulo=?, detalles=?, prioridad=? WHERE id=?', (titulo, detalles, prioridad, id_p))
                 else:
                     c.execute('UPDATE pendientes SET titulo=?, detalles=? WHERE id=?', (titulo, detalles, id_p))
+                # Máquina del trabajo en borrador (solo si llega y existe aquí)
+                maquina_id = _maquina_valida(conn, request.form.get('maquina_id'))
+                if _maquina_de_otra_sede(maquina_id):
+                    conn.rollback(); conn.close()
+                    return _sede_no_permitida()
+                if maquina_id is not None:
+                    c.execute('UPDATE pendientes SET maquina_id=? WHERE id=?', (maquina_id, id_p))
                 conn.commit()
                 conn.close()
+                # Datos del trabajo empezado (materiales, tiempo...): el borrador nuevo sustituye al anterior
+                if (request.form.get('borrador') or '').strip() \
+                        and pendientes_nucleo.guardar_borrador(id_p, request.form.get('borrador')):
+                    # Al dejarlo en borrador, un pendiente sin asignar pasa a quien lo empezó (uno ya asignado, no)
+                    con_asig = self._conn()
+                    try:
+                        con_asig.execute("UPDATE pendientes SET asignado_a=?, asignado_nombre=? WHERE id=? AND asignado_a IS NULL",
+                                         (g.usuario_mantpro['id'], g.usuario_mantpro['nombre'], id_p))
+                        con_asig.commit()
+                    finally:
+                        con_asig.close()
                 usuarios.auditar("pendientes", "editar", titulo,
                                  cambios=usuarios.diferencias(antes, foto_pendiente(self._lector, id_p), ETIQ_PENDIENTE))
 
@@ -1046,6 +1139,7 @@ class ServidorSincronizacion(QThread):
 
         @self.app.route('/api/eliminar_pendiente', methods=['POST'])
         @requiere_token
+        @resuelve_ref_pendiente(estricto=True)
         @requiere_sede("pendientes")
         @requiere_tecnico
         def api_eliminar_pendiente():

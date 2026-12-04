@@ -228,6 +228,7 @@ The changes in each version are listed in [CHANGELOG.md](CHANGELOG.md).
 - **⏰ Daily Reminders**: Automatic notification at 8:00 AM (local time) if there are pending jobs not yet completed
 - **🧰 Materials Used**: Add the warehouse materials you used to the job, searching by name or code; they are deducted from stock automatically when saving (see [Materials used in a job](#-warehouse-stock)). On completing a reminder you can also note spare parts, the machine's own parts are listed first, and correcting a job in the history adjusts the stock
 - **🏭 Link Machine**: Choose from a drop-down list the machine or sub-machine the job was done on, both when creating a new record and when editing one already synced in the history
+- **📝 Drafts**: leave a job half-done (with photos, materials and time) and finish it later from any phone, the PC or the web, also offline
 - **🏢 Site Selector**: with several sites, a selector at the top filters the dashboard, pending tasks, reminders, history and machines, also offline; whatever is created goes to the chosen site. Each technician only sees their own sites
 - **🔄 Connected in the Background**: while the app is open, even in the background, it keeps syncing with the PC and shows a notification (“Connected to the PC” / “No connection to the PC”) with a “Close” button. Once fully closed it stops using battery
 - **📶 First Sync with Progress**: progress bar while downloading the data and photos, downloaded in parallel so it is faster

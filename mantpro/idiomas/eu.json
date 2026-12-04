@@ -1757,5 +1757,7 @@
   "quiosco_web_enviadas": "{n} argazki bidali dira. Gehiago bidal ditzakezu edo pantailara itzuli.",
   "quiosco_web_error": "Argazkiren bat ezin izan da bidali.",
   "quiosco_web_caducado": "Kode hau ez da baliozkoa jada. Eskaneatu berriro pantailako QR kodea.",
-  "quiosco_solo_admin": "Administratzaile batek bakarrik ireki dezake abisuen leihoa."
+  "quiosco_solo_admin": "Administratzaile batek bakarrik ireki dezake abisuen leihoa.",
+  "lbl_borrador_trabajo": "🚧 Zirriborroa",
+  "msg_borrador_material_no_existe": "⚠ {nombre} ({cantidad}): ez da gehiago existitzen almazenean eta ez da kenduko"
 }

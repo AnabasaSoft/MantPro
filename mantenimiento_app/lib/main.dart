@@ -48,6 +48,7 @@ import 'contadores.dart';
 import 'lecturas.dart';
 import 'sedes.dart';
 import 'anuncios.dart';
+import 'colas_pendientes.dart';
 
 
 // ==========================================================================
@@ -393,6 +394,71 @@ Future<void> quitarDeColaGuardada(SharedPreferences prefs, String clave, Iterabl
   try { cola = json.decode(prefs.getString(clave) ?? '[]') as List<dynamic>; } catch (_) { return; }
   cola.removeWhere((e) => quitar.contains(json.encode(e)));
   await prefs.setString(clave, json.encode(cola));
+}
+
+/// Lo que se guarda de un trabajo a medias («Dejar en borrador»): materiales (sin descontar del
+/// almacén hasta completarlo), tiempo, personas y tags. Es el campo `borrador` del pendiente.
+Map<String, dynamic> borradorDeRegistro(Registro r) => {
+      'materiales': r.materiales.map((m) => <String, dynamic>{'material_id': m['material_id'], 'nombre': m['nombre'], 'cantidad': m['cantidad'], if (m['unidad'] != null) 'unidad': m['unidad']}).toList(),
+      'minutos_trabajo': r.minutosTrabajo,
+      'personas': r.personas,
+      'tags': r.tags,
+    };
+
+/// Los borradores primero (manteniendo el orden relativo del resto).
+List<PendientePC> borradoresPrimero(Iterable<PendientePC> lista) =>
+    [...lista.where((p) => p.esBorrador), ...lista.where((p) => !p.esBorrador)];
+
+/// Manejador de la pestaña de pendientes mientras está montada (null si no lo está): añade el borrador
+/// nuevo a lo que la pestaña tiene en memoria y lo guarda ella, para que su siguiente guardado no lo pise.
+Future<void> Function(Map<String, dynamic> entrada, PendientePC pendiente, String ref)? manejadorNuevoBorrador;
+
+/// Deja un trabajo NUEVO (registrado desde la ficha de una máquina o desde «Mis registros») como
+/// borrador: se apunta al momento como pendiente local y en la cola `cola_nuevos` (mismo formato que
+/// el alta de un pendiente), sin pasar por registros_pendientes ni /api/upload. Con la pestaña de
+/// pendientes montada la añade ella (manejadorNuevoBorrador); si no, se escribe en SharedPreferences
+/// con lectura-modificación-escritura inmediata (sin esperas entre leer y guardar).
+Future<void> dejarTrabajoNuevoEnBorrador(Registro r) async {
+  final ahora = DateTime.now().millisecondsSinceEpoch;
+  final ru = ahora.toString();
+  final d = "${r.detalles} [REF:$ru]";
+  final maquinaUuid = await uuidDeMaquina(r.maquinaId);
+  final especialidadUuid = await uuidDeEspecialidad(r.especialidadId);
+  // La sede es la de la máquina si la hay; si no, la elegida.
+  final sedeNueva = sedeDeMaquinaOr(await MaquinasCache.obtener(), r.maquinaId, sedeElegidaNotifier.value);
+  final sedeUuid = SedesCache.uuid(sedeNueva);
+  final borrador = borradorDeRegistro(r);
+  final entrada = <String, dynamic>{
+    if (sedeUuid != null) 'sede_id_uuid': sedeUuid,
+    if (especialidadUuid != null) 'especialidad_id_uuid': especialidadUuid,
+    ...camposMaquinaCola(r.maquinaId, maquinaUuid),
+    'op': nuevaOperacion(), 'titulo': r.titulo, 'detalles': d, 'tags': r.tags, 'imagePath': r.imagePath,
+    if (r.imagePathDespues != null) 'imagePathDespues': r.imagePathDespues,
+    'prioridad': r.prioridad, 'especialidad_id': r.especialidadId, 'fotosExtra': r.fotosExtra,
+    'galeriaClave': ru, 'sede_id': sedeNueva, 'borrador': borrador,
+  };
+  final pendiente = PendientePC(id: -ahora, titulo: r.titulo, detalles: d, prioridad: r.prioridad, especialidadId: r.especialidadId,
+      sedeId: sedeNueva, asignadoA: AuthService.usuarioId, asignado: AuthService.nombre, maquinaId: r.maquinaId, borrador: borrador);
+  final manejador = manejadorNuevoBorrador;
+  if (manejador != null) {
+    await manejador(entrada, pendiente, ru);
+    return;
+  }
+  final prefs = await SharedPreferences.getInstance();
+  List<dynamic> leerLista(String clave) {
+    try { return json.decode(prefs.getString(clave) ?? '[]') as List<dynamic>; } catch (_) { return []; }
+  }
+  Map<String, dynamic> leerMapa(String clave) {
+    try { return Map<String, dynamic>.from(json.decode(prefs.getString(clave) ?? '{}') as Map); } catch (_) { return {}; }
+  }
+  // Cada clave se lee y se guarda de una vez, sin esperas intermedias.
+  await prefs.setString('cola_nuevos', json.encode(leerLista('cola_nuevos')..add(entrada)));
+  await prefs.setString('trabajos_pc', json.encode(leerLista('trabajos_pc')..insert(0, pendiente.toJson())));
+  if (r.tags.isNotEmpty) await prefs.setString('tags_locales_map', json.encode(leerMapa('tags_locales_map')..[ru] = r.tags));
+  if (r.imagePath != null) await prefs.setString('fotos_locales_map', json.encode(leerMapa('fotos_locales_map')..[ru] = r.imagePath));
+  if (r.imagePathDespues != null) await prefs.setString('fotos_despues_locales_map', json.encode(leerMapa('fotos_despues_locales_map')..[ru] = r.imagePathDespues));
+  if (r.fotosExtra.isNotEmpty) await prefs.setString('galeria_locales_map', json.encode(leerMapa('galeria_locales_map')..[ru] = r.fotosExtra));
+  datosSincronizadosNotifier.value++;
 }
 
 /// Avisa al PC de que la app pasa a segundo plano o se cierra, para que en
@@ -1315,7 +1381,15 @@ class PendientePC {
   int? sedeId;
   /// uuid del pendiente (el mismo en el PC y en la nube; null sin MantPro Cloud)
   String? uuid;
-  PendientePC({required this.id, required this.titulo, required this.detalles, this.asignadoA, this.asignado, this.prioridad = 'Media', this.especialidadId, this.especialidad, this.checklistId, this.sedeId, this.uuid});
+  /// Máquina del trabajo (null = sin máquina).
+  int? maquinaId;
+  /// Datos de un trabajo dejado a medias («Dejar en borrador»), null si no es un borrador:
+  /// {"materiales": [{material_id, nombre, cantidad}], "minutos_trabajo": int?, "personas": int, "tags": String}.
+  /// Los materiales no se descuentan hasta completarlo.
+  Map<String, dynamic>? borrador;
+  PendientePC({required this.id, required this.titulo, required this.detalles, this.asignadoA, this.asignado, this.prioridad = 'Media', this.especialidadId, this.especialidad, this.checklistId, this.sedeId, this.uuid, this.maquinaId, this.borrador});
+  /// true si es un borrador (trabajo empezado y dejado a medias).
+  bool get esBorrador => borrador != null;
   factory PendientePC.fromJson(Map<String, dynamic> json) => PendientePC(
         id: json['id'],
         titulo: json['titulo'],
@@ -1328,9 +1402,12 @@ class PendientePC {
         checklistId: json['checklist_id'],
         sedeId: json['sede_id'],
         uuid: json['uuid'] as String?,
+        maquinaId: json['maquina_id'] as int?,
+        borrador: json['borrador'] is Map ? Map<String, dynamic>.from(json['borrador'] as Map) : null,
       );
   Map<String, dynamic> toJson() => {
         'id': id, 'titulo': titulo, 'detalles': detalles, if (uuid != null) 'uuid': uuid,
+        'maquina_id': maquinaId, 'borrador': borrador,
         'asignado_a': asignadoA, 'asignado': asignado, 'prioridad': prioridad,
         'especialidad_id': especialidadId, 'especialidad': especialidad,
         'checklist_id': checklistId, 'sede_id': sedeId,
@@ -1869,6 +1946,7 @@ class _TabDashboardState extends State<TabDashboard> {
     int nPendientes = listLen(prefs.getString('trabajos_pc'))
         + listLen(prefs.getString('cola_nuevos'))
         - listLen(prefs.getString('cola_borrados'))
+        - listLen(prefs.getString('cola_borrados_ref'))
         - listLen(prefs.getString('cola_salida'));
     if (nPendientes < 0) nPendientes = 0;
 
@@ -2034,6 +2112,12 @@ class _TabMisRegistrosState extends State<TabMisRegistros> {
     await prefs.setString('registros_pendientes', json.encode(_pendientes.map((r) => r.toJson()).toList()));
   }
   Future<void> _addRegistro(Registro r) async { r.op ??= nuevaOperacion(); r.sedeId ??= sedeElegidaNotifier.value; r.maquinaUuid = await uuidDeMaquina(r.maquinaId); if (!mounted) return; setState(() => _pendientes.add(r)); _guardarDatos(); }
+  /// «Dejar en borrador»: el trabajo nuevo pasa a ser un pendiente borrador (ver dejarTrabajoNuevoEnBorrador).
+  Future<void> _dejarEnBorrador(Registro r) async {
+    r.sedeId ??= sedeElegidaNotifier.value;
+    await dejarTrabajoNuevoEnBorrador(r);
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t("msg_guardado_borrador"))));
+  }
   Future<void> _editarRegistro(int index, Registro r) async { r.maquinaUuid = await uuidDeMaquina(r.maquinaId); if (!mounted) return; setState(() => _pendientes[index] = r); _guardarDatos(); }
   Future<void> _sincronizar([String? nuevaUrl]) async {
     final prefs = await SharedPreferences.getInstance();
@@ -2140,7 +2224,7 @@ class _TabMisRegistrosState extends State<TabMisRegistros> {
           ));
         })),
       ]),
-      floatingActionButton: FloatingActionButton(child: const Icon(Icons.add), backgroundColor: Colors.blueAccent, onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FormScreen(urlPC: _urlPC, onSave: _addRegistro)))),
+      floatingActionButton: FloatingActionButton(child: const Icon(Icons.add), backgroundColor: Colors.blueAccent, onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FormScreen(urlPC: _urlPC, onSave: _addRegistro, onBorrador: _dejarEnBorrador)))),
       ),
     );
   }
@@ -2165,7 +2249,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
 
   /// Lista visible según el filtro (los de la cola de salida se ven siempre).
   List<PendientePC> get _listaVisible =>
-      _listaPC.where((p) => enSedeElegida(p.sedeId) && (!_soloMios || p.esMio)).toList();
+      borradoresPrimero(_listaPC.where((p) => enSedeElegida(p.sedeId) && (!_soloMios || p.esMio)));
 
   Future<void> _cambiarFiltro(bool valor) async {
     final prefs = await SharedPreferences.getInstance();
@@ -2189,12 +2273,34 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
   /// Fotos de la colección hechas al guardar un borrador de un pendiente: se
   /// quedan en el móvil (igual que _fotosLocales) y se suben al completarlo.
   Map<String, List<String>> _galeriaLocales = {};
+  /// Foto «después» de un borrador (como _fotosLocales): para mostrarla al reabrirlo y enviarla al completarlo.
+  Map<String, String> _fotosDespuesLocales = {};
+  /// Borrados de pendientes creados sin conexión (id temporal): llevan su `ref` y se envían tras agregar_pendiente.
+  List<Map<String, dynamic>> _colaBorradosRef = [];
+  /// Código HTTP de la última petición de _apiPost/_apiMultipart (0 = sin respuesta), para decidir si un 404 retira la entrada.
+  int _ultimoEstado = 0;
   bool _cargando = false; String? _urlPC;
 
-  @override void initState() { super.initState(); _cargarCache(); datosSincronizadosNotifier.addListener(_alSincronizar); sedeElegidaNotifier.addListener(_alCambiarSede); }
+  @override void initState() { super.initState(); manejadorNuevoBorrador = _anadirBorradorNuevo; _cargarCache(); datosSincronizadosNotifier.addListener(_alSincronizar); sedeElegidaNotifier.addListener(_alCambiarSede); }
+  /// Alta de un borrador desde fuera de esta pestaña (ficha de máquina) mientras está montada: se añade
+  /// a lo que tiene en memoria, para que su siguiente guardado no lo pise.
+  Future<void> _anadirBorradorNuevo(Map<String, dynamic> entrada, PendientePC pendiente, String ref) async {
+    if (!mounted) return;
+    setState(() {
+      _colaNuevos.add(entrada);
+      _listaPC.insert(0, pendiente);
+      if ('${entrada['tags'] ?? ''}'.isNotEmpty) _tagsLocales[ref] = entrada['tags'];
+      if (entrada['imagePath'] != null) _fotosLocales[ref] = entrada['imagePath'];
+      if (entrada['imagePathDespues'] != null) _fotosDespuesLocales[ref] = entrada['imagePathDespues'];
+      final g = listaTextos(entrada['fotosExtra']);
+      if (g.isNotEmpty) _galeriaLocales[ref] = g;
+    });
+    await _guardarCache();
+    _sincronizarTodo(silencioso: true);
+  }
   void _alCambiarSede() { if (mounted) setState(() {}); }
   void _alSincronizar() { if (mounted) _cargarCache(); }
-  @override void dispose() { datosSincronizadosNotifier.removeListener(_alSincronizar); sedeElegidaNotifier.removeListener(_alCambiarSede); super.dispose(); }
+  @override void dispose() { if (manejadorNuevoBorrador == _anadirBorradorNuevo) manejadorNuevoBorrador = null; datosSincronizadosNotifier.removeListener(_alSincronizar); sedeElegidaNotifier.removeListener(_alCambiarSede); super.dispose(); }
   Future<void> _cargarCache() async {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
@@ -2204,6 +2310,8 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
       if (prefs.getString('cola_nuevos') != null) _colaNuevos = List<Map<String, dynamic>>.from(json.decode(prefs.getString('cola_nuevos')!));
       if (prefs.getString('cola_ediciones') != null) _colaEdiciones = List<Map<String, dynamic>>.from(json.decode(prefs.getString('cola_ediciones')!));
       if (prefs.getString('cola_borrados') != null) _colaBorrados = List<int>.from(json.decode(prefs.getString('cola_borrados')!));
+      if (prefs.getString('cola_borrados_ref') != null) _colaBorradosRef = List<Map<String, dynamic>>.from(json.decode(prefs.getString('cola_borrados_ref')!));
+      if (prefs.getString('fotos_despues_locales_map') != null) _fotosDespuesLocales = Map<String, String>.from(json.decode(prefs.getString('fotos_despues_locales_map')!));
       if (prefs.getString('cola_revertir') != null) _colaRevertir = List<Map<String, dynamic>>.from(json.decode(prefs.getString('cola_revertir')!));
       _soloMios = prefs.getBool('pendientes_solo_mios') ?? false;
       if (prefs.getString('fotos_locales_map') != null) _fotosLocales = Map<String, String>.from(json.decode(prefs.getString('fotos_locales_map')!));
@@ -2222,6 +2330,8 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
     await prefs.setString('cola_nuevos', json.encode(_colaNuevos));
     await prefs.setString('cola_ediciones', json.encode(_colaEdiciones));
     await prefs.setString('cola_borrados', json.encode(_colaBorrados));
+    await prefs.setString('cola_borrados_ref', json.encode(_colaBorradosRef));
+    await prefs.setString('fotos_despues_locales_map', json.encode(_fotosDespuesLocales));
     await prefs.setString('cola_revertir', json.encode(_colaRevertir));
     await prefs.setString('fotos_locales_map', json.encode(_fotosLocales));
     await prefs.setString('tags_locales_map', json.encode(_tagsLocales));
@@ -2229,12 +2339,16 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
   }
   void _aplicarEdicionesVisuales() {
     for (var edicion in _colaEdiciones) {
-      int index = _listaPC.indexWhere((p) => p.id.toString() == edicion['id']);
+      int index = _listaPC.indexWhere((p) => p.id.toString() == '${edicion['id']}' || (edicion['ref'] != null && refDeDetalles(p.detalles) == '${edicion['ref']}'));
       if (index != -1) {
+        final o = _listaPC[index];
         _listaPC[index] = PendientePC(
-          id: _listaPC[index].id, titulo: edicion['titulo'], detalles: edicion['detalles'],
-          asignadoA: _listaPC[index].asignadoA, asignado: _listaPC[index].asignado,
-          prioridad: edicion['prioridad'] ?? _listaPC[index].prioridad);
+          id: o.id, titulo: edicion['titulo'], detalles: edicion['detalles'],
+          asignadoA: o.asignadoA, asignado: o.asignado,
+          prioridad: edicion['prioridad'] ?? o.prioridad,
+          especialidadId: o.especialidadId, especialidad: o.especialidad, checklistId: o.checklistId, sedeId: o.sedeId, uuid: o.uuid,
+          maquinaId: edicion['maquina_id'] ?? o.maquinaId,
+          borrador: edicion['borrador'] is Map ? Map<String, dynamic>.from(edicion['borrador'] as Map) : o.borrador);
       }
     }
   }
@@ -2261,11 +2375,15 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
     List<Map<String, dynamic>> no = []; for (var t in _colaNuevos) { if (await _apiMultipart('agregar_pendiente', t)) no.add(t); }
     if (no.isNotEmpty) setState(() { for (var t in no) { _colaNuevos.remove(t); _olvidarGaleriaSubida(t); } });
 
-    List<Map<String, dynamic>> eo = []; for (var t in _colaEdiciones) { if (await _apiMultipart('editar_pendiente', t)) eo.add(t); }
+    List<Map<String, dynamic>> eo = []; for (var t in _colaEdiciones) { if (await _apiMultipart('editar_pendiente', t) || descartarPorNoEncontrado(_ultimoEstado, t['ref']?.toString(), _colaNuevos.map((n) => n['detalles']?.toString()))) eo.add(t); }
     if (eo.isNotEmpty) setState(() { for (var t in eo) { _colaEdiciones.remove(t); _olvidarGaleriaSubida(t); } });
 
     List<Map<String, dynamic>> so = []; for (var t in _colaSalida) { if (await _apiMultipart('completar_pendiente', t)) so.add(t); }
     if (so.isNotEmpty) setState(() { for (var t in so) _colaSalida.remove(t); });
+
+    // Borrados de pendientes creados sin conexión: por `ref`, ya con el alta, las ediciones y los completados enviados.
+    List<Map<String, dynamic>> bro = []; for (var t in _colaBorradosRef) { if (await _apiPost('eliminar_pendiente', {'ref': '${t['ref']}', ...camposUuid(t)}, descripcion: tt('lbl_eliminar_trabajo', 'Eliminar trabajo')) || descartarPorNoEncontrado(_ultimoEstado, t['ref']?.toString(), _colaNuevos.map((n) => n['detalles']?.toString()))) bro.add(t); }
+    if (bro.isNotEmpty) setState(() { for (var t in bro) _colaBorradosRef.remove(t); });
 
     List<Map<String, dynamic>> rv = []; for (var t in _colaRevertir) { if (await _apiPost('revertir_pendiente', {'id': t['id'].toString(), ...camposUuid(t)}, descripcion: tt('lbl_revertir_trabajo', 'Revertir trabajo'), op: t['op'])) rv.add(t); }
     if (rv.isNotEmpty) setState(() { for (var t in rv) _colaRevertir.remove(t); });
@@ -2273,7 +2391,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
     await _guardarCache();
 
     // --- NUEVO: Descargar el nuevo historial en segundo plano al subir algo ---
-    if (bo.isNotEmpty || no.isNotEmpty || eo.isNotEmpty || so.isNotEmpty) {
+    if (bo.isNotEmpty || bro.isNotEmpty || no.isNotEmpty || eo.isNotEmpty || so.isNotEmpty) {
       try {
         final resH = await httpGetAuth(Uri.parse("$esquemaPC://$_urlPC/api/historial?q=&page=0&limit=$_historialPorPagina")).timeout(const Duration(seconds: 5));
         if (resH.statusCode == 200) {
@@ -2319,17 +2437,21 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
   // cola para el siguiente intento.
   Future<bool> _apiPost(String ep, Map<String, String> b, {String? descripcion, Object? op}) async {
     try {
+      _ultimoEstado = 0;
       final res = await httpPostAuth(Uri.parse("$esquemaPC://$_urlPC/api/$ep"), body: b, headers: cabeceraOperacion(op));
+      _ultimoEstado = res.statusCode;
       if (res.statusCode == 403) { avisarSinPermisoTrabajos(descripcion ?? ep); return true; }
       return res.statusCode == 200;
     } catch (e) { return false; }
   }
   Future<bool> _apiMultipart(String ep, Map<String, dynamic> d) async {
     try {
+      _ultimoEstado = 0;
       var r = http.MultipartRequest('POST', Uri.parse("$esquemaPC://$_urlPC/api/$ep"));
       r.headers.addAll(AuthService.cabeceras());
       r.headers.addAll(cabeceraOperacion(d['op']));
       if (d.containsKey('id')) r.fields['id'] = d['id'].toString();
+      if (d['ref'] != null) r.fields['ref'] = d['ref'].toString();
       r.fields.addAll(camposUuid(d));
       r.fields['titulo'] = d['titulo'];
       r.fields['detalles'] = d['detalles'];
@@ -2337,6 +2459,8 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
       if (d.containsKey('prioridad') && d['prioridad'] != null) r.fields['prioridad'] = d['prioridad'];
       if (d.containsKey('especialidad_id') && d['especialidad_id'] != null) r.fields['especialidad_id'] = d['especialidad_id'].toString();
       if (d['sede_id'] != null) r.fields['sede_id'] = d['sede_id'].toString();
+      if (d['maquina_id'] != null) r.fields['maquina_id'] = d['maquina_id'].toString();
+      if (d['borrador'] != null) r.fields['borrador'] = json.encode(d['borrador']);
 
       // --- ENVÍO DE FECHA ---
       if (d.containsKey('fecha') && d['fecha'] != null) r.fields['fecha'] = d['fecha'];
@@ -2356,6 +2480,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
         if (File(fp).existsSync()) r.files.add(await http.MultipartFile.fromPath('fotos_extra', fp));
       }
       final res = await r.send();
+      _ultimoEstado = res.statusCode;
       if (res.statusCode == 403) { avisarSinPermisoTrabajos(d['titulo']?.toString() ?? ep); return true; }
       return res.statusCode == 200;
     } catch (e) { return false; }
@@ -2405,6 +2530,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
           final detalles = r.serverFotosExtra.isEmpty ? r.detalles : "${r.detalles}\n[FOTOS: ${r.serverFotosExtra.join(', ')}]";
           _colaSalida[index] = {
             'id': item['id'],
+            if (item['ref'] != null) 'ref': item['ref'],
             'titulo': r.titulo,
             'detalles': detalles,
             'tags': r.tags,
@@ -2421,13 +2547,44 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
       }
     )));
   }
+  /// «Dejar en borrador» sobre un pendiente existente (o creado sin conexión): se queda asignado a
+  /// quien lo era (si no tenía a nadie, a quien lo deja) y guarda lo hecho (materiales, tiempo,
+  /// personas, fotos). Siempre se encola una edición con el borrador; con id temporal (< 0) lleva
+  /// `ref` y no se toca cola_nuevos (puede estar enviándose).
+  Future<void> _dejarPendienteEnBorrador(PendientePC p, Registro r) async {
+    final k = refDeDetalles(p.detalles) ?? p.id.toString();
+    final borrador = borradorDeRegistro(r);
+    final maquinaUuid = await uuidDeMaquina(r.maquinaId);
+    if (!mounted) return;
+    setState(() {
+      if (r.imagePath != null) _fotosLocales[k] = r.imagePath!;
+      if (r.imagePathDespues != null) { _fotosDespuesLocales[k] = r.imagePathDespues!; } else { _fotosDespuesLocales.remove(k); }
+      _tagsLocales[k] = r.tags;
+      _galeriaLocales[k] = r.fotosExtra;
+      sustituirEdicionEnCola(_colaEdiciones, entradaEdicionPendiente(id: p.id, uuid: p.uuid, detallesOriginales: p.detalles, campos: {
+        'op': nuevaOperacion(), 'titulo': r.titulo, 'detalles': r.detalles,
+        'tags': r.tags, 'imagePath': r.imagePath, 'imagePathDespues': r.imagePathDespues, 'prioridad': r.prioridad,
+        'fotosExtra': r.fotosExtra, 'galeriaClave': k, 'borrador': borrador, ...camposMaquinaCola(r.maquinaId, maquinaUuid)}));
+      final i = _listaPC.indexWhere((x) => x.id == p.id);
+      if (i != -1) _listaPC[i] = PendientePC(id: p.id, titulo: r.titulo, detalles: r.detalles, asignadoA: asignadoTrasBorrador(p.asignadoA, AuthService.usuarioId),
+          asignado: p.asignadoA == null ? AuthService.nombre : p.asignado, prioridad: r.prioridad, especialidadId: p.especialidadId, especialidad: p.especialidad,
+          checklistId: p.checklistId, sedeId: p.sedeId, uuid: p.uuid, maquinaId: r.maquinaId ?? p.maquinaId, borrador: borrador);
+    });
+    await _guardarCache();
+    _sincronizarTodo(silencioso: true);
+    if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t("msg_guardado_borrador"))));
+  }
   void _abrirGestionar(PendientePC p) async {
     String? fl = _obtenerRutaFoto(p); String? fs = _obtenerFotoServer(p);
     if (fl != null && !File(fl).existsSync()) fl = null;
     String? tagsPrevias = _obtenerTagsPrevias(p);
+    final fsd = fotoDespuesServidorDe(p.detalles);
+    String? fd = _fotosDespuesLocales[refDeDetalles(p.detalles) ?? p.id.toString()] ?? _fotosDespuesLocales[p.id.toString()];
+    if (fd != null && !File(fd).existsSync()) fd = null;
     final refGaleria = RegExp(r"\[REF:(\d+)\]").firstMatch(p.detalles)?.group(1) ?? p.id.toString();
     Navigator.push(context, MaterialPageRoute(builder: (_) => FormScreen(
-      pendientePC: p, fotoInicialPath: fl, serverImageName: fs, urlPC: _urlPC, tagsIniciales: tagsPrevias,
+      pendientePC: p, fotoInicialPath: fl, fotoDespuesInicialPath: fd, serverImageName: fs, serverImageNameDespues: fsd, urlPC: _urlPC, tagsIniciales: tagsPrevias ?? p.borrador?['tags'] as String?,
+      onBorrador: _colaRevertir.any((t) => t['idTemp'] == p.id) ? null : (r) => _dejarPendienteEnBorrador(p, r),
       fotosExtraIniciales: _galeriaLocales[refGaleria] ?? _galeriaLocales[p.id.toString()],
       onSave: (r) async {
         String? ref = RegExp(r"\[REF:(\d+)\]").firstMatch(p.detalles)?.group(1);
@@ -2477,7 +2634,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
           setState(() {
             _listaPC.removeWhere((i) => i.id == p.id);
             if (ref != null) { _fotosLocales.remove(ref); _tagsLocales.remove(ref); _galeriaLocales.remove(ref); }
-            _fotosLocales.remove(p.id.toString());
+            _fotosLocales.remove(p.id.toString()); _fotosDespuesLocales.remove(p.id.toString()); if (ref != null) _fotosDespuesLocales.remove(ref);
             _tagsLocales.remove(p.id.toString());
             _galeriaLocales.remove(p.id.toString());
           });
@@ -2487,11 +2644,15 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
           return;
         }
 
+        final maquinaUuidCompletar = await uuidDeMaquina(r.maquinaId);
+
         // --- AÑADIMOS FECHA ---
         Map<String, dynamic> mapTemp = {
           'id': p.id,
           if (p.uuid != null) 'uuid': p.uuid,
           'op': nuevaOperacion(),
+          // Pendiente creado sin conexión (id temporal): el servidor lo localiza por la marca [REF:n].
+          if (refParaCompletar(p.id, p.detalles) != null) 'ref': refParaCompletar(p.id, p.detalles),
           'titulo': r.titulo,
           'detalles': r.detalles,
           'tags': r.tags,
@@ -2503,8 +2664,12 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
           'fotosExtra': r.fotosExtra,
           'checklist': r.checklist,
           'checklist_id': p.checklistId,   // para recuperarla si se deshace
+          // Para recuperar el pendiente tal cual (máquina y borrador) si se deshace; no se envían.
+          'maquinaIdPendiente': p.maquinaId,
+          if (p.esBorrador) 'eraBorrador': true,
           'minutos_trabajo': r.minutosTrabajo,
           'personas': r.personas,
+          ...camposMaquinaCola(r.maquinaId, maquinaUuidCompletar),
         };
         // ---------------------
 
@@ -2512,7 +2677,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
           _colaSalida.add(mapTemp);
           _listaPC.removeWhere((i) => i.id == p.id);
           if (ref != null) { _fotosLocales.remove(ref); _tagsLocales.remove(ref); _galeriaLocales.remove(ref); }
-          _fotosLocales.remove(p.id.toString());
+          _fotosLocales.remove(p.id.toString()); _fotosDespuesLocales.remove(p.id.toString()); if (ref != null) _fotosDespuesLocales.remove(ref);
           _tagsLocales.remove(p.id.toString());
           _galeriaLocales.remove(p.id.toString());
         });
@@ -2520,17 +2685,63 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
         _sincronizarTodo(silencioso: true);
         ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t("msg_tarea_completada"))));
       },
-      onUpdate: (r) {
-        String? ref = RegExp(r"\[REF:(\d+)\]").firstMatch(p.detalles)?.group(1); String k = ref ?? p.id.toString();
+      onUpdate: (r) async {
+        final maquinaUuidEdicion = await uuidDeMaquina(r.maquinaId);
+        if (!mounted) return;
+        // Pendiente que viene de una reversión de historial sin sincronizar (id temporal, sin [REF:]):
+        // la edición se aplica sobre la entrada de reversión (como en onSave), no a cola_ediciones.
+        final idxRev = refDeDetalles(p.detalles) == null ? _colaRevertir.indexWhere((t) => t['idTemp'] == p.id) : -1;
+        if (idxRev != -1) {
+          final entry = _colaRevertir[idxRev];
+          final idOriginal = entry['id'].toString();
+          final sinGaleria = r.detalles.replaceAll(RegExp(r"\n?\[FOTOS:.*?\]"), "").trim();
+          final descFinal = r.titulo + (sinGaleria.isNotEmpty ? "\n$sinGaleria" : "");
+          final prefs = await SharedPreferences.getInstance();
+          List<Map<String, dynamic>> edicionesHist = [];
+          final ce = prefs.getString('historial_cola_ediciones');
+          if (ce != null) { try { edicionesHist = List<Map<String, dynamic>>.from(json.decode(ce)); } catch (_) {} }
+          edicionesHist.removeWhere((e) => e['id'] == idOriginal);
+          edicionesHist.add({'id': idOriginal, 'op': nuevaOperacion(), 'detalles': descFinal, 'tags': r.tags, 'fotoPath': r.imagePath, 'fotoPathDespues': r.imagePathDespues,
+              'fotosExtra': r.fotosExtra, 'fotosExtraMantener': r.serverFotosExtra});
+          await prefs.setString('historial_cola_ediciones', json.encode(edicionesHist));
+          if (entry['registro'] is Map) {
+            final reg = Map<String, dynamic>.from(entry['registro']);
+            reg['detalles'] = descFinal; reg['tags'] = r.tags;
+            if (r.imagePath != null) reg['imagePath'] = r.imagePath;
+            if (r.imagePathDespues != null) reg['imagePathDespues'] = r.imagePathDespues;
+            reg['serverFotosExtra'] = r.serverFotosExtra; reg['fotosExtra'] = r.fotosExtra;
+            _colaRevertir[idxRev] = {...entry, 'registro': reg};
+          }
+          final k0 = p.id.toString();
+          setState(() {
+            if (r.imagePath != null) _fotosLocales[k0] = r.imagePath!;
+            _tagsLocales[k0] = r.tags; _galeriaLocales[k0] = r.fotosExtra;
+            final i = _listaPC.indexWhere((x) => x.id == p.id);
+            if (i != -1) _listaPC[i] = PendientePC(id: p.id, titulo: r.titulo, detalles: r.detalles, asignadoA: p.asignadoA, asignado: p.asignado, prioridad: r.prioridad,
+                especialidadId: p.especialidadId, especialidad: p.especialidad, checklistId: p.checklistId, sedeId: p.sedeId, uuid: p.uuid, maquinaId: p.maquinaId, borrador: p.borrador);
+          });
+          await _guardarCache();
+          if (mounted) Navigator.pop(context);
+          return;
+        }
+        final String k = refDeDetalles(p.detalles) ?? p.id.toString();
         if (r.imagePath != null) setState(() => _fotosLocales[k] = r.imagePath!);
-        setState(() { _tagsLocales[k] = r.tags; _galeriaLocales[k] = r.fotosExtra; });
-        Map<String, dynamic> mapTempEdit = {'id': p.id, if (p.uuid != null) 'uuid': p.uuid, 'op': nuevaOperacion(), 'titulo': r.titulo, 'detalles': r.detalles, 'tags': r.tags, 'imagePath': r.imagePath, 'imagePathDespues': r.imagePathDespues, 'prioridad': r.prioridad,
-            'fotosExtra': r.fotosExtra, 'galeriaClave': k};
+        // Si era un borrador, «Actualizar» lo sigue siendo (con los materiales y el tiempo nuevos) y
+        // su foto «después» se guarda aparte para mostrarla al reabrirlo y enviarla al completarlo.
+        final borrador = p.esBorrador ? borradorDeRegistro(r) : null;
         setState(() {
-          _colaEdiciones.removeWhere((e) => e['id'] == p.id.toString());
-          _colaEdiciones.add(mapTempEdit);
+          _tagsLocales[k] = r.tags; _galeriaLocales[k] = r.fotosExtra;
+          if (borrador != null) { if (r.imagePathDespues != null) { _fotosDespuesLocales[k] = r.imagePathDespues!; } else { _fotosDespuesLocales.remove(k); } }
+        });
+        // Con id temporal (< 0) la edición lleva `ref` y no se toca cola_nuevos (puede estar enviándose).
+        final mapTempEdit = entradaEdicionPendiente(id: p.id, uuid: p.uuid, detallesOriginales: p.detalles, campos: {
+          'op': nuevaOperacion(), 'titulo': r.titulo, 'detalles': r.detalles, 'tags': r.tags, 'imagePath': r.imagePath, 'imagePathDespues': r.imagePathDespues, 'prioridad': r.prioridad,
+          'fotosExtra': r.fotosExtra, 'galeriaClave': k, if (borrador != null) 'borrador': borrador,
+          ...camposMaquinaCola(r.maquinaId, maquinaUuidEdicion)});
+        setState(() {
+          sustituirEdicionEnCola(_colaEdiciones, mapTempEdit);
           int i = _listaPC.indexWhere((x) => x.id == p.id);
-          if (i != -1) _listaPC[i] = PendientePC(id: p.id, titulo: r.titulo, detalles: r.detalles, asignadoA: p.asignadoA, asignado: p.asignado, prioridad: r.prioridad, especialidadId: p.especialidadId, especialidad: p.especialidad, checklistId: p.checklistId);
+          if (i != -1) _listaPC[i] = PendientePC(id: p.id, titulo: r.titulo, detalles: r.detalles, asignadoA: p.asignadoA, asignado: p.asignado, prioridad: r.prioridad, especialidadId: p.especialidadId, especialidad: p.especialidad, checklistId: p.checklistId, sedeId: p.sedeId, uuid: p.uuid, maquinaId: r.maquinaId ?? p.maquinaId, borrador: borrador);
         });
           _guardarCache();
           _sincronizarTodo(silencioso: true);
@@ -2616,7 +2827,9 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
                           tooltip: t("tooltip_cancelar_envio"),
                           onPressed: () {
                             setState(() {
-                              _listaPC.insert(0, PendientePC(id: cItem['id'], titulo: cItem['titulo'], detalles: cItem['detalles'], prioridad: cItem['prioridad'] ?? 'Media', checklistId: cItem['checklist_id']));
+                              _listaPC.insert(0, PendientePC(id: cItem['id'], titulo: cItem['titulo'], detalles: cItem['detalles'], prioridad: cItem['prioridad'] ?? 'Media', checklistId: cItem['checklist_id'],
+                                  maquinaId: cItem['maquinaIdPendiente'] as int?,
+                                  borrador: cItem['eraBorrador'] == true ? {'materiales': cItem['materiales'] ?? [], 'minutos_trabajo': cItem['minutos_trabajo'], 'personas': cItem['personas'] ?? 1, 'tags': cItem['tags'] ?? ''} : null));
                               // El pendiente no tiene foto "de después" ni campo de tags
                               // propio, pero sí recuperamos la foto "de antes" y las tags
                               // que ya tenía (guardadas en cItem al completarlo) para que
@@ -2624,6 +2837,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
                               final String idStr = cItem['id'].toString();
                               if (cItem['imagePath'] != null && File(cItem['imagePath']).existsSync()) _fotosLocales[idStr] = cItem['imagePath'];
                               if (cItem['tags'] != null && (cItem['tags'] as String).isNotEmpty) _tagsLocales[idStr] = cItem['tags'];
+                              if (cItem['eraBorrador'] == true && cItem['imagePathDespues'] != null && File(cItem['imagePathDespues']).existsSync()) _fotosDespuesLocales[idStr] = cItem['imagePathDespues'];
                               final galeria = listaTextos(cItem['fotosExtra']);
                               if (galeria.isNotEmpty) _galeriaLocales[idStr] = galeria;
                               _colaSalida.removeAt(i);
@@ -2645,7 +2859,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
                   else if (fs != null) ico = Container(width:50,height:50,color:Colors.blue.withOpacity(0.1),child:const Icon(Icons.cloud_download,color:Colors.blue));
                   else ico = CircleAvatar(backgroundColor: Theme.of(context).colorScheme.secondary.withOpacity(0.2), child: Icon(Icons.build, color: Theme.of(context).colorScheme.secondary));
 
-                  bool ed = _colaEdiciones.any((e) => e['id'] == item.id.toString());
+                  bool ed = _colaEdiciones.any((e) => mismoIdCola(e['id'], item.id));
                   return Card(
                     margin: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                     child: ListTile(
@@ -2653,7 +2867,12 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
                       title: Row(mainAxisSize: MainAxisSize.min, children: [
                         Container(width: 10, height: 10, margin: const EdgeInsets.only(right: 6),
                             decoration: BoxDecoration(color: _colorPrioridad(item.prioridad), shape: BoxShape.circle)),
-                        Flexible(child: Text("${item.checklistId != null ? '☑️ ' : ''}${item.titulo}", style: const TextStyle(fontWeight: FontWeight.bold))),
+                        if (item.esBorrador) Container(
+          margin: const EdgeInsets.only(right: 6), padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+          decoration: BoxDecoration(color: Colors.deepPurple, borderRadius: BorderRadius.circular(10)),
+          child: Text(t("lbl_borrador"), style: const TextStyle(color: Colors.white, fontSize: 11, fontWeight: FontWeight.bold)),
+        ),
+        Flexible(child: Text("${item.checklistId != null ? '☑️ ' : ''}${item.titulo}", style: const TextStyle(fontWeight: FontWeight.bold))),
                         if (item.checklistId != null) marcaBorradorChecklist(claveBorradorChecklist('pendiente', item.uuid, item.id)),
                       ]),
                       subtitle: Column(
@@ -2763,7 +2982,21 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
       return;
     }
 
-    await anotarUuidCola('cola_borrados', '$id', _listaPC.where((p) => p.id == id).firstOrNull?.uuid);
+    final pendiente = _listaPC.where((p) => p.id == id).firstOrNull;
+    // Creado sin conexión (id < 0): el servidor aún no tiene ese id; se borra por `ref` tras el alta.
+    final porRef = entradaBorradoPorRef(id, pendiente?.detalles);
+    if (porRef != null) {
+      final ref = porRef['ref'] as String;
+      setState(() {
+        _listaPC.removeWhere((p) => p.id == id);
+        _colaBorradosRef.add(porRef);
+        _fotosLocales.remove(ref); _fotosDespuesLocales.remove(ref); _tagsLocales.remove(ref); _galeriaLocales.remove(ref);
+      });
+      _guardarCache();
+      _sincronizarTodo(silencioso: true);
+      return;
+    }
+    await anotarUuidCola('cola_borrados', '$id', pendiente?.uuid);
     setState(() { _listaPC.removeWhere((p) => p.id == id); _colaBorrados.add(id); });
     _guardarCache();
     _sincronizarTodo(silencioso: true);
@@ -3694,7 +3927,11 @@ class GaleriaFotosTrabajo extends StatelessWidget {
   }
 }
 
-class FormScreen extends StatefulWidget { final Function(Registro) onSave; final Function(Registro)? onUpdate; final PendientePC? pendientePC; final Registro? registroExistente; final bool esCrearPendiente, esHistorial; final String? fotoInicialPath, serverImageName, urlPC, serverImageNameDespues, tagsIniciales; const FormScreen({super.key, required this.onSave, this.onUpdate, this.pendientePC, this.registroExistente, this.esCrearPendiente=false, this.esHistorial=false, this.fotoInicialPath, this.serverImageName, this.urlPC, this.serverImageNameDespues, this.tagsIniciales, this.fotosExtraIniciales, this.maquinaInicialId}); final List<String>? fotosExtraIniciales; /// Máquina ya elegida al abrir el formulario (al registrar un trabajo desde la ficha de una máquina escaneada por QR).
+class FormScreen extends StatefulWidget { final Function(Registro) onSave; final Function(Registro)? onUpdate; final PendientePC? pendientePC; final Registro? registroExistente; final bool esCrearPendiente, esHistorial; final String? fotoInicialPath, serverImageName, urlPC, serverImageNameDespues, tagsIniciales; const FormScreen({super.key, required this.onSave, this.onUpdate, this.pendientePC, this.registroExistente, this.esCrearPendiente=false, this.esHistorial=false, this.fotoInicialPath, this.serverImageName, this.urlPC, this.serverImageNameDespues, this.tagsIniciales, this.fotosExtraIniciales, this.maquinaInicialId, this.onBorrador, this.fotoDespuesInicialPath}); final List<String>? fotosExtraIniciales;
+  /// «Dejar en borrador»: guarda el trabajo a medias como pendiente (ver PendientePC.borrador). Si es null, el botón no sale.
+  final Function(Registro)? onBorrador;
+  /// Foto «después» guardada en el móvil de un borrador (se muestra al reabrirlo).
+  final String? fotoDespuesInicialPath; /// Máquina ya elegida al abrir el formulario (al registrar un trabajo desde la ficha de una máquina escaneada por QR).
   final int? maquinaInicialId; @override State<FormScreen> createState() => _FormScreenState(); }
 class _FormScreenState extends State<FormScreen> {
   final _t = TextEditingController(); final _d = TextEditingController(); final _tag = TextEditingController(); String? _img; String? _imgDespues;
@@ -3720,6 +3957,15 @@ class _FormScreenState extends State<FormScreen> {
       // o al guardar un borrador se guardan aparte (ver _tagsLocales) y se
       // pasan aquí como tagsIniciales para no reiniciarlas cada vez que se
       // reabre "Gestionar" sobre el mismo pendiente.
+      // Un borrador trae además lo que se dejó a medias: materiales, tiempo y personas.
+      final bor = widget.pendientePC!.borrador;
+      if (widget.fotoDespuesInicialPath != null) _imgDespues = widget.fotoDespuesInicialPath;
+      if (bor != null) {
+        _materiales = (bor['materiales'] is List ? bor['materiales'] as List : const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
+        _tiempoCtrl.text = textoEntradaDuracion(bor['minutos_trabajo'] as int?);
+        _personas = (bor['personas'] as int?) ?? 1;
+      }
+      _maquinaId = widget.pendientePC!.maquinaId;
       if (widget.tagsIniciales != null) { final tgs = widget.tagsIniciales!; _u=tgs.contains("Urgente"); _e=tgs.contains("Eléctrico"); _m=tgs.contains("Mecánico"); _p=tgs.contains("Preventivo"); _tag.text = tgs.split(', ').where((x) => x.isNotEmpty && !['Urgente','Eléctrico','Mecánico','Preventivo'].contains(x)).join(', '); }
     }
     if (widget.registroExistente != null) { final r = widget.registroExistente!; if (r.titulo.isNotEmpty) _t.text = r.titulo; _d.text = r.detalles.replaceAll(RegExp(r"\[FOTO.*?:.*?\]"), "").replaceAll(RegExp(r"\[REF:.*?\]"), "").trim(); if (r.imagePath != null && File(r.imagePath!).existsSync()) _img = r.imagePath; if (r.imagePathDespues != null && File(r.imagePathDespues!).existsSync()) _imgDespues = r.imagePathDespues; _u=r.tags.contains("Urgente"); _e=r.tags.contains("Eléctrico"); _m=r.tags.contains("Mecánico"); _p=r.tags.contains("Preventivo"); _tag.text = r.tags.split(', ').where((t) => !['Urgente','Eléctrico','Mecánico','Preventivo'].contains(t)).join(', '); _materiales = r.materiales.map((e) => Map<String, dynamic>.from(e)).toList(); _tiempoCtrl.text = textoEntradaDuracion(r.minutosTrabajo); _personas = r.personas; _maquinaId = r.maquinaId; _prioridad = r.prioridad; }
@@ -3823,7 +4069,8 @@ class _FormScreenState extends State<FormScreen> {
     final resultado = await showDialog<Map<String, dynamic>>(context: context, builder: (_) => _DialogoSeleccionarMaterial(urlPC: widget.urlPC!, maquinaId: _maquinaId));
     if (resultado != null) setState(() => _materiales.add(resultado));
   }
-  Future<void> _save(bool end) async {
+  /// [borrador] = true es «Dejar en borrador»: mismo guardado que al actualizar, pero por onBorrador y sin completar.
+  Future<void> _save(bool end, {bool borrador = false}) async {
     if (_t.text.isEmpty && !widget.esHistorial) return;
     // Terminar un pendiente con lista de comprobación: primero se rellena; si
     // se cancela, se vuelve al formulario sin perder nada.
@@ -3844,6 +4091,8 @@ class _FormScreenState extends State<FormScreen> {
     // detalles (igual que en el PC), para no perderlas al completar o guardar
     // un pendiente. En el historial se mandan aparte (fotos_extra_mantener).
     if (!widget.esHistorial && galeriaServidor.isNotEmpty) df += "\n[FOTOS: ${galeriaServidor.join(', ')}]";
+    // La foto «después» que ya tiene el pendiente en el servidor no se pierde al completar o editar.
+    if (widget.pendientePC != null) df = conMarcaFotoDespues(df, widget.pendientePC!.detalles, hayFotoNueva: _imgDespues != null);
 
     // --- CAPTURAR FECHA REAL ---
     String? fechaFinal;
@@ -3861,6 +4110,7 @@ class _FormScreenState extends State<FormScreen> {
     if (end && widget.pendientePC != null) {
       borrarBorradorChecklist(claveBorradorChecklist('pendiente', widget.pendientePC!.uuid, widget.pendientePC!.id));
     }
+    if (borrador) { widget.onBorrador!(r); Navigator.pop(context); return; }
     if (end) widget.onSave(r); else if (widget.onUpdate != null) widget.onUpdate!(r); else widget.onSave(r);
     if (widget.onUpdate == null || end) Navigator.pop(context);
   }
@@ -3924,7 +4174,9 @@ class _FormScreenState extends State<FormScreen> {
           dense: true, contentPadding: EdgeInsets.zero,
           leading: const Icon(Icons.inventory_2_outlined),
           title: Text(e.value['nombre']?.toString() ?? ''),
-          subtitle: Text('${e.value['cantidad']} ${e.value['unidad'] ?? ''}'.trim()),
+          subtitle: materialHuerfano(e.value)
+              ? Text('⚠ ${t("msg_material_no_existe")}', style: const TextStyle(color: Colors.orange))
+              : Text('${e.value['cantidad']} ${e.value['unidad'] ?? ''}'.trim()),
           trailing: IconButton(icon: const Icon(Icons.delete, color: Colors.red), onPressed: () => setState(() => _materiales.removeAt(e.key))),
         )).toList()),
         ],
@@ -3959,6 +4211,13 @@ class _FormScreenState extends State<FormScreen> {
           ),
         ],
         const SizedBox(height: 20),
+        if (widget.onBorrador != null && !widget.esCrearPendiente && !widget.esHistorial && !AuthService.esOperario) ...[
+          OutlinedButton.icon(
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+            icon: const Icon(Icons.drafts_outlined), label: Text(t("btn_dejar_borrador")),
+            onPressed: () => _save(false, borrador: true)),
+          const SizedBox(height: 10),
+        ],
         if (widget.pendientePC != null) Row(children: [Expanded(child: ElevatedButton(onPressed: ()=>_save(false), child: Text(t("btn_actualizar")))), const SizedBox(width: 10), Expanded(child: ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.green), onPressed: ()=>_save(true), child: Text(t("btn_terminar"))))])
           else ElevatedButton(style: ElevatedButton.styleFrom(minimumSize: const Size.fromHeight(50)), onPressed: ()=>_save(true), child: Text(t("btn_guardar_form")))
     ])));
@@ -4223,6 +4482,7 @@ class SincronizadorGlobal {
     List<Map<String, dynamic>> colaNuevos = prefs.getString('cola_nuevos') != null ? List<Map<String, dynamic>>.from(json.decode(prefs.getString('cola_nuevos')!)) : [];
     List<Map<String, dynamic>> colaEdiciones = prefs.getString('cola_ediciones') != null ? List<Map<String, dynamic>>.from(json.decode(prefs.getString('cola_ediciones')!)) : [];
     List<Map<String, dynamic>> colaSalida = prefs.getString('cola_salida') != null ? List<Map<String, dynamic>>.from(json.decode(prefs.getString('cola_salida')!)) : [];
+    List<Map<String, dynamic>> colaBorradosRef = prefs.getString('cola_borrados_ref') != null ? List<Map<String, dynamic>>.from(json.decode(prefs.getString('cola_borrados_ref')!)) : [];
     List<Map<String, dynamic>> colaRevertir = prefs.getString('cola_revertir') != null ? List<Map<String, dynamic>>.from(json.decode(prefs.getString('cola_revertir')!)) : [];
 
     List<int> bo = []; for (var id in colaBorrados) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/eliminar_pendiente"), body: {'id': id.toString(), ...await uuidDeCola('cola_borrados', '$id')}); if (r.statusCode == 403) { avisarSinPermisoTrabajos(tt('lbl_eliminar_trabajo', 'Eliminar trabajo')); bo.add(id); } else if (r.statusCode == 200) bo.add(id); } catch(e){} }
@@ -4231,12 +4491,15 @@ class SincronizadorGlobal {
     List<Map<String, dynamic>> rv = []; for (var t in colaRevertir) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/revertir_pendiente"), body: {'id': t['id'].toString(), ...camposUuid(t)}, headers: cabeceraOperacion(t['op'])); if (r.statusCode == 403) { avisarSinPermisoTrabajos(tt('lbl_revertir_trabajo', 'Revertir trabajo')); rv.add(t); } else if (r.statusCode == 200) rv.add(t); } catch (e) {} }
     for (var t in rv) { colaRevertir.remove(t); }
 
+    int ultimoEstado = 0;
     Future<bool> apiMultipart(String ep, Map<String, dynamic> d) async {
       try {
+        ultimoEstado = 0;
         var r = http.MultipartRequest('POST', Uri.parse("$esquemaPC://$ip/api/$ep"));
         r.headers.addAll(AuthService.cabeceras());
         r.headers.addAll(cabeceraOperacion(d['op']));
         if (d.containsKey('id')) r.fields['id'] = d['id'].toString();
+        if (d['ref'] != null) r.fields['ref'] = d['ref'].toString();
         r.fields.addAll(camposUuid(d));
         r.fields['titulo'] = d['titulo'];
         r.fields['detalles'] = d['detalles'];
@@ -4244,6 +4507,8 @@ class SincronizadorGlobal {
         if (d.containsKey('prioridad') && d['prioridad'] != null) r.fields['prioridad'] = d['prioridad'];
         if (d.containsKey('especialidad_id') && d['especialidad_id'] != null) r.fields['especialidad_id'] = d['especialidad_id'].toString();
         if (d['sede_id'] != null) r.fields['sede_id'] = d['sede_id'].toString();
+        if (d['maquina_id'] != null) r.fields['maquina_id'] = d['maquina_id'].toString();
+        if (d['borrador'] != null) r.fields['borrador'] = json.encode(d['borrador']);
         if (d.containsKey('fecha') && d['fecha'] != null) r.fields['fecha'] = d['fecha'];
         if (d['materiales'] != null && (d['materiales'] as List).isNotEmpty) r.fields['materiales'] = json.encode(d['materiales']);
         r.fields.addAll(camposChecklist(d['checklist']));
@@ -4252,6 +4517,7 @@ class SincronizadorGlobal {
         if (d['imagePathDespues'] != null && File(d['imagePathDespues']).existsSync()) r.files.add(await http.MultipartFile.fromPath('foto_despues', d['imagePathDespues']));
         for (final fp in listaTextos(d['fotosExtra'])) { if (File(fp).existsSync()) r.files.add(await http.MultipartFile.fromPath('fotos_extra', fp)); }
         final res = await r.send();
+        ultimoEstado = res.statusCode;
         if (res.statusCode == 403) { avisarSinPermisoTrabajos(d['titulo']?.toString() ?? ep); return true; }
         return res.statusCode == 200;
       } catch (e) { return false; }
@@ -4261,15 +4527,19 @@ class SincronizadorGlobal {
     for (var t in no) { colaNuevos.remove(t); }
     await olvidarGaleriaSubida(prefs, no);
 
-    List<Map<String, dynamic>> eo = []; for (var t in colaEdiciones) { if (await apiMultipart('editar_pendiente', t)) eo.add(t); }
+    List<Map<String, dynamic>> eo = []; for (var t in colaEdiciones) { if (await apiMultipart('editar_pendiente', t) || descartarPorNoEncontrado(ultimoEstado, t['ref']?.toString(), colaNuevos.map((n) => n['detalles']?.toString()))) eo.add(t); }
     for (var t in eo) { colaEdiciones.remove(t); }
     await olvidarGaleriaSubida(prefs, eo);
 
     List<Map<String, dynamic>> so = []; for (var t in colaSalida) { if (await apiMultipart('completar_pendiente', t)) so.add(t); }
     for (var t in so) { colaSalida.remove(t); }
 
+    // Borrados de pendientes creados sin conexión: por `ref`, después de agregar/editar/completar.
+    List<Map<String, dynamic>> bro = []; for (var t in colaBorradosRef) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/eliminar_pendiente"), body: {'ref': '${t['ref']}', ...camposUuid(t)}); if (r.statusCode == 403) { avisarSinPermisoTrabajos(tt('lbl_eliminar_trabajo', 'Eliminar trabajo')); bro.add(t); } else if (r.statusCode == 200 || descartarPorNoEncontrado(r.statusCode, t['ref']?.toString(), colaNuevos.map((n) => n['detalles']?.toString()))) bro.add(t); } catch (e) {} }
+
     // Se quita solo lo enviado, volviendo a leer cada cola (ver quitarDeColaGuardada)
     await quitarDeColaGuardada(prefs, 'cola_borrados', bo);
+    await quitarDeColaGuardada(prefs, 'cola_borrados_ref', bro);
     await quitarDeColaGuardada(prefs, 'cola_nuevos', no);
     await quitarDeColaGuardada(prefs, 'cola_ediciones', eo);
     await quitarDeColaGuardada(prefs, 'cola_salida', so);
@@ -4585,7 +4855,11 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
     final prefs = await SharedPreferences.getInstance();
     if (!mounted) return;
     await Navigator.push(context, MaterialPageRoute(builder: (_) => FormScreen(
-        urlPC: prefs.getString('pc_ip_url'), maquinaInicialId: widget.maquinaId, onSave: _guardarNuevo)));
+        urlPC: prefs.getString('pc_ip_url'), maquinaInicialId: widget.maquinaId, onSave: _guardarNuevo,
+        onBorrador: (r) async {
+          await dejarTrabajoNuevoEnBorrador(r);
+          if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t("msg_guardado_borrador"))));
+        })));
   }
 
   /// Apunta una lectura del contador: al momento en el móvil (cola local) y

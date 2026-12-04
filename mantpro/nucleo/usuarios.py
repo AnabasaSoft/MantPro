@@ -322,6 +322,10 @@ def inicializar():
             cur.execute("ALTER TABLE pendientes ADD COLUMN especialidad_id INTEGER")
         if "creado_por" not in cols:            # quién lo avisó (el operario ve los suyos)
             cur.execute("ALTER TABLE pendientes ADD COLUMN creado_por INTEGER")
+        if "borrador" not in cols:              # trabajo empezado en el móvil: JSON con materiales, tiempo, etc.
+            cur.execute("ALTER TABLE pendientes ADD COLUMN borrador TEXT")
+        if "maquina_id" not in cols:            # máquina del trabajo en borrador (pasa a la tarea al completar)
+            cur.execute("ALTER TABLE pendientes ADD COLUMN maquina_id INTEGER")
 
     if _tabla_existe(con, "avisos_recurrentes"):
         cols = _columnas(con, "avisos_recurrentes")

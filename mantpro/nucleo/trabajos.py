@@ -226,6 +226,8 @@ def revertir(db, usuario, tarea_id):
         raise ValueError("no_guardado")
     con = db.conectar()
     try:
+        # el pendiente conserva la máquina del trabajo (al volver a completarlo, la tarea la lleva otra vez)
+        con.execute("UPDATE pendientes SET maquina_id = (SELECT maquina_id FROM tareas WHERE id=?) WHERE id=?", (tid, nuevo))
         con.execute("DELETE FROM tareas WHERE id=?", (tid,))
         con.execute("DELETE FROM checklist_resultados WHERE tarea_id=?", (tid,))
         con.commit()

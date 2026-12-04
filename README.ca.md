@@ -231,6 +231,7 @@ estables. Els canvis de cada versió són a [CHANGELOG.md](CHANGELOG.md).
 - **⏰ Recordatoris diaris**: notificació automàtica a les 8:00 (hora local) si hi ha treballs pendents sense completar
 - **🧰 Material utilitzat**: afegeix al treball el material del magatzem que has fet servir, cercant-lo pel nom o el codi; es descompta sol de l'estoc en desar (vegeu [Material utilitzat en un treball](#-estoc-del-magatzem)). En completar un avís també s'hi poden apuntar recanvis, surten primer els de la màquina, i en corregir un treball de l'historial s'ajusta l'estoc
 - **🏭 Vincular màquina**: tria en un desplegable la màquina o submàquina en què s'ha fet el treball, tant en crear un registre nou com en editar-ne un de ja sincronitzat de l'historial
+- **📝 Esborranys**: deixa a mitges un treball (amb fotos, materials i temps) i acaba'l més tard des de qualsevol mòbil, el PC o la web, també sense connexió
 - **🏢 Selector de seu**: amb diverses seus, un selector a dalt filtra el tauler, els pendents, els avisos, l'historial i les màquines, també sense connexió; el que es crea va a la seu triada. Cada tècnic només veu les seves seus
 - **🔄 Connectada en segon pla**: mentre l'app és oberta, encara que sigui en segon pla, continua sincronitzant amb el PC i mostra una notificació («Connectat al PC» / «Sense connexió amb el PC») amb un botó «Tancar». En tancar-la del tot deixa de gastar bateria
 - **📶 Primera sincronització amb progrés**: barra de progrés en baixar les dades i les fotos, amb baixada en paral·lel perquè sigui més ràpida
