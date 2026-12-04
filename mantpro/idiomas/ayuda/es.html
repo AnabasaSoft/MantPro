@@ -81,6 +81,7 @@
 <li><b>✅ Completar</b> lo pasa al historial; puedes añadir entonces las fotos y los detalles finales.</li>
 <li><b>👤 Reasignar</b> cambia el técnico. La lista <i>Ver los de</i> filtra por persona.</li>
 <li>En el móvil, cada técnico ve sus pendientes con el filtro «Solo míos».</li>
+<li><b>🚧 Borradores:</b> un trabajo empezado en el móvil que no se puede terminar (falta material, sale algo urgente…) se deja con <b>Dejar en borrador</b>. Se convierte en un pendiente asignado a quien lo empezó, con su descripción, fotos, máquina, materiales y tiempo, y sale el primero de la lista con la marca <b>🚧 Borrador</b>. Al pulsar <b>✅ Completar</b> (aquí, en MantPro Web o en cualquier móvil) los materiales, el tiempo, las personas y las etiquetas salen ya rellenos: solo falta revisarlos y añadir la foto de después. Los materiales se descuentan del almacén solo al completarlo, y el trabajo queda con su máquina.</li>
 </ul>
 
 <h2><a name="maquinas"></a>🏭 Máquinas</h2>
@@ -168,6 +169,7 @@ Cada contador muestra su última lectura y el uso medio por día. La lectura que
 <li>En la tablet, cada persona elige su nombre en «¿Quién eres?», escribe el aviso (título, detalles, especialidad, prioridad y fotos hechas o elegidas en la propia tablet) y lo confirma con <b>su contraseña</b>. El aviso queda a su nombre y sin asignar.</li>
 <li>Funciona <b>sin conexión</b>: la contraseña se comprueba en la tablet y los avisos se envían solos al volver la red. La cabecera dice si está conectada al PC, a MantPro Cloud o sin conexión, y cuántos avisos quedan por enviar. Con el botón 🌐 cualquiera cambia el idioma.</li>
 <li>La pantalla queda fijada: solo se sale con <b>🔒 Cerrar</b> y la contraseña del administrador que la vinculó. Desde ahí se sincroniza a mano, se eligen la sede, el idioma y el tema, se buscan actualizaciones o se desvincula.</li>
+<li><b>Dejar en borrador:</b> al registrar un trabajo o gestionar un pendiente, el botón <b>Dejar en borrador</b> lo guarda a medias para terminarlo después desde este u otro móvil, el PC o MantPro Web. Funciona sin conexión: se envía al sincronizar. Los operarios no tienen este botón.</li>
 </ul>
 
 <h2><a name="nube"></a>🌐 MantPro Cloud y MantPro Web</h2>
@@ -179,6 +181,8 @@ Cada contador muestra su última lectura y el uso medio por día. La lectura que
 <li>Las sesiones de la web salen en <i>Herramientas → 🔐 Sesiones de dispositivos</i> como «🌐 Web» y se cierran solas tras 8 horas sin uso. Antes de importar o de borrar trabajos antiguos desde la web se guarda una copia de los datos en el servidor.</li>
 <li>La <b>🖥️ Ventana de avisos (quiosco)</b> también está en MantPro Web (<i>Herramientas</i>, solo administradores), por ejemplo en una tablet. Al abrirla, ese navegador queda bloqueado en la ventana de avisos, aunque se cierre la pestaña o se vuelva a entrar, hasta que el administrador que la abrió la cierra con su contraseña; las demás sesiones no se ven afectadas. El botón <b>⛶ Pantalla completa</b> la pone a toda la pantalla (para que no se pueda salir de ella, usa además el modo quiosco del navegador o de la tablet). El QR de las fotos funciona con el móvil desde cualquier sitio. Las contraseñas que se escriben ahí cuentan como intentos de entrar: tras varios fallos seguidos, ese usuario tendrá que esperar unos minutos para volver a entrar.</li>
 <li><b>📲 Sincronizar App (QR)</b> también está en MantPro Web (<i>Herramientas</i>, para todos menos el operario): vincula MantPro, MantPro Stock y MantPro Operarios directamente con MantPro Cloud, sin PC. Hace falta tener las apps actualizadas.</li>
+<li><b>Datos cifrados en el servidor:</b> MantPro Cloud guarda cifradas (SQLCipher, AES-256) las bases de datos de cada empresa y sus copias de seguridad, en servidores en España.</li>
+<li><b>Anuncios de MantPro Cloud:</b> avisos del servicio, por ejemplo un corte programado del servidor. Salen en una ventana en este programa, en MantPro Web al entrar, en las apps MantPro y MantPro Stock al sincronizar y en MantPro Operarios. Cada usuario lo ve hasta que pulsa <b>Entendido</b>; si lo hace en un sitio, ya no le sale en los demás.</li>
 </ul>
 
 <h2><a name="seguridad"></a>🛡️ Seguridad y cifrado</h2>

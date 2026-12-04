@@ -924,6 +924,7 @@ MantPro é e seguirá sendo **gratuíto e de código aberto**: todo o que se exp
 - **Fotos e vídeos na nube**, compartidos entre PC e móbiles.
 - **Copias de seguranza automáticas fóra da planta**, ademais das que fai o teu PC.
 - **Datos cifrados en servidores en España**: as bases de datos da túa empresa gárdanse cifradas no servidor (SQLCipher, AES-256), as copias de seguranza tamén van cifradas e toda a conexión vai por HTTPS.
+- **Anuncios do servizo**: os avisos de MantPro Cloud (por exemplo, un corte programado) saen no PC, en MantPro Web e nas apps ata que cada usuario preme «Entendido».
 - **Proba gratuíta de 30 días.**
 - **Licenza e espazo á vista**: en `Ferramentas` > `☁️ MantPro Cloud…` ves o espazo usado do teu plan e tes botóns para pagar a licenza e comprar máis espazo; MantPro avisa os administradores se a licenza caduca ou se queda pouco espazo.
 - **MantPro Web, sen instalar nada:** entra desde o navegador do PC da oficina ou dunha tableta en [app.mantpro-cloud.com](https://app.mantpro-cloud.com) co nome da túa empresa e o teu usuario e contrasinal de MantPro (os mesmos do PC), cos mesmos permisos e sedes. Ten as mesmas lapelas, menús e botóns que o PC, e o que se faga nela chega aos PC e aos móbiles, e ao revés; a pantalla actualízase soa cando alguén cambia algo.

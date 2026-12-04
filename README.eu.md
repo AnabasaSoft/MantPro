@@ -944,6 +944,7 @@ MantPro **doakoa eta kode irekikoa** da, eta hala izango da: README honetan azal
 - **Argazkiak eta bideoak hodeian**, PCen eta mugikorren artean partekatuta.
 - **Babeskopia automatikoak plantatik kanpo**, zure PCak egiten dituenez gain.
 - **Datu zifratuak Espainiako zerbitzarietan**: zure enpresaren datu-baseak zifratuta gordetzen dira zerbitzarian (SQLCipher, AES-256), babeskopiak ere zifratuta daude eta konexio guztiak HTTPS bidez egiten dira.
+- **Zerbitzuaren iragarpenak**: MantPro Cloud-en abisuak (adibidez, etenaldi programatu bat) PCan, MantPro Webean eta aplikazioetan agertzen dira, erabiltzaile bakoitzak «Ulertuta» sakatu arte.
 - **30 eguneko doako proba.**
 - **Lizentzia eta lekua begi-bistan**: `Tresnak` > `☁️ MantPro Cloud…` atalean zure planak erabilitako lekua ikusten duzu, eta lizentzia ordaintzeko eta leku gehiago erosteko botoiak dituzu; MantPro-k administratzaileei abisatzen die lizentzia iraungitzen bada edo leku gutxi geratzen bada.
 - **MantPro Web, ezer instalatu gabe:** sartu bulegoko PCaren edo tableta baten nabigatzailetik [app.mantpro-cloud.com](https://app.mantpro-cloud.com) helbidean, zure enpresaren izenarekin eta MantProko erabiltzaile eta pasahitzarekin (PCko berberak), baimen eta egoitza berberekin. PCaren fitxa, menu eta botoi berberak ditu, eta bertan egiten dena PCetara eta mugikorretara iristen da, eta alderantziz; pantaila bere kabuz eguneratzen da norbaitek zerbait aldatzen duenean.

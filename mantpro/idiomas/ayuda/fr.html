@@ -81,6 +81,7 @@
 <li><b>✅ Terminer</b> la fait passer dans l'historique ; vous pouvez alors ajouter les photos et les détails finaux.</li>
 <li><b>👤 Réassigner</b> change le technicien. La liste <i>Voir ceux de</i> filtre par personne.</li>
 <li>Sur le mobile, chaque technicien voit ses interventions avec le filtre « Seulement les miens ».</li>
+<li><b>🚧 Brouillons :</b> une intervention commencée sur le mobile qu'on ne peut pas finir (il manque du matériel, quelque chose d'urgent se présente…) se met de côté avec <b>Laisser en brouillon</b>. Elle devient une intervention en attente assignée à celui qui l'a commencée, avec sa description, ses photos, sa machine, ses matériaux et son temps, et apparaît en premier dans la liste avec la marque <b>🚧 Brouillon</b>. Quand on appuie sur <b>✅ Terminer</b> (ici, dans MantPro Web ou sur n'importe quel mobile), les matériaux, le temps, les personnes et les étiquettes sont déjà remplis : il ne reste qu'à les vérifier et à ajouter la photo de fin. Les matériaux ne sont déduits du magasin qu'au moment de la clôture, et l'intervention reste liée à sa machine.</li>
 </ul>
 
 <h2><a name="maquinas"></a>🏭 Machines</h2>
@@ -168,6 +169,7 @@ Chaque compteur affiche son dernier relevé et l'utilisation moyenne par jour. L
 <li>Sur la tablette, chaque personne choisit son nom à « Qui êtes-vous ? », écrit l'avis (titre, détails, spécialité, priorité et photos prises ou choisies sur la tablette elle-même) et le confirme avec <b>son mot de passe</b>. L'avis est enregistré à son nom et non assigné.</li>
 <li>Elle fonctionne <b>hors ligne</b> : le mot de passe est vérifié sur la tablette et les avis partent tout seuls dès que le réseau revient. L'en-tête indique si elle est connectée au PC, à MantPro Cloud ou hors ligne, et combien d'avis restent à envoyer. Avec le bouton 🌐, chacun peut changer la langue.</li>
 <li>L'écran reste verrouillé : on ne peut en sortir qu'avec <b>🔒 Fermer</b> et le mot de passe de l'administrateur qui l'a liée. Depuis là, on synchronise à la main, on choisit le site, la langue et le thème, on cherche des mises à jour ou on la délie.</li>
+<li><b>Laisser en brouillon :</b> en enregistrant une intervention ou en gérant une intervention en attente, le bouton <b>Laisser en brouillon</b> la sauvegarde à moitié faite, pour la terminer plus tard depuis ce mobile ou un autre, le PC ou MantPro Web. Cela fonctionne hors connexion : elle est envoyée à la synchronisation. Les opérateurs n'ont pas ce bouton.</li>
 </ul>
 
 <h2><a name="nube"></a>🌐 MantPro Cloud et MantPro Web</h2>
@@ -179,6 +181,8 @@ Chaque compteur affiche son dernier relevé et l'utilisation moyenne par jour. L
 <li>Les sessions web apparaissent dans <i>Outils → 🔐 Sessions des appareils</i> comme « 🌐 Web » et se ferment toutes seules après 8 heures sans utilisation. Avant d'importer ou de supprimer d'anciens travaux depuis le web, une copie des données est enregistrée sur le serveur.</li>
 <li>La <b>🖥️ Fenêtre d'avis (borne)</b> est aussi disponible dans MantPro Web (<i>Outils</i>, administrateurs uniquement), par exemple sur une tablette. À son ouverture, ce navigateur reste bloqué sur la fenêtre d'avis, même si l'onglet est fermé ou si l'on se reconnecte, jusqu'à ce que l'administrateur qui l'a ouverte la ferme avec son mot de passe ; les autres sessions ne sont pas concernées. Le bouton <b>⛶ Plein écran</b> la met à l'écran entier (pour empêcher d'en sortir, il faut aussi utiliser le mode kiosque du navigateur ou de la tablette). Le QR code des photos fonctionne avec le téléphone depuis n'importe où. Les mots de passe saisis ici comptent comme des tentatives de connexion : après plusieurs échecs consécutifs, cet utilisateur devra attendre quelques minutes avant de se reconnecter.</li>
 <li><b>📲 Synchroniser l'app (QR)</b> est aussi dans MantPro Web (<i>Outils</i>, pour tous sauf l'opérateur) : il lie MantPro, MantPro Stock et MantPro Operarios directement à MantPro Cloud, sans PC. Les applications doivent être à jour.</li>
+<li><b>Données chiffrées sur le serveur :</b> MantPro Cloud conserve chiffrées (SQLCipher, AES-256) les bases de données de chaque entreprise et leurs sauvegardes, sur des serveurs en Espagne.</li>
+<li><b>Annonces de MantPro Cloud :</b> avis du service, par exemple une coupure programmée du serveur. Elles apparaissent dans une fenêtre de ce programme, dans MantPro Web à la connexion, dans les applications MantPro et MantPro Stock lors de la synchronisation, et dans MantPro Operarios. Chaque utilisateur les voit jusqu'à ce qu'il appuie sur <b>Compris</b> ; s'il le fait à un endroit, elles n'apparaissent plus aux autres.</li>
 </ul>
 
 <h2><a name="seguridad"></a>🛡️ Sécurité et chiffrement</h2>

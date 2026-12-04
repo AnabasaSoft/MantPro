@@ -81,6 +81,7 @@
 <li><b>✅ Erledigen</b> verschiebt sie in den Verlauf; dabei können Sie die abschließenden Fotos und Details hinzufügen.</li>
 <li><b>👤 Neu zuweisen</b> ändert den Techniker. Die Liste <i>Anzeigen von</i> filtert nach Person.</li>
 <li>Auf dem Handy sieht jeder Techniker seine offenen Arbeiten mit dem Filter „Nur meine“.</li>
+<li><b>🚧 Entwürfe:</b> Eine auf dem Handy begonnene Arbeit, die nicht abgeschlossen werden kann (es fehlt Material, es kommt etwas Dringendes dazwischen …), speichern Sie mit <b>Als Entwurf speichern</b>. Sie wird zu einer offenen Arbeit, die demjenigen zugewiesen ist, der sie begonnen hat, mit Beschreibung, Fotos, Maschine, Materialien und Zeit, und steht mit der Markierung <b>🚧 Entwurf</b> ganz oben in der Liste. Wenn Sie auf <b>✅ Erledigen</b> drücken (hier, in MantPro Web oder auf einem beliebigen Handy), sind Materialien, Zeit, Personen und Etiketten bereits ausgefüllt: Sie müssen sie nur prüfen und das Foto danach hinzufügen. Die Materialien werden erst beim Erledigen vom Lager abgebucht, und die Arbeit bleibt bei ihrer Maschine.</li>
 </ul>
 
 <h2><a name="maquinas"></a>🏭 Maschinen</h2>
@@ -168,6 +169,7 @@ Jeder Zähler zeigt seine letzte Ablesung und die mittlere Nutzung pro Tag. Maß
 <li>Am Tablet wählt jede Person unter «Wer bist du?» ihren Namen, schreibt die Meldung (Titel, Details, Fachbereich, Priorität und Fotos, die direkt am Tablet aufgenommen oder ausgewählt werden) und bestätigt sie mit <b>ihrem Passwort</b>. Die Meldung wird auf ihren Namen gespeichert und ist nicht zugewiesen.</li>
 <li>Es funktioniert <b>offline</b>: Das Passwort wird auf dem Tablet geprüft, und die Meldungen werden automatisch gesendet, sobald das Netz wieder verfügbar ist. Die Kopfzeile zeigt, ob das Tablet mit dem PC, mit MantPro Cloud oder offline verbunden ist, und wie viele Meldungen noch zu senden sind. Mit der Schaltfläche 🌐 kann jeder die Sprache ändern.</li>
 <li>Der Bildschirm ist fixiert: Man verlässt ihn nur mit <b>🔒 Schließen</b> und dem Passwort des Administrators, der ihn verknüpft hat. Von dort aus kann man von Hand synchronisieren, Standort, Sprache und Design wählen, nach Updates suchen oder das Tablet trennen.</li>
+<li><b>Als Entwurf speichern:</b> Wenn Sie eine Arbeit erfassen oder eine offene Arbeit verwalten, speichert die Schaltfläche <b>Als Entwurf speichern</b> sie halbfertig, damit Sie sie später auf diesem oder einem anderen Handy, am PC oder in MantPro Web abschließen können. Sie funktioniert ohne Verbindung: Die Arbeit wird beim Synchronisieren gesendet. Bediener haben diese Schaltfläche nicht.</li>
 </ul>
 
 <h2><a name="nube"></a>🌐 MantPro Cloud und MantPro Web</h2>
@@ -179,6 +181,8 @@ Jeder Zähler zeigt seine letzte Ablesung und die mittlere Nutzung pro Tag. Maß
 <li>Web-Sitzungen erscheinen unter <i>Werkzeuge → 🔐 Gerätesitzungen</i> als „🌐 Web“ und schließen sich nach 8 Stunden ohne Nutzung von selbst. Vor dem Importieren oder Löschen alter Arbeiten im Web wird eine Kopie der Daten auf dem Server gespeichert.</li>
 <li>Das <b>🖥️ Meldefenster (Kiosk)</b> gibt es auch in MantPro Web (<i>Werkzeuge</i>, nur Administratoren), zum Beispiel auf einem Tablet. Beim Öffnen bleibt dieser Browser im Meldefenster gesperrt, auch wenn der Tab geschlossen oder man sich erneut anmeldet, bis der Administrator, der es geöffnet hat, es mit seinem Passwort schließt; andere Sitzungen sind davon nicht betroffen. Die Schaltfläche <b>⛶ Vollbild</b> stellt es auf den gesamten Bildschirm (damit man es nicht verlassen kann, muss zusätzlich der Kiosk-Modus des Browsers oder des Tablets verwendet werden). Der QR-Code für die Fotos funktioniert mit dem Handy von überall aus. Dort eingegebene Passwörter zählen als Anmeldeversuche: Nach mehreren aufeinanderfolgenden Fehlversuchen muss dieser Benutzer einige Minuten warten, bevor er sich wieder anmelden kann.</li>
 <li><b>📲 App synchronisieren (QR)</b> ist auch in MantPro Web verfügbar (<i>Werkzeuge</i>, für alle außer dem Bediener): Er verknüpft MantPro, MantPro Stock und MantPro Operarios direkt mit MantPro Cloud, ohne PC. Die Apps müssen auf dem neuesten Stand sein.</li>
+<li><b>Verschlüsselte Daten auf dem Server:</b> MantPro Cloud speichert die Datenbanken jeder Firma und ihre Sicherungskopien verschlüsselt (SQLCipher, AES-256) auf Servern in Spanien.</li>
+<li><b>Ankündigungen von MantPro Cloud:</b> Hinweise zum Dienst, zum Beispiel eine geplante Abschaltung des Servers. Sie erscheinen in einem Fenster in diesem Programm, in MantPro Web beim Anmelden, in den Apps MantPro und MantPro Stock beim Synchronisieren und in MantPro Operarios. Jeder Benutzer sieht sie, bis er auf <b>Verstanden</b> drückt; tut er das an einer Stelle, erscheinen sie an den anderen nicht mehr.</li>
 </ul>
 
 <h2><a name="seguridad"></a>🛡️ Sicherheit und Verschlüsselung</h2>

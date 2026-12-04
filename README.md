@@ -918,6 +918,7 @@ MantPro is and will remain **free and open source**: everything in this README w
 - **Photos and videos in the cloud**, shared between PCs and phones.
 - **Automatic off-site backups**, on top of the ones your PC makes.
 - **Encrypted data on servers in Spain**: your company's databases are stored encrypted on the server (SQLCipher, AES-256), backups are encrypted too, and every connection goes over HTTPS.
+- **Service announcements**: MantPro Cloud notices (for example, a planned outage) appear on the PC, in MantPro Web and in the apps until each user presses “Understood”.
 - **30-day free trial.**
 - **Licence and storage at a glance**: in `Tools` > `☁️ MantPro Cloud…` you see the storage used by your plan and have buttons to pay for the licence and buy more storage; MantPro warns administrators if the licence expires or storage runs low.
 - **MantPro Web, nothing to install:** sign in from the browser of your office PC or a tablet at [app.mantpro-cloud.com](https://app.mantpro-cloud.com) with your company name and your MantPro user and password (the same as on the PC), with the same permissions and sites. It has the same tabs, menus and buttons as the PC, and what you do there reaches your PCs and phones, and vice versa; the screen updates by itself when someone changes something.

@@ -958,6 +958,7 @@ MantPro est et restera **gratuit et open source** : tout ce qui est décrit dans
 - **Photos et vidéos dans le cloud**, partagées entre PC et mobiles.
 - **Sauvegardes automatiques hors site**, en plus de celles que fait votre PC.
 - **Données chiffrées sur des serveurs en Espagne** : les bases de données de votre entreprise sont stockées chiffrées sur le serveur (SQLCipher, AES-256), les sauvegardes sont également chiffrées et toute la connexion passe par HTTPS.
+- **Annonces du service** : les avis de MantPro Cloud (par exemple, une coupure programmée) apparaissent sur le PC, dans MantPro Web et dans les applications jusqu'à ce que chaque utilisateur appuie sur « Compris ».
 - **Essai gratuit de 30 jours.**
 - **Licence et espace en un coup d'œil** : dans `Outils` > `☁️ MantPro Cloud…`, vous voyez l'espace utilisé par votre offre et avez des boutons pour payer la licence et acheter plus d'espace ; MantPro prévient les administrateurs si la licence expire ou si l'espace vient à manquer.
 - **MantPro Web, sans rien installer :** connectez-vous depuis le navigateur du PC du bureau ou d'une tablette sur [app.mantpro-cloud.com](https://app.mantpro-cloud.com) avec le nom de votre entreprise et votre utilisateur et mot de passe MantPro (les mêmes que sur le PC), avec les mêmes droits et sites. Elle a les mêmes onglets, menus et boutons que le PC, et ce qui y est fait arrive sur les PC et les téléphones, et inversement ; l'écran se met à jour tout seul quand quelqu'un modifie quelque chose.

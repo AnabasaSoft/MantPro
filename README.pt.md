@@ -932,6 +932,7 @@ O **MantPro Cloud** é um serviço **opcional e pago** para quem precisa de mais
 - **Fotos e vídeos na nuvem**, compartilhados entre PCs e celulares.
 - **Cópias de segurança automáticas fora da planta**, além das que o seu PC já faz.
 - **Dados criptografados em servidores na Espanha**: os bancos de dados da sua empresa ficam criptografados no servidor (SQLCipher, AES-256), as cópias de segurança também são criptografadas e toda a conexão usa HTTPS.
+- **Avisos do serviço**: os comunicados do MantPro Cloud (por exemplo, uma parada programada) aparecem no PC, no MantPro Web e nos aplicativos até que cada usuário toque em «Entendi».
 - **Teste grátis de 30 dias.**
 - **Licença e espaço à vista**: em `Ferramentas` > `☁️ MantPro Cloud…` você vê o espaço usado pelo seu plano e tem botões para pagar a licença e comprar mais espaço; o MantPro avisa os administradores se a licença expirar ou se restar pouco espaço.
 - **MantPro Web, sem instalar nada:** entre pelo navegador do PC do escritório ou de um tablet em [app.mantpro-cloud.com](https://app.mantpro-cloud.com) com o nome da sua empresa e o seu usuário e senha do MantPro (os mesmos do PC), com as mesmas permissões e unidades. Tem as mesmas abas, menus e botões que o PC, e o que for feito nela chega aos PCs e aos celulares, e vice-versa; a tela se atualiza sozinha quando alguém muda algo.

@@ -81,6 +81,7 @@
 <li><b>✅ Complete</b> moves it to the history; you can then add the final photos and details.</li>
 <li><b>👤 Reassign</b> changes the technician. The <i>Show those of</i> list filters by person.</li>
 <li>On the phone, each technician sees their pending jobs with the «Only mine» filter.</li>
+<li><b>🚧 Drafts:</b> a job started on the phone that cannot be finished (missing material, something urgent comes up…) is left with <b>Save as draft</b>. It becomes a pending job assigned to whoever started it, with its description, photos, machine, materials and time, and it comes first in the list marked <b>🚧 Draft</b>. When you press <b>✅ Complete</b> (here, in MantPro Web or on any phone) the materials, the time, the people and the labels are already filled in: you only need to check them and add the after photo. Materials are deducted from the warehouse only when the job is completed, and the job stays with its machine.</li>
 </ul>
 
 <h2><a name="maquinas"></a>🏭 Machines</h2>
@@ -168,6 +169,7 @@ Each counter shows its last reading and the average use per day. The reading tha
 <li>On the tablet, each person chooses their name at «Who are you?», writes the notice (title, details, specialty, priority and photos taken or chosen on the tablet itself) and confirms it with <b>their password</b>. The notice is recorded under their name and unassigned.</li>
 <li>It works <b>offline</b>: the password is checked on the tablet and the notices are sent automatically when the network comes back. The header shows whether it is connected to the PC, to MantPro Cloud or offline, and how many notices are still to be sent. With the 🌐 button anyone can change the language.</li>
 <li>The screen is locked: you can only leave with <b>🔒 Close</b> and the password of the administrator who linked it. From there you can sync by hand, choose the site, language and theme, check for updates or unlink it.</li>
+<li><b>Save as draft:</b> when you register a job or manage a pending job, the <b>Save as draft</b> button saves it half-done so you can finish it later from this or another phone, the PC or MantPro Web. It works offline: it is sent when syncing. Operators do not get this button.</li>
 </ul>
 
 <h2><a name="nube"></a>🌐 MantPro Cloud and MantPro Web</h2>
@@ -179,6 +181,8 @@ Each counter shows its last reading and the average use per day. The reading tha
 <li>Web sessions appear in <i>Tools → 🔐 Device sessions</i> as «🌐 Web» and close by themselves after 8 hours without use. Before importing or deleting old jobs from the web, a copy of the data is saved on the server.</li>
 <li>The <b>🖥️ Notice window (kiosk)</b> is also available in MantPro Web (<i>Tools</i>, administrators only), for example on a tablet. When it is opened, that browser stays locked on the notice window, even if the tab is closed or you sign in again, until the administrator who opened it closes it with their password; other sessions are not affected. The <b>⛶ Full screen</b> button puts it across the whole screen (to stop anyone leaving it, also use the browser's or the tablet's kiosk mode). The photo QR works with the phone from anywhere. Passwords typed there count as sign-in attempts: after several failures in a row, that user will have to wait a few minutes before signing in again.</li>
 <li><b>📲 Sync App (QR)</b> is also in MantPro Web (<i>Tools</i>, for everyone except the operator): it links MantPro, MantPro Stock and MantPro Operarios directly with MantPro Cloud, without a PC. The apps must be up to date.</li>
+<li><b>Encrypted data on the server:</b> MantPro Cloud stores each company's databases and their backups encrypted (SQLCipher, AES-256), on servers in Spain.</li>
+<li><b>MantPro Cloud announcements:</b> service notices, for example a planned server outage. They appear in a window in this program, in MantPro Web when you sign in, in the MantPro and MantPro Stock apps when syncing, and in MantPro Operarios. Each user sees them until they press <b>Understood</b>; if they do it in one place, they no longer appear in the others.</li>
 </ul>
 
 <h2><a name="seguridad"></a>🛡️ Security and encryption</h2>
