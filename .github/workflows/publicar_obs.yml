@@ -83,7 +83,12 @@ jobs:
         # Como mucho 40 minutos; si no ha terminado, el job no falla (se mira en OBS).
         timeout 40m osc results -w "$OBS_PROYECTO" "$OBS_PAQUETE" || true
         osc results "$OBS_PROYECTO" "$OBS_PAQUETE" | tee resultados.txt
-        if grep -E "x86_64.*(failed|unresolvable|broken)" resultados.txt; then
+        # «unresolvable» casi siempre es la distro a medio actualizar (p. ej. Qt a medias en Slowroll): solo avisa,
+        # OBS lo recompila solo cuando el repositorio se completa. «failed»/«broken» sí son fallos del paquete.
+        if grep -E "x86_64.*unresolvable" resultados.txt; then
+          echo "::warning::OBS no puede resolver dependencias en alguna distro para MantPro $VERSION; se recompilará sola cuando la distro se complete (ver https://build.opensuse.org/package/show/$OBS_PROYECTO/$OBS_PAQUETE)"
+        fi
+        if grep -E "x86_64.*(failed|broken)" resultados.txt; then
           echo "::error::OBS no ha podido compilar MantPro $VERSION (ver https://build.opensuse.org/package/show/$OBS_PROYECTO/$OBS_PAQUETE)"
           exit 1
         fi
