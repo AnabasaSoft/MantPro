@@ -7,7 +7,7 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 ## Sin publicar
 
 ### Novedades
-- **Firma del cliente al terminar un trabajo, activable por sede.** En la ficha de cada sede hay una casilla «Pedir firma al terminar un trabajo» (desactivada de serie). En esas sedes, al completar un pendiente, registrar un trabajo o completar un aviso o preventivo (en el PC, la app MantPro y MantPro Web), el cliente o responsable firma con el dedo, el lápiz o el ratón y escribe su nombre; si no hay nadie para firmar, se puede terminar sin firma indicando el motivo. En la app funciona sin conexión: la firma se guarda en el móvil y se envía al sincronizar. La firma se ve en el historial y sale en los PDF del historial y de la lista de comprobación, y se sincroniza con MantPro Cloud.
+- **Firma del cliente al terminar un trabajo, activable por sede.** En la ficha de cada sede hay una casilla «Pedir firma al terminar un trabajo» (desactivada de serie). En esas sedes, al completar un pendiente, registrar un trabajo o completar un aviso o preventivo (en el PC, la app MantPro y MantPro Web), el cliente o responsable firma con el dedo, el lápiz o el ratón y escribe su nombre; si no hay nadie para firmar, se puede terminar sin firma indicando el motivo. En la app funciona sin conexión: la firma se guarda en el móvil y se envía al sincronizar. La firma se ve en el historial y sale en los PDF del historial y de la lista de comprobación, y se sincroniza con MantPro Cloud. Al abrir un trabajo con firma (o terminado sin firma) hay un botón «✍️ Ver firma» que muestra la firma y el nombre de quien firmó (o el motivo), en el PC, la app MantPro y MantPro Web.
 
 ## 3.10.14 — 2026-12-04
 

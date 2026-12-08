@@ -76,7 +76,7 @@ def _montar_con_desplazamiento(dialogo, contenido, botones):
 
 class EditDialog(QDialog):
     def __init__(self, parent=None, fecha="", desc="", tags="", usuario_id=None, usuario_nombre="", maquina_id=None, horas_paro=None,
-                 repuestos=None, tiempo=None, ver_lista=None):
+                 repuestos=None, tiempo=None, ver_lista=None, ver_firma=None):
         super().__init__(parent)
         self._ver_lista = ver_lista       # si el trabajo lleva lista de comprobación: abrirla (ver, corregir, imprimir)
         self.carpeta_fotos = parent.carpeta_fotos if parent else ""
@@ -194,6 +194,12 @@ class EditDialog(QDialog):
             btn_lista = QPushButton(tt("btn_ver_checklist_trabajo", "☑️ Ver lista de comprobación (imprimir / exportar)"))
             btn_lista.clicked.connect(ver_lista)
             l.addWidget(btn_lista)
+        # «✍️ Ver firma»: solo si el trabajo lleva firma o el motivo de no haberla
+        self.btn_ver_firma = None
+        if ver_firma:
+            self.btn_ver_firma = QPushButton(t("firma_ctx_ver"))
+            self.btn_ver_firma.clicked.connect(ver_firma)
+            l.addWidget(self.btn_ver_firma)
 
         b = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         b.button(QDialogButtonBox.StandardButton.Ok).setText(t("btn_aceptar")); b.button(QDialogButtonBox.StandardButton.Cancel).setText(t("btn_cancelar"))

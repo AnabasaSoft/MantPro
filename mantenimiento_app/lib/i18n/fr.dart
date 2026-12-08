@@ -316,4 +316,6 @@ const Map<String, String> traduccionesFr = {
   "firma_err_motivo": "Saisissez le motif",
   "firma_firmado_por": "Signé par {nombre}",
   "firma_sin_firma_motivo": "Sans signature : {motivo}",
+  "firma_ver": "✍️ Voir la signature",
+  "firma_sin_imagen": "Impossible de charger l'image de la signature (hors ligne).",
 };

@@ -142,7 +142,6 @@ class PantallaFirma extends StatefulWidget {
 class _PantallaFirmaState extends State<PantallaFirma> {
   final List<List<Offset>> _trazos = [];
   final _nombreCtrl = TextEditingController();
-  Size _tam = const Size(300, 200);
   String? _errorNombre;
   bool _guardando = false;
 
@@ -153,14 +152,25 @@ class _PantallaFirmaState extends State<PantallaFirma> {
   }
 
   /// Dibuja los trazos sobre fondo blanco y los guarda como PNG en la carpeta de documentos.
+  /// La imagen se recorta alrededor de los trazos (con margen) y no al tamaño del recuadro: al abrir
+  /// el teclado para escribir el nombre el recuadro encoge y la firma salía cortada por abajo.
   Future<String> _guardarPng() async {
     const escala = 2.0;
+    const margen = 16.0;
+    var limites = Rect.fromPoints(_trazos.first.first, _trazos.first.first);
+    for (final t in _trazos) {
+      for (final o in t) {
+        limites = limites.expandToInclude(Rect.fromPoints(o, o));
+      }
+    }
+    limites = limites.inflate(margen);
     final grabador = ui.PictureRecorder();
     final canvas = Canvas(grabador);
     canvas.scale(escala);
-    canvas.drawRect(Offset.zero & _tam, Paint()..color = Colors.white);
+    canvas.translate(-limites.left, -limites.top);
+    canvas.drawRect(limites, Paint()..color = Colors.white);
     _TrazoFirma.pintar(canvas, _trazos);
-    final img = await grabador.endRecording().toImage((_tam.width * escala).round(), (_tam.height * escala).round());
+    final img = await grabador.endRecording().toImage((limites.width * escala).round(), (limites.height * escala).round());
     final datos = await img.toByteData(format: ui.ImageByteFormat.png);
     final bytes = Uint8List.view(datos!.buffer);
     final dir = await getApplicationDocumentsDirectory();
@@ -230,7 +240,6 @@ class _PantallaFirmaState extends State<PantallaFirma> {
             const SizedBox(height: 6),
             Expanded(
               child: LayoutBuilder(builder: (context, c) {
-                _tam = Size(c.maxWidth, c.maxHeight);
                 return Container(
                   decoration: BoxDecoration(color: Colors.white, border: Border.all(color: Colors.blueGrey, width: 2)),
                   child: ClipRect(
@@ -273,7 +282,7 @@ class _PantallaFirmaState extends State<PantallaFirma> {
   }
 }
 
-/// Firma de un trabajo ya hecho (historial o pendiente de enviar): la imagen y «Firmado por X»,
+/// Botón «Ver firma» de un trabajo ya hecho (historial o pendiente de enviar): abre un diálogo con la imagen y «Firmado por X»,
 /// o «Sin firma: motivo». [rutaLocal] = PNG aún sin sincronizar; [nombreServidor] = el que viene
 /// del servidor (se baja por /api/foto/ y se guarda en el móvil, como las fotos).
 class FirmaTrabajoVista extends StatefulWidget {
@@ -292,14 +301,6 @@ class FirmaTrabajoVista extends StatefulWidget {
 }
 
 class _FirmaTrabajoVistaState extends State<FirmaTrabajoVista> {
-  late final Future<String?> _imagen;
-
-  @override
-  void initState() {
-    super.initState();
-    _imagen = _resolver();
-  }
-
   Future<String?> _resolver() async {
     final l = widget.rutaLocal;
     if (l != null && l.isNotEmpty && File(l).existsSync()) return l;
@@ -319,25 +320,50 @@ class _FirmaTrabajoVistaState extends State<FirmaTrabajoVista> {
     return null;
   }
 
+  /// Diálogo con la firma grande sobre fondo blanco, «Firmado por X» o «Sin firma: motivo».
+  Future<void> _ver() async {
+    final nombre = widget.firmante ?? '', motivo = widget.motivo ?? '';
+    final hayImagen = (widget.rutaLocal ?? '').isNotEmpty || (widget.nombreServidor ?? '').isNotEmpty;
+    final imagen = hayImagen ? _resolver() : null;
+    await showDialog<void>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+              title: Text(t('firma_titulo')),
+              content: SingleChildScrollView(
+                  child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                if (hayImagen)
+                  FutureBuilder<String?>(
+                      future: imagen,
+                      builder: (context, s) {
+                        if (s.connectionState != ConnectionState.done) {
+                          return const SizedBox(height: 120, child: Center(child: CircularProgressIndicator()));
+                        }
+                        if (s.data == null) {
+                          return Padding(
+                              padding: const EdgeInsets.only(bottom: 8),
+                              child: Text(t('firma_sin_imagen'), style: const TextStyle(color: Colors.orange)));
+                        }
+                        return Container(
+                            color: Colors.white,
+                            width: double.infinity,
+                            constraints: const BoxConstraints(maxHeight: 320),
+                            margin: const EdgeInsets.only(bottom: 10),
+                            child: Image.file(File(s.data!), fit: BoxFit.contain));
+                      }),
+                if (nombre.isNotEmpty) Text(t('firma_firmado_por').replaceAll('{nombre}', nombre)),
+                if (motivo.isNotEmpty) Text(t('firma_sin_firma_motivo').replaceAll('{motivo}', motivo), style: const TextStyle(color: Colors.orange)),
+              ])),
+              actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('btn_cerrar_app')))],
+            ));
+  }
+
   @override
   Widget build(BuildContext context) {
-    final nombre = widget.firmante ?? '', motivo = widget.motivo ?? '';
-    return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
-      const SizedBox(height: 15), const Divider(),
-      Text(t('firma_titulo'), style: const TextStyle(fontWeight: FontWeight.bold)),
-      const SizedBox(height: 6),
-      if ((widget.rutaLocal ?? '').isNotEmpty || (widget.nombreServidor ?? '').isNotEmpty)
-        FutureBuilder<String?>(
-            future: _imagen,
-            builder: (context, s) => s.data == null
-                ? const SizedBox.shrink()
-                : Container(
-                    color: Colors.white,
-                    height: 120,
-                    alignment: Alignment.centerLeft,
-                    child: Image.file(File(s.data!)))),
-      if (nombre.isNotEmpty) Text(t('firma_firmado_por').replaceAll('{nombre}', nombre)),
-      if (motivo.isNotEmpty) Text(t('firma_sin_firma_motivo').replaceAll('{motivo}', motivo), style: const TextStyle(color: Colors.orange)),
-    ]);
+    return Padding(
+        padding: const EdgeInsets.only(bottom: 8),
+        child: OutlinedButton(
+            style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
+            onPressed: _ver,
+            child: Text(t('firma_ver'))));
   }
 }

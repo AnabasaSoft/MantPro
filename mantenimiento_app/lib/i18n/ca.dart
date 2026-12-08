@@ -300,4 +300,6 @@ const Map<String, String> traduccionesCa = {
     "firma_err_motivo": "Escriu el motiu",
     "firma_firmado_por": "Signat per {nombre}",
     "firma_sin_firma_motivo": "Sense signatura: {motivo}",
+    "firma_ver": "✍️ Veure signatura",
+    "firma_sin_imagen": "No s'ha pogut carregar la imatge de la signatura (sense connexió).",
 };

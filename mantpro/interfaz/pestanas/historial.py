@@ -30,9 +30,9 @@ from PyQt6.QtGui import QIcon, QColor, QPixmap
 
 from ...idiomas import t
 from ..comun import _estilo_check_etiqueta, traducir_tags_bd, tt
+from ..dialogos.firma import mostrar_firma
 from ..dialogos.trabajos import EditDialog
 from ...nucleo import usuarios, checklists, consumos, firmas, mano_obra, historial, trabajos
-from ..widgets.fotos import VisorFoto
 from ..dialogos.checklists import DialogoRellenarChecklist, resumen_texto, texto_tiempo_export
 
 # Colores de las filas por tipo (historial.clase): ((fondo, letra) en tema oscuro, (fondo, letra) en claro)
@@ -325,7 +325,8 @@ class PestanaHistorial:
             horas_paro = d[7] if len(d) > 7 else None
             dlg = EditDialog(self, d[1], d[2], d[3], usuario_id=uid, usuario_nombre=unombre, maquina_id=maquina_id, horas_paro=horas_paro,
                              repuestos=consumos.materiales_de_trabajo(i), tiempo=mano_obra.tiempo_de(i),
-                             ver_lista=(lambda: self.ver_checklist(i)) if checklists.resultado_de(i) else None)
+                             ver_lista=(lambda: self.ver_checklist(i)) if checklists.resultado_de(i) else None,
+                             ver_firma=(lambda: self.ver_firma(i)) if firmas.texto(firmas.de_trabajos(self.db, [i]).get(i)) else None)
             if dlg.exec():
                 fecha, desc, tags, nuevo_uid, nuevo_nombre, nueva_maquina_id, nuevas_horas_paro = dlg.get_data()
                 # Lo guarda el núcleo, igual que MantPro Web: tiempo y repuestos (el stock se ajusta por la diferencia)
@@ -413,15 +414,9 @@ class PestanaHistorial:
         self.statusBar().showMessage(tt("msg_revertido_pendiente", "Trabajo movido de nuevo a Pendientes."), 4000)
 
     def ver_firma(self, tarea_id):
-        """Enseña la firma del cliente de un trabajo y quién firmó."""
+        """Enseña la firma del cliente de un trabajo y quién firmó (o por qué no hay firma)."""
         f = firmas.de_trabajos(self.db, [tarea_id]).get(tarea_id) or {}
-        ruta = os.path.join(self.carpeta_fotos, os.path.basename(f["firma"])) if f.get("firma") else ""
-        if not ruta or not os.path.exists(ruta):
-            QMessageBox.information(self, t("title_atencion"), t("firma_no_encontrada"))
-            return
-        visor = VisorFoto(ruta, self)
-        visor.setWindowTitle(firmas.texto(f))
-        visor.exec()
+        mostrar_firma(self, f, self.carpeta_fotos)
 
     def ver_checklist(self, tarea_id):
         """Muestra la lista rellenada de un trabajo; quien puede modificar el
@@ -464,7 +459,7 @@ class PestanaHistorial:
                     tt("ctx_cambiar_autor_n", "👤 Cambiar autor ({n} registros)").format(n=n)
             menu.addAction(texto, lambda: self._reasignar_masivo(seleccion))
 
-        if n == 1 and (firmas.de_trabajos(self.db, [tarea_id]).get(tarea_id) or {}).get("firma"):
+        if n == 1 and firmas.texto(firmas.de_trabajos(self.db, [tarea_id]).get(tarea_id)):
             menu.addAction(t("firma_ctx_ver"), lambda: self.ver_firma(tarea_id))
 
         if n == 1 and checklists.resultado_de(tarea_id):

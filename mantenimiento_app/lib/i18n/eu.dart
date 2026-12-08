@@ -299,4 +299,6 @@ const Map<String, String> traduccionesEu = {
     "firma_err_motivo": "Idatzi arrazoia",
     "firma_firmado_por": "{nombre}(e)k sinatua",
     "firma_sin_firma_motivo": "Sinadurarik gabe: {motivo}",
+    "firma_ver": "✍️ Sinadura ikusi",
+    "firma_sin_imagen": "Ezin izan da sinaduraren irudia kargatu (konexiorik gabe).",
 };

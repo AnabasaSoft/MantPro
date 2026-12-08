@@ -300,4 +300,6 @@ const Map<String, String> traduccionesGl = {
     "firma_err_motivo": "Escribe o motivo",
     "firma_firmado_por": "Asinado por {nombre}",
     "firma_sin_firma_motivo": "Sen sinatura: {motivo}",
+    "firma_ver": "✍️ Ver sinatura",
+    "firma_sin_imagen": "Non se puido cargar a imaxe da sinatura (sen conexión).",
 };

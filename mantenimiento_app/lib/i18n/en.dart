@@ -301,4 +301,6 @@ const Map<String, String> traduccionesEn = {
     "firma_err_motivo": "Enter the reason",
     "firma_firmado_por": "Signed by {nombre}",
     "firma_sin_firma_motivo": "Not signed: {motivo}",
+    "firma_ver": "✍️ View signature",
+    "firma_sin_imagen": "The signature image could not be loaded (offline).",
 };

@@ -313,4 +313,6 @@ const Map<String, String> traduccionesDe = {
   "firma_err_motivo": "Gib den Grund ein",
   "firma_firmado_por": "Unterschrieben von {nombre}",
   "firma_sin_firma_motivo": "Ohne Unterschrift: {motivo}",
+  "firma_ver": "✍️ Unterschrift ansehen",
+  "firma_sin_imagen": "Das Unterschriftsbild konnte nicht geladen werden (offline).",
 };

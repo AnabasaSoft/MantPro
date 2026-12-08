@@ -21,6 +21,10 @@
 """Diálogo «Firma del cliente» al terminar un trabajo en una sede que la pide. La lógica (validar, guardar) está
 en nucleo/firmas.py; aquí solo se recoge la firma, el nombre y, si no puede firmar nadie, el motivo."""
 
+import os
+
+from PyQt6.QtCore import Qt
+from PyQt6.QtGui import QPixmap
 from PyQt6.QtWidgets import (QDialog, QDialogButtonBox, QHBoxLayout, QInputDialog, QLabel, QLineEdit, QMessageBox,
                              QPushButton, QVBoxLayout)
 
@@ -123,3 +127,59 @@ def firma_para_cierre(parent, sede_id, titulo, carpeta, requerida=None):
         QMessageBox.warning(parent, t("title_atencion"), t("firma_err_guardar"))
         return None
     return {"firma": fichero, "firma_nombre": nombre, "firma_motivo": motivo}
+
+
+class DialogoVerFirma(QDialog):
+    """«Ver firma»: la imagen de la firma sobre blanco y debajo «Firmado por X» (o «Sin firma: motivo», sin imagen).
+    [datos]: {"firma", "nombre", "motivo"} (lo que da firmas.de_trabajos). Si el PNG no está en [carpeta_fotos],
+    se enseña el texto y un aviso."""
+
+    def __init__(self, parent=None, datos=None, carpeta_fotos=""):
+        super().__init__(parent)
+        from ...nucleo import firmas
+        datos = datos or {}
+        self.setWindowTitle(t("firma_titulo"))
+        # Modal para toda la aplicación: mientras está abierto no se puede poner nada de MantPro por delante
+        self.setWindowModality(Qt.WindowModality.ApplicationModal)
+        l = QVBoxLayout()
+        self.imagen_mostrada = False
+        self.lbl_aviso = None
+        if datos.get("firma"):
+            ruta = os.path.join(carpeta_fotos or "", os.path.basename(datos["firma"]))
+            pix = QPixmap(ruta) if os.path.isfile(ruta) else QPixmap()
+            if pix.isNull():
+                self.lbl_aviso = QLabel(t("firma_no_encontrada"))
+                self.lbl_aviso.setWordWrap(True)
+                l.addWidget(self.lbl_aviso)
+            else:
+                if pix.width() > 560 or pix.height() > 320:
+                    # Cabe entera en 560 × 320 sin deformarse (antes solo se limitaba el ancho)
+                    pix = pix.scaled(560, 320, Qt.AspectRatioMode.KeepAspectRatio,
+                                     Qt.TransformationMode.SmoothTransformation)
+                self.lbl_imagen = QLabel()
+                self.lbl_imagen.setPixmap(pix)
+                self.lbl_imagen.setAlignment(Qt.AlignmentFlag.AlignCenter)
+                self.lbl_imagen.setStyleSheet("background: white; border: 1px solid #888;")
+                l.addWidget(self.lbl_imagen)
+                self.imagen_mostrada = True
+        self.lbl_texto = QLabel("✍️ " + firmas.texto(datos))
+        self.lbl_texto.setWordWrap(True)
+        self.lbl_texto.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        l.addWidget(self.lbl_texto)
+        barra = QHBoxLayout()
+        barra.addStretch()
+        btn = QPushButton(t("btn_cerrar"))
+        btn.clicked.connect(self.accept)
+        barra.addWidget(btn)
+        l.addLayout(barra)
+        self.setLayout(l)
+        self.setMinimumWidth(360)
+
+
+def mostrar_firma(parent, datos, carpeta_fotos):
+    """Enseña la firma de un trabajo y quién firmó. Cuelga de la ventana modal activa (p. ej. «Editar registro»)
+    y no de [parent]: si colgara de la ventana principal, en Wayland el diálogo de editar quedaba por delante."""
+    from PyQt6.QtWidgets import QApplication
+    padre = QApplication.activeModalWidget() or QApplication.activeWindow() or parent
+    dlg = DialogoVerFirma(padre, datos, carpeta_fotos)
+    dlg.exec()
