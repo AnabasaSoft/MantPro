@@ -32,8 +32,18 @@ String? refDeDetalles(String? detalles) =>
 bool mismoIdCola(dynamic a, dynamic b) => '$a' == '$b';
 
 /// Quita de la cola las ediciones anteriores del mismo pendiente y añade la nueva.
+/// Si la nueva no trae máquina (el usuario no la cambió), conserva la que pidiera la edición sustituida
+/// (un cambio de máquina aún sin enviar no se pierde al volver a editar el pendiente).
 void sustituirEdicionEnCola(List<Map<String, dynamic>> cola, Map<String, dynamic> nueva) {
+  final previas = cola.where((e) => mismoIdCola(e['id'], nueva['id'])).toList();
   cola.removeWhere((e) => mismoIdCola(e['id'], nueva['id']));
+  if (!nueva.containsKey('maquina_id')) {
+    for (final previa in previas) {
+      for (final clave in const ['maquina_id', 'maquina_id_uuid']) {
+        if (previa.containsKey(clave)) nueva[clave] = previa[clave];
+      }
+    }
+  }
   cola.add(nueva);
 }
 
@@ -73,6 +83,12 @@ Map<String, dynamic> camposMaquinaCola(int? maquinaId, String? maquinaUuid) => {
 /// que «Sin máquina» se envíe como campo vacío y el servidor la quite (sin la clave no se toca).
 Map<String, dynamic> camposMaquinaEdicion(int? maquinaId, String? maquinaUuid) =>
     {'maquina_id': maquinaId, ...camposMaquinaCola(maquinaId, maquinaUuid)};
+
+/// Máquina de una edición solo si el usuario la ha cambiado ([anterior] != [nueva]): entonces va como en
+/// [camposMaquinaEdicion]. Si no, ninguna clave `maquina_id`: el servidor conserva la que tenga (puede
+/// haberla cambiado otro en el PC mientras esta edición esperaba en la cola).
+Map<String, dynamic> camposMaquinaSiCambia(int? anterior, int? nueva, String? maquinaUuid) =>
+    anterior == nueva ? <String, dynamic>{} : camposMaquinaEdicion(nueva, maquinaUuid);
 
 /// Máquina de un pendiente tras aplicarle una edición de la cola: la de la edición si trae la
 /// clave `maquina_id` (null = quitada); si no la trae (colas antiguas), la que ya tenía.

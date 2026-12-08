@@ -35,7 +35,7 @@ import re
 from datetime import datetime
 
 from .. import idiomas
-from . import almacen, checklists, consumos, firmas as _firmas, fotos as _fotos, mano_obra, sedes, usuarios
+from . import almacen, checklists, consumos, firmas as _firmas, fotos as _fotos, mano_obra, maquinas, sedes, usuarios
 
 PRIORIDADES = ("Baja", "Media", "Alta", "Crítica")          # en el orden de los desplegables
 _ORDEN = {"Crítica": 0, "Alta": 1, "Media": 2, "Baja": 3}
@@ -326,30 +326,37 @@ def maquina_de(pendiente_id):
 # ---------------------------------------------------------------- escribir
 
 def crear(db, usuario, titulo, detalles, asignado_id=None, prioridad="Media", especialidad_id=None,
-          checklist_id=None, sede=None, fotos=()):
+          checklist_id=None, sede=None, fotos=(), maquina_id=None):
     """Da de alta un pendiente y devuelve su id. [sede]: la elegida en el selector (id, lista o None); el
     pendiente va a esa sede o, con varias, a la principal si el usuario la ve (como en el PC). Se apunta quién
     lo avisa. Un operario solo avisa: no asigna técnico ni lista de comprobación (los pone después un admin). Un
-    usuario solo de almacén no puede crear pendientes (ValueError «sin_permiso»)."""
+    usuario solo de almacén no puede crear pendientes (ValueError «sin_permiso»). [maquina_id]: su máquina (debe
+    existir y ser de una sede que el usuario ve, si no «maquina_no_existe»); el pendiente pasa a la sede de la máquina."""
     titulo = (titulo or "").strip()
     if not titulo:
         raise ValueError("titulo_obligatorio")
     if usuario and not usuarios.puede_avisar_pendientes(usuario):
         raise ValueError("sin_permiso")            # p. ej. un usuario solo de almacén: solo usa el almacén
     if usuarios.es_operario(usuario):
-        asignado_id, checklist_id = None, None
+        asignado_id, checklist_id, maquina_id = None, None, None     # los pone después un admin
     asignado_id, asignado_nombre = _usuario_asignable(asignado_id)
     prioridad, especialidad_id = _prioridad(prioridad), _especialidad(especialidad_id)
     checklist_id = _lista(checklist_id)
     permitidas = sedes.permitidas(usuario)
     if isinstance(sede, int) and permitidas is not None and sede not in permitidas:
         raise ValueError("sede_no_permitida")
+    if maquina_id is not None:
+        if maquina_id not in {m for m, _, _ in maquinas.para_elegir(permitidas)}:
+            raise ValueError("maquina_no_existe")
+        sede_nuevo = sedes.sede_de_maquina(maquina_id)     # como al registrar un trabajo: la sede de la máquina
+    else:
+        sede_nuevo = sedes.para_nuevo(sede if sede is not None else permitidas, usuario)
     detalles = (detalles or "").strip()
     if fotos:                                              # la colección de fotos
         detalles = _fotos.con_fotos_galeria(detalles, list(fotos))
     nuevo = db.agregar_pendiente(titulo, detalles, asignado_id, asignado_nombre, prioridad,
-                                 especialidad_id, sede_id=sedes.para_nuevo(sede if sede is not None else permitidas, usuario),
-                                 creado_por=usuario["id"] if usuario else None)
+                                 especialidad_id, sede_id=sede_nuevo,
+                                 creado_por=usuario["id"] if usuario else None, maquina_id=maquina_id)
     if not nuevo:
         raise ValueError("no_guardado")
     if checklist_id:
@@ -380,8 +387,10 @@ def descripcion_editada(original, detalles, foto=MANTENER, fotos=MANTENER, carpe
 
 def editar(db, usuario, pendiente_id, titulo, detalles, prioridad="Media", asignado_id=MANTENER,
            especialidad_id=MANTENER, checklist_id=MANTENER, sede_id=None, foto=MANTENER, fotos=MANTENER,
-           carpeta_fotos=None):
-    """Guarda los cambios de un pendiente. La asignación y la especialidad de un pendiente que ya existe solo
+           carpeta_fotos=None, maquina_id=MANTENER):
+    """Guarda los cambios de un pendiente. [maquina_id]: MANTENER no la toca, None la quita y un id la pone (debe
+    existir y ser de una sede que el usuario ve; si cambia, el pendiente pasa a la sede de la máquina y eso
+    prevalece sobre [sede_id]; si no cambia pero [sede_id] manda el pendiente a otra sede, la máquina se quita). La asignación y la especialidad de un pendiente que ya existe solo
     las cambia un administrador (un técnico las fija al crearlo). [sede_id]: la sede nueva (None = no cambia)."""
     fila = _accesibles(db, usuario, [pendiente_id])[0]
     titulo = (titulo or "").strip()
@@ -399,8 +408,20 @@ def editar(db, usuario, pendiente_id, titulo, detalles, prioridad="Media", asign
         checklist_id = _lista(checklist_id)
     if sede_id is not None and sede_id not in {s["id"] for s in sedes.visibles(usuario)}:
         raise ValueError("sede_no_permitida")
+    actual = maquina_de(pendiente_id)
+    cambia_maquina = maquina_id is not MANTENER and maquina_id != actual
+    if cambia_maquina and maquina_id is not None:
+        if maquina_id not in {m for m, _, _ in maquinas.para_elegir(sedes.permitidas(usuario))}:
+            raise ValueError("maquina_no_existe")
+        sede_id = sedes.sede_de_maquina(maquina_id)
+    elif not cambia_maquina and actual is not None and sede_id is not None:
+        # La máquina se conserva (no llega o llega la misma), pero el pendiente se va a otra sede que no es la
+        # suya: esa máquina ya no le corresponde y se quita.
+        if sede_id != sedes.efectiva(sedes.sede_de("pendientes", pendiente_id)) and sede_id != sedes.sede_de_maquina(actual):
+            maquina_id = None
     descripcion = descripcion_editada(fila[2], detalles, foto, fotos, carpeta_fotos)
-    if not db.actualizar_pendiente(pendiente_id, titulo, descripcion, prioridad, especialidad_id):
+    extra = {"maquina_id": maquina_id} if maquina_id is not MANTENER else {}
+    if not db.actualizar_pendiente(pendiente_id, titulo, descripcion, prioridad, especialidad_id, **extra):
         raise ValueError("no_guardado")
     if checklist_id is not MANTENER:
         checklists.asignar("pendiente", pendiente_id, checklist_id)

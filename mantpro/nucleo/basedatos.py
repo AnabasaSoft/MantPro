@@ -28,6 +28,8 @@ from . import usuarios, almacen, maquinas, checklists, contadores
 from . import sedes as _sedes
 from .rutas import DATA_DIR
 
+_SIN_CAMBIO = object()      # «no tocar» en parámetros que admiten None como valor
+
 # Función auxiliar para conectar de forma SEGURA
 def get_db_connection(db_path):
     conn = conectar(db_path, timeout=20) # 20 segundos de espera antes de dar error
@@ -338,12 +340,12 @@ class GestorBaseDatos:
         try: conn=self.conectar(); c=conn.cursor(); c.execute('SELECT fecha,tipo FROM dias_especiales'); return {r[0]:r[1] for r in c.fetchall()}
         except: return {}
     def agregar_pendiente(self, t, d, asignado_a=None, asignado_nombre=None, prioridad="Media", especialidad_id=None, sede_id=None,
-                          creado_por=None):
-        """[creado_por]: el id del usuario que lo avisa (un operario ve los que ha avisado él)."""
+                          creado_por=None, maquina_id=None):
+        """[creado_por]: el id del usuario que lo avisa (un operario ve los que ha avisado él). [maquina_id]: su máquina."""
         try:
             conn = self.conectar(); c = conn.cursor()
-            c.execute('INSERT INTO pendientes (titulo,detalles,asignado_a,asignado_nombre,prioridad,especialidad_id,sede_id,creado_por) VALUES (?,?,?,?,?,?,?,?)',
-                      (t, d, asignado_a, asignado_nombre, prioridad, especialidad_id, _sedes.guardable(sede_id), creado_por))
+            c.execute('INSERT INTO pendientes (titulo,detalles,asignado_a,asignado_nombre,prioridad,especialidad_id,sede_id,creado_por,maquina_id) VALUES (?,?,?,?,?,?,?,?,?)',
+                      (t, d, asignado_a, asignado_nombre, prioridad, especialidad_id, _sedes.guardable(sede_id), creado_por, maquina_id))
             nuevo_id = c.lastrowid
             conn.commit(); conn.close(); return nuevo_id
         except Exception as e:
@@ -374,10 +376,15 @@ class GestorBaseDatos:
     def borrar_pendiente(self,i):
         try: conn=self.conectar(); c=conn.cursor(); c.execute('DELETE FROM pendientes WHERE id=?',(i,)); conn.commit(); conn.close(); return True
         except: return False
-    def actualizar_pendiente(self, i, t, d, prioridad="Media", especialidad_id=None):
+    def actualizar_pendiente(self, i, t, d, prioridad="Media", especialidad_id=None, maquina_id=_SIN_CAMBIO):
+        """[maquina_id]: _SIN_CAMBIO = no la toca; None = la quita; un id = la pone."""
         try:
             conn = self.conectar(); c = conn.cursor()
-            c.execute('UPDATE pendientes SET titulo=?, detalles=?, prioridad=?, especialidad_id=? WHERE id=?', (t, d, prioridad, especialidad_id, i))
+            if maquina_id is _SIN_CAMBIO:
+                c.execute('UPDATE pendientes SET titulo=?, detalles=?, prioridad=?, especialidad_id=? WHERE id=?', (t, d, prioridad, especialidad_id, i))
+            else:
+                c.execute('UPDATE pendientes SET titulo=?, detalles=?, prioridad=?, especialidad_id=?, maquina_id=? WHERE id=?',
+                          (t, d, prioridad, especialidad_id, maquina_id, i))
             conn.commit(); conn.close(); return True
         except: return False
 
@@ -421,18 +428,19 @@ _ETIQ_TAREA = {"fecha": "Fecha", "descripcion": "Descripción", "tags": "Etiquet
 def _foto_pendiente(db, i):
     try:
         con = db.conectar()
-        f = con.execute("SELECT titulo, detalles, asignado_nombre, prioridad, especialidad_id FROM pendientes WHERE id=?", (i,)).fetchone()
+        f = con.execute("SELECT titulo, detalles, asignado_nombre, prioridad, especialidad_id, maquina_id FROM pendientes WHERE id=?", (i,)).fetchone()
         con.close()
     except Exception:
         return {}
     if not f:
         return {}
     return {"titulo": f[0], "detalles": _limpiar_desc(f[1]), "asignado": f[2] or "", "prioridad": f[3] or "",
-            "especialidad": _nombre_especialidad(f[4])}
+            "especialidad": _nombre_especialidad(f[4]),
+            "maquina": maquinas.mapa_rutas_completas().get(f[5], "") if f[5] else ""}
 
 
 _ETIQ_PENDIENTE = {"titulo": "Título", "detalles": "Detalles", "asignado": "Asignado a", "prioridad": "Prioridad",
-                   "especialidad": "Especialidad"}
+                   "especialidad": "Especialidad", "maquina": "Máquina"}
 
 
 def _foto_aviso(db, i):

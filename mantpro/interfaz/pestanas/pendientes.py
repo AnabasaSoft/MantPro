@@ -30,7 +30,7 @@ from PyQt6.QtWidgets import (QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QTextE
 from PyQt6.QtCore import Qt
 
 from ...idiomas import t
-from ..comun import tt
+from ..comun import tt, _poblar_combo_maquinas
 from ..dialogos.trabajos import CompleteDialog, DialogoEditarPendiente
 from ..dialogos.firma import firma_para_cierre
 from ..widgets.fotos import GaleriaFotosWidget
@@ -88,6 +88,12 @@ class PestanaPendientes:
         llenar_combo_plantillas(self.combo_checklist_todo)
         fila_checklist_todo.addWidget(self.combo_checklist_todo, 1)
         f.addLayout(fila_checklist_todo)
+        fila_maquina_todo = QHBoxLayout()
+        fila_maquina_todo.addWidget(QLabel(tt("lbl_maquina", "Máquina") + ":"))
+        self.combo_maquina_todo = QComboBox()
+        _poblar_combo_maquinas(self.combo_maquina_todo, None, self.sede_filtro())
+        fila_maquina_todo.addWidget(self.combo_maquina_todo, 1)
+        f.addLayout(fila_maquina_todo)
         self.galeria_todo = GaleriaFotosWidget(self.carpeta_fotos, self)
         f.addWidget(self.galeria_todo)
         f.addWidget(QPushButton(t("btn_anadir"), clicked=self.add_todo)); g.setLayout(f); rl.addWidget(g)
@@ -102,7 +108,7 @@ class PestanaPendientes:
         if operario:
             # Un operario solo avisa: sin filtro, sin asignar técnico ni lista, y sin acciones sobre la lista
             # (ve los que ha avisado él; los gestiona un técnico o un administrador)
-            for fila in (fila_filtro, fila_asig, fila_checklist_todo):
+            for fila in (fila_filtro, fila_asig, fila_checklist_todo, fila_maquina_todo):
                 for i in range(fila.count()):
                     if fila.itemAt(i).widget():
                         fila.itemAt(i).widget().hide()
@@ -118,11 +124,11 @@ class PestanaPendientes:
             nuevo_id = pendientes_nucleo.crear(self.db, usuarios.SESION_ACTUAL, tit, d, self.combo_asignar.currentData(),
                                                self.combo_prioridad_todo.currentData(), self.combo_especialidad_todo.currentData(),
                                                self.combo_checklist_todo.currentData(), sede=self.sede_filtro(),
-                                               fotos=self.galeria_todo.nombres())
+                                               fotos=self.galeria_todo.nombres(), maquina_id=self.combo_maquina_todo.currentData())
         except ValueError:
             nuevo_id = None
         if nuevo_id:
-            self.combo_checklist_todo.setCurrentIndex(0)
+            self.combo_checklist_todo.setCurrentIndex(0); self.combo_maquina_todo.setCurrentIndex(0)
             self.in_todo_t.clear(); self.in_todo_d.clear(); self.galeria_todo.set_nombres([]); self.combo_prioridad_todo.setCurrentIndex(1); self.refresh_todos()
 
     def reasignar_todo(self):
@@ -299,6 +305,8 @@ class PestanaPendientes:
             self.todo_list.addItem(t("msg_nada"))
         if hasattr(self, 'combo_checklist_todo'):
             llenar_combo_plantillas(self.combo_checklist_todo, self.combo_checklist_todo.currentData())
+        if hasattr(self, 'combo_maquina_todo'):            # sigue la sede y las máquinas nuevas
+            _poblar_combo_maquinas(self.combo_maquina_todo, self.combo_maquina_todo.currentData(), self.sede_filtro())
         for fila in filas:
             it = QListWidgetItem(pendientes_nucleo.texto(fila))
             # Los datos originales (con las marcas de foto y referencia) van por debajo, para la lógica
@@ -415,7 +423,7 @@ class PestanaPendientes:
         dlg = DialogoEditarPendiente(self, titulo_actual, texto_limpio, ruta_foto_actual, prioridad_actual, asignado_actual_id, especialidad_actual_id,
                                      fotos_coleccion=fotos_galeria(detalles_raw),
                                      checklist_id=checklists.checklist_de("pendiente", pid),
-                                     sede_id=sedes.sede_de("pendientes", pid))
+                                     sede_id=sedes.sede_de("pendientes", pid), maquina_id=pendientes_nucleo.maquina_de(pid))
 
         if dlg.exec():
             nuevo_t, nuevo_d, nueva_foto, nueva_prioridad, nuevo_asignado_id, nuevo_asignado_nombre, nueva_especialidad_id, fotos_coleccion = dlg.get_data()
@@ -435,7 +443,7 @@ class PestanaPendientes:
                 guardado = pendientes_nucleo.editar(
                     self.db, usuarios.SESION_ACTUAL, pid, nuevo_t, nuevo_d, nueva_prioridad,
                     asignado_id=nuevo_asignado_id, especialidad_id=nueva_especialidad_id, checklist_id=dlg.checklist_id(),
-                    sede_id=dlg.sede_elegida(), foto=nombre_final, fotos=fotos_coleccion)
+                    sede_id=dlg.sede_elegida(), foto=nombre_final, fotos=fotos_coleccion, maquina_id=dlg.maquina_elegida())
             except ValueError:
                 guardado = False
             if guardado:

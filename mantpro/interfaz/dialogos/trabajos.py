@@ -35,7 +35,7 @@ from ...idiomas import t
 from ..comun import (_crear_checks_etiquetas, _estilo_label_dialogo, _estilo_zona_arrastre,
                      _poblar_combo_maquinas, _tags_desde_checks, tt, combo_frecuencias)
 from ..widgets.fotos import DialogoSelectorFoto, GaleriaFotosWidget, LabelArrastrable, VisorFoto
-from ...nucleo import sedes, usuarios
+from ...nucleo import maquinas, sedes, usuarios
 
 
 def _combo_sede(dialogo, sede_id):
@@ -277,7 +277,7 @@ class EditDialog(QDialog):
 
 
 class DialogoEditarPendiente(QDialog):
-    def __init__(self, parent=None, titulo="", detalles="", ruta_foto="", prioridad="Media", asignado_a=None, especialidad_id=None, fotos_coleccion=None, checklist_id=None, sede_id=None):
+    def __init__(self, parent=None, titulo="", detalles="", ruta_foto="", prioridad="Media", asignado_a=None, especialidad_id=None, fotos_coleccion=None, checklist_id=None, sede_id=None, maquina_id=None):
         super().__init__(parent)
         self.setWindowTitle(t("title_editar_tarea_pendiente"))
         self.fotos_coleccion_iniciales = fotos_coleccion or []
@@ -318,12 +318,22 @@ class DialogoEditarPendiente(QDialog):
         llenar_combo_plantillas(self.combo_checklist, checklist_id)
         fila_checklist.addWidget(self.combo_checklist, 1)
         l.addLayout(fila_checklist)
+        fila_maquina = QHBoxLayout()
+        fila_maquina.addWidget(QLabel(tt("lbl_maquina", "Máquina") + ":"))
+        self.combo_maquina = QComboBox()
+        _poblar_combo_maquinas(self.combo_maquina, maquina_id, sedes.efectiva(sede_id))
+        if maquina_id and self.combo_maquina.findData(maquina_id) < 0:       # la actual no sale en la lista filtrada: no se pierde al guardar
+            self.combo_maquina.addItem((maquinas.obtener_maquina(maquina_id) or {}).get("nombre", str(maquina_id)), maquina_id)
+            self.combo_maquina.setCurrentIndex(self.combo_maquina.count() - 1)
+        fila_maquina.addWidget(self.combo_maquina, 1)
+        l.addLayout(fila_maquina)
         combo = _combo_sede(self, sede_id)
         if combo is not None:
             fila_sede = QHBoxLayout()
             fila_sede.addWidget(QLabel(tt("lbl_sede_maquina", "Sede") + ":"))
             fila_sede.addWidget(combo, 1)
             l.addLayout(fila_sede)
+            combo.currentIndexChanged.connect(self._recargar_maquinas_de_sede)
         # Un técnico solo puede fijar la asignación/especialidad al CREAR un
         # trabajo; modificarlas en uno ya existente es cosa exclusiva de admin.
         if not usuarios.es_admin():
@@ -375,6 +385,15 @@ class DialogoEditarPendiente(QDialog):
 
     def checklist_id(self):
         return self.combo_checklist.currentData()
+
+    def _recargar_maquinas_de_sede(self, _i=None):
+        """Al cambiar la sede, el desplegable de máquinas pasa a ser el de la sede nueva: conserva la elegida si
+        sigue en la lista y, si no, deja «Sin máquina»."""
+        _poblar_combo_maquinas(self.combo_maquina, self.combo_maquina.currentData(), self.sede_elegida())
+
+    def maquina_elegida(self):
+        """La máquina elegida (None = sin máquina)."""
+        return self.combo_maquina.currentData()
 
 
 class CompleteDialog(QDialog):

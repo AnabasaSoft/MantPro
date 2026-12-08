@@ -286,11 +286,12 @@ def descendientes_ids(id_maquina):
 
 def _borrar_maquina_sin_registro(id_maquina):
     """Borra la máquina y sus submáquinas. Los trabajos ya registrados en ellas
-    no se eliminan: simplemente quedan sin máquina asignada."""
+    y los pendientes no se eliminan: simplemente quedan sin máquina asignada."""
     con = _conn()
     ids = _descendientes(con, id_maquina)
     marcas = ",".join("?" * len(ids))
     con.execute(f"UPDATE tareas SET maquina_id=NULL WHERE maquina_id IN ({marcas})", ids)
+    con.execute(f"UPDATE pendientes SET maquina_id=NULL WHERE maquina_id IN ({marcas})", ids)   # los pendientes quedan sin máquina
     con.execute(f"DELETE FROM maquinas WHERE id IN ({marcas})", ids)
     con.commit()
     con.close()

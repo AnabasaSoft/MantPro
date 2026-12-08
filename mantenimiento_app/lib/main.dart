@@ -2528,6 +2528,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
   }
   void _editarColaSalida(int index) {
     var item = _colaSalida[index];
+    final int? maquinaInicial = (item['maquina_id'] as int?) ?? (item['maquinaIdPendiente'] as int?);
     Registro reg = Registro(
       titulo: item['titulo'],
       detalles: item['detalles'],
@@ -2539,20 +2540,31 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
       fotosExtra: listaTextos(item['fotosExtra']),
       serverFotosExtra: fotosGaleriaDe(item['detalles']),
       firmaPath: item['firmaPath'] as String?, firmaNombre: item['firma_nombre'] as String?, firmaMotivo: item['firma_motivo'] as String?,
+      // Lo que el formulario devuelve tal cual si el usuario no lo toca: máquina (la enviada al completar o, si no
+      // iba, la del pendiente), tiempo, personas, prioridad y lista de comprobación.
+      maquinaId: maquinaInicial,
+      prioridad: (item['prioridad'] as String?) ?? 'Media',
+      minutosTrabajo: item['minutos_trabajo'] as int?,
+      personas: (item['personas'] as int?) ?? 1,
+      checklist: item['checklist'] is Map ? Map<String, dynamic>.from(item['checklist'] as Map) : null,
     );
     Navigator.push(context, MaterialPageRoute(builder: (_) => FormScreen(
       registroExistente: reg,
       esHistorial: true,
       urlPC: _urlPC,
-      onSave: (r) {
+      onSave: (r) async {
+        final cambiaMaquina = r.maquinaId != maquinaInicial;
+        final maquinaUuid = cambiaMaquina ? await uuidDeMaquina(r.maquinaId) : null;
+        if (!mounted) return;
         setState(() {
           // Este formulario se abre en modo historial (no añade la marca de la
           // colección a los detalles): las fotos que ya están en el PC se
           // vuelven a marcar aquí para no perderlas al enviarlo.
           final detalles = r.serverFotosExtra.isEmpty ? r.detalles : "${r.detalles}\n[FOTOS: ${r.serverFotosExtra.join(', ')}]";
-          _colaSalida[index] = {
-            'id': item['id'],
-            if (item['ref'] != null) 'ref': item['ref'],
+          // Se parte de la entrada original para conservar lo que el formulario no cambia (op, ref, máquina,
+          // tiempo, personas, lista de comprobación, firma...): con la misma `op` el servidor no la duplica.
+          final editada = <String, dynamic>{
+            ...item,
             'titulo': r.titulo,
             'detalles': detalles,
             'tags': r.tags,
@@ -2561,11 +2573,16 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
             'fecha': r.fecha,
             'materiales': r.materiales,
             'fotosExtra': r.fotosExtra,
-            // La firma ya recogida al completarlo no se pierde al editar la entrada.
-            if (item['firmaPath'] != null) 'firmaPath': item['firmaPath'],
-            if (item['firma_nombre'] != null) 'firma_nombre': item['firma_nombre'],
-            if (item['firma_motivo'] != null) 'firma_motivo': item['firma_motivo'],
+            'minutos_trabajo': r.minutosTrabajo,
+            'personas': r.personas,
+            if (r.checklist != null) 'checklist': r.checklist,
           };
+          if (cambiaMaquina) {          // sin máquina quedan sin las claves (el servidor usa la del pendiente)
+            editada.remove('maquina_id');
+            editada.remove('maquina_id_uuid');
+            editada.addAll(camposMaquinaCola(r.maquinaId, maquinaUuid));
+          }
+          _colaSalida[index] = editada;
         });
         _guardarCache();
         _sincronizarTodo(silencioso: true);
@@ -2590,7 +2607,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
       sustituirEdicionEnCola(_colaEdiciones, entradaEdicionPendiente(id: p.id, uuid: p.uuid, detallesOriginales: p.detalles, campos: {
         'op': nuevaOperacion(), 'titulo': r.titulo, 'detalles': r.detalles,
         'tags': r.tags, 'imagePath': r.imagePath, 'imagePathDespues': r.imagePathDespues, 'prioridad': r.prioridad,
-        'fotosExtra': r.fotosExtra, 'galeriaClave': k, 'borrador': borrador, ...camposMaquinaEdicion(r.maquinaId, maquinaUuid)}));
+        'fotosExtra': r.fotosExtra, 'galeriaClave': k, 'borrador': borrador, ...camposMaquinaSiCambia(p.maquinaId, r.maquinaId, maquinaUuid)}));
       final i = _listaPC.indexWhere((x) => x.id == p.id);
       if (i != -1) _listaPC[i] = PendientePC(id: p.id, titulo: r.titulo, detalles: r.detalles, asignadoA: asignadoTrasBorrador(p.asignadoA, AuthService.usuarioId),
           asignado: p.asignadoA == null ? AuthService.nombre : p.asignado, prioridad: r.prioridad, especialidadId: p.especialidadId, especialidad: p.especialidad,
@@ -2769,7 +2786,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
         final mapTempEdit = entradaEdicionPendiente(id: p.id, uuid: p.uuid, detallesOriginales: p.detalles, campos: {
           'op': nuevaOperacion(), 'titulo': r.titulo, 'detalles': r.detalles, 'tags': r.tags, 'imagePath': r.imagePath, 'imagePathDespues': r.imagePathDespues, 'prioridad': r.prioridad,
           'fotosExtra': r.fotosExtra, 'galeriaClave': k, if (borrador != null) 'borrador': borrador,
-          ...camposMaquinaEdicion(r.maquinaId, maquinaUuidEdicion)});
+          ...camposMaquinaSiCambia(p.maquinaId, r.maquinaId, maquinaUuidEdicion)});
         setState(() {
           sustituirEdicionEnCola(_colaEdiciones, mapTempEdit);
           int i = _listaPC.indexWhere((x) => x.id == p.id);
