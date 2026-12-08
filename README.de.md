@@ -29,6 +29,11 @@
 </p>
 
 <p align="center">
+  <a href="https://sourceforge.net/projects/mantpro/"><picture><source media="(prefers-color-scheme: dark)" srcset="Capturas/premios/sourceforge-rising-star-black.svg"><img src="Capturas/premios/sourceforge-rising-star-white.svg" alt="SourceForge-Auszeichnung „Rising Star“" title="SourceForge-Auszeichnung „Rising Star“" width="110"></picture></a>
+  <a href="https://sourceforge.net/projects/mantpro/"><picture><source media="(prefers-color-scheme: dark)" srcset="Capturas/premios/sourceforge-users-love-us-black.svg"><img src="Capturas/premios/sourceforge-users-love-us-white.svg" alt="SourceForge-Auszeichnung „Users Love Us“" title="SourceForge-Auszeichnung „Users Love Us“" width="110"></picture></a>
+</p>
+
+<p align="center">
   <strong>Website: <a href="https://mantpro-cloud.com/de/">mantpro-cloud.com</a></strong> · <a href="https://github.com/AnabasaSoft/MantPro/releases/latest">Herunterladen</a> · <a href="https://mantpro-cloud.com/de/#cloud">MantPro Cloud (optional)</a>
 </p>
 

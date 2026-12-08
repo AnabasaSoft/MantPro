@@ -29,6 +29,11 @@
 </p>
 
 <p align="center">
+  <a href="https://sourceforge.net/projects/mantpro/"><picture><source media="(prefers-color-scheme: dark)" srcset="Capturas/premios/sourceforge-rising-star-black.svg"><img src="Capturas/premios/sourceforge-rising-star-white.svg" alt="SourceForgeren Rising Star saria" title="SourceForgeren Rising Star saria" width="110"></picture></a>
+  <a href="https://sourceforge.net/projects/mantpro/"><picture><source media="(prefers-color-scheme: dark)" srcset="Capturas/premios/sourceforge-users-love-us-black.svg"><img src="Capturas/premios/sourceforge-users-love-us-white.svg" alt="SourceForgeren Users Love Us saria" title="SourceForgeren Users Love Us saria" width="110"></picture></a>
+</p>
+
+<p align="center">
   <strong>Webgunea: <a href="https://mantpro-cloud.com/eu/">mantpro-cloud.com</a></strong> · <a href="https://github.com/AnabasaSoft/MantPro/releases/latest">Deskargatu</a> · <a href="https://mantpro-cloud.com/eu/#cloud">MantPro Cloud (aukerakoa)</a>
 </p>
 
