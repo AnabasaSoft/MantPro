@@ -88,24 +88,30 @@ void _alDenegarPermiso() {
 }
 
 // Aviso de revisiones descartadas porque su almacén se borró en el PC. El aviso se guarda
-// en SharedPreferences (kStockAvisosRevisionDescartada), así que no se pierde si la app no
+// en SharedPreferences (kStockAvisosCola), así que no se pierde si la app no
 // está en primer plano cuando se sincroniza: se muestra al volver a ella o al abrirla.
-bool _mostrandoAvisoRevisionDescartada = false;
+bool _mostrandoAvisosCola = false;
 
-Future<void> mostrarAvisosRevisionDescartada() async {
-  if (_mostrandoAvisoRevisionDescartada) return;
+Future<void> mostrarAvisosCola() async {
+  if (_mostrandoAvisosCola) return;
   final estado = WidgetsBinding.instance.lifecycleState;
   if (estado != null && estado != AppLifecycleState.resumed) {
     return;
   }
   final prefs = await SharedPreferences.getInstance();
-  final avisos = leerColaMapas(prefs, kStockAvisosRevisionDescartada);
+  final avisos = leerColaMapas(prefs, kStockAvisosCola);
   if (avisos.isEmpty) return;
   final context = navigatorKeyStock.currentState?.overlay?.context;
   if (context == null) return;
-  _mostrandoAvisoRevisionDescartada = true;
+  _mostrandoAvisosCola = true;
   final lineas = avisos.map((a) {
     final nombre = (a['almacen'] ?? '').toString();
+    if (a['tipo'] == 'alta') {
+      return tt('msg_alta_almacen_cambiado', 'El artículo {articulo} se ha guardado en el almacén {destino} porque el almacén {almacen} se borró en el PC.')
+          .replaceAll('{articulo}', (a['articulo'] ?? '').toString())
+          .replaceAll('{destino}', (a['destino'] ?? '').toString())
+          .replaceAll('{almacen}', nombre.isEmpty ? tt('lbl_almacen', 'Almacén') : nombre);
+    }
     return tt('msg_revision_descartada', 'La revisión del almacén {almacen} del {fecha} se ha descartado porque ese almacén se borró en el PC.')
         .replaceAll('{almacen}', nombre.isEmpty ? tt('lbl_almacen', 'Almacén') : nombre)
         .replaceAll('{fecha}', (a['fecha'] ?? '').toString());
@@ -116,7 +122,7 @@ Future<void> mostrarAvisosRevisionDescartada() async {
       context: context,
       barrierDismissible: false,
       builder: (ctx) => AlertDialog(
-        title: Text(tt('titulo_revision_descartada', 'Revisión descartada')),
+        title: Text(tt('titulo_avisos_cola', 'Aviso de sincronización')),
         content: Text(lineas),
         actions: [
           TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tt('btn_aceptar', 'Aceptar'))),
@@ -124,10 +130,10 @@ Future<void> mostrarAvisosRevisionDescartada() async {
       ),
     );
     // Solo se quitan los que se han mostrado: puede haber llegado otro mientras tanto.
-    final actuales = leerColaMapas(prefs, kStockAvisosRevisionDescartada);
-    await prefs.setString(kStockAvisosRevisionDescartada, json.encode(actuales.skip(avisos.length).toList()));
+    final actuales = leerColaMapas(prefs, kStockAvisosCola);
+    await prefs.setString(kStockAvisosCola, json.encode(actuales.skip(avisos.length).toList()));
   } finally {
-    _mostrandoAvisoRevisionDescartada = false;
+    _mostrandoAvisosCola = false;
   }
 }
 
@@ -655,8 +661,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       PantallaBajoMinimo(),
     ];
     WidgetsBinding.instance.addPostFrameCallback((_) => comprobarActualizacionGitHub(context));
-    revisionDescartadaNotifier.addListener(mostrarAvisosRevisionDescartada);
-    WidgetsBinding.instance.addPostFrameCallback((_) => mostrarAvisosRevisionDescartada());
+    avisosColaNotifier.addListener(mostrarAvisosCola);
+    WidgetsBinding.instance.addPostFrameCallback((_) => mostrarAvisosCola());
     // Igual que en mantenimiento_app: se reevalúa siempre que se abre la
     // pantalla principal y cada vez que se sincronizan datos, sin depender de
     // que en ese momento haya sesión o PC vinculado (se basa en la caché
@@ -709,7 +715,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     } else if (estado == AppLifecycleState.resumed) {
       _iniciarTemporizadores(enPantalla: true);
       latidoPC();
-      mostrarAvisosRevisionDescartada();
+      mostrarAvisosCola();
       // Por si ha cambiado el día: el globo de la revisión pasa a la de hoy.
       if (mounted) setState(() {});
     } else if (estado == AppLifecycleState.detached) {
@@ -723,7 +729,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     datosSincronizadosNotifier.removeListener(_alSincronizarDatos);
-    revisionDescartadaNotifier.removeListener(mostrarAvisosRevisionDescartada);
+    avisosColaNotifier.removeListener(mostrarAvisosCola);
     almacenElegidoNotifier.removeListener(_alSincronizarDatos);
     _pararTemporizadores();
     _sincronizando.dispose();

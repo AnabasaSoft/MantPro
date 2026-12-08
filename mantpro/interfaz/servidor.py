@@ -1929,8 +1929,33 @@ class ServidorSincronizacion(QThread):
             try:
                 usuario = g.usuario_mantpro
                 datos = request.form
-                if not _almacen_peticion():   # un almacén que el técnico no ve (de otra sede)
-                    return _sede_no_permitida()
+                # Un almacén borrado en el PC (o desactivado) no es «de otra sede»: el artículo
+                # pendiente del móvil no se pierde, se guarda en el principal (o, si el técnico no
+                # lo ve, en el primero de sus almacenes) y se le dice al móvil para que avise.
+                almacen_cambiado = None
+                pedido = (datos.get('almacen_id') or '').strip()
+                pedido_uuid = (datos.get('almacen_id_uuid') or '').strip()
+                fila_pedida = None
+                if pedido.lstrip('-').isdigit():
+                    fila_pedida = almacenes.obtener(int(pedido))
+                no_existe = (pedido.lstrip('-').isdigit() and (fila_pedida is None or not fila_pedida.get("activo"))) \
+                    or (not pedido and bool(pedido_uuid))        # uuid que aquí no corresponde a ningún almacén
+                if no_existe:
+                    visibles = almacenes.listar(sedes.permitidas(g.usuario_mantpro))
+                    ids_visibles = [a["id"] for a in visibles]
+                    destino = almacenes.principal_id()
+                    if destino not in ids_visibles:
+                        destino = ids_visibles[0] if ids_visibles else None
+                    if destino is None:
+                        return _sede_no_permitida()
+                    almacen_destino = next(a for a in visibles if a["id"] == destino)
+                    almacen_cambiado = {"pedido": pedido_uuid or int(pedido), "guardado_en": destino,
+                                        "nombre": almacen_destino["nombre"]}
+                    almacen_ids = [destino]
+                else:
+                    almacen_ids = _almacen_peticion()
+                    if not almacen_ids:   # un almacén que el técnico no ve (de otra sede)
+                        return _sede_no_permitida()
                 nombre = (datos.get('nombre') or '').strip()
                 if not nombre:
                     return jsonify({"status": "error", "message": "El nombre del material es obligatorio."}), 400
@@ -1940,6 +1965,8 @@ class ServidorSincronizacion(QThread):
                     balda_id = datos.get('balda_id')
                     if balda_id:
                         seccion_id = almacen.seccion_para_balda(int(balda_id))
+                if almacen_cambiado:
+                    seccion_id = None     # su ubicación era del almacén que ya no está
                 filename, _ = self._procesar_foto(request, 'foto')
                 material_id = almacen.crear_material(
                     datos.get('codigo', ''), nombre, datos.get('descripcion', ''),
@@ -1948,11 +1975,14 @@ class ServidorSincronizacion(QThread):
                     usuario['id'], usuario['nombre'],
                     # Los precios solo los pone un administrador
                     precio=consumos.numero(datos.get('precio')) if usuarios.es_admin(usuario) else None,
-                    almacen_id=(_almacen_peticion() or [None])[0])
+                    almacen_id=almacen_ids[0])
                 if datos.get('proveedor_id') and usuarios.es_admin(usuario):
                     proveedores.fijar_proveedor_habitual(material_id, datos.get('proveedor_id'))
                 self.stock_actualizado.emit()
-                return jsonify({"status": "ok", "id": material_id, "foto": filename or None})
+                respuesta = {"status": "ok", "id": material_id, "foto": filename or None}
+                if almacen_cambiado:
+                    respuesta["almacen_cambiado"] = almacen_cambiado
+                return jsonify(respuesta)
             except Exception as e:
                 return jsonify({"status": "error", "message": str(e)}), 500
 

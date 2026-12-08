@@ -30,6 +30,17 @@ import 'dart:convert';
 /// [reintentar]: fallo de red o del servidor; se queda en la cola.
 enum DestinoRevision { quitar, descartarConAviso, sinPermiso, reintentar }
 
+/// Si el PC guardó un alta en otro almacén porque el pedido se borró (campo `almacen_cambiado`
+/// de la respuesta 200): el nombre del almacén donde quedó. null si no hubo cambio.
+String? almacenDondeQuedoElAlta(String cuerpo) {
+  try {
+    final datos = json.decode(cuerpo);
+    final cambio = datos is Map ? datos['almacen_cambiado'] : null;
+    if (cambio is Map) return (cambio['nombre'] ?? '').toString();
+  } catch (_) {}
+  return null;
+}
+
 /// Código de error que manda el PC cuando el almacén se borró o se desactivó.
 const String kErrorAlmacenNoExiste = 'almacen_no_existe';
 

@@ -70,6 +70,7 @@ class StockSincronizador {
             if (nombreFoto != null) await StockApi.guardarFotoEnCache(nombreFoto, fotoPath);
           } catch (_) {}
         }
+        await _avisarAltaEnOtroAlmacen(item, res.body);
         return _ResultadoEnvio.ok;
       }
       if (res.statusCode == 403) return _ResultadoEnvio.sinPermiso;
@@ -82,13 +83,13 @@ class StockSincronizador {
 
   static Future<_ResultadoEnvio> _enviarMaterial(String ip, Map<String, dynamic> item, {required bool esNuevo}) {
     if (esNuevo) {
-      return _enviarMultipart('$esquemaPC://$ip/api/stock/material', item, omitir: const ['localId']);
+      return _enviarMultipart('$esquemaPC://$ip/api/stock/material', item, omitir: const ['localId', 'almacen_nombre']);
     }
     final id = item['id'];
     final campos = Map<String, dynamic>.from(item)..remove('id');
     if (item['borrarFoto'] == true) campos['borrar_foto'] = '1';
     return _enviarMultipart('$esquemaPC://$ip/api/stock/material/$id', campos,
-        omitir: const ['localId', 'borrarFoto']);
+        omitir: const ['localId', 'borrarFoto', 'almacen_nombre']);
   }
 
   /// {'uuid': ...} del artículo [id] de la cola de borrados, si se apuntó (ver StockApi.borrarMaterial).
@@ -198,11 +199,27 @@ class StockSincronizador {
       nombre = AlmacenesCache.lista.where((a) => a['id'] == item['almacen_id']).firstOrNull?['nombre']?.toString();
     }
     final fecha = (item['fecha'] ?? item['periodo'] ?? '').toString();
-    final avisos = leerColaMapas(prefs, kStockAvisosRevisionDescartada);
-    avisos.add({'almacen': nombre ?? '', 'fecha': fecha});
-    await prefs.setString(kStockAvisosRevisionDescartada, json.encode(avisos));
+    final avisos = leerColaMapas(prefs, kStockAvisosCola);
+    avisos.add({'tipo': 'revision', 'almacen': nombre ?? '', 'fecha': fecha});
+    await prefs.setString(kStockAvisosCola, json.encode(avisos));
     if (item['almacen_id'] != null) await prefs.remove('${kStockRevisionHoy}_alm${item['almacen_id']}');
-    revisionDescartadaNotifier.value++;
+    avisosColaNotifier.value++;
+  }
+
+  /// Si el PC guardó el alta [item] en otro almacén porque el pedido ya no existe (respuesta con
+  /// `almacen_cambiado`), deja un aviso persistente: «el artículo X se guardó en Y porque Z se borró».
+  static Future<void> _avisarAltaEnOtroAlmacen(Map<String, dynamic> item, String cuerpo) async {
+    final destino = almacenDondeQuedoElAlta(cuerpo);
+    if (destino == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    String? pedido = item['almacen_nombre']?.toString();
+    if (pedido == null || pedido.isEmpty) {
+      pedido = AlmacenesCache.lista.where((a) => '${a['id']}' == item['almacen_id']?.toString()).firstOrNull?['nombre']?.toString();
+    }
+    final avisos = leerColaMapas(prefs, kStockAvisosCola);
+    avisos.add({'tipo': 'alta', 'articulo': (item['nombre'] ?? '').toString(), 'almacen': pedido ?? '', 'destino': destino});
+    await prefs.setString(kStockAvisosCola, json.encode(avisos));
+    avisosColaNotifier.value++;
   }
 
   /// Intenta enviar ya la revisión [uid], justo después de guardarla.
