@@ -2366,7 +2366,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
           asignadoA: o.asignadoA, asignado: o.asignado,
           prioridad: edicion['prioridad'] ?? o.prioridad,
           especialidadId: o.especialidadId, especialidad: o.especialidad, checklistId: o.checklistId, sedeId: o.sedeId, uuid: o.uuid,
-          maquinaId: edicion['maquina_id'] ?? o.maquinaId,
+          maquinaId: maquinaTrasEdicion(edicion, o.maquinaId),
           borrador: edicion['borrador'] is Map ? Map<String, dynamic>.from(edicion['borrador'] as Map) : o.borrador);
       }
     }
@@ -2478,7 +2478,8 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
       if (d.containsKey('prioridad') && d['prioridad'] != null) r.fields['prioridad'] = d['prioridad'];
       if (d.containsKey('especialidad_id') && d['especialidad_id'] != null) r.fields['especialidad_id'] = d['especialidad_id'].toString();
       if (d['sede_id'] != null) r.fields['sede_id'] = d['sede_id'].toString();
-      if (d['maquina_id'] != null) r.fields['maquina_id'] = d['maquina_id'].toString();
+      // En una edición la clave va también a null: campo vacío = «Sin máquina» (el servidor la quita).
+      if (d.containsKey('maquina_id')) r.fields['maquina_id'] = d['maquina_id']?.toString() ?? '';
       if (d['borrador'] != null) r.fields['borrador'] = json.encode(d['borrador']);
 
       // --- ENVÍO DE FECHA ---
@@ -2589,11 +2590,11 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
       sustituirEdicionEnCola(_colaEdiciones, entradaEdicionPendiente(id: p.id, uuid: p.uuid, detallesOriginales: p.detalles, campos: {
         'op': nuevaOperacion(), 'titulo': r.titulo, 'detalles': r.detalles,
         'tags': r.tags, 'imagePath': r.imagePath, 'imagePathDespues': r.imagePathDespues, 'prioridad': r.prioridad,
-        'fotosExtra': r.fotosExtra, 'galeriaClave': k, 'borrador': borrador, ...camposMaquinaCola(r.maquinaId, maquinaUuid)}));
+        'fotosExtra': r.fotosExtra, 'galeriaClave': k, 'borrador': borrador, ...camposMaquinaEdicion(r.maquinaId, maquinaUuid)}));
       final i = _listaPC.indexWhere((x) => x.id == p.id);
       if (i != -1) _listaPC[i] = PendientePC(id: p.id, titulo: r.titulo, detalles: r.detalles, asignadoA: asignadoTrasBorrador(p.asignadoA, AuthService.usuarioId),
           asignado: p.asignadoA == null ? AuthService.nombre : p.asignado, prioridad: r.prioridad, especialidadId: p.especialidadId, especialidad: p.especialidad,
-          checklistId: p.checklistId, sedeId: p.sedeId, uuid: p.uuid, maquinaId: r.maquinaId ?? p.maquinaId, borrador: borrador);
+          checklistId: p.checklistId, sedeId: p.sedeId, uuid: p.uuid, maquinaId: r.maquinaId, borrador: borrador);
     });
     await _guardarCache();
     _sincronizarTodo(silencioso: true);
@@ -2768,11 +2769,11 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
         final mapTempEdit = entradaEdicionPendiente(id: p.id, uuid: p.uuid, detallesOriginales: p.detalles, campos: {
           'op': nuevaOperacion(), 'titulo': r.titulo, 'detalles': r.detalles, 'tags': r.tags, 'imagePath': r.imagePath, 'imagePathDespues': r.imagePathDespues, 'prioridad': r.prioridad,
           'fotosExtra': r.fotosExtra, 'galeriaClave': k, if (borrador != null) 'borrador': borrador,
-          ...camposMaquinaCola(r.maquinaId, maquinaUuidEdicion)});
+          ...camposMaquinaEdicion(r.maquinaId, maquinaUuidEdicion)});
         setState(() {
           sustituirEdicionEnCola(_colaEdiciones, mapTempEdit);
           int i = _listaPC.indexWhere((x) => x.id == p.id);
-          if (i != -1) _listaPC[i] = PendientePC(id: p.id, titulo: r.titulo, detalles: r.detalles, asignadoA: p.asignadoA, asignado: p.asignado, prioridad: r.prioridad, especialidadId: p.especialidadId, especialidad: p.especialidad, checklistId: p.checklistId, sedeId: p.sedeId, uuid: p.uuid, maquinaId: r.maquinaId ?? p.maquinaId, borrador: borrador);
+          if (i != -1) _listaPC[i] = PendientePC(id: p.id, titulo: r.titulo, detalles: r.detalles, asignadoA: p.asignadoA, asignado: p.asignado, prioridad: r.prioridad, especialidadId: p.especialidadId, especialidad: p.especialidad, checklistId: p.checklistId, sedeId: p.sedeId, uuid: p.uuid, maquinaId: r.maquinaId, borrador: borrador);
         });
           _guardarCache();
           _sincronizarTodo(silencioso: true);
@@ -4576,7 +4577,8 @@ class SincronizadorGlobal {
         if (d.containsKey('prioridad') && d['prioridad'] != null) r.fields['prioridad'] = d['prioridad'];
         if (d.containsKey('especialidad_id') && d['especialidad_id'] != null) r.fields['especialidad_id'] = d['especialidad_id'].toString();
         if (d['sede_id'] != null) r.fields['sede_id'] = d['sede_id'].toString();
-        if (d['maquina_id'] != null) r.fields['maquina_id'] = d['maquina_id'].toString();
+        // Campo vacío = «Sin máquina» en una edición (ver _apiMultipart).
+        if (d.containsKey('maquina_id')) r.fields['maquina_id'] = d['maquina_id']?.toString() ?? '';
         if (d['borrador'] != null) r.fields['borrador'] = json.encode(d['borrador']);
         if (d.containsKey('fecha') && d['fecha'] != null) r.fields['fecha'] = d['fecha'];
         if (d['materiales'] != null && (d['materiales'] as List).isNotEmpty) r.fields['materiales'] = json.encode(d['materiales']);

@@ -69,6 +69,16 @@ Map<String, dynamic> camposMaquinaCola(int? maquinaId, String? maquinaUuid) => {
       if (maquinaId != null && maquinaUuid != null) 'maquina_id_uuid': maquinaUuid,
     };
 
+/// Máquina de una EDICIÓN de pendiente: la clave `maquina_id` va siempre, también a null, para
+/// que «Sin máquina» se envíe como campo vacío y el servidor la quite (sin la clave no se toca).
+Map<String, dynamic> camposMaquinaEdicion(int? maquinaId, String? maquinaUuid) =>
+    {'maquina_id': maquinaId, ...camposMaquinaCola(maquinaId, maquinaUuid)};
+
+/// Máquina de un pendiente tras aplicarle una edición de la cola: la de la edición si trae la
+/// clave `maquina_id` (null = quitada); si no la trae (colas antiguas), la que ya tenía.
+int? maquinaTrasEdicion(Map<String, dynamic> edicion, int? actual) =>
+    edicion.containsKey('maquina_id') ? edicion['maquina_id'] as int? : actual;
+
 /// Sede de la máquina [id] según la lista guardada en el móvil, o [alternativa] si no se sabe.
 int? sedeDeMaquinaOr(List<Map<String, dynamic>> maquinas, int? id, int? alternativa) {
   if (id == null) return alternativa;

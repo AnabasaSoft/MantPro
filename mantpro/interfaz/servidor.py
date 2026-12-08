@@ -1135,13 +1135,18 @@ class ServidorSincronizacion(QThread):
                     c.execute('UPDATE pendientes SET titulo=?, detalles=?, prioridad=? WHERE id=?', (titulo, detalles, prioridad, id_p))
                 else:
                     c.execute('UPDATE pendientes SET titulo=?, detalles=? WHERE id=?', (titulo, detalles, id_p))
-                # Máquina del trabajo en borrador (solo si llega y existe aquí)
-                maquina_id = _maquina_valida(conn, request.form.get('maquina_id'))
+                # Máquina del pendiente: se cambia si llega una que existe aquí y se quita si el
+                # campo llega VACÍO («Sin máquina» en el móvil). Sin el campo (apps antiguas) o con
+                # un id que no existe aquí, se deja la que tenía.
+                maquina_raw = request.form.get('maquina_id')
+                maquina_id = _maquina_valida(conn, maquina_raw)
                 if _maquina_de_otra_sede(maquina_id):
                     conn.rollback(); conn.close()
                     return _sede_no_permitida()
                 if maquina_id is not None:
                     c.execute('UPDATE pendientes SET maquina_id=? WHERE id=?', (maquina_id, id_p))
+                elif maquina_raw is not None and not maquina_raw.strip():
+                    c.execute('UPDATE pendientes SET maquina_id=NULL WHERE id=?', (id_p,))
                 conn.commit()
                 conn.close()
                 # Datos del trabajo empezado (materiales, tiempo...): el borrador nuevo sustituye al anterior
