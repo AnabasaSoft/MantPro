@@ -127,6 +127,7 @@ class _PantallaComprobarStockState extends State<PantallaComprobarStock> {
           'fecha': _fechaDeHoy(),
           'periodo': RevisionAlmacen.texto(inicio),
           if (almacenId != null) 'almacen_id': almacenId,
+          if (almacenId != null) 'almacen_nombre': AlmacenesCache.lista.where((a) => a['id'] == almacenId).firstOrNull?['nombre'] ?? '',
           if (AlmacenesCache.uuid(almacenId) != null) 'almacen_id_uuid': AlmacenesCache.uuid(almacenId),
           'lineas': [for (final a in _seleccionados) _lineaNueva(a)],
         };

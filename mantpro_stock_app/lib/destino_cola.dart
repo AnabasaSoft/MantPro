@@ -1,0 +1,48 @@
+// -*- coding: utf-8 -*-
+// SPDX-License-Identifier: AGPL-3.0-or-later
+//
+// MantPro Stock - Gestión de almacén
+// Copyright (C) 2026 Daniel Serrano Armenta (AnabasaSoft) <anabasasoft@gmail.com>
+// https://github.com/AnabasaSoft/MantPro
+//
+// Este programa es software libre: puedes redistribuirlo y/o modificarlo bajo
+// los términos de la Licencia Pública General Affero de GNU publicada por la
+// Free Software Foundation, ya sea la versión 3 de la Licencia o (a tu
+// elección) cualquier versión posterior.
+//
+// Este programa se distribuye con la esperanza de que sea útil, pero SIN
+// NINGUNA GARANTÍA; ni siquiera la garantía implícita de COMERCIABILIDAD o
+// IDONEIDAD PARA UN PROPÓSITO PARTICULAR. Consulta la Licencia Pública
+// General Affero de GNU para más detalles.
+//
+// Deberías haber recibido una copia de la Licencia Pública General Affero de
+// GNU junto con este programa. Si no, consulta <https://www.gnu.org/licenses/>.
+
+/// Decisión pura de qué hacer con una revisión de la cola según lo que
+/// responde el PC (sin red ni preferencias, para poder probarla).
+library;
+
+import 'dart:convert';
+
+/// [quitar]: enviada (o rechazada sin remedio por datos no válidos); fuera de la cola.
+/// [descartarConAviso]: el almacén ya no existe en el PC; fuera de la cola y se avisa.
+/// [sinPermiso]: el usuario ya no puede; fuera de la cola y se avisa por permisos.
+/// [reintentar]: fallo de red o del servidor; se queda en la cola.
+enum DestinoRevision { quitar, descartarConAviso, sinPermiso, reintentar }
+
+/// Código de error que manda el PC cuando el almacén se borró o se desactivó.
+const String kErrorAlmacenNoExiste = 'almacen_no_existe';
+
+DestinoRevision destinoRespuestaRevision(int estado, String cuerpo) {
+  if (estado == 200 || estado == 400) return DestinoRevision.quitar;
+  if (estado == 410) {
+    // Solo con el código del PC: un 410 de otro origen (proxy...) no descarta nada.
+    try {
+      final datos = json.decode(cuerpo);
+      if (datos is Map && datos['error'] == kErrorAlmacenNoExiste) return DestinoRevision.descartarConAviso;
+    } catch (_) {}
+    return DestinoRevision.reintentar;
+  }
+  if (estado == 403) return DestinoRevision.sinPermiso;
+  return DestinoRevision.reintentar;
+}

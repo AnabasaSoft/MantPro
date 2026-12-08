@@ -133,6 +133,8 @@ const Map<String, String> traduccionesCa = {
     "lbl_movimiento_stock": "Moviment d'estoc",
     "titulo_sin_permiso": "Canvis no aplicats",
     "msg_sin_permiso_almacen": "El teu usuari ja no té permís per gestionar el magatzem, per això el PC ha rebutjat aquests canvis pendents:",
+    "titulo_revision_descartada": "Revisió descartada",
+    "msg_revision_descartada": "La revisió del magatzem {almacen} del {fecha} s'ha descartat perquè aquest magatzem es va esborrar al PC.",
     "btn_aceptar": "D'acord",
     "msg_articulo_no_encontrado": "Article no trobat",
     "msg_articulo_pendiente": "💾 Desat al mòbil. S'enviarà al PC quan hi hagi connexió.",

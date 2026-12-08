@@ -131,6 +131,8 @@ const Map<String, String> traduccionesEu = {
     "lbl_movimiento_stock": "Stock mugimendua",
     "titulo_sin_permiso": "Aldaketak ez dira aplikatu",
     "msg_sin_permiso_almacen": "Zure erabiltzaileak ez du jada biltegia kudeatzeko baimenik, beraz PCak zain zeuden aldaketa hauek baztertu ditu:",
+    "titulo_revision_descartada": "Berrikuspena baztertuta",
+    "msg_revision_descartada": "{almacen} biltegiaren {fecha} datako berrikuspena baztertu da, biltegi hori PCan ezabatu zelako.",
     "btn_aceptar": "Ados",
     "msg_articulo_no_encontrado": "Artikulua ez da aurkitu",
     "msg_articulo_pendiente": "💾 Mugikorrean gordeta. PCra bidaliko da konexioa dagoenean.",

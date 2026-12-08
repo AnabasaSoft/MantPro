@@ -2092,6 +2092,15 @@ class ServidorSincronizacion(QThread):
                 except (TypeError, ValueError):
                     alm = None
                 datos["almacen_id"] = alm
+                # Un almacén borrado en el PC (o desactivado) no es «de otra sede»: la revisión
+                # pendiente del móvil ya no tiene a dónde ir. 410 (desaparecido para siempre, a
+                # diferencia de un 404, que también darían un proxy o una ruta mal escrita) con un
+                # código estable: el móvil la descarta y avisa en vez de reintentarla eternamente.
+                if alm is not None:
+                    fila_almacen = almacenes.obtener(alm)
+                    if fila_almacen is None or not fila_almacen.get("activo"):
+                        return jsonify({"status": "error", "error": "almacen_no_existe",
+                                        "message": "El almacén ya no existe."}), 410
                 permitidos = _almacenes_permitidos()
                 if almacenes.efectivo(alm) not in permitidos:
                     return _sede_no_permitida()

@@ -136,6 +136,10 @@ class _SinConexionPC implements Exception {}
 /// notifica el cambio se pierde en silencio.
 final ValueNotifier<List<String>> permisoDenegadoNotifier = ValueNotifier([]);
 
+/// Cambia cada vez que se guarda un aviso de revisión descartada (almacén borrado en el PC);
+/// main.dart lo escucha para mostrarlo en cuanto la app esté en primer plano.
+final ValueNotifier<int> revisionDescartadaNotifier = ValueNotifier(0);
+
 /// t() con texto por defecto, por si la clave aún no está en i18n/strings.dart.
 String tt(String clave, String defecto) {
   final v = t(clave);
@@ -488,6 +492,9 @@ const String kStockUuidsBorrados = 'stock_cola_borrados_uuid';
 // para poder seguirla si se sale y se vuelve a entrar el mismo día.
 const String kStockColaRevisiones = 'stock_cola_revisiones';
 const String kStockRevisionHoy = 'stock_revision_hoy';
+// Avisos pendientes de mostrar: revisiones descartadas porque su almacén se borró en el PC
+// (lista de {almacen, fecha}). Persisten hasta que el usuario los ve con la app en primer plano.
+const String kStockAvisosRevisionDescartada = 'stock_avisos_revision_descartada';
 
 /// uuid (el mismo en el PC y en la nube: el id es de cada base) del registro [id] de una respuesta
 /// guardada en el móvil en [clave], bajando por las listas de [camino] (p. ej. estanterías > baldas).

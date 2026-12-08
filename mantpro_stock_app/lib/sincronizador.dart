@@ -27,6 +27,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
 import 'almacenes.dart';
 import 'anuncios.dart';
+import 'destino_cola.dart';
 
 /// Sincroniza con el PC todo lo que se haya guardado en el móvil mientras no
 /// había conexión: artículos nuevos, ediciones y movimientos de stock. Sigue
@@ -39,7 +40,7 @@ import 'anuncios.dart';
 /// del PC porque el usuario ya no tiene el rol necesario (el elemento se
 /// quita de la cola, ya que reintentarlo no serviría de nada, y se avisa al
 /// usuario mediante [permisoDenegadoNotifier]).
-enum _ResultadoEnvio { ok, error, sinPermiso }
+enum _ResultadoEnvio { ok, error, sinPermiso, almacenBorrado }
 
 class StockSincronizador {
   static Future<_ResultadoEnvio> _enviarMultipart(String url, Map<String, dynamic> item,
@@ -150,9 +151,17 @@ class StockSincronizador {
       ).timeout(const Duration(seconds: 10));
       await comprobar401(res.statusCode);
       // 400: el PC dice que la revisión no vale; reenviarla no serviría de nada.
-      if (res.statusCode == 200 || res.statusCode == 400) return _ResultadoEnvio.ok;
-      if (res.statusCode == 403) return _ResultadoEnvio.sinPermiso;
-      return _ResultadoEnvio.error;
+      // 410: su almacén se borró (o desactivó) en el PC; se descarta con aviso.
+      switch (destinoRespuestaRevision(res.statusCode, res.body)) {
+        case DestinoRevision.quitar:
+          return _ResultadoEnvio.ok;
+        case DestinoRevision.descartarConAviso:
+          return _ResultadoEnvio.almacenBorrado;
+        case DestinoRevision.sinPermiso:
+          return _ResultadoEnvio.sinPermiso;
+        case DestinoRevision.reintentar:
+          return _ResultadoEnvio.error;
+      }
     } catch (e) {
       if (ConexionPC.esErrorDeRed(e)) ConexionPC.marcarFallo();
       return _ResultadoEnvio.error;
@@ -167,6 +176,35 @@ class StockSincronizador {
     await prefs.setString(kStockColaRevisiones, json.encode(cola));
   }
 
+  /// Qué hacer con la revisión [item] según el resultado de enviarla: quitarla de la cola si el
+  /// PC la ha resuelto (aceptada o rechazada para siempre) y, si ha sido por permisos o porque su
+  /// almacén se borró en el PC, avisar al usuario.
+  static Future<void> _resolverRevision(SharedPreferences prefs, Map<String, dynamic> item, _ResultadoEnvio resultado) async {
+    if (resultado == _ResultadoEnvio.error) return;
+    await _quitarRevisionEnviada(prefs, item);
+    if (resultado == _ResultadoEnvio.sinPermiso) {
+      _avisarSinPermiso(tt('lbl_revision_stock', 'Revisión del almacén'));
+    } else if (resultado == _ResultadoEnvio.almacenBorrado) {
+      await _guardarAvisoRevisionDescartada(prefs, item);
+    }
+  }
+
+  /// Guarda (persistido, por si la app no está en primer plano) el aviso de que la revisión
+  /// [item] se ha descartado porque su almacén se borró en el PC. El nombre sale de la propia
+  /// revisión o, si no lo trae, de la caché de almacenes.
+  static Future<void> _guardarAvisoRevisionDescartada(SharedPreferences prefs, Map<String, dynamic> item) async {
+    String? nombre = item['almacen_nombre']?.toString();
+    if (nombre == null || nombre.isEmpty) {
+      nombre = AlmacenesCache.lista.where((a) => a['id'] == item['almacen_id']).firstOrNull?['nombre']?.toString();
+    }
+    final fecha = (item['fecha'] ?? item['periodo'] ?? '').toString();
+    final avisos = leerColaMapas(prefs, kStockAvisosRevisionDescartada);
+    avisos.add({'almacen': nombre ?? '', 'fecha': fecha});
+    await prefs.setString(kStockAvisosRevisionDescartada, json.encode(avisos));
+    if (item['almacen_id'] != null) await prefs.remove('${kStockRevisionHoy}_alm${item['almacen_id']}');
+    revisionDescartadaNotifier.value++;
+  }
+
   /// Intenta enviar ya la revisión [uid], justo después de guardarla.
   static Future<bool> intentarEnviarRevision(String ip, String uid) async {
     if (!await ConexionPC.accesible(ip)) return false;
@@ -176,10 +214,7 @@ class StockSincronizador {
     final item = leerColaMapas(prefs, kStockColaRevisiones).where((e) => e['uid'] == uid).firstOrNull;
     if (item == null) return true;
     final resultado = await _enviarRevision(ip, item);
-    if (resultado != _ResultadoEnvio.error) await _quitarRevisionEnviada(prefs, item);
-    if (resultado == _ResultadoEnvio.sinPermiso) {
-      _avisarSinPermiso(tt('lbl_revision_stock', 'Revisión del almacén'));
-    }
+    await _resolverRevision(prefs, item, resultado);
     return resultado == _ResultadoEnvio.ok;
   }
 
@@ -322,10 +357,7 @@ class StockSincronizador {
     for (final item in leerColaMapas(prefs, kStockColaRevisiones)) {
       final resultado = await _enviarRevision(ip, item);
       if (ConexionPC.sinConexion) break;
-      if (resultado != _ResultadoEnvio.error) await _quitarRevisionEnviada(prefs, item);
-      if (resultado == _ResultadoEnvio.sinPermiso) {
-        _avisarSinPermiso(tt('lbl_revision_stock', 'Revisión del almacén'));
-      }
+      await _resolverRevision(prefs, item, resultado);
     }
 
     // 4. Borrados

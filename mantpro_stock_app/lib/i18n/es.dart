@@ -131,6 +131,8 @@ const Map<String, String> traduccionesEs = {
     "lbl_movimiento_stock": "Movimiento de stock",
     "titulo_sin_permiso": "Cambios no aplicados",
     "msg_sin_permiso_almacen": "Tu usuario ya no tiene permiso para gestionar el almacén, así que el PC ha rechazado estos cambios pendientes:",
+    "titulo_revision_descartada": "Revisión descartada",
+    "msg_revision_descartada": "La revisión del almacén {almacen} del {fecha} se ha descartado porque ese almacén se borró en el PC.",
     "btn_aceptar": "Aceptar",
     "msg_articulo_no_encontrado": "Artículo no encontrado",
     "msg_articulo_pendiente": "💾 Guardado en el móvil. Se enviará al PC cuando haya conexión.",

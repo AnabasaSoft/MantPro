@@ -119,6 +119,8 @@ const Map<String, String> traduccionesDe = {
   "lbl_movimiento_stock": "Lagerbewegung",
   "titulo_sin_permiso": "Änderungen nicht übernommen",
   "msg_sin_permiso_almacen": "Ihr Benutzer darf das Lager nicht mehr verwalten, daher hat der PC diese ausstehenden Änderungen abgelehnt:",
+  "titulo_revision_descartada": "Prüfung verworfen",
+  "msg_revision_descartada": "Die Prüfung des Lagers {almacen} vom {fecha} wurde verworfen, weil dieses Lager am PC gelöscht wurde.",
   "btn_aceptar": "OK",
   "msg_articulo_no_encontrado": "Artikel nicht gefunden",
   "msg_articulo_pendiente": "💾 Auf dem Handy gespeichert. Wird bei bestehender Verbindung an den PC gesendet.",

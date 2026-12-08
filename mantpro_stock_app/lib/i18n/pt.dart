@@ -119,6 +119,8 @@ const Map<String, String> traduccionesPt = {
   "lbl_movimiento_stock": "Movimentação de estoque",
   "titulo_sin_permiso": "Alterações não aplicadas",
   "msg_sin_permiso_almacen": "Seu usuário não tem mais permissão para gerenciar o almoxarifado, por isso o PC rejeitou estas alterações pendentes:",
+  "titulo_revision_descartada": "Revisão descartada",
+  "msg_revision_descartada": "A revisão do almoxarifado {almacen} de {fecha} foi descartada porque esse almoxarifado foi excluído no PC.",
   "btn_aceptar": "OK",
   "msg_articulo_no_encontrado": "Item não encontrado",
   "msg_articulo_pendiente": "💾 Salvo no celular. Será enviado ao PC quando houver conexão.",

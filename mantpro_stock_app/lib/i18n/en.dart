@@ -131,6 +131,8 @@ const Map<String, String> traduccionesEn = {
     "lbl_movimiento_stock": "Stock movement",
     "titulo_sin_permiso": "Changes not applied",
     "msg_sin_permiso_almacen": "Your user no longer has permission to manage the warehouse, so the PC rejected these pending changes:",
+    "titulo_revision_descartada": "Review discarded",
+    "msg_revision_descartada": "The review of warehouse {almacen} from {fecha} was discarded because that warehouse was deleted on the PC.",
     "btn_aceptar": "OK",
     "msg_articulo_no_encontrado": "Item not found",
     "msg_articulo_pendiente": "💾 Saved on the phone. It will be sent to the PC when there is a connection.",

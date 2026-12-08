@@ -119,6 +119,8 @@ const Map<String, String> traduccionesFr = {
   "lbl_movimiento_stock": "Mouvement de stock",
   "titulo_sin_permiso": "Modifications non appliquées",
   "msg_sin_permiso_almacen": "Votre utilisateur n'a plus le droit de gérer le magasin, le PC a donc refusé ces modifications en attente :",
+  "titulo_revision_descartada": "Révision écartée",
+  "msg_revision_descartada": "La révision du magasin {almacen} du {fecha} a été écartée car ce magasin a été supprimé sur le PC.",
   "btn_aceptar": "OK",
   "msg_articulo_no_encontrado": "Article introuvable",
   "msg_articulo_pendiente": "💾 Enregistré sur le mobile. Il sera envoyé au PC dès qu'il y aura une connexion.",
