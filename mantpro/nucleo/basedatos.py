@@ -121,6 +121,9 @@ class GestorBaseDatos:
         # preventivos por contador
         contadores.configurar_db(self.db_name)
         contadores.inicializar()
+        # Documentación técnica de cada máquina (manuales, planos, esquemas)
+        from . import documentos
+        documentos.inicializar(self)
         # Varias sedes: sede_id en máquinas, trabajos, pendientes y avisos + sede principal
         # (al final: necesita que ya existan esas tablas)
         from . import sedes

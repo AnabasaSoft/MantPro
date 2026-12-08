@@ -20,6 +20,10 @@
 
 """Sincronizar las fotos de este PC con la carpeta de su empresa en MantPro Cloud.
 
+El mismo mecanismo sincroniza también los DOCUMENTOS de las máquinas (manuales, planos: nucleo/documentos.py): todo
+trabaja con un «tipo» de fichero (FOTOS o DOCUMENTOS) que define su carpeta local, su fichero de estado, su ruta en
+la API de la nube, qué nombres viajan y qué usa este PC. Sin indicar tipo, todo funciona con las fotos, como siempre.
+
 Los trabajos solo guardan el NOMBRE de sus fotos (`[FOTO: x.jpg]`), y ese texto ya viaja con los datos
 (`sincro_nube.py`). Aquí viajan los FICHEROS, que nunca se editan: se crean o se borran.
 
@@ -36,8 +40,8 @@ Es reanudable: no guarda un «hasta dónde llegué», compara cada vez la lista 
 se corta (sin internet, MantPro se cierra) la siguiente pasada sigue donde se quedó, y subir dos veces no duplica
 nada. Va en un hilo propio y nunca bloquea la sincronización de datos. Sin Qt, para poder probarla a fondo.
 
-El estado (qué borrados faltan por avisar, qué ficheros se rechazaron) va en `sync_fotos.json` FUERA de las
-bases de datos, como el de la sincronización de datos."""
+El estado (qué borrados faltan por avisar, qué ficheros se rechazaron) va en `sync_fotos.json` (`sync_documentos.json`
+para los documentos) FUERA de las bases de datos, como el de la sincronización de datos."""
 
 import hashlib
 import json
@@ -50,7 +54,8 @@ from urllib.parse import quote
 import requests
 
 from . import conexion_bd, nube
-from .seguridad import EXTENSIONES_FOTO, escribir_atomico, foto_valida, tamano_maximo
+from .seguridad import (EXTENSIONES_FOTO, TAMANO_MAXIMO_DOCUMENTO, documento_valido, escribir_atomico, foto_valida,
+                        tamano_maximo)
 
 ARCHIVO_ESTADO = "sync_fotos.json"
 CARPETA_FOTOS = "fotos_recibidas"
@@ -63,33 +68,79 @@ SEGUNDOS_SIN_SUBIR = 1800                            # con la nube llena o la li
 
 _NOMBRE = re.compile(r"^[A-Za-z0-9_][A-Za-z0-9_.-]{0,150}$")
 _NOMBRES_EN_TEXTO = re.compile(r"[A-Za-z0-9_][A-Za-z0-9_.-]{0,150}\.(?:%s)" % "|".join(e[1:] for e in sorted(EXTENSIONES_FOTO)), re.I)
-_cerrojo = threading.Lock()                          # una sola pasada de fotos a la vez
-_en_curso = None                                     # progreso de la pasada que está en marcha (solo en memoria)
+_NOMBRES_DOCUMENTO = re.compile(r"doc_[0-9a-f]{32}\.(?:pdf|jpg|jpeg|png|webp)", re.I)
+_DOCUMENTO = re.compile(r"^doc_[0-9a-f]{32}\.(?:pdf|jpg|jpeg|png|webp)$")
 
 
-def _marcar(fase, hecho, total):
-    global _en_curso
-    _en_curso = {"fase": fase, "hecho": int(hecho), "total": int(total)}
+class TipoFichero:
+    """Qué se sincroniza: carpeta local, fichero de estado, ruta de la API de la nube, qué nombres viajan, qué usa
+    este PC y los códigos de error propios. Cada tipo tiene su cerrojo (una sola pasada a la vez de cada uno)."""
+
+    def __init__(self, nombre, carpeta, archivo_estado, ruta_api, clave_lista, sincronizable, en_uso, tamano_maximo,
+                 valido, no_existe, descartan, limpia_sin_uso=False):
+        self.nombre, self.carpeta, self.archivo_estado = nombre, carpeta, archivo_estado
+        self.ruta_api, self.clave_lista = ruta_api, clave_lista
+        self.sincronizable, self.en_uso, self.tamano_maximo, self.valido = sincronizable, en_uso, tamano_maximo, valido
+        self.no_existe, self.descartan, self.limpia_sin_uso = no_existe, descartan, limpia_sin_uso
+        self.cerrojo = threading.Lock()
+        self.en_curso = None                         # progreso de la pasada en marcha (solo en memoria)
+
+
+def _es_foto(nombre):
+    """True si [nombre] es una foto de trabajo que puede viajar: nombre sencillo, extensión de imagen y no una de
+    las imágenes propias de MantPro (logo, icono, etiquetas QR)."""
+    return (isinstance(nombre, str) and bool(_NOMBRE.match(nombre)) and ".." not in nombre
+            and os.path.splitext(nombre)[1].lower() in EXTENSIONES_FOTO
+            and nombre not in LOCALES_PROPIOS and not nombre.startswith("QR_") and not _DOCUMENTO.match(nombre))
+
+
+def _es_documento(nombre):
+    """True si [nombre] es un documento de máquina (`doc_<hex>.<ext>`): nunca una foto ni otro nombre."""
+    return isinstance(nombre, str) and bool(_DOCUMENTO.match(nombre))
+
+
+FOTOS = TipoFichero("fotos", CARPETA_FOTOS, ARCHIVO_ESTADO, "/sync/fotos", "fotos", _es_foto,
+                    lambda carpeta: fotos_en_uso(carpeta), tamano_maximo, foto_valida, "foto_no_existe",
+                    {"foto_no_valida", "foto_demasiado_grande", "tipo_no_permitido", "nombre_invalido", "foto_vacia"})
+DOCUMENTOS = TipoFichero("documentos", "documentos_maquinas", "sync_documentos.json", "/sync/documentos", "documentos",
+                         _es_documento, lambda carpeta: documentos_en_uso(carpeta), lambda nombre: TAMANO_MAXIMO_DOCUMENTO,
+                         documento_valido, "documento_no_existe",
+                         {"documento_no_valido", "documento_demasiado_grande", "tipo_no_permitido", "nombre_invalido",
+                          "documento_vacio"}, limpia_sin_uso=True)
+_cerrojo = FOTOS.cerrojo                             # una sola pasada de fotos a la vez (nombre de siempre)
+SEGUNDOS_LIMPIEZA = 3600                             # un documento sin uso no se borra hasta que lleva así una hora
+
+
+def __getattr__(nombre):
+    # Compatibilidad: `_en_curso` era una variable del módulo (el progreso de la pasada de fotos)
+    if nombre == "_en_curso":
+        return FOTOS.en_curso
+    raise AttributeError(nombre)
+
+
+def _marcar(fase, hecho, total, tipo=FOTOS):
+    tipo.en_curso = {"fase": fase, "hecho": int(hecho), "total": int(total)}
 
 # Códigos que paran la pasada (se reintenta más tarde) frente a los que solo descartan ESA foto
 # Con estos dos NO se puede subir, pero sí BAJAR: se deja de subir y se sigue con las bajadas
 _SOLO_BAJAR = {"almacenamiento_lleno", "licencia_caducada"}
-_DESCARTAN = {"foto_no_valida", "foto_demasiado_grande", "tipo_no_permitido", "nombre_invalido", "foto_vacia"}
+_DESCARTAN = FOTOS.descartan
 
 
 # ---------------------------------------------------------------- estado en disco
 
-def carpeta_fotos(carpeta=None):
-    return os.path.join(nube._carpeta(carpeta), CARPETA_FOTOS)
+def carpeta_fotos(carpeta=None, tipo=FOTOS):
+    """La carpeta local del tipo (por defecto la de las fotos)."""
+    return os.path.join(nube._carpeta(carpeta), tipo.carpeta)
 
 
-def _ruta_estado(carpeta=None):
-    return os.path.join(nube._carpeta(carpeta), ARCHIVO_ESTADO)
+def _ruta_estado(carpeta=None, tipo=FOTOS):
+    return os.path.join(nube._carpeta(carpeta), tipo.archivo_estado)
 
 
-def estado(carpeta=None):
+def estado(carpeta=None, tipo=FOTOS):
     try:
-        with open(_ruta_estado(carpeta), encoding="utf-8") as f:
+        with open(_ruta_estado(carpeta, tipo), encoding="utf-8") as f:
             e = json.load(f)
         if not isinstance(e, dict):
             raise ValueError
@@ -103,8 +154,8 @@ def estado(carpeta=None):
     return e
 
 
-def _guardar(e, carpeta=None):
-    ruta = _ruta_estado(carpeta)
+def _guardar(e, carpeta=None, tipo=FOTOS):
+    ruta = _ruta_estado(carpeta, tipo)
     escribir_atomico(ruta, json.dumps(e, ensure_ascii=False, indent=1))
     try:
         os.chmod(ruta, 0o600)
@@ -112,40 +163,37 @@ def _guardar(e, carpeta=None):
         pass
 
 
-def resumen_estado(carpeta=None):
+def resumen_estado(carpeta=None, tipo=FOTOS):
     """Para el diálogo: {"pendientes": fotos que quedaron sin subir en la última pasada (None si aún no hay ninguna),
     "motivo": por qué no se puede subir (almacenamiento_lleno, licencia_caducada) o None, "ultima": cuándo}."""
-    e = estado(carpeta)
+    e = estado(carpeta, tipo)
     resultado = e.get("resultado") or {}
     motivo = (e.get("sin_subir") or {}).get("motivo")
     return {"pendientes": resultado.get("pendientes") if e.get("ultima") else None, "motivo": motivo, "ultima": e.get("ultima"),
-            "en_curso": dict(_en_curso) if (_en_curso and _cerrojo.locked()) else None}
+            "en_curso": dict(tipo.en_curso) if (tipo.en_curso and tipo.cerrojo.locked()) else None}
 
 
-def es_sincronizable(nombre):
-    """True si [nombre] es una foto de trabajo que puede viajar: nombre sencillo, extensión de imagen y no una de
-    las imágenes propias de MantPro (logo, icono, etiquetas QR)."""
-    return (isinstance(nombre, str) and bool(_NOMBRE.match(nombre)) and ".." not in nombre
-            and os.path.splitext(nombre)[1].lower() in EXTENSIONES_FOTO
-            and nombre not in LOCALES_PROPIOS and not nombre.startswith("QR_"))
+def es_sincronizable(nombre, tipo=FOTOS):
+    """True si [nombre] es un fichero del [tipo] que puede viajar (por defecto, una foto de trabajo)."""
+    return tipo.sincronizable(nombre)
 
 
-def anotar_borradas(nombres, carpeta=None):
-    """Apunta fotos que este PC acaba de borrar, para avisar a la nube en la próxima pasada. Solo hace algo si
+def anotar_borradas(nombres, carpeta=None, tipo=FOTOS):
+    """Apunta ficheros que este PC acaba de borrar, para avisar a la nube en la próxima pasada. Solo hace algo si
     este PC sincroniza con MantPro Cloud. Nunca lanza (no debe impedir limpiar)."""
     try:
         from . import sincro_nube
         if sincro_nube.estado(carpeta) is None:
             return 0
-        validos = [n for n in nombres if es_sincronizable(n)]
+        validos = [n for n in nombres if es_sincronizable(n, tipo)]
         if not validos:
             return 0
-        e = estado(carpeta)
+        e = estado(carpeta, tipo)
         e["borrar"] = sorted(set(e["borrar"]) | set(validos))
-        _guardar(e, carpeta)
+        _guardar(e, carpeta, tipo)
         return len(validos)
     except Exception as ex:      # noqa: BLE001
-        print(f"Fotos de la nube: no se pudieron anotar los borrados ({ex})")
+        print(f"Nube ({tipo.nombre}): no se pudieron anotar los borrados ({ex})")
         return 0
 
 
@@ -179,12 +227,44 @@ def fotos_en_uso(carpeta=None):
     return {n for n in usadas if es_sincronizable(n)}
 
 
-def _locales(carpeta=None):
-    ruta = carpeta_fotos(carpeta)
+def documentos_en_uso(carpeta=None):
+    """Nombres de fichero que usan los documentos de máquina de este PC (tabla `maquina_documentos`), solo de
+    máquinas que existen. None si no se ha podido leer la base de datos (clave no disponible, base bloqueada, falta la
+    tabla…): quien lo use no debe borrar ni bajar nada en ese caso, un «nadie usa nada» falso borraría documentos."""
     try:
-        return {e.name: e.stat().st_size for e in os.scandir(ruta) if e.is_file() and es_sincronizable(e.name)}
+        con = conexion_bd.conectar(os.path.join(nube._carpeta(carpeta), "mantenimiento.db"), timeout=10)
+    except Exception:      # noqa: BLE001
+        return None
+    try:
+        return {n for (n,) in con.execute(
+            "SELECT d.fichero FROM maquina_documentos d JOIN maquinas m ON m.id = d.maquina_id") if _es_documento(n)}
+    except Exception:      # noqa: BLE001
+        return None
+    finally:
+        con.close()
+
+
+def _locales(carpeta=None, tipo=FOTOS):
+    ruta = carpeta_fotos(carpeta, tipo)
+    try:
+        return {e.name: e.stat().st_size for e in os.scandir(ruta) if e.is_file() and es_sincronizable(e.name, tipo)}
     except OSError:
         return {}
+
+
+def _limpiar_sin_uso(carpeta, tipo, locales, usadas, en_nube):
+    """Quita de la carpeta local los ficheros que ningún dato de este PC usa (p. ej. el documento que quitó otro PC),
+    salvo los de la última hora (puede que su fila aún se esté guardando) y los que la nube no tiene con el mismo
+    tamaño (si no, este sería el único sitio donde existen). Los saca también de [locales]."""
+    limite = datetime.now().timestamp() - SEGUNDOS_LIMPIEZA
+    for n in [n for n in locales if n not in usadas and en_nube.get(n) == locales[n]]:
+        ruta = os.path.join(carpeta_fotos(carpeta, tipo), n)
+        try:
+            if os.path.getmtime(ruta) < limite:
+                os.remove(ruta)
+                del locales[n]
+        except OSError:
+            pass
 
 
 # ---------------------------------------------------------------- la nube (red)
@@ -193,8 +273,9 @@ class NubeFotos:
     """Habla con `/sync/fotos` de la nube. Cada método devuelve (resultado, None) o (None, código de error).
     Las pruebas lo sustituyen por uno falso con los mismos cuatro métodos."""
 
-    def __init__(self, token):
+    def __init__(self, token, tipo=FOTOS):
         self.token = token
+        self.tipo = tipo
 
     def _cab(self, extra=None):
         return dict({"Authorization": "Bearer " + self.token}, **(extra or {}))
@@ -208,17 +289,17 @@ class NubeFotos:
         return codigo if isinstance(codigo, str) and codigo else nube.RESPUESTA_NO_VALIDA
 
     def listar(self, despues="", limite=PAGINA):
-        return nube._peticion("GET", f"/sync/fotos?limite={int(limite)}&despues={quote(despues)}", None, self.token, timeout=60)
+        return nube._peticion("GET", f"{self.tipo.ruta_api}?limite={int(limite)}&despues={quote(despues)}", None, self.token, timeout=60)
 
     def borrar(self, nombres):
-        return nube._peticion("POST", "/sync/fotos/borrar", {"nombres": list(nombres)}, self.token, timeout=60)
+        return nube._peticion("POST", f"{self.tipo.ruta_api}/borrar", {"nombres": list(nombres)}, self.token, timeout=60)
 
     def subir(self, nombre, contenido, sha256):
         base = nube.url_base()
         if not nube._url_valida(base):
             return None, nube.URL_NO_VALIDA
         try:
-            r = requests.put(f"{base}/sync/fotos/{quote(nombre)}", data=contenido, timeout=TIMEOUT_FICHERO,
+            r = requests.put(f"{base}{self.tipo.ruta_api}/{quote(nombre)}", data=contenido, timeout=TIMEOUT_FICHERO,
                              headers=self._cab({"X-Sha256": sha256, "Content-Type": "application/octet-stream"}))
         except (requests.RequestException, OSError):
             return None, nube.SIN_CONEXION
@@ -234,7 +315,7 @@ class NubeFotos:
         if not nube._url_valida(base):
             return None, nube.URL_NO_VALIDA
         try:
-            r = requests.get(f"{base}/sync/fotos/{quote(nombre)}", headers=self._cab(), timeout=TIMEOUT_FICHERO)
+            r = requests.get(f"{base}{self.tipo.ruta_api}/{quote(nombre)}", headers=self._cab(), timeout=TIMEOUT_FICHERO)
         except (requests.RequestException, OSError):
             return None, nube.SIN_CONEXION
         if r.status_code != 200:
@@ -244,14 +325,14 @@ class NubeFotos:
 
 # ---------------------------------------------------------------- una pasada
 
-def _lista_de_la_nube(nube_fotos):
-    """Todas las fotos de la nube: ({nombre: tamaño}, código de error)."""
+def _lista_de_la_nube(nube_fotos, tipo=FOTOS):
+    """Todos los ficheros del tipo que hay en la nube: ({nombre: tamaño}, código de error)."""
     todas, despues = {}, ""
     while True:
         res, err = nube_fotos.listar(despues, PAGINA)
         if err:
             return None, err
-        fotos = res.get("fotos") if isinstance(res, dict) else None
+        fotos = res.get(tipo.clave_lista) if isinstance(res, dict) else None
         if not isinstance(fotos, list):
             return None, nube.RESPUESTA_NO_VALIDA
         for f in fotos:
@@ -262,8 +343,8 @@ def _lista_de_la_nube(nube_fotos):
         despues = fotos[-1]["nombre"]
 
 
-def _avisar_borrados(nube_fotos, e, carpeta, resumen):
-    pendientes = [n for n in e["borrar"] if not os.path.exists(os.path.join(carpeta_fotos(carpeta), n))]
+def _avisar_borrados(nube_fotos, e, carpeta, resumen, tipo=FOTOS):
+    pendientes = [n for n in e["borrar"] if not os.path.exists(os.path.join(carpeta_fotos(carpeta, tipo), n))]
     e["borrar"] = pendientes                  # si la foto ha vuelto a existir aquí, ya no hay que borrarla
     for i in range(0, len(pendientes), LOTE_BORRADOS):
         lote = pendientes[i:i + LOTE_BORRADOS]
@@ -272,33 +353,42 @@ def _avisar_borrados(nube_fotos, e, carpeta, resumen):
             return err
         resumen["borradas_en_nube"] += len(res.get("borradas") or [])
         e["borrar"] = [n for n in e["borrar"] if n not in lote]      # borradas, no existían o las sigue usando alguien
-        _guardar(e, carpeta)
+        _guardar(e, carpeta, tipo)
     return None
 
 
-def sincronizar(carpeta=None, nube_fotos=None, progreso=None, parar=None):
+def sincronizar(carpeta=None, nube_fotos=None, progreso=None, parar=None, tipo=FOTOS):
     """Una pasada completa. Devuelve (resumen, None) o (resumen_parcial, código de error). [parar]: función que
     devuelve True si hay que dejarlo (MantPro se cierra). [progreso](texto, hecho, total): para el diálogo."""
-    if not _cerrojo.acquire(blocking=False):
+    if not tipo.cerrojo.acquire(blocking=False):
         return None, "ocupado"
     try:
         if nube_fotos is None:
             tk = nube.token(carpeta)
             if not nube.sesion(carpeta) or not tk:
                 return None, nube.SIN_SESION
-            nube_fotos = NubeFotos(tk)
+            nube_fotos = NubeFotos(tk, tipo)
         resumen = {"subidas": 0, "bajadas": 0, "borradas_en_nube": 0, "rechazadas": 0, "conflictos": 0, "pendientes": 0}
-        e = estado(carpeta)
+        e = estado(carpeta, tipo)
         avisar = progreso or (lambda *a: None)
         parado = parar or (lambda: False)
 
-        err = _avisar_borrados(nube_fotos, e, carpeta, resumen)
+        err = _avisar_borrados(nube_fotos, e, carpeta, resumen, tipo)
         if err:
             return resumen, err
-        en_nube, err = _lista_de_la_nube(nube_fotos)
+        en_nube, err = _lista_de_la_nube(nube_fotos, tipo)
         if err:
             return resumen, err
-        locales = _locales(carpeta)
+        locales = _locales(carpeta, tipo)
+        usadas = tipo.en_uso(carpeta)
+        if usadas is None:
+            # No se ha podido saber qué usa este PC: ni se limpia ni se baja (solo se sube y se avisa de borrados)
+            usadas_conocidas = False
+            usadas = set()
+        else:
+            usadas_conocidas = True
+        if tipo.limpia_sin_uso and usadas_conocidas:
+            _limpiar_sin_uso(carpeta, tipo, locales, usadas, en_nube)
 
         # --- subir lo que la nube no tiene (salvo que la nube haya dicho hace poco que no deja subir)
         error_subida = None
@@ -325,11 +415,11 @@ def sincronizar(carpeta=None, nube_fotos=None, progreso=None, parar=None):
             if parado():
                 return resumen, "parado"
             avisar(n, i, len(por_subir))
-            _marcar("subiendo", len(locales) - len(por_subir) + i, len(locales))     # «231 de 341»: contando las que ya estaban
-            ruta = os.path.join(carpeta_fotos(carpeta), n)
+            _marcar("subiendo", len(locales) - len(por_subir) + i, len(locales), tipo)     # «231 de 341»: contando las que ya estaban
+            ruta = os.path.join(carpeta_fotos(carpeta, tipo), n)
             try:
-                if locales[n] > tamano_maximo(n) or locales[n] == 0:
-                    raise ValueError("foto_demasiado_grande" if locales[n] else "foto_vacia")
+                if locales[n] > tipo.tamano_maximo(n) or locales[n] == 0:
+                    raise ValueError(("foto_" if tipo is FOTOS else "documento_") + ("demasiado_grande" if locales[n] else ("vacia" if tipo is FOTOS else "vacio")))
                 with open(ruta, "rb") as f:
                     contenido = f.read()
             except (OSError, ValueError) as ex:
@@ -338,7 +428,7 @@ def sincronizar(carpeta=None, nube_fotos=None, progreso=None, parar=None):
                     resumen["rechazadas"] += 1
                 continue                       # desapareció o no se puede leer ahora: se mira otra vez más tarde
             _, err = nube_fotos.subir(n, contenido, hashlib.sha256(contenido).hexdigest())
-            if err in _DESCARTAN:
+            if err in tipo.descartan:
                 e["rechazadas"][n] = {"bytes": locales[n], "motivo": err}
                 resumen["rechazadas"] += 1
                 continue
@@ -350,7 +440,7 @@ def sincronizar(carpeta=None, nube_fotos=None, progreso=None, parar=None):
                 e["sin_subir"] = {"motivo": err, "desde": nube._ahora_iso()}
                 break                          # no se puede subir más, pero las bajadas siguen
             if err:
-                _guardar(e, carpeta)
+                _guardar(e, carpeta, tipo)
                 return resumen, err
             resumen["subidas"] += 1
             resumen["pendientes"] -= 1
@@ -358,39 +448,38 @@ def sincronizar(carpeta=None, nube_fotos=None, progreso=None, parar=None):
             e["sin_subir"] = None              # volvió a poder subir (o no había nada que subir)
 
         # --- bajar lo que usan los datos de este PC y falta aquí
-        necesarias = sorted(n for n in fotos_en_uso(carpeta) if n not in locales and n in en_nube)
+        necesarias = sorted(n for n in usadas if n not in locales and n in en_nube) if usadas_conocidas else []
         for i, n in enumerate(necesarias):
             if parado():
                 return resumen, "parado"
             avisar(n, i, len(necesarias))
-            _marcar("bajando", i, len(necesarias))
+            _marcar("bajando", i, len(necesarias), tipo)
             contenido, err = nube_fotos.bajar(n)
-            if err == "foto_no_existe":
+            if err == tipo.no_existe:
                 continue
             if err:
-                _guardar(e, carpeta)
+                _guardar(e, carpeta, tipo)
                 return resumen, err
-            if _guardar_foto_bajada(carpeta, n, contenido):
+            if _guardar_foto_bajada(carpeta, n, contenido, tipo):
                 resumen["bajadas"] += 1
             else:
                 resumen["rechazadas"] += 1
 
         e["ultima"] = nube._ahora_iso()
         e["resultado"] = dict(resumen)
-        _guardar(e, carpeta)
+        _guardar(e, carpeta, tipo)
         return resumen, error_subida
     finally:
-        global _en_curso
-        _en_curso = None
-        _cerrojo.release()
+        tipo.en_curso = None
+        tipo.cerrojo.release()
 
 
-def _guardar_foto_bajada(carpeta, nombre, contenido):
-    """Escribe una foto bajada de la nube, comprobando que de verdad es una imagen (lo que llega de fuera no es
-    de fiar). Primero a un fichero temporal y se publica de golpe. True si quedó guardada."""
-    if not es_sincronizable(nombre) or not isinstance(contenido, (bytes, bytearray)) or not contenido:
+def _guardar_foto_bajada(carpeta, nombre, contenido, tipo=FOTOS):
+    """Escribe un fichero bajado de la nube, comprobando que de verdad es lo que dice su extensión (lo que llega de
+    fuera no es de fiar). Primero a un fichero temporal y se publica de golpe. True si quedó guardado."""
+    if not es_sincronizable(nombre, tipo) or not isinstance(contenido, (bytes, bytearray)) or not contenido:
         return False
-    destino_dir = carpeta_fotos(carpeta)
+    destino_dir = carpeta_fotos(carpeta, tipo)
     os.makedirs(destino_dir, exist_ok=True)
     destino = os.path.join(destino_dir, nombre)
     if os.path.exists(destino):
@@ -399,7 +488,7 @@ def _guardar_foto_bajada(carpeta, nombre, contenido):
     try:
         with open(temporal, "wb") as f:
             f.write(contenido)
-        if not foto_valida(temporal):
+        if not tipo.valido(temporal):
             return False
         os.replace(temporal, destino)
         return True
@@ -414,12 +503,12 @@ def _guardar_foto_bajada(carpeta, nombre, contenido):
 
 # ---------------------------------------------------------------- en segundo plano
 
-def hace_falta(resumen, carpeta=None):
+def hace_falta(resumen, carpeta=None, tipo=FOTOS):
     """True si conviene una pasada de fotos tras una sincronización de datos: cuando ha subido o bajado algo
     (puede haber fotos nuevas en un lado o en otro), nunca se ha hecho una pasada o hace más de 10 minutos."""
     if resumen and (resumen.get("enviados") or resumen.get("aplicados")):
         return True
-    ultima = estado(carpeta).get("ultima")
+    ultima = estado(carpeta, tipo).get("ultima")
     if not ultima:
         return True
     try:
@@ -431,19 +520,19 @@ def hace_falta(resumen, carpeta=None):
         return True
 
 
-def lanzar_en_segundo_plano(carpeta=None, al_terminar=None):
+def lanzar_en_segundo_plano(carpeta=None, al_terminar=None, tipo=FOTOS):
     """Una pasada en un hilo propio «demonio». Devuelve el hilo, o None si ya hay una en marcha."""
-    if _cerrojo.locked():
+    if tipo.cerrojo.locked():
         return None
 
     def tarea():
         try:
-            resumen, error = sincronizar(carpeta)
+            resumen, error = sincronizar(carpeta, tipo=tipo)
         except Exception as ex:      # noqa: BLE001  (un fallo aquí nunca debe tumbar nada más)
             resumen, error = None, f"fallo_inesperado: {ex!r}"
-            print(f"Fotos de la nube: {error}")
+            print(f"Nube ({tipo.nombre}): {error}")
         if al_terminar:
             al_terminar(resumen, error)
-    hilo = threading.Thread(target=tarea, name="sincronizacion-fotos", daemon=True)
+    hilo = threading.Thread(target=tarea, name=f"sincronizacion-{tipo.nombre}", daemon=True)
     hilo.start()
     return hilo

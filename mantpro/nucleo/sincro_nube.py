@@ -423,6 +423,13 @@ def bajar_y_aplicar(cons, e, bajar, carpeta=None, copia=None):
             sincronizacion.marcar_subidos(cons[base], 10 ** 12)
             e["subido_hasta"][base] = sincronizacion.ultimo_n(cons[base])
         e["inicial_pendiente"] = False
+    # Los documentos de una máquina que borró otro PC se quitan también aquí (sin silenciar: se propaga el borrado)
+    try:
+        from . import documentos
+        documentos.borrar_de_maquinas_inexistentes(
+            cons["mant"], os.path.join(nube._carpeta(carpeta), documentos.CARPETA))
+    except conexion_bd.sqlite3.Error:
+        pass            # la tabla aún no existe o la base está ocupada: se hará en la próxima bajada
     e["ultima_bajada"] = nube._ahora_iso()
     _guardar_estado(e, carpeta)
     sincro_bajada.olvidar_esquemas()
@@ -564,6 +571,8 @@ def sincronizar_ahora(carpeta=None, enviar=None, bajar=None, copia=None, adoptar
                 _guardar_estado(e, carpeta)
                 if por_la_red and not e.get("inicial_pendiente") and sincro_fotos.hace_falta(resumen, carpeta):
                     sincro_fotos.lanzar_en_segundo_plano(carpeta)     # las fotos van aparte: no retrasan los datos
+                if por_la_red and not e.get("inicial_pendiente") and sincro_fotos.hace_falta(resumen, carpeta, sincro_fotos.DOCUMENTOS):
+                    sincro_fotos.lanzar_en_segundo_plano(carpeta, tipo=sincro_fotos.DOCUMENTOS)     # igual con los documentos de las máquinas
                 return resumen, None
         except (conexion_bd.SinSQLCipher, conexion_bd.ClaveNoDisponible):
             return None, BD_NO_DISPONIBLE

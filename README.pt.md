@@ -651,6 +651,7 @@ cada equipamento ao longo do tempo.
   (por exemplo «lado do motor»). São adicionados com «➕ Adicionar peça»,
   exportados para PDF ou Excel, e com clique duplo você vai ao item no
   almoxarifado
+- **📄 Documentação técnica por máquina**: manuais, plantas e esquemas elétricos (PDF ou imagem) anexados a cada máquina; são adicionados pelo PC e abertos sem conexão pelo celular
 - **🏷️ Etiquetas QR**: o botão «🏷️ Etiquetas QR» gera um PDF de folhas A4 com
   24 etiquetas de 70 × 37 mm (da máquina selecionada, com suas submáquinas ou
   de todas). Ao escaneá-las com o aplicativo MantPro abre-se a ficha da

@@ -264,7 +264,7 @@ class AccionesCopias:
         if es_auto_backup:
             carpeta = os.path.dirname(archivo_zip)
             zips += [os.path.join(carpeta, f) for f in os.listdir(carpeta)
-                     if f.startswith("fotos_backup_") and f.endswith(".zip")]
+                     if (f.startswith("fotos_backup_") or f.startswith(copias.PREFIJO_DOCUMENTOS)) and f.endswith(".zip")]
         resultado_claves = self._claves_para_restaurar(zips)
         if resultado_claves is None:
             return
@@ -301,7 +301,7 @@ class AccionesCopias:
                 QMessageBox.information(self, t("title_restauracion"), texto); self.refresh_all()
                 if mensaje:   # BD restaurada, pero alguna foto no se ha podido sacar
                     QMessageBox.warning(self, t("title_restauracion"), tt("msg_fotos_no_restauradas",
-                        "No se han podido restaurar algunas fotos (copia dañada o con otra contraseña):\n\n{detalle}").format(detalle=mensaje))
+                        "No se han podido restaurar algunas fotos o documentos (copia dañada o con otra contraseña):\n\n{detalle}").format(detalle=mensaje))
             else:
                 QMessageBox.critical(self, t("title_error_restauracion"), t("msg_zip_corrupto").format(error=mensaje))
 

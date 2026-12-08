@@ -113,6 +113,7 @@ const Map<String, String> traduccionesEu = {
   "adm_sincronizar": "Sinkronizatu orain",
   "adm_sincronizando": "Sinkronizatzen…",
   "adm_sync_ok": "Sinkronizazioa zuzena.",
+  "adm_sede_desaparecida": "Sinkronizazioa zuzena, baina tableta honen sede finkoa ez da dagoeneko existitzen: «Zerbitzariak erabaki dezala» aukeran geratu da.",
   "adm_sync_error": "Ezin izan da zerbitzariarekin sinkronizatu.",
   "adm_sede": "Tabletaren egoitza",
   "adm_sede_ayuda": "Tablet honen abisuak aukeratutako egoitzan sortzen dira. Ez baduzu bat ere aukeratzen, zerbitzariak erabakitzen du.",

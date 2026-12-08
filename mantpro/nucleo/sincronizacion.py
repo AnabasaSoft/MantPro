@@ -323,6 +323,8 @@ TABLAS = {
         "checklist_borradores": {"tipo": "entidad", "refs": {"aviso_id": "mant.avisos_recurrentes",
                                                              "pendiente_id": "mant.pendientes"}},
         "contadores": {"tipo": "entidad", "refs": {"maquina_id": "mant.maquinas"}},
+        # Manuales y planos de una máquina: viajan los datos aquí y los FICHEROS por nucleo/sincro_fotos.py (tipo documentos)
+        "maquina_documentos": {"tipo": "entidad", "refs": {"maquina_id": "mant.maquinas"}},
         "lecturas_contador": {"tipo": "inmutable", "uuid_desde": "uid", "refs": {"contador_id": "mant.contadores", "usuario_id": "mant.usuarios",
                                                             "aviso_id": "mant.avisos_recurrentes", "tarea_id": "mant.tareas"}},
         "auditoria": {"tipo": "inmutable", "refs": {"usuario_id": "mant.usuarios", "tarea_id": "mant.tareas"}},

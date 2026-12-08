@@ -642,6 +642,7 @@ on each piece of equipment over time.
   if below the minimum), their location and a note (e.g. “motor side”). They
   are added with “➕ Add spare part”, exported to PDF or Excel, and
   double-clicking jumps to the item in the warehouse
+- **📄 Technical documentation per machine**: manuals, drawings and wiring diagrams (PDF or image) attached to each machine; they are added from the PC and can be opened offline from the phone
 - **🏷️ QR labels**: the “🏷️ QR labels” button generates a PDF of A4 sheets
   with 24 labels of 70 × 37 mm (for the selected machine, with its
   sub-machines, or for all of them). Scanning them with the MantPro app opens

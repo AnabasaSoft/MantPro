@@ -298,6 +298,12 @@ def _borrar_maquina_sin_registro(id_maquina):
     # pasan a ser solo por fecha.
     from . import contadores
     contadores.borrar_contadores_de_maquinas(ids)
+    # Y sus documentos (manuales, planos): las filas y los ficheros
+    from . import documentos
+    try:
+        documentos.borrar_de_maquinas(RUTA_DB, None, ids)
+    except sqlite3.OperationalError:
+        pass         # la tabla aún no existe (base antigua sin inicializar)
 
 
 # ---------------------------------------------------------------- trabajos por máquina

@@ -649,6 +649,7 @@ Einsätze jeder Anlage über die Zeit im Blick zu behalten.
   wenn unter Minimum), ihr Lagerort und eine Notiz (zum Beispiel „Motorseite“). Sie
   werden mit „➕ Ersatzteil hinzufügen“ hinzugefügt, als PDF oder Excel exportiert, und ein Doppelklick
   springt zum Artikel im Lager
+- **📄 Technische Dokumentation pro Maschine**: Handbücher, Pläne und Schaltpläne (PDF oder Bild) an jeder Maschine; sie werden am PC hinzugefügt und ohne Verbindung über das Handy geöffnet
 - **🏷️ QR-Etiketten**: Die Schaltfläche „🏷️ QR-Etiketten“ erzeugt ein PDF auf A4-Bögen
   mit 24 Etiketten zu 70 × 37 mm (für die ausgewählte Maschine, mit ihren
   Untermaschinen oder für alle). Beim Scannen mit der App MantPro öffnet sich der Steckbrief

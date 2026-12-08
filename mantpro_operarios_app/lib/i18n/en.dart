@@ -113,6 +113,7 @@ const Map<String, String> traduccionesEn = {
   "adm_sincronizar": "Sync now",
   "adm_sincronizando": "Syncing…",
   "adm_sync_ok": "Sync completed.",
+  "adm_sede_desaparecida": "Sync completed, but this tablet's fixed site no longer exists: it is now set to \"Let the server decide\".",
   "adm_sync_error": "Could not sync with the server.",
   "adm_sede": "Tablet site",
   "adm_sede_ayuda": "Notices from this tablet are created at the chosen site. If you choose none, the server decides.",

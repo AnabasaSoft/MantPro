@@ -655,6 +655,7 @@ denboran zehar eramateko pentsatua.
   (adib. «motorraren aldea»). «➕ Gehitu ordezko pieza» botoiarekin gehitzen
   dira, PDFra edo Excelera esportatzen dira, eta klik bikoitzarekin biltegiko
   artikulura joaten da
+- **📄 Makina bakoitzeko dokumentazio teknikoa**: eskuliburuak, planoak eta eskema elektrikoak (PDF edo irudia) makina bakoitzari erantsita; PCtik gehitzen dira eta konexiorik gabe irekitzen dira mugikorretik
 - **🏷️ QR etiketak**: «🏷️ QR etiketak» botoiak A4 orrien PDF bat sortzen du,
   70 × 37 mm-ko 24 etiketekin (hautatutako makinarenak, bere azpimakinekin edo
   guztienak). MantPro aplikazioarekin eskaneatzean makinaren fitxa irekitzen

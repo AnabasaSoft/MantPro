@@ -113,6 +113,7 @@ const Map<String, String> traduccionesCa = {
   "adm_sincronizar": "Sincronitza ara",
   "adm_sincronizando": "Sincronitzant…",
   "adm_sync_ok": "Sincronització correcta.",
+  "adm_sede_desaparecida": "Sincronització correcta, però la seu fixa d'aquesta tauleta ja no existeix: queda en «Que ho decideixi el servidor».",
   "adm_sync_error": "No s'ha pogut sincronitzar amb el servidor.",
   "adm_sede": "Seu de la tauleta",
   "adm_sede_ayuda": "Els avisos d'aquesta tauleta es creen a la seu triada. Si no n'esculls cap, ho decideix el servidor.",

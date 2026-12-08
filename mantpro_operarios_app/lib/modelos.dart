@@ -87,3 +87,25 @@ class ElementoCatalogo {
     }
   }
 }
+
+/// Qué sede fija de la tablet queda tras recibir la lista nueva de sedes: (id, uuid).
+/// Con uuid guardado se busca por uuid (el id es de cada base, PC o nube: el mismo id puede ser OTRA
+/// sede). Si no aparece y la lista trae uuids, la sede ha desaparecido: (null, '') = «ninguna», y
+/// decide el servidor. Por id solo si no hay uuid guardado o la lista no trae uuids (PC sin nube).
+(int?, String) sedeElegidaTrasLista(int? id, String uuid, List<ElementoCatalogo> lista) {
+  if (id == null && uuid.isEmpty) return (null, '');
+  if (uuid.isNotEmpty) {
+    for (final s in lista) {
+      if (s.uuid == uuid) return (s.id, s.uuid);
+    }
+    if (lista.any((s) => s.uuid.isNotEmpty)) return (null, '');
+    for (final s in lista) {
+      if (s.id == id) return (s.id, uuid);
+    }
+    return (null, '');
+  }
+  for (final s in lista) {
+    if (s.id == id) return (s.id, s.uuid);
+  }
+  return (null, '');
+}

@@ -113,6 +113,7 @@ const Map<String, String> traduccionesDe = {
   "adm_sincronizar": "Jetzt synchronisieren",
   "adm_sincronizando": "Synchronisiere…",
   "adm_sync_ok": "Synchronisation erfolgreich.",
+  "adm_sede_desaparecida": "Synchronisation erfolgreich, aber der feste Standort dieses Tablets existiert nicht mehr: Es ist jetzt auf „Server entscheiden lassen“ gesetzt.",
   "adm_sync_error": "Synchronisation mit dem Server nicht möglich.",
   "adm_sede": "Standort des Tablets",
   "adm_sede_ayuda": "Meldungen dieses Tablets werden am gewählten Standort angelegt. Wenn Sie keinen wählen, entscheidet der Server.",

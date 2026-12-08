@@ -97,10 +97,16 @@ class _PantallaAdminState extends State<PantallaAdmin> {
     final r = await Sincronizador.sincronizar(manual: true);
     if (!mounted) return;
     unawaited(Anuncios.mostrarPendientes(context, AuthService.login));
+    // La sincronización puede haber dejado la sede fija en «ninguna» (la borraron en el PC)
+    final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
+    final habiaSede = _sedeId != null;
+    _sedeId = prefs.getInt('sede_id');
+    final sedeDesaparecida = habiaSede && _sedeId == null;
     setState(() {
       _resultadoBueno = r == null;
       _resultado = switch (r) {
-        null => 'adm_sync_ok',
+        null => sedeDesaparecida ? 'adm_sede_desaparecida' : 'adm_sync_ok',
         'sin_conexion' => 'op_sin_conexion',
         'sesion_caducada' => 'op_sesion_caducada',
         'sin_usuarios' => 'vinc_fallo_sin_usuarios',

@@ -28,7 +28,7 @@ import zipfile
 from PyQt6.QtCore import pyqtSignal, QThread
 
 from .comun import tt
-from ..nucleo import copias
+from ..nucleo import conexion_bd, copias, documentos
 from ..nucleo.rutas import DATA_DIR
 from ..nucleo.seguridad import anadir_bd_a_zip
 from ..nucleo import cifrado_copias, informe_historial
@@ -186,6 +186,13 @@ class BackupManualThread(QThread):
                 for root, dirs, files in os.walk(self.carpeta_fotos):
                     for file in files:
                         archivos_fotos.append(os.path.join(root, file))
+            # También los manuales y planos de las máquinas (documentos_maquinas, hermana de la de fotos)
+            carpeta_docs = documentos.carpeta_hermana(self.carpeta_fotos)
+            if os.path.isdir(carpeta_docs):
+                for root, dirs, files in os.walk(carpeta_docs):
+                    for file in files:
+                        if documentos.AlmacenLocal.nombre_valido(file):       # sin los .tmp-* de un guardado a medias
+                            archivos_fotos.append(os.path.join(root, file))
 
             total = len(archivos_fotos) + 2
             hechos = 0
@@ -276,6 +283,7 @@ class RestoreManualThread(QThread):
                     except Exception:
                         fallidas.append(f)
                     self.progreso.emit(i, total_f)
+                fallidas += self._restaurar_documentos(carpeta_backups_auto)
                 if fallidas:
                     # La base de datos ya está restaurada: se avisa de las fotos que faltan
                     self.resultado.emit(True, "\n".join(fallidas[:20]) + ("\n…" if len(fallidas) > 20 else ""))
@@ -288,6 +296,45 @@ class RestoreManualThread(QThread):
             self.resultado.emit(False, tt("msg_copia_danada", "La copia está dañada o se ha modificado ({detalle}).").format(detalle=ex))
         except Exception as ex:
             self.resultado.emit(False, str(ex))
+
+
+    def _restaurar_documentos(self, carpeta_backups_auto):
+        """Saca de los ZIP `documentos_backup_*` los documentos de máquina que usa la base de datos restaurada (todos
+        si no se puede leer). Devuelve los que no se han podido sacar."""
+        zips = [f for f in os.listdir(carpeta_backups_auto)
+                if f.startswith(copias.PREFIJO_DOCUMENTOS) and f.endswith(".zip")]
+        if not zips:
+            return []
+        necesarios = _documentos_de_bd(os.path.join(self.restore_path, "mantenimiento.db"))
+        destino = documentos.carpeta_documentos(self.restore_path)
+        os.makedirs(destino, exist_ok=True)
+        fallidas = []
+        for f in zips:
+            try:
+                with zipfile.ZipFile(os.path.join(carpeta_backups_auto, f), 'r') as zf:
+                    for nombre in zf.namelist():
+                        real = cifrado_copias.nombre_real(nombre)
+                        if necesarios is not None and real not in necesarios:
+                            continue
+                        try:
+                            cifrado_copias.extraer_entrada(zf, nombre, destino, self.claves)
+                        except (cifrado_copias.ErrorCifrado, cifrado_copias.ContrasenaNecesaria):
+                            fallidas.append(real)
+            except Exception:
+                fallidas.append(f)
+        return fallidas
+
+
+def _documentos_de_bd(ruta_bd):
+    """Ficheros que usan los documentos de máquina de la base de datos restaurada; None si no se puede leer."""
+    try:
+        con = conexion_bd.conectar(ruta_bd, timeout=10)
+        try:
+            return {f[0] for f in con.execute("SELECT fichero FROM maquina_documentos")}
+        finally:
+            con.close()
+    except Exception:
+        return None
 
 
 class RecifrarCopiasThread(QThread):

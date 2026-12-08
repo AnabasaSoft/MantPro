@@ -148,6 +148,63 @@ def foto_valida(ruta):
         return False
 
 
+# ---------------------------------------------------------------- documentos de máquinas
+
+# Manuales, planos y esquemas de una máquina: PDF o imagen. Va aparte de las fotos (no cambia lo que éstas aceptan).
+EXTENSIONES_DOCUMENTO = {".pdf", ".jpg", ".jpeg", ".png", ".webp"}
+TAMANO_MAXIMO_DOCUMENTO = 100 * 1024 * 1024    # 100 MB por documento (manuales escaneados)
+
+
+_FORMATO_DE_EXTENSION = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG", ".webp": "WEBP"}
+
+
+def tipo_documento(nombre):
+    """'pdf' o 'imagen' según la extensión de [nombre]; None si no es un tipo de documento admitido."""
+    extension = os.path.splitext(str(nombre or ""))[1].lower()
+    if extension not in EXTENSIONES_DOCUMENTO:
+        return None
+    return "pdf" if extension == ".pdf" else "imagen"
+
+
+def comprobar_documento(ruta, nombre=None):
+    """None si el fichero [ruta] vale como documento de máquina; si no, el código del motivo: «tipo_no_permitido»,
+    «documento_vacio», «documento_demasiado_grande» o «documento_no_valido» (el contenido no es lo que dice su
+    extensión: un PDF debe empezar por «%PDF-» y una imagen debe abrirse como tal). [nombre]: el nombre original,
+    si [ruta] es un temporal sin su extensión."""
+    extension = os.path.splitext(str(nombre or ruta))[1].lower()
+    if extension not in EXTENSIONES_DOCUMENTO:
+        return "tipo_no_permitido"
+    try:
+        if not os.path.isfile(ruta):
+            return "documento_no_valido"
+        tamano = os.path.getsize(ruta)
+        if tamano == 0:
+            return "documento_vacio"
+        if tamano > TAMANO_MAXIMO_DOCUMENTO:
+            return "documento_demasiado_grande"
+        if extension == ".pdf":
+            with open(ruta, "rb") as f:
+                return None if f.read(5) == b"%PDF-" else "documento_no_valido"
+    except OSError:
+        return "documento_no_valido"
+    # Imagen: se abre con Pillow y su formato real debe ser el de la extensión (como comprueba la nube con la
+    # cabecera): un PNG llamado .jpg se rechaza aquí, con un mensaje claro, y no se queda bloqueado al subirlo.
+    try:
+        from PIL import Image
+        with Image.open(ruta) as imagen:
+            if imagen.format != _FORMATO_DE_EXTENSION[extension]:
+                return "documento_no_valido"
+            imagen.verify()
+        return None
+    except Exception:
+        return "documento_no_valido"
+
+
+def documento_valido(ruta, nombre=None):
+    """True si [ruta] es un documento de máquina admitido (ver comprobar_documento)."""
+    return comprobar_documento(ruta, nombre) is None
+
+
 # ---------------------------------------------------------------- escritura segura
 
 def escribir_atomico(ruta, contenido, modo="w", encoding="utf-8"):

@@ -650,6 +650,7 @@ intervencions de cada equip al llarg del temps.
   (en vermell si és per sota del mínim), la seva ubicació i una nota (per
   exemple «costat motor»). S'afegeixen amb «➕ Afegir recanvi», s'exporten a
   PDF o Excel, i amb doble clic es salta a l'article al magatzem
+- **📄 Documentació tècnica per màquina**: manuals, plànols i esquemes elèctrics (PDF o imatge) adjunts a cada màquina; s'afegeixen des del PC i s'obren sense connexió des del mòbil
 - **🏷️ Etiquetes QR**: el botó «🏷️ Etiquetes QR» genera un PDF de fulls A4 amb
   24 etiquetes de 70 × 37 mm (de la màquina seleccionada, amb les seves
   submàquines o de totes). En escanejar-les amb l'app MantPro s'obre la fitxa

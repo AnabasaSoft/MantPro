@@ -25,18 +25,19 @@ import shutil
 from datetime import datetime
 from PyQt6.QtWidgets import (QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QMessageBox,
                              QHeaderView, QComboBox, QTreeWidget, QSplitter, QWidget, QTableWidget,
-                             QAbstractItemView, QMenu)
-from PyQt6.QtCore import Qt, QSettings
-from PyQt6.QtGui import QColor, QPixmap, QBrush
+                             QAbstractItemView, QMenu, QTabWidget, QFileDialog, QInputDialog)
+from PyQt6.QtCore import Qt, QSettings, QUrl
+from PyQt6.QtGui import QColor, QPixmap, QBrush, QDesktopServices
 
 from ... import idiomas
 from ...idiomas import t
 from ..comun import _estilo_zona_arrastre, abrir_url_externa, tt
 from ..dialogos.maquinas import DialogoEditarMaquina, DialogoRepuestoMaquina
+from ..widgets.documentos import ZonaSoltarFicheros
 from ..widgets.fotos import VisorFoto
 from ..widgets.graficos import GraficoCircularTrabajos
 from ..widgets.ordenables import _ItemArbolOrdenable, _ItemTablaOrdenable
-from ...nucleo import almacen, etiquetas, ficha_maquinas, informe_repuestos, maquinas, sedes, usuarios
+from ...nucleo import almacen, documentos, etiquetas, ficha_maquinas, informe_repuestos, maquinas, seguridad, sedes, usuarios
 
 class PestanaMaquinas:
     """Pestaña «Máquinas»: árbol, fotos e indicadores.
@@ -84,7 +85,7 @@ class PestanaMaquinas:
         # Árbol arriba y, debajo, los repuestos de la máquina seleccionada.
         split_izq = QSplitter(Qt.Orientation.Vertical)
         split_izq.addWidget(self.arbol_maquinas)
-        split_izq.addWidget(self._crear_panel_repuestos())
+        split_izq.addWidget(self._crear_panel_inferior())
         split_izq.setStretchFactor(0, 3); split_izq.setStretchFactor(1, 1)
         h_cuerpo.addWidget(split_izq, 65)
         b_contraer.clicked.connect(self.arbol_maquinas.collapseAll)
@@ -130,6 +131,19 @@ class PestanaMaquinas:
         self.tab_maquinas.setLayout(l)
         self.refrescar_arbol_maquinas()
         self.refrescar_repuestos_maquina()
+        self.refrescar_documentos_maquina()
+
+    # ------------------------------------------------------- panel de debajo del árbol
+
+    def _crear_panel_inferior(self):
+        """Bajo el árbol, dos pestañas: «Repuestos» y «📄 Documentación» (manuales, planos y esquemas)."""
+        # Los documentos viven en una carpeta propia, hermana de la de fotos (nucleo/documentos.py)
+        self.almacen_documentos = documentos.AlmacenLocal(documentos.carpeta_hermana(self.carpeta_fotos))
+        documentos.configurar_almacen(self.almacen_documentos)
+        self.tabs_inferior_maquinas = QTabWidget()
+        self.tabs_inferior_maquinas.addTab(self._crear_panel_repuestos(), tt("lbl_repuestos", "🔩 Repuestos"))
+        self.tabs_inferior_maquinas.addTab(self._crear_panel_documentos(), tt("doc_tab", "📄 Documentación"))
+        return self.tabs_inferior_maquinas
 
     # ------------------------------------------------------- repuestos
 
@@ -278,6 +292,193 @@ class PestanaMaquinas:
         except Exception as e:
             QMessageBox.critical(self, t("title_error"), str(e))
 
+    # ------------------------------------------------------- documentación (manuales, planos, esquemas)
+
+    def _crear_panel_documentos(self):
+        panel = ZonaSoltarFicheros(); v = QVBoxLayout(panel); v.setContentsMargins(0, 4, 0, 0)
+        panel.ficheros_soltados.connect(self._documentos_anadir_rutas)
+        self.panel_documentos = panel
+        cab = QHBoxLayout()
+        self.lbl_documentos_maquina = QLabel(tt("doc_lbl_sin_maquina", "📄 Documentación (selecciona una máquina)"))
+        cab.addWidget(self.lbl_documentos_maquina); cab.addStretch()
+        self.btn_doc_anadir = QPushButton(tt("doc_btn_anadir", "➕ Añadir")); self.btn_doc_anadir.clicked.connect(self._documento_anadir)
+        self.btn_doc_abrir = QPushButton(tt("doc_btn_abrir", "📂 Abrir")); self.btn_doc_abrir.clicked.connect(self._documento_abrir)
+        self.btn_doc_titulo = QPushButton(tt("doc_btn_titulo", "✏️ Cambiar título")); self.btn_doc_titulo.clicked.connect(self._documento_cambiar_titulo)
+        self.btn_doc_copia = QPushButton(tt("doc_btn_copia", "💾 Guardar copia…")); self.btn_doc_copia.clicked.connect(self._documento_guardar_copia)
+        self.btn_doc_quitar = QPushButton(tt("doc_btn_quitar", "🗑️ Quitar")); self.btn_doc_quitar.clicked.connect(self._documento_quitar)
+        for b in (self.btn_doc_anadir, self.btn_doc_abrir, self.btn_doc_titulo, self.btn_doc_copia, self.btn_doc_quitar):
+            cab.addWidget(b)
+        v.addLayout(cab)
+        self.tabla_documentos = QTableWidget(0, 4)
+        self.tabla_documentos.setHorizontalHeaderLabels([
+            tt("doc_hdr_titulo", "TÍTULO"), tt("doc_hdr_tipo", "TIPO"), tt("doc_hdr_tamano", "TAMAÑO"), tt("doc_hdr_fecha", "FECHA")])
+        cab_t = self.tabla_documentos.horizontalHeader()
+        cab_t.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        cab_t.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
+        self.tabla_documentos.verticalHeader().setVisible(False)
+        self.tabla_documentos.setSortingEnabled(True)
+        self.tabla_documentos.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        # Varias filas a la vez (Ctrl/Mayús) para quitar varios documentos de golpe
+        self.tabla_documentos.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
+        self.tabla_documentos.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.tabla_documentos.setAlternatingRowColors(True)
+        self.tabla_documentos.setToolTip(tt("doc_tt_tabla", "Doble clic: abrir el documento. Arrastra aquí PDF o imágenes para añadirlos."))
+        self.tabla_documentos.itemDoubleClicked.connect(lambda *_: self._documento_abrir())
+        self.tabla_documentos.itemSelectionChanged.connect(self._documentos_botones)
+        v.addWidget(self.tabla_documentos)
+        self._documentos_actuales = []
+        return panel
+
+    def _documentos_botones(self):
+        """Qué botones valen ahora: añadir, cambiar título y quitar solo para administradores; abrir y guardar copia
+        con un documento seleccionado."""
+        admin = usuarios.es_admin()
+        hay_maquina = self._maquina_seleccionada()[0] is not None
+        n_docs = len(self._documentos_seleccionados())
+        self.panel_documentos.acepta = admin and hay_maquina
+        for b, visible in ((self.btn_doc_anadir, admin), (self.btn_doc_titulo, admin), (self.btn_doc_quitar, admin)):
+            b.setVisible(visible)
+        self.btn_doc_anadir.setEnabled(hay_maquina)
+        for b in (self.btn_doc_abrir, self.btn_doc_copia, self.btn_doc_titulo):
+            b.setEnabled(n_docs == 1)                   # estos trabajan con un solo documento
+        self.btn_doc_quitar.setEnabled(n_docs >= 1)
+
+    def refrescar_documentos_maquina(self):
+        if not hasattr(self, "tabla_documentos"): return
+        id_maquina, nombre = self._maquina_seleccionada()
+        self.lbl_documentos_maquina.setText(
+            tt("doc_lbl_de", "📄 Documentación de {maquina}").format(maquina=nombre) if id_maquina
+            else tt("doc_lbl_sin_maquina", "📄 Documentación (selecciona una máquina)"))
+        self._documentos_actuales = documentos.de_maquina(self.db, id_maquina) if id_maquina else []
+        self.tabla_documentos.setSortingEnabled(False)
+        self.tabla_documentos.setRowCount(len(self._documentos_actuales))
+        for fila, d in enumerate(self._documentos_actuales):
+            tipo = tt("doc_tipo_pdf", "PDF") if d["tipo"] == "pdf" else tt("doc_tipo_imagen", "Imagen")
+            valores = [d["titulo"], tipo, documentos.tamano_legible(d["tamano"]), idiomas.formato_fecha_localizada(d["creado"][:10])]
+            for col, val in enumerate(valores):
+                item = _ItemTablaOrdenable(val)
+                if col == 0: item.setData(Qt.ItemDataRole.UserRole, d["uuid"])
+                if col == 2:
+                    item.setData(Qt.ItemDataRole.UserRole + 1, d["tamano"])
+                    item.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
+                self.tabla_documentos.setItem(fila, col, item)
+        self.tabla_documentos.setSortingEnabled(True)
+        self._documentos_botones()
+
+    def _documentos_seleccionados(self):
+        """Los documentos de las filas seleccionadas, en el orden en que se ven."""
+        por_uuid = {d["uuid"]: d for d in getattr(self, "_documentos_actuales", [])}
+        elegidos = []
+        for indice in sorted(self.tabla_documentos.selectionModel().selectedRows(), key=lambda i: i.row()):
+            item = self.tabla_documentos.item(indice.row(), 0)
+            d = por_uuid.get(item.data(Qt.ItemDataRole.UserRole)) if item is not None else None
+            if d is not None:
+                elegidos.append(d)
+        return elegidos
+
+    def _documento_seleccionado(self):
+        """El documento elegido si hay exactamente uno (abrir, cambiar título y guardar copia)."""
+        elegidos = self._documentos_seleccionados()
+        return elegidos[0] if len(elegidos) == 1 else None
+
+    def _documento_anadir(self):
+        id_maquina, _ = self._maquina_seleccionada()
+        if id_maquina is None: return
+        extensiones = " ".join("*" + e for e in sorted(seguridad.EXTENSIONES_DOCUMENTO))
+        dialogo = QFileDialog(self, tt("doc_dlg_anadir", "Añadir documentos"))
+        dialogo.setFileMode(QFileDialog.FileMode.ExistingFiles)
+        dialogo.setNameFilter(tt("doc_filtro", "Documentos ({extensiones})").format(extensiones=extensiones))
+        dialogo.setOption(QFileDialog.Option.DontUseNativeDialog, True)
+        if dialogo.exec():
+            self._documentos_anadir_rutas(dialogo.selectedFiles())
+
+    def _documentos_anadir_rutas(self, rutas):
+        """Añade los ficheros a la máquina seleccionada (los elegidos o los arrastrados). Lo hace el núcleo, que es
+        quien rechaza lo que no es de un administrador, no es PDF o imagen, pasa de 100 MB o no es lo que dice."""
+        id_maquina, _ = self._maquina_seleccionada()
+        if id_maquina is None or not usuarios.es_admin(): return
+        fallos = []
+        for ruta in rutas:
+            try:
+                documentos.anadir(self.db, self.almacen_documentos, usuarios.SESION_ACTUAL, id_maquina, ruta)
+            except ValueError as e:
+                fallos.append(f"{os.path.basename(ruta)}: {documentos.texto_error(str(e))}")
+            except OSError as e:
+                fallos.append(f"{os.path.basename(ruta)}: {e.strerror or e}")
+        self.refrescar_documentos_maquina()
+        if fallos:
+            caja = QMessageBox(QMessageBox.Icon.Warning, t("aviso"),
+                               tt("doc_msg_no_anadidos", "No se han podido añadir estos documentos:") + "\n\n" + "\n".join(fallos), parent=self)
+            caja.setTextFormat(Qt.TextFormat.PlainText)      # los nombres de fichero no son HTML
+            caja.exec()
+
+    def _documento_abrir(self):
+        d = self._documento_seleccionado()
+        if d is None: return
+        if not self.almacen_documentos.existe(d["fichero"]):
+            QMessageBox.information(self, t("aviso"), tt("doc_msg_sin_fichero", "El fichero de este documento todavía no está en este equipo (se descarga al sincronizar con MantPro Cloud)."))
+            return
+        QDesktopServices.openUrl(QUrl.fromLocalFile(self.almacen_documentos.ruta(d["fichero"])))
+
+    def _documento_cambiar_titulo(self):
+        d = self._documento_seleccionado()
+        if d is None: return
+        titulo, ok = QInputDialog.getText(self, tt("doc_dlg_titulo", "Cambiar título"), tt("doc_lbl_titulo", "Título del documento:"), text=d["titulo"])
+        if not ok: return
+        try:
+            documentos.cambiar_titulo(self.db, usuarios.SESION_ACTUAL, d["uuid"], titulo)
+        except ValueError as e:
+            QMessageBox.warning(self, t("aviso"), documentos.texto_error(str(e)))
+        self.refrescar_documentos_maquina()
+
+    def _documento_guardar_copia(self):
+        d = self._documento_seleccionado()
+        if d is None: return
+        if not self.almacen_documentos.existe(d["fichero"]):
+            QMessageBox.information(self, t("aviso"), tt("doc_msg_sin_fichero", "El fichero de este documento todavía no está en este equipo (se descarga al sincronizar con MantPro Cloud).")); return
+        extension = os.path.splitext(d["fichero"])[1]
+        nombre = d["titulo"] if d["titulo"].lower().endswith(extension) else d["titulo"] + extension
+        nombre = "".join("_" if c in '/\\:*?"<>|' else c for c in nombre)
+        destino = self.guardar_archivo_dialogo(tt("doc_btn_copia", "💾 Guardar copia…"), nombre, f"(*{extension})")
+        if not destino: return
+        try:
+            shutil.copyfile(self.almacen_documentos.ruta(d["fichero"]), destino)
+            caja = QMessageBox(QMessageBox.Icon.Information, t("aviso"), tt("doc_msg_copia_guardada", "Copia guardada en:\n{ruta}").format(ruta=destino), parent=self)
+            caja.setTextFormat(Qt.TextFormat.PlainText)
+            caja.exec()
+        except OSError as e:
+            QMessageBox.critical(self, t("title_error"), str(e))
+
+    def _documento_quitar(self):
+        elegidos = self._documentos_seleccionados()
+        _, maquina = self._maquina_seleccionada()
+        if not elegidos: return
+        if len(elegidos) == 1:
+            pregunta = tt("doc_msg_confirmar_quitar", "¿Quitar «{titulo}» de la documentación de {maquina}?").format(
+                titulo=elegidos[0]["titulo"], maquina=maquina)
+        else:
+            pregunta = tt("doc_msg_confirmar_quitar_varios", "¿Quitar {n} documentos de la documentación de {maquina}?\n\n{lista}").format(
+                n=len(elegidos), maquina=maquina, lista="\n".join(f"• {d['titulo']}" for d in elegidos[:15])
+                + ("\n…" if len(elegidos) > 15 else ""))
+        caja = QMessageBox(QMessageBox.Icon.Question, t("aviso"), pregunta,
+                           QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No, self)
+        caja.setTextFormat(Qt.TextFormat.PlainText)          # el título lo escribe el usuario: nada de HTML
+        if caja.exec() != QMessageBox.StandardButton.Yes:
+            return
+        errores = []
+        for d in elegidos:                                   # uno a uno: un fallo no impide quitar los demás
+            try:
+                documentos.quitar(self.db, self.almacen_documentos, usuarios.SESION_ACTUAL, d["uuid"])
+            except ValueError as e:
+                errores.append(f"{d['titulo']}: {documentos.texto_error(str(e))}")
+            except OSError as e:                             # p. ej. el fichero no se deja borrar: seguir con los demás
+                errores.append(f"{d['titulo']}: {e.strerror or e}")
+        if errores:
+            caja = QMessageBox(QMessageBox.Icon.Warning, t("aviso"), "\n".join(errores), QMessageBox.StandardButton.Ok, self)
+            caja.setTextFormat(Qt.TextFormat.PlainText)
+            caja.exec()
+        self.refrescar_documentos_maquina()
+
     def _maquina_mostrar_foto_seleccionada(self, *args):
         item = self.arbol_maquinas.currentItem()
         datos = item.data(0, Qt.ItemDataRole.UserRole) if item else None
@@ -299,6 +500,7 @@ class PestanaMaquinas:
             self.lbl_foto_maquina.setStyleSheet(_estilo_zona_arrastre())
         self._actualizar_indicadores_maquina(datos["id"] if datos and datos.get("tipo") == "maquina" else None)
         self.refrescar_repuestos_maquina()
+        self.refrescar_documentos_maquina()
 
     def _maquina_ver_foto_grande(self, event):
         """Abre en grande la foto de la máquina seleccionada en el árbol,

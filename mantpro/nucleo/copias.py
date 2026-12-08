@@ -69,6 +69,7 @@ RUTA_ESTADO = os.path.join(DATA_DIR, "estado_copias.json")
 
 PREFIJO_BD = "auto_backup_db_"
 PREFIJO_FOTOS = "fotos_backup_"
+PREFIJO_DOCUMENTOS = "documentos_backup_"      # los manuales y planos de las máquinas, en sus propios ZIP (aparte de las fotos)
 
 # Una foto que llegó hace menos de esto puede estar todavía escribiéndose
 # (llega del móvil): en las copias hechas con la aplicación abierta se deja
@@ -198,6 +199,13 @@ def huella(rutas_bd, carpeta_fotos):
         fotos = []
     # hashlib y no hash(): hash() de un texto cambia en cada arranque
     partes.append(f"fotos:{len(fotos)}:{hashlib.sha1(chr(0).join(fotos).encode()).hexdigest()[:12]}")
+    try:
+        from . import documentos
+        docs = sorted(n for n in os.listdir(_carpeta_documentos(carpeta_fotos)) if documentos.AlmacenLocal.nombre_valido(n))
+    except OSError:
+        docs = []
+    if docs:        # sin documentos la huella es la de siempre
+        partes.append(f"docs:{len(docs)}:{hashlib.sha1(chr(0).join(docs).encode()).hexdigest()[:12]}")
     return "|".join(partes)
 
 
@@ -336,16 +344,37 @@ def _clave_foto(nombre, ruta):
         return _ahora().strftime("%Y-%m")
 
 
+def _carpeta_documentos(carpeta_fotos):
+    """La carpeta de documentos de máquina que acompaña a la de fotos."""
+    from . import documentos
+    return documentos.carpeta_hermana(carpeta_fotos)
+
+
 def _zips_fotos(carpeta):
     return sorted(f for f in os.listdir(carpeta)
                   if f.startswith(PREFIJO_FOTOS) and f.endswith(".zip"))
 
 
-def _copiar_fotos(carpeta_fotos, carpeta_copias, clave, incluir_recientes, progreso):
+def _zips_documentos(carpeta):
+    return sorted(f for f in os.listdir(carpeta)
+                  if f.startswith(PREFIJO_DOCUMENTOS) and f.endswith(".zip"))
+
+
+def _copiar_documentos(carpeta_fotos, carpeta_copias, clave, incluir_recientes, progreso):
+    """Añade a los ZIP de documentos (`documentos_backup_*`) los que aún no están. Devuelve cuántos se han dejado
+    para otra vez por ser demasiado recientes."""
+    from . import documentos
+    return _copiar_fotos(_carpeta_documentos(carpeta_fotos), carpeta_copias, clave, incluir_recientes, progreso,
+                         PREFIJO_DOCUMENTOS, _zips_documentos, documentos.AlmacenLocal.nombre_valido)
+
+
+def _copiar_fotos(carpeta_fotos, carpeta_copias, clave, incluir_recientes, progreso,
+                  prefijo=PREFIJO_FOTOS, zips=_zips_fotos, valido=None):
     """Añade a los ZIP de fotos las que aún no están. Devuelve cuántas se han
-    dejado para otra vez por ser demasiado recientes."""
+    dejado para otra vez por ser demasiado recientes. (Con otro [prefijo] y su
+    lista de ZIP, lo mismo para los documentos.)"""
     ya_copiadas = set()
-    for f in _zips_fotos(carpeta_copias):
+    for f in zips(carpeta_copias):
         try:
             with zipfile.ZipFile(os.path.join(carpeta_copias, f)) as zf:
                 ya_copiadas.update(cifrado_copias.nombre_real(n) for n in zf.namelist())
@@ -356,7 +385,7 @@ def _copiar_fotos(carpeta_fotos, carpeta_copias, clave, incluir_recientes, progr
     nombres = os.listdir(carpeta_fotos) if os.path.isdir(carpeta_fotos) else []
     for nombre in nombres:
         ruta = os.path.join(carpeta_fotos, nombre)
-        if nombre in ya_copiadas or not os.path.isfile(ruta):
+        if nombre in ya_copiadas or not os.path.isfile(ruta) or (valido and not valido(nombre)):
             continue
         if not incluir_recientes and os.path.getmtime(ruta) > limite:
             aplazadas += 1
@@ -367,7 +396,7 @@ def _copiar_fotos(carpeta_fotos, carpeta_copias, clave, incluir_recientes, progr
     hechas = 0
     if progreso: progreso(0, total)
     for clave_zip, lista in sorted(por_zip.items()):
-        ruta_zip = os.path.join(carpeta_copias, f"{PREFIJO_FOTOS}{clave_zip}.zip")
+        ruta_zip = os.path.join(carpeta_copias, f"{prefijo}{clave_zip}.zip")
         with zipfile.ZipFile(ruta_zip, "a", zipfile.ZIP_DEFLATED, allowZip64=True) as zipf:
             for nombre in lista:
                 cifrado_copias.escribir_entrada(zipf, os.path.join(carpeta_fotos, nombre), nombre, clave)
@@ -411,7 +440,7 @@ def _enviar_a_destino(destino, carpeta_copias, nombre_bd, config):
     Los ZIP de fotos no se borran nunca del destino."""
     destino.comprobar()
     remotos = destino.listar()
-    for nombre in [nombre_bd] + _zips_fotos(carpeta_copias):
+    for nombre in [nombre_bd] + _zips_fotos(carpeta_copias) + _zips_documentos(carpeta_copias):
         st = os.stat(os.path.join(carpeta_copias, nombre))
         remoto = remotos.get(nombre)
         # 2 s de margen: FAT (discos USB) guarda la hora de 2 en 2 segundos
@@ -445,6 +474,7 @@ def hacer_copia(carpeta_fotos, carpeta_copias, rutas_bd, motivo="cierre", progre
             clave = cifrado_copias.clave_actual()
             os.makedirs(carpeta_copias, exist_ok=True)
             aplazadas = _copiar_fotos(carpeta_fotos, carpeta_copias, clave, motivo == "cierre", progreso)
+            aplazadas += _copiar_documentos(carpeta_fotos, carpeta_copias, clave, motivo == "cierre", progreso)
             nombre_bd, resultado["integridad"] = _copiar_bd(rutas_bd, carpeta_copias, clave)
             _borrar_sobrantes(os.listdir(carpeta_copias),
                               lambda n: os.remove(os.path.join(carpeta_copias, n)), config)
@@ -456,7 +486,8 @@ def hacer_copia(carpeta_fotos, carpeta_copias, rutas_bd, motivo="cierre", progre
             if clave:
                 claves[clave.sal] = clave
             prueba = probar_copia(lambda n: open(os.path.join(carpeta_copias, n), "rb"),
-                                  nombre_bd, _zips_fotos(carpeta_copias), claves, rutas_bd, carpeta_fotos)
+                                  nombre_bd, _zips_fotos(carpeta_copias), claves, rutas_bd, carpeta_fotos,
+                                  zips_documentos=_zips_documentos(carpeta_copias))
             prueba["donde"] = "local"
             destino = destino_de(config)
             if destino:
@@ -465,7 +496,9 @@ def hacer_copia(carpeta_fotos, carpeta_copias, rutas_bd, motivo="cierre", progre
                     _enviar_a_destino(destino, carpeta_copias, nombre_bd, config)
                     prueba_destino = probar_copia(destino.abrir, nombre_bd,
                                                   [n for n in destino.listar() if n.startswith(PREFIJO_FOTOS) and n.endswith(".zip")],
-                                                  claves, rutas_bd, carpeta_fotos)
+                                                  claves, rutas_bd, carpeta_fotos,
+                                                  zips_documentos=[n for n in destino.listar()
+                                                                   if n.startswith(PREFIJO_DOCUMENTOS) and n.endswith(".zip")])
                     info_destino["fecha_ok"] = ahora
                     if prueba["ok"] and not prueba_destino["ok"]:
                         prueba = dict(prueba_destino, donde="destino")
@@ -496,7 +529,8 @@ def hacer_copia(carpeta_fotos, carpeta_copias, rutas_bd, motivo="cierre", progre
 
 # ----------------------------------------------------- prueba de restauración
 
-def probar_copia(abrir, nombre_bd, zips_fotos, claves, rutas_bd, carpeta_fotos, muestra=_MUESTRA_FOTOS):
+def probar_copia(abrir, nombre_bd, zips_fotos, claves, rutas_bd, carpeta_fotos, muestra=_MUESTRA_FOTOS,
+                 zips_documentos=()):
     """Prueba que se puede restaurar una copia, sin tocar los datos de
     verdad: saca cada base de datos a un temporal (descifrándola), la abre y
     comprueba su integridad y que tiene su tabla principal; comprueba que
@@ -524,7 +558,7 @@ def probar_copia(abrir, nombre_bd, zips_fotos, claves, rutas_bd, carpeta_fotos, 
 
     # Fotos: todas las que hay (salvo las recién llegadas) tienen que estar
     en_copia = {}
-    for nombre_zip in zips_fotos:
+    for nombre_zip in list(zips_fotos) + list(zips_documentos):
         try:
             with abrir(nombre_zip) as f, zipfile.ZipFile(f) as zf:
                 for n in zf.namelist():
@@ -541,6 +575,18 @@ def probar_copia(abrir, nombre_bd, zips_fotos, claves, rutas_bd, carpeta_fotos, 
     faltan = [n for n in fotos if n not in en_copia]
     if faltan:
         fallos.append(f"faltan {len(faltan)} fotos en la copia (p. ej. {faltan[0]})")
+    # Documentos de máquina: igual
+    from . import documentos
+    carpeta_docs = _carpeta_documentos(carpeta_fotos)
+    try:
+        docs = [n for n in os.listdir(carpeta_docs)
+                if documentos.AlmacenLocal.nombre_valido(n) and os.path.isfile(os.path.join(carpeta_docs, n))
+                and os.path.getmtime(os.path.join(carpeta_docs, n)) <= limite]
+    except OSError:
+        docs = []
+    faltan = [n for n in docs if n not in en_copia]
+    if faltan:
+        fallos.append(f"faltan {len(faltan)} documentos en la copia (p. ej. {faltan[0]})")
 
     # Unas cuantas al azar, leídas enteras (comprueba el CRC o el cifrado)
     elegidas = random.sample(sorted(en_copia), min(muestra, len(en_copia)))
@@ -609,7 +655,8 @@ def probar_ultima(carpeta_copias, rutas_bd, carpeta_fotos, config=None):
         else:
             nombre = max(locales, key=locales.get)
             prueba = probar_copia(lambda n: open(os.path.join(carpeta_copias, n), "rb"),
-                                  nombre, _zips_fotos(carpeta_copias), claves, rutas_bd, carpeta_fotos)
+                                  nombre, _zips_fotos(carpeta_copias), claves, rutas_bd, carpeta_fotos,
+                                  zips_documentos=_zips_documentos(carpeta_copias))
             prueba["donde"] = "local"
             destino = destino_de(config)
             if destino and prueba["ok"]:
@@ -621,7 +668,9 @@ def probar_ultima(carpeta_copias, rutas_bd, carpeta_fotos, config=None):
                         raise FileNotFoundError(nombre)
                     prueba = probar_copia(destino.abrir, max(copias_destino, key=copias_destino.get),
                                           [n for n in remotos if n.startswith(PREFIJO_FOTOS) and n.endswith(".zip")],
-                                          claves, rutas_bd, carpeta_fotos)
+                                          claves, rutas_bd, carpeta_fotos,
+                                          zips_documentos=[n for n in remotos
+                                                           if n.startswith(PREFIJO_DOCUMENTOS) and n.endswith(".zip")])
                     prueba["donde"] = "destino"
                 except Exception as ex:
                     prueba = {"ok": False, "detalle": [str(ex) or ex.__class__.__name__], "donde": "destino"}

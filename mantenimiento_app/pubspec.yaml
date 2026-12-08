@@ -27,6 +27,7 @@ dependencies:
   flutter_timezone: ^3.0.0
   flutter_foreground_task: ^11.0.3
   video_player: ^2.14.1
+  open_filex: ^5.0.0
 
 flutter_localizations:
     sdk: flutter

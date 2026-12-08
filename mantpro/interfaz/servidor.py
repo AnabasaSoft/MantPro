@@ -39,7 +39,7 @@ except ImportError:      # servidor de MantPro Cloud: sin escritorio ni Qt, solo
 
 from .. import idiomas
 from ..nucleo import operaciones_movil, frecuencias, ids_movil
-from ..nucleo import certificado, usuarios, almacen, almacenes, sedes, maquinas, seguridad, checklists, consumos, mano_obra, contadores, revisiones_almacen, proveedores, compras, firmas
+from ..nucleo import certificado, usuarios, almacen, almacenes, sedes, maquinas, seguridad, checklists, consumos, mano_obra, contadores, revisiones_almacen, proveedores, compras, firmas, documentos
 from ..nucleo.basedatos import get_db_connection, LectorBD, foto_tarea, foto_pendiente, ETIQ_TAREA, ETIQ_PENDIENTE
 from ..nucleo.fotos import con_fotos_galeria, fotos_galeria
 from ..nucleo import fotos as fotos_nucleo
@@ -105,9 +105,12 @@ class ServidorSincronizacion(QThread):
 
     error_arranque = pyqtSignal(str)
 
-    def __init__(self, carpeta_destino, db_path, puerto=None):
+    def __init__(self, carpeta_destino, db_path, puerto=None, carpeta_documentos=None):
         super().__init__()
         self.carpeta_destino = carpeta_destino
+        # Manuales y planos de las máquinas: carpeta propia, hermana de la de fotos (el móvil solo los lee)
+        self.almacen_documentos = documentos.AlmacenLocal(carpeta_documentos or documentos.carpeta_hermana(carpeta_destino))
+        documentos.configurar_almacen(self.almacen_documentos)
         self.db_path = db_path
         # Anuncios del operador de MantPro Cloud para las apps móviles (GET /api/anuncios). En el PC salen de lo último
         # que trajo la comprobación de la licencia; el trabajador de la nube (MantPro-Cloud/servidor/movil_trabajador.py)
@@ -455,15 +458,29 @@ class ServidorSincronizacion(QThread):
                 return envoltorio
             return decorador
 
+        def _sede_pedida_viva(pedida):
+            """[pedida] si es una sede que existe y está activa; si no (la borraron o desactivaron en el PC
+            mientras el móvil tenía cosas en cola sin conexión), None y un aviso en el log: se trata como si
+            el móvil no hubiera mandado sede, para no guardar un sede_id colgando ni atascar la cola."""
+            if pedida is None:
+                return None
+            s_ = sedes.obtener(pedida)
+            if s_ and s_.get("activa"):
+                return pedida
+            logging.getLogger(__name__).warning(
+                "El móvil mandó la sede %s, que ya no existe o está desactivada: se usa la que toque", pedida)
+            return None
+
         def _sede_para_alta():
             """(sede_id para guardar, None) de algo nuevo sin máquina: la que manda el móvil
-            (sede_id) si el técnico la ve; si no manda, la principal o la primera de las suyas.
-            (None, respuesta 403) si manda una que no ve."""
+            (sede_id) si existe, está activa y el técnico la ve; si no manda (o ya no existe), la principal
+            o la primera de las suyas. (None, respuesta 403) si manda una activa que no ve."""
             permitidas = sedes.permitidas(g.usuario_mantpro)
             try:
                 pedida = int(request.form.get('sede_id') or 0) or None
             except (TypeError, ValueError):
                 pedida = None
+            pedida = _sede_pedida_viva(pedida)
             if pedida is not None:
                 if permitidas is not None and pedida not in permitidas:
                     return None, _sede_no_permitida()
@@ -1046,6 +1063,7 @@ class ServidorSincronizacion(QThread):
             try:
                 especialidad_id = int(request.form.get('especialidad_id') or 0) or None
                 sede = int(request.form.get('sede_id') or 0) or None
+                sede = _sede_pedida_viva(sede)
             except (TypeError, ValueError):
                 especialidad_id, sede = None, None
             with self._cerrojo_alta_pendiente:
@@ -1497,6 +1515,37 @@ class ServidorSincronizacion(QThread):
                 return send_from_directory(self.carpeta_destino, filename)
             except Exception as e:
                 return str(e), 404
+
+        @self.app.route('/api/documentos', methods=['GET'])
+        @requiere_token
+        def api_documentos():
+            """Los manuales y planos de las máquinas que ve el usuario (solo los datos: el fichero, en
+            /api/documento/<fichero>). El móvil no sube documentos."""
+            try:
+                docs = documentos.todos(self.db_path, sedes.permitidas(g.usuario_mantpro))
+                return jsonify({"documentos": [
+                    {"uuid": d["uuid"], "maquina_id": d["maquina_id"], "titulo": d["titulo"], "fichero": d["fichero"],
+                     "tipo": d["tipo"], "tamano": d["tamano"], "sha256": d["sha256"], "creado": d["creado"]} for d in docs]})
+            except Exception as e:
+                return jsonify({"error": str(e)}), 500
+
+        @self.app.route('/api/documento/<fichero>', methods=['GET'])
+        @requiere_token
+        def api_documento(fichero):
+            """El fichero de un documento: siempre con token (también por HTTP), 404 si no existe o el nombre no es
+            de un documento, 403 si es de una máquina de una sede que el usuario no ve."""
+            if not documentos.AlmacenLocal.nombre_valido(fichero):
+                return jsonify({"status": "error", "error": "no_encontrado"}), 404
+            doc = documentos.por_fichero(self.db_path, fichero)
+            if doc is None or not self.almacen_documentos.existe(fichero):
+                return jsonify({"status": "error", "error": "no_encontrado"}), 404
+            if not documentos.visible_para(doc, sedes.permitidas(g.usuario_mantpro)):
+                return jsonify({"status": "error", "error": "sin_permiso"}), 403
+            tipo = "application/pdf" if doc["tipo"] == "pdf" else {
+                ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}[os.path.splitext(fichero)[1]]
+            respuesta = send_from_directory(self.almacen_documentos.carpeta, fichero, mimetype=tipo)
+            respuesta.headers["X-Content-Type-Options"] = "nosniff"     # que el navegador no «adivine» otro tipo
+            return respuesta
 
         @self.app.route('/api/historial_todo', methods=['GET'])
         @requiere_token

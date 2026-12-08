@@ -50,6 +50,7 @@ import 'sedes.dart';
 import 'anuncios.dart';
 import 'colas_pendientes.dart';
 import 'firma_trabajo.dart';
+import 'documentos_maquina.dart';
 
 
 // ==========================================================================
@@ -1813,6 +1814,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
               const BotonSede(),   // solo con más de una sede
               if (!operario) IconButton(icon: const Icon(Icons.qr_code_scanner), tooltip: tt('tooltip_escanear_maquina', 'Escanear el QR de una máquina'), onPressed: _escanearMaquina),
+              if (!operario) IconButton(icon: const Icon(Icons.menu_book_outlined), tooltip: t('tooltip_documentacion'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PantallaDocumentacion()))),
               IconButton(icon: const Icon(Icons.language), onPressed: _mostrarSelectorIdioma),
               IconButton(icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode), onPressed: _toggleTheme),
               PopupMenuButton<String>(
@@ -4689,6 +4691,7 @@ class SincronizadorGlobal {
       descargarSedes(),
       MaquinasCache.sincronizar(ip),
       RepuestosCache.sincronizar(ip),
+      DocumentosCache.sincronizar(ip),
       descargar('pendientes', 'trabajos_pc'),
       descargar('avisos', 'avisos_cache'),
       descargar('dashboard', 'dashboard_cache'),
@@ -4847,6 +4850,7 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
   List<Map<String, dynamic>> _trabajos = [];
   List<Registro> _locales = [];
   List<Map<String, dynamic>> _repuestos = [];
+  List<Map<String, dynamic>> _documentos = [];
   List<Map<String, dynamic>> _contadores = [];
   Map<int, Map<String, dynamic>> _lecturasLocales = {};
   List<AvisoPC> _preventivos = [];
@@ -4881,6 +4885,7 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
     List<Registro> locales = [];
     try { locales = (json.decode(prefs.getString('registros_pendientes') ?? '[]') as List).map((e) => Registro.fromJson(e)).toList(); } catch (_) {}
     final repuestos = await RepuestosCache.deMaquina(widget.maquinaId);
+    final documentos = await DocumentosCache.deMaquina(widget.maquinaId);
     // Contadores (llegan con las máquinas) y sus preventivos, recalculados con
     // las lecturas apuntadas en el móvil aunque no se hayan enviado
     final lecturasSinEnviar = await lecturasLocales();
@@ -4900,6 +4905,7 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
       _lecturasLocales = lecturasSinEnviar;
       _preventivos = ordenarAvisosPendientesPrimero(preventivos);
       _repuestos = repuestos;
+      _documentos = documentos;
       _maquina = maquina;
       _planas = planas;
       _superior = ruta.join(' > ');
@@ -5059,6 +5065,12 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
                 Text(tt('lbl_repuestos_maquina', 'Repuestos'), style: Theme.of(context).textTheme.titleMedium),
                 const Divider(),
                 for (final r in _repuestos) _filaRepuesto(r),
+              ],
+              if (_documentos.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Text(t('lbl_documentacion_maquina'), style: Theme.of(context).textTheme.titleMedium),
+                const Divider(),
+                for (final d in _documentos) FilaDocumento(d, key: ValueKey(d['fichero'])),
               ],
               const SizedBox(height: 20),
               Text(tt('lbl_ultimos_trabajos_maquina', 'Últimos trabajos'), style: Theme.of(context).textTheme.titleMedium),

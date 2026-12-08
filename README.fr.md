@@ -663,6 +663,7 @@ interventions de chaque équipement dans le temps.
   (par exemple « côté moteur »). On les ajoute avec « ➕ Ajouter une pièce »,
   on les exporte en PDF ou Excel, et un double-clic ouvre l'article dans le
   magasin
+- **📄 Documentation technique par machine** : manuels, plans et schémas électriques (PDF ou image) joints à chaque machine ; ils s'ajoutent depuis le PC et s'ouvrent sans connexion depuis le téléphone
 - **🏷️ Étiquettes QR** : le bouton « 🏷️ Étiquettes QR » génère un PDF de
   feuilles A4 avec 24 étiquettes de 70 × 37 mm (de la machine sélectionnée,
   avec ses sous-machines, ou de toutes). En les scannant avec l'application

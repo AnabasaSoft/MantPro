@@ -113,6 +113,7 @@ const Map<String, String> traduccionesEs = {
   "adm_sincronizar": "Sincronizar ahora",
   "adm_sincronizando": "Sincronizando…",
   "adm_sync_ok": "Sincronización correcta.",
+  "adm_sede_desaparecida": "Sincronización correcta, pero la sede fija de esta tablet ya no existe: queda en «Que decida el servidor».",
   "adm_sync_error": "No se pudo sincronizar con el servidor.",
   "adm_sede": "Sede de la tablet",
   "adm_sede_ayuda": "Los avisos de esta tablet se crean en la sede elegida. Si no eliges ninguna, decide el servidor.",

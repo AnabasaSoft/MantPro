@@ -407,6 +407,17 @@ class Sincronizador {
         final lista = (ds['sedes'] as List).map((e) => ElementoCatalogo.fromJson(Map<String, dynamic>.from(e as Map))).toList();
         await prefs.setString(_claveSedes, json.encode(lista.map((e) => e.toJson()).toList()));
         sedes.value = lista;
+        // La sede fija de la tablet: si ya no está (borrada o desactivada en el PC), «ninguna»
+        final idElegido = prefs.getInt('sede_id');
+        final uuidElegido = prefs.getString('sede_uuid') ?? '';
+        final (idNuevo, uuidNuevo) = sedeElegidaTrasLista(idElegido, uuidElegido, lista);
+        if (idNuevo == null) {
+          await prefs.remove('sede_id');
+          await prefs.remove('sede_uuid');
+        } else if (idNuevo != idElegido || uuidNuevo != uuidElegido) {
+          await prefs.setInt('sede_id', idNuevo);
+          await prefs.setString('sede_uuid', uuidNuevo);
+        }
       }
       return null;
     } catch (e) {

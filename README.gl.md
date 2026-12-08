@@ -649,6 +649,7 @@ intervencións de cada equipo ao longo do tempo.
   vermello se está por baixo do mínimo), a súa localización e unha nota (por
   exemplo «lado motor»). Engádense con «➕ Engadir recambio», expórtanse a PDF
   ou Excel, e con dobre clic sáltase ao artigo no almacén
+- **📄 Documentación técnica por máquina**: manuais, planos e esquemas eléctricos (PDF ou imaxe) adxuntos a cada máquina; engádense desde o PC e ábrense sen conexión desde o móbil
 - **🏷️ Etiquetas QR**: o botón «🏷️ Etiquetas QR» xera un PDF de follas A4 con
   24 etiquetas de 70 × 37 mm (da máquina seleccionada, coas súas submáquinas
   ou de todas). Ao escanealas coa app MantPro ábrese a ficha da máquina
