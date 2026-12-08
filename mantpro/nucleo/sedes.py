@@ -102,6 +102,9 @@ def inicializar():
     # Revisión del almacén en los almacenes de la sede (1 = activa)
     if "revision_almacen" not in cols_sedes:
         con.execute("ALTER TABLE sedes ADD COLUMN revision_almacen INTEGER NOT NULL DEFAULT 1")
+    # Firma del cliente al terminar un trabajo en la sede (0 = no se pide)
+    if "firma_trabajos" not in cols_sedes:
+        con.execute("ALTER TABLE sedes ADD COLUMN firma_trabajos INTEGER NOT NULL DEFAULT 0")
     for tabla in TABLAS_CON_SEDE:
         cols = {f[1] for f in con.execute(f"PRAGMA table_info({tabla})")}
         if "sede_id" not in cols:
@@ -509,6 +512,25 @@ def fijar_revision(sede_id, activa):
     con.close()
     _usuarios.auditar("configuracion", "activar" if activa else "desactivar", _t("sede_auditoria").format(nombre=s["nombre"]),
                       detalle=_t("sede_aud_revision_si" if activa else "sede_aud_revision_no"))
+
+
+def firma_activa(sede_id):
+    """Si al terminar un trabajo de la sede (None = la principal) se pide la firma del cliente."""
+    s = obtener(efectiva(sede_id))
+    return False if not s else bool(s.get("firma_trabajos", 0))
+
+
+def fijar_firma(sede_id, activa):
+    """Activa o desactiva pedir la firma del cliente al terminar un trabajo de la sede."""
+    s = obtener(efectiva(sede_id))
+    if not s:
+        return
+    con = _conn()
+    con.execute("UPDATE sedes SET firma_trabajos = ? WHERE id = ?", (1 if activa else 0, s["id"]))
+    con.commit()
+    con.close()
+    _usuarios.auditar("configuracion", "activar" if activa else "desactivar", _t("sede_auditoria").format(nombre=s["nombre"]),
+                      detalle=_t("sede_aud_firma_si" if activa else "sede_aud_firma_no"))
 
 
 def poner_sede(tabla, registro_id, sede_id):

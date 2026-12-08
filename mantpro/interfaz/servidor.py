@@ -39,7 +39,7 @@ except ImportError:      # servidor de MantPro Cloud: sin escritorio ni Qt, solo
 
 from .. import idiomas
 from ..nucleo import operaciones_movil, frecuencias, ids_movil
-from ..nucleo import certificado, usuarios, almacen, almacenes, sedes, maquinas, seguridad, checklists, consumos, mano_obra, contadores, revisiones_almacen, proveedores, compras
+from ..nucleo import certificado, usuarios, almacen, almacenes, sedes, maquinas, seguridad, checklists, consumos, mano_obra, contadores, revisiones_almacen, proveedores, compras, firmas
 from ..nucleo.basedatos import get_db_connection, LectorBD, foto_tarea, foto_pendiente, ETIQ_TAREA, ETIQ_PENDIENTE
 from ..nucleo.fotos import con_fotos_galeria, fotos_galeria
 from ..nucleo import fotos as fotos_nucleo
@@ -474,7 +474,8 @@ class ServidorSincronizacion(QThread):
         @requiere_token
         def api_sedes():
             """Sedes que ve este técnico (para el selector de la app) y si está limitado a ellas."""
-            lista = [{"id": s_["id"], "nombre": s_["nombre"], "tipo": s_["tipo"], "principal": bool(s_["principal"])}
+            lista = [{"id": s_["id"], "nombre": s_["nombre"], "tipo": s_["tipo"], "principal": bool(s_["principal"]),
+                      "uuid": s_.get("uuid") or None, "firma_trabajos": bool(s_.get("firma_trabajos"))}
                      for s_ in sedes.visibles(g.usuario_mantpro)]
             return jsonify({"status": "ok", "sedes": lista,
                             "limitado": sedes.permitidas(g.usuario_mantpro) is not None})
@@ -645,6 +646,7 @@ class ServidorSincronizacion(QThread):
                 filename, ruta_local = self._procesar_foto(request, 'foto')
                 filename_d, _ = self._procesar_foto(request, 'foto_despues')
                 raw_desc = ruta_local if ruta_local else detalles
+                firma_f, firma_n, firma_m = self._procesar_firma(request)
 
                 # --- Máquina vinculada (opcional, enviada por la app móvil) ---
                 maquina_id_raw = request.form.get('maquina_id')
@@ -675,14 +677,17 @@ class ServidorSincronizacion(QThread):
                 desc_final = con_fotos_galeria(desc_final, fotos_galeria(desc_final) + self._procesar_galeria(request))
 
                 # Usamos el bloque with para asegurar el guardado
+                # Firma del cliente: tolerante (la app pudo cachear una configuración vieja de la sede, nunca se
+                # rechaza) y en el mismo INSERT, para que el trabajo nunca quede a medias
+                firma_f, firma_n, firma_m = firmas.comprobar(sede_alta, firma_f, firma_n, firma_m, estricto=False)
                 with get_db_connection(self.db_path) as conn:
                     cursor = conn.cursor()
-                    cursor.execute('INSERT INTO tareas (fecha, descripcion, tags, raw_desc, foto, usuario_id, usuario_nombre, maquina_id, sede_id) VALUES (?,?,?,?,?,?,?,?,?)',
+                    cursor.execute('INSERT INTO tareas (fecha, descripcion, tags, raw_desc, foto, usuario_id, usuario_nombre, maquina_id, sede_id, firma, firma_nombre, firma_motivo) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
                                    (fecha_final, desc_final, tags, _raw_desc_para_bd(raw_desc, ruta_local), filename,
-                                    usuario['id'], usuario['nombre'], maquina_id, sede_alta))
+                                    usuario['id'], usuario['nombre'], maquina_id, sede_alta,
+                                    firma_f or None, firma_n or None, firma_m or None))
                     nueva_tarea = cursor.lastrowid
                     conn.commit()
-
                 self._descontar_materiales_trabajo(request, usuario, titulo, nueva_tarea, fecha_final)
                 self._tiempo_trabajo(request, nueva_tarea)
 
@@ -867,6 +872,7 @@ class ServidorSincronizacion(QThread):
 
                 filename, _ = self._procesar_foto(request, 'foto')
                 filename_d, _ = self._procesar_foto(request, 'foto_despues')
+                firma_f, firma_n, firma_m = self._procesar_firma(request)
                 # Colección de fotos extra: las que ya traían los detalles (marca [FOTOS:], p. ej. de un pendiente
                 # que venía de revertir un trabajo) más las nuevas recibidas como ficheros.
                 galeria = fotos_galeria(detalles) + self._procesar_galeria(request)
@@ -897,7 +903,8 @@ class ServidorSincronizacion(QThread):
                         minutos=mano_obra.leer_duracion(minutos_txt + " min") if minutos_txt else None,
                         personas=personas, lista=(lista, request.form.get('checklist_plantilla', '')) if lista else None,
                         foto=filename or None, foto_despues=filename_d or None, fotos=galeria,
-                        texto=(titulo, detalles), estricto=False, maquina_id=maquina_completar)
+                        texto=(titulo, detalles), estricto=False, maquina_id=maquina_completar,
+                        firma=firma_f or None, firma_nombre=firma_n, firma_motivo=firma_m)
                 except (ValueError, TypeError) as e:
                     # El pendiente no existe (id inválido, ya completado o aún no sincronizado desde el móvil)
                     # o no es de una sede del técnico: no se crea nada en el historial, para no duplicar.
@@ -1242,6 +1249,7 @@ class ServidorSincronizacion(QThread):
                 listas = checklists.resultados_de([r[0] for r in filas])
                 usados = consumos.materiales_de_trabajos([r[0] for r in filas])
                 tiempos = mano_obra.tiempos_de([r[0] for r in filas])
+                de_firmas = firmas.de_trabajos(self._lector, [r[0] for r in filas])
                 # Procesamos para extraer nombre de foto si existe
                 resultados = []
                 for r in filas:
@@ -1276,7 +1284,10 @@ class ServidorSincronizacion(QThread):
                         "materiales": [{"material_id": m["material_id"], "codigo": m["codigo"], "nombre": m["nombre"],
                                         "unidad": m["unidad"], "cantidad": m["cantidad"]} for m in usados.get(r[0], [])],
                         "minutos_trabajo": (tiempos.get(r[0]) or {}).get("minutos"),
-                        "personas": (tiempos.get(r[0]) or {}).get("personas", 1)
+                        "personas": (tiempos.get(r[0]) or {}).get("personas", 1),
+                        "firma": (de_firmas.get(r[0]) or {}).get("firma"),
+                        "firma_nombre": (de_firmas.get(r[0]) or {}).get("nombre", ""),
+                        "firma_motivo": (de_firmas.get(r[0]) or {}).get("motivo", "")
                     })
                 conn.close()
                 return jsonify({"items": resultados, "has_more": hay_mas, "page": page})
@@ -1457,6 +1468,7 @@ class ServidorSincronizacion(QThread):
                     personas = 1
                 lista = checklists.normalizar_items(request.form.get('checklist', ''))
                 lectura = request.form.get('lectura')
+                firma_f, firma_n, firma_m = self._procesar_firma(request)
                 avisos_nucleo.completar(
                     self._lector, g.usuario_mantpro, id_aviso, fecha=request.form.get('fecha_custom') or None,
                     lista=(lista, request.form.get('checklist_plantilla', '')) if lista else None,
@@ -1464,7 +1476,8 @@ class ServidorSincronizacion(QThread):
                     repuestos=materiales,
                     minutos=mano_obra.leer_duracion(minutos_txt + " min") if minutos_txt else None, personas=personas,
                     titulo=request.form.get('titulo') or "Sin Título", lectura_fecha=request.form.get('lectura_fecha') or None,
-                    lectura_uid=request.form.get('lectura_uid') or None, origen="movil", estricto=False)
+                    lectura_uid=request.form.get('lectura_uid') or None, origen="movil", estricto=False,
+                    firma=firma_f or None, firma_nombre=firma_n, firma_motivo=firma_m)
                 if materiales:
                     self.stock_actualizado.emit()
                 self.pendiente_actualizado.emit()
@@ -2125,6 +2138,18 @@ inp.onchange=async function(){
                 if filename:
                     return filename, os.path.join(self.carpeta_destino, filename)
         return "", ""
+
+    def _procesar_firma(self, req):
+        """(firma, nombre, motivo) que manda la app al terminar un trabajo: el PNG de la firma (campo 'firma', con
+        nombre único: dos firmas de la cola no pueden pisarse), `firma_nombre` y `firma_motivo`. Sin firma, ("", ...)."""
+        nombre_fichero = ""
+        if 'firma' in req.files:
+            file = req.files['firma']
+            if file and file.filename != '':
+                nombre_fichero = self._guardar_foto_recibida(file, firmas.nombre_unico(), solo_imagen=True) or ""
+                if not nombre_fichero:
+                    print("Firma rechazada (no es una imagen PNG válida): se conserva el nombre y el trabajo se guarda igual")
+        return nombre_fichero, req.form.get('firma_nombre', ''), req.form.get('firma_motivo', '')
 
     def _procesar_galeria(self, req, key='fotos_extra'):
         """Guarda todas las fotos y vídeos enviados en el campo [key] (puede repetirse)

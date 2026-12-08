@@ -30,6 +30,7 @@ from PyQt6.QtGui import QColor
 from ...idiomas import t
 from ..comun import tt, combo_frecuencias
 from ..dialogos.trabajos import AvisoEditDialog
+from ..dialogos.firma import firma_para_cierre
 from ...nucleo import usuarios, checklists, contadores, sedes
 from ...nucleo import avisos as avisos_nucleo
 from ..dialogos.contadores import CamposContadorAviso, pedir_lectura
@@ -191,10 +192,15 @@ class PestanaAvisos:
                 if not ok:
                     self.refresh_avisos()
                     return
+            # Si la sede del aviso pide firma del cliente, se recoge antes de apuntarlo en el historial
+            firma_kw = firma_para_cierre(self, sedes.sede_de("avisos_recurrentes", id_aviso), titulo, self.carpeta_fotos)
+            if firma_kw is None:
+                self.refresh_avisos()
+                return
             # Con la fecha real de HOY (no la que tocaba): el siguiente ciclo se cuenta desde cuándo se ha hecho
             try:
                 avisos_nucleo.completar(self.db, usuarios.SESION_ACTUAL, id_aviso, lista=lista if lista[0] else None,
-                                        valor_lectura=lectura)
+                                        valor_lectura=lectura, **firma_kw)
                 self.statusBar().showMessage(t("msg_guardado_historial").format(titulo=titulo), 3000)
             except ValueError as e:
                 print(f"No se ha podido completar el aviso: {e}")

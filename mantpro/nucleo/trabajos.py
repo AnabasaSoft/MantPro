@@ -19,7 +19,7 @@ máquina, los artículos y la sede tienen que ser de los que ve el usuario."""
 import os
 import re
 
-from . import checklists, consumos, fotos as _fotos, mano_obra, maquinas, sedes, usuarios
+from . import checklists, consumos, firmas as _firmas, fotos as _fotos, mano_obra, maquinas, sedes, usuarios
 from .pendientes import MAX_MINUTOS, MAX_PERSONAS, _fecha, _repuestos
 
 MAX_HORAS_PARO = 999            # como el campo de horas de parada del PC
@@ -32,11 +32,25 @@ def descripcion(titulo, detalles="", foto=None, foto_despues=None, fotos=()):
     return _fotos.con_fotos_galeria(texto, list(fotos or ()))
 
 
+def _sede_nuevo(usuario, maquina_id, sede, permitidas):
+    """La sede (id o None = principal) en la que quedaría un trabajo nuevo: la de su máquina o la elegida."""
+    if maquina_id is not None:
+        return sedes.sede_de_maquina(maquina_id)
+    return sedes.para_nuevo(sede if sede is not None else permitidas, usuario)
+
+
+def pide_firma(usuario, maquina_id=None, sede=None):
+    """Si al registrar un trabajo con esa máquina o esa sede elegida hay que pedir la firma del cliente."""
+    return _firmas.requerida(_sede_nuevo(usuario, maquina_id, sede, sedes.permitidas(usuario)))
+
+
 def registrar(db, usuario, fecha, titulo, detalles="", tags="", maquina_id=None, horas_paro=None, sede=None,
-              repuestos=(), minutos=None, personas=1, foto=None, foto_despues=None, fotos=()):
+              repuestos=(), minutos=None, personas=1, foto=None, foto_despues=None, fotos=(),
+              firma=None, firma_nombre="", firma_motivo=""):
     """Guarda un trabajo hecho y devuelve su id. [horas_paro]: solo si es una avería (None = sin parada).
     [sede]: la elegida en el selector (id, lista o None), como al crear un pendiente; con máquina, el trabajo va a
-    la sede de la máquina. ValueError con un código si algo no vale."""
+    la sede de la máquina. [firma], [firma_nombre], [firma_motivo]: la firma del cliente o el motivo de no haberla
+    (obligatorio uno de los dos si la sede del trabajo la pide; ver firmas.py). ValueError con un código si algo no vale."""
     titulo = (titulo or "").strip()
     if not titulo:
         raise ValueError("titulo_obligatorio")
@@ -55,11 +69,13 @@ def registrar(db, usuario, fecha, titulo, detalles="", tags="", maquina_id=None,
     if isinstance(sede, int) and permitidas is not None and sede not in permitidas:
         raise ValueError("sede_no_permitida")
     items = _repuestos(repuestos, usuario)
+    firma, firma_nombre, firma_motivo = _firmas.comprobar(_sede_nuevo(usuario, maquina_id, sede, permitidas), firma, firma_nombre, firma_motivo)
     usuario_id = usuario["id"] if usuario else usuarios.id_actual()
     usuario_nombre = usuario["nombre"] if usuario else usuarios.nombre_actual()
     tarea_id = db.agregar_tarea(fecha, descripcion(titulo, (detalles or "").strip(), foto, foto_despues, fotos),
                                 tags or "", usuario_id, usuario_nombre, maquina_id=maquina_id, horas_paro=horas_paro,
-                                sede_id=sedes.para_nuevo(sede if sede is not None else permitidas, usuario))
+                                sede_id=sedes.para_nuevo(sede if sede is not None else permitidas, usuario),
+                                firma=firma, firma_nombre=firma_nombre, firma_motivo=firma_motivo)
     if not tarea_id:
         raise ValueError("no_guardado")
     # Repuestos usados: salen del stock y quedan con el trabajo y su precio

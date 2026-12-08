@@ -30,7 +30,7 @@ Cada aviso es una fila de GestorBaseDatos.obtener_avisos:
 from datetime import date, timedelta
 
 from .. import idiomas
-from . import checklists, consumos, contadores, frecuencias, mano_obra, pendientes, sedes, usuarios
+from . import checklists, consumos, contadores, firmas as _firmas, frecuencias, mano_obra, pendientes, sedes, usuarios
 
 
 def visibles(avisos, usuario):
@@ -366,7 +366,8 @@ def _ids_trabajos(con, fecha, desc):
 
 
 def completar(db, usuario, aviso_id, fecha=None, lista=None, valor_lectura=None, repuestos=(), minutos=None, personas=1,
-              titulo=None, lectura_fecha=None, lectura_uid=None, origen="pc", estricto=True):
+              titulo=None, lectura_fecha=None, lectura_uid=None, origen="pc", estricto=True,
+              firma=None, firma_nombre="", firma_motivo=""):
     """Marca un aviso como hecho (la casilla de la tabla en el PC y en MantPro Web, y «completar» en la app MantPro)
     y devuelve el id del trabajo que lo apunta en el historial («Mantenimiento Preventivo: <título>»).
 
@@ -375,8 +376,11 @@ def completar(db, usuario, aviso_id, fecha=None, lista=None, valor_lectura=None,
     el siguiente. [repuestos], [minutos], [personas]: los de la app (se descuentan y apuntan como al completar un
     pendiente). Si el preventivo de ese día ya está en el historial (un reintento), no se repite: se devuelve el mismo
     trabajo. Estricto (PC y web): solo un aviso que se ve y que toca (o atrasado), con todo comprobado. Si no (cola del
-    móvil): tolerante; si el aviso ya no existe se apunta igual con [titulo]."""
+    móvil): tolerante; si el aviso ya no existe se apunta igual con [titulo]. [firma], [firma_nombre], [firma_motivo]:
+    la firma del cliente o el motivo de no haberla (obligatorio uno si la sede del aviso la pide y es estricto)."""
     fila = _del_usuario(db, usuario, aviso_id, estricto)
+    firma, firma_nombre, firma_motivo = _firmas.comprobar(sedes.sede_de("avisos_recurrentes", aviso_id) if fila else None,
+                                                          firma, firma_nombre, firma_motivo, estricto=estricto)
     hoy = date.today().isoformat()
     if estricto:
         fecha = pendientes._fecha(fecha or hoy)
@@ -417,7 +421,8 @@ def completar(db, usuario, aviso_id, fecha=None, lista=None, valor_lectura=None,
         tarea_id = ya[0]                       # reintento: ni otro trabajo ni otro descuento de repuestos
     else:
         tarea_id = db.agregar_tarea(fecha, desc, ETIQUETAS, usuario_id, usuario_nombre,
-                                    sede_id=sedes.sede_de("avisos_recurrentes", aviso_id) if fila else None)
+                                    sede_id=sedes.sede_de("avisos_recurrentes", aviso_id) if fila else None,
+                                    firma=firma, firma_nombre=firma_nombre, firma_motivo=firma_motivo)
         if not tarea_id:
             raise ValueError("no_guardado")
     if lista and lista[0]:

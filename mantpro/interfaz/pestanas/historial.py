@@ -20,6 +20,7 @@
 
 """Pestañas «Historial» y «Buscador»: consulta, edición, borrado y reasignación de trabajos."""
 
+import os
 from PyQt6.QtWidgets import (QApplication, QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit,
                              QPushButton, QDateEdit, QMessageBox, QTableWidget, QTableWidgetItem,
                              QDialog, QDialogButtonBox, QAbstractItemView, QComboBox, QCheckBox,
@@ -30,7 +31,8 @@ from PyQt6.QtGui import QIcon, QColor, QPixmap
 from ...idiomas import t
 from ..comun import _estilo_check_etiqueta, traducir_tags_bd, tt
 from ..dialogos.trabajos import EditDialog
-from ...nucleo import usuarios, checklists, consumos, mano_obra, historial, trabajos
+from ...nucleo import usuarios, checklists, consumos, firmas, mano_obra, historial, trabajos
+from ..widgets.fotos import VisorFoto
 from ..dialogos.checklists import DialogoRellenarChecklist, resumen_texto, texto_tiempo_export
 
 # Colores de las filas por tipo (historial.clase): ((fondo, letra) en tema oscuro, (fondo, letra) en claro)
@@ -55,6 +57,7 @@ class PestanaHistorial:
         listas = checklists.resultados_de([f[0] for f in data])
         usados = consumos.materiales_de_trabajos([f[0] for f in data])
         tiempos = mano_obra.tiempos_de([f[0] for f in data])
+        de_firmas = firmas.de_trabajos(self.db, [f[0] for f in data])
         moneda = consumos.moneda()
         pm_foto = QPixmap(16, 16); pm_foto.fill(QColor("#3daee9")); icon_foto = QIcon(pm_foto)
         pm_vacio = QPixmap(16, 16); pm_vacio.fill(Qt.GlobalColor.transparent); icon_vacio = QIcon(pm_vacio)
@@ -87,6 +90,9 @@ class PestanaHistorial:
                     desc_limpia += f"\n{tt('lbl_coste_material', 'Coste de material')}: {consumos.formato_importe(importe, moneda)}" + \
                     (" *" if sin_precio else "")
 
+            texto_firma = firmas.texto(de_firmas.get(id_t))
+            if texto_firma:
+                desc_limpia += "\n\n✍️ " + texto_firma
             oscuro = self._tema_actual == "oscuro"
             color_bg = color_fg = None
             colores = COLORES_FILA.get(historial.clase(tags))      # el tipo de fila lo decide el núcleo (también la web)
@@ -406,6 +412,17 @@ class PestanaHistorial:
         self.refresh_all()
         self.statusBar().showMessage(tt("msg_revertido_pendiente", "Trabajo movido de nuevo a Pendientes."), 4000)
 
+    def ver_firma(self, tarea_id):
+        """Enseña la firma del cliente de un trabajo y quién firmó."""
+        f = firmas.de_trabajos(self.db, [tarea_id]).get(tarea_id) or {}
+        ruta = os.path.join(self.carpeta_fotos, os.path.basename(f["firma"])) if f.get("firma") else ""
+        if not ruta or not os.path.exists(ruta):
+            QMessageBox.information(self, t("title_atencion"), t("firma_no_encontrada"))
+            return
+        visor = VisorFoto(ruta, self)
+        visor.setWindowTitle(firmas.texto(f))
+        visor.exec()
+
     def ver_checklist(self, tarea_id):
         """Muestra la lista rellenada de un trabajo; quien puede modificar el
         registro puede también corregirla."""
@@ -446,6 +463,9 @@ class PestanaHistorial:
             texto = tt("ctx_cambiar_autor", "👤 Cambiar autor") if n == 1 else \
                     tt("ctx_cambiar_autor_n", "👤 Cambiar autor ({n} registros)").format(n=n)
             menu.addAction(texto, lambda: self._reasignar_masivo(seleccion))
+
+        if n == 1 and (firmas.de_trabajos(self.db, [tarea_id]).get(tarea_id) or {}).get("firma"):
+            menu.addAction(t("firma_ctx_ver"), lambda: self.ver_firma(tarea_id))
 
         if n == 1 and checklists.resultado_de(tarea_id):
             menu.addAction(tt("ctx_ver_checklist", "☑️ Ver lista de comprobación"),

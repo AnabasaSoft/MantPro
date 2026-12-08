@@ -123,3 +123,10 @@ def fijar_festivos(admin, sede_id, pais_iso=None, region_iso=None):
         else:
             region_iso = None
     sedes.fijar_festivos(sede_id, pais_iso, region_iso if pais_iso else None, comunidad)
+
+
+def fijar_firma(admin, sede_id, activa):
+    """«Pedir firma al terminar un trabajo» de la sede (solo administradores)."""
+    _admin(admin)
+    _sede(sede_id)
+    sedes.fijar_firma(sede_id, bool(activa))

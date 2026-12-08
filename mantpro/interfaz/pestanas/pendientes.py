@@ -32,6 +32,7 @@ from PyQt6.QtCore import Qt
 from ...idiomas import t
 from ..comun import tt
 from ..dialogos.trabajos import CompleteDialog, DialogoEditarPendiente
+from ..dialogos.firma import firma_para_cierre
 from ..widgets.fotos import GaleriaFotosWidget
 from ...nucleo import usuarios, checklists, sedes
 from ...nucleo import pendientes as pendientes_nucleo
@@ -360,6 +361,11 @@ class PestanaPendientes:
             if lista is None:
                 self.refresh_todos()       # la marca 📝 de la lista a medias
                 return
+            # Si la sede del pendiente pide firma del cliente, se recoge antes de pasarlo al historial
+            firma_kw = firma_para_cierre(self, sedes.sede_de("pendientes", id_pendiente), titulo, self.carpeta_fotos)
+            if firma_kw is None:
+                self.refresh_todos()
+                return
 
             # Pasarlo al historial lo hace el núcleo, igual que en MantPro Web: la foto nueva sustituye
             # a la anterior y la colección del diálogo (que ya incluye la que traía) a la marca de antes
@@ -367,7 +373,7 @@ class PestanaPendientes:
                 tarea_id = pendientes_nucleo.completar(
                     self.db, usuarios.SESION_ACTUAL, id_pendiente, fecha, tags, repuestos=dialogo.repuestos.items(),
                     minutos=dialogo.tiempo.minutos(), personas=dialogo.tiempo.personas(), lista=lista,
-                    foto=os.path.basename(foto_nueva) if foto_nueva else None, fotos=fotos_coleccion)
+                    foto=os.path.basename(foto_nueva) if foto_nueva else None, fotos=fotos_coleccion, **firma_kw)
             except ValueError:
                 tarea_id = None
             if tarea_id:

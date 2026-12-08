@@ -47,7 +47,7 @@ class SedesCache {
   /// ruta, la elegida se vuelve a buscar por su uuid para que siga siendo la misma sede.
   static const _claveElegidaUuid = 'sede_elegida_uuid';
 
-  /// Sedes del técnico: [{id, nombre, tipo, principal}].
+  /// Sedes del técnico: [{id, nombre, tipo, principal, firma_trabajos}].
   static List<Map<String, dynamic>> lista = [];
 
   /// Carga lo guardado en el móvil (al arrancar, sin conexión).
@@ -106,6 +106,19 @@ class SedesCache {
     final s = lista.where((x) => x['id'] == sedeId);
     return s.isEmpty ? '' : '${s.first['nombre']}';
   }
+}
+
+/// ¿Pide la sede [sedeId] firma al terminar un trabajo? Lee `firma_trabajos` de la lista
+/// guardada de /api/sedes (falta = no), así que funciona sin conexión. null = la sede principal.
+bool firmaActiva(int? sedeId) {
+  Map<String, dynamic>? sede;
+  if (sedeId == null) {
+    sede = SedesCache.lista.where((s) => s['principal'] == true || s['principal'] == 1).firstOrNull;
+  } else {
+    sede = SedesCache.lista.where((s) => s['id'] == sedeId).firstOrNull;
+  }
+  final v = sede?['firma_trabajos'];
+  return v == true || v == 1;
 }
 
 /// ¿Se ve ahora un registro con [sedeId]? Sin sede elegida, todo; un registro

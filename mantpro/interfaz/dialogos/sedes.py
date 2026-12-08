@@ -23,7 +23,7 @@ activar/desactivar y borrado). La lógica está en nucleo/sedes.py."""
 
 from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTableWidget,
                              QTableWidgetItem, QHeaderView, QAbstractItemView, QDialogButtonBox, QMessageBox,
-                             QTextEdit, QComboBox, QFormLayout)
+                             QTextEdit, QComboBox, QFormLayout, QCheckBox)
 from PyQt6.QtCore import Qt
 
 from ...idiomas import t
@@ -84,6 +84,10 @@ class DialogoEditarSede(QDialog):
         self.campo_telefono = campo("sede_lbl_telefono", "Teléfono", sede.get("telefono"))
         self.campo_email = campo("sede_lbl_email", "Correo electrónico", sede.get("email"))
         l.addLayout(f)
+        self.chk_firma = QCheckBox(t("sede_chk_firma"))
+        self.chk_firma.setToolTip(t("sede_chk_firma_tip"))
+        self.chk_firma.setChecked(bool(sede.get("firma_trabajos")))
+        l.addWidget(self.chk_firma)
         l.addWidget(QLabel(tt("sede_lbl_notas", "Notas")))
         self.campo_notas = QTextEdit(sede.get("notas") or "")
         self.campo_notas.setAcceptRichText(False)
@@ -106,7 +110,8 @@ class DialogoEditarSede(QDialog):
         return {"nombre": self.campo_nombre.text().strip(), "tipo": self.combo_tipo.currentData(),
                 "cif": self.campo_cif.text().strip(), "direccion": self.campo_direccion.text().strip(),
                 "contacto": self.campo_contacto.text().strip(), "telefono": self.campo_telefono.text().strip(),
-                "email": self.campo_email.text().strip(), "notas": self.campo_notas.toPlainText().strip()}
+                "email": self.campo_email.text().strip(), "notas": self.campo_notas.toPlainText().strip(),
+                "firma_trabajos": self.chk_firma.isChecked()}
 
 
 class DialogoSedes(QDialog):
@@ -189,6 +194,8 @@ class DialogoSedes(QDialog):
             nuevo = _hacer(self, ficha_sedes.crear, d.get_data())
             if nuevo is None:
                 return
+            if d.get_data()["firma_trabajos"]:
+                _hacer(self, ficha_sedes.fijar_firma, nuevo, True)
             self.cambiado = True
             self.refrescar(nuevo)
 
@@ -201,6 +208,8 @@ class DialogoSedes(QDialog):
             if _hacer(self, lambda admin, sid, datos: ficha_sedes.editar(admin, sid, datos) or True,
                       s["id"], d.get_data()) is None:
                 return
+            if d.get_data()["firma_trabajos"] != bool(s.get("firma_trabajos")):
+                _hacer(self, ficha_sedes.fijar_firma, s["id"], d.get_data()["firma_trabajos"])
             self.cambiado = True
             self.refrescar(s["id"])
 

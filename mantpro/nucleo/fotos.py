@@ -119,6 +119,12 @@ def en_uso(db):
                     if m:
                         usadas.add(m.group(1).strip())
                 usadas.update(fotos_galeria(texto))
+        try:                                   # las firmas de los trabajos (columna `firma`) también cuentan
+            for (firma,) in c.execute("SELECT firma FROM tareas WHERE firma IS NOT NULL").fetchall():
+                if firma:
+                    usadas.add(firma.strip())
+        except Exception:                      # noqa: BLE001  (base antigua sin la columna)
+            pass
         for (foto,) in c.execute("SELECT foto FROM maquinas WHERE foto IS NOT NULL").fetchall():
             if foto:
                 usadas.add(foto.strip())

@@ -49,6 +49,7 @@ import 'lecturas.dart';
 import 'sedes.dart';
 import 'anuncios.dart';
 import 'colas_pendientes.dart';
+import 'firma_trabajo.dart';
 
 
 // ==========================================================================
@@ -1279,6 +1280,9 @@ class Registro {
   /// uuid del trabajo y de su máquina: el id es de cada base (PC o nube) y el uuid es el mismo
   /// en todas. Se guardan al crear el cambio y se mandan con él (ver camposUuid).
   String? uuid, maquinaUuid;
+  /// Firma del cliente (si la sede la pide): PNG local aún sin enviar, nombre del PNG ya en el
+  /// servidor, nombre de quien firma y, si no firmó nadie, el motivo.
+  String? firmaPath, serverFirma, firmaNombre, firmaMotivo;
 
   Registro({
     this.id,
@@ -1304,6 +1308,10 @@ class Registro {
     this.sedeId,
     this.uuid,
     this.maquinaUuid,
+    this.firmaPath,
+    this.serverFirma,
+    this.firmaNombre,
+    this.firmaMotivo,
   }) : materiales = materiales ?? [],
        fotosExtra = fotosExtra ?? [],
        serverFotosExtra = serverFotosExtra ?? [];
@@ -1332,6 +1340,10 @@ class Registro {
     'sedeId': sedeId,
     if (uuid != null) 'uuid': uuid,
     if (maquinaUuid != null) 'maquinaUuid': maquinaUuid,
+    if (firmaPath != null) 'firmaPath': firmaPath,
+    if (serverFirma != null) 'serverFirma': serverFirma,
+    if (firmaNombre != null) 'firmaNombre': firmaNombre,
+    if (firmaMotivo != null) 'firmaMotivo': firmaMotivo,
   };
 
   factory Registro.fromJson(Map<String, dynamic> json) => Registro(
@@ -1361,6 +1373,10 @@ class Registro {
     sedeId: json['sedeId'],
     uuid: json['uuid'] as String?,
     maquinaUuid: json['maquinaUuid'] as String?,
+    firmaPath: json['firmaPath'] as String?,
+    serverFirma: json['serverFirma'] as String?,
+    firmaNombre: json['firmaNombre'] as String?,
+    firmaMotivo: json['firmaMotivo'] as String?,
   );
 }
 
@@ -2153,11 +2169,12 @@ class _TabMisRegistrosState extends State<TabMisRegistros> {
         for (final fp in item.fotosExtra) {
           if (File(fp).existsSync()) req.files.add(await http.MultipartFile.fromPath('fotos_extra', fp));
         }
+        await adjuntarFirma(req, item.firmaPath, item.firmaNombre, item.firmaMotivo);
         if ((await req.send()).statusCode == 200) enviados.add(item);
       } catch (e) { /* Error */ }
     }
     if (mounted) {
-      setState(() { _cargando = false; for (var e in enviados) _pendientes.remove(e); });
+      setState(() { _cargando = false; for (var e in enviados) { _pendientes.remove(e); borrarFirmaLocal(e.firmaPath); } });
       _guardarDatos();
       if (enviados.isNotEmpty) {
         // --- NUEVO: Descargar el nuevo historial en segundo plano al subir algo ---
@@ -2168,7 +2185,7 @@ class _TabMisRegistrosState extends State<TabMisRegistros> {
             final List<dynamic> dH = body is Map ? (body['items'] ?? []) : body;
             List<Map<String, dynamic>> nuevosH = dH.map((i) => {
               'id': i['id'], 'titulo': "${i['fecha']}", 'detalles': i['descripcion'],
-              'tags': i['tags'], 'serverImageName': i['foto'], 'serverImageNameDespues': i['foto_d'], 'serverFotosExtra': listaTextos(i['fotos']), 'imagePath': i['raw_desc'], 'maquinaId': i['maquina_id'], 'maquinaNombre': i['maquina_nombre'], 'checklist': i['checklist'], 'materiales': i['materiales'] ?? [], 'minutosTrabajo': i['minutos_trabajo'], 'personas': i['personas'] ?? 1, 'sedeId': i['sede_id'], 'uuid': i['uuid'], 'maquinaUuid': i['maquina_id_uuid']
+              'tags': i['tags'], 'serverImageName': i['foto'], 'serverImageNameDespues': i['foto_d'], 'serverFotosExtra': listaTextos(i['fotos']), 'imagePath': i['raw_desc'], 'maquinaId': i['maquina_id'], 'maquinaNombre': i['maquina_nombre'], 'checklist': i['checklist'], 'materiales': i['materiales'] ?? [], 'minutosTrabajo': i['minutos_trabajo'], 'personas': i['personas'] ?? 1, 'sedeId': i['sede_id'], 'uuid': i['uuid'], 'maquinaUuid': i['maquina_id_uuid'], 'serverFirma': i['firma'], 'firmaNombre': i['firma_nombre'], 'firmaMotivo': i['firma_motivo']
             }).toList();
             await cachearFotosHistorial(urlUsar, nuevosH);
             final prefs = await SharedPreferences.getInstance();
@@ -2219,7 +2236,7 @@ class _TabMisRegistrosState extends State<TabMisRegistros> {
           return Card(child: ListTile(
             leading: f != null && f.existsSync() ? Image.file(f, width: 40, height: 40, fit: BoxFit.cover) : const Icon(Icons.build),
             title: Text(item.titulo, style: const TextStyle(fontWeight: FontWeight.bold)), subtitle: Text(item.detalles, maxLines: 1),
-            trailing: IconButton(icon: const Icon(Icons.delete, color: Colors.redAccent), onPressed: () { setState(() => _pendientes.removeAt(i)); _guardarDatos(); }),
+            trailing: IconButton(icon: const Icon(Icons.delete, color: Colors.redAccent), onPressed: () { borrarFirmaLocal(_pendientes[i].firmaPath); setState(() => _pendientes.removeAt(i)); _guardarDatos(); }),
             onTap: () => Navigator.push(context, MaterialPageRoute(builder: (_) => FormScreen(urlPC: _urlPC, onSave: (r) => _editarRegistro(i, r), registroExistente: item))),
           ));
         })),
@@ -2379,7 +2396,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
     if (eo.isNotEmpty) setState(() { for (var t in eo) { _colaEdiciones.remove(t); _olvidarGaleriaSubida(t); } });
 
     List<Map<String, dynamic>> so = []; for (var t in _colaSalida) { if (await _apiMultipart('completar_pendiente', t)) so.add(t); }
-    if (so.isNotEmpty) setState(() { for (var t in so) _colaSalida.remove(t); });
+    if (so.isNotEmpty) setState(() { for (var t in so) { _colaSalida.remove(t); borrarFirmaLocal(t['firmaPath']); } });
 
     // Borrados de pendientes creados sin conexión: por `ref`, ya con el alta, las ediciones y los completados enviados.
     List<Map<String, dynamic>> bro = []; for (var t in _colaBorradosRef) { if (await _apiPost('eliminar_pendiente', {'ref': '${t['ref']}', ...camposUuid(t)}, descripcion: tt('lbl_eliminar_trabajo', 'Eliminar trabajo')) || descartarPorNoEncontrado(_ultimoEstado, t['ref']?.toString(), _colaNuevos.map((n) => n['detalles']?.toString()))) bro.add(t); }
@@ -2399,7 +2416,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
           final List<dynamic> dH = body is Map ? (body['items'] ?? []) : body;
           List<Map<String, dynamic>> nuevosH = dH.map((i) => {
             'id': i['id'], 'titulo': "${i['fecha']}", 'detalles': i['descripcion'],
-            'tags': i['tags'], 'serverImageName': i['foto'], 'serverImageNameDespues': i['foto_d'], 'serverFotosExtra': listaTextos(i['fotos']), 'imagePath': i['raw_desc'], 'maquinaId': i['maquina_id'], 'maquinaNombre': i['maquina_nombre'], 'checklist': i['checklist'], 'materiales': i['materiales'] ?? [], 'minutosTrabajo': i['minutos_trabajo'], 'personas': i['personas'] ?? 1, 'sedeId': i['sede_id'], 'uuid': i['uuid'], 'maquinaUuid': i['maquina_id_uuid']
+            'tags': i['tags'], 'serverImageName': i['foto'], 'serverImageNameDespues': i['foto_d'], 'serverFotosExtra': listaTextos(i['fotos']), 'imagePath': i['raw_desc'], 'maquinaId': i['maquina_id'], 'maquinaNombre': i['maquina_nombre'], 'checklist': i['checklist'], 'materiales': i['materiales'] ?? [], 'minutosTrabajo': i['minutos_trabajo'], 'personas': i['personas'] ?? 1, 'sedeId': i['sede_id'], 'uuid': i['uuid'], 'maquinaUuid': i['maquina_id_uuid'], 'serverFirma': i['firma'], 'firmaNombre': i['firma_nombre'], 'firmaMotivo': i['firma_motivo']
           }).toList();
           await cachearFotosHistorial(_urlPC!, nuevosH);
           List<Map<String, dynamic>> cacheH = [];
@@ -2476,6 +2493,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
       if (d['imagePathDespues'] != null && File(d['imagePathDespues']).existsSync()) {
         r.files.add(await http.MultipartFile.fromPath('foto_despues', d['imagePathDespues']));
       }
+      await adjuntarFirma(r, d['firmaPath'], d['firma_nombre'], d['firma_motivo']);
       for (final fp in listaTextos(d['fotosExtra'])) {
         if (File(fp).existsSync()) r.files.add(await http.MultipartFile.fromPath('fotos_extra', fp));
       }
@@ -2517,6 +2535,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
       materiales: item['materiales'] != null ? List<Map<String, dynamic>>.from(item['materiales']) : [],
       fotosExtra: listaTextos(item['fotosExtra']),
       serverFotosExtra: fotosGaleriaDe(item['detalles']),
+      firmaPath: item['firmaPath'] as String?, firmaNombre: item['firma_nombre'] as String?, firmaMotivo: item['firma_motivo'] as String?,
     );
     Navigator.push(context, MaterialPageRoute(builder: (_) => FormScreen(
       registroExistente: reg,
@@ -2539,6 +2558,10 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
             'fecha': r.fecha,
             'materiales': r.materiales,
             'fotosExtra': r.fotosExtra,
+            // La firma ya recogida al completarlo no se pierde al editar la entrada.
+            if (item['firmaPath'] != null) 'firmaPath': item['firmaPath'],
+            if (item['firma_nombre'] != null) 'firma_nombre': item['firma_nombre'],
+            if (item['firma_motivo'] != null) 'firma_motivo': item['firma_motivo'],
           };
         });
         _guardarCache();
@@ -2583,6 +2606,8 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
     if (fd != null && !File(fd).existsSync()) fd = null;
     final refGaleria = RegExp(r"\[REF:(\d+)\]").firstMatch(p.detalles)?.group(1) ?? p.id.toString();
     Navigator.push(context, MaterialPageRoute(builder: (_) => FormScreen(
+      // Si es una edición del historial aún sin enviar (id temporal en _colaRevertir) no se pide firma.
+      pedirFirma: !_colaRevertir.any((t) => t['idTemp'] == p.id),
       pendientePC: p, fotoInicialPath: fl, fotoDespuesInicialPath: fd, serverImageName: fs, serverImageNameDespues: fsd, urlPC: _urlPC, tagsIniciales: tagsPrevias ?? p.borrador?['tags'] as String?,
       onBorrador: _colaRevertir.any((t) => t['idTemp'] == p.id) ? null : (r) => _dejarPendienteEnBorrador(p, r),
       fotosExtraIniciales: _galeriaLocales[refGaleria] ?? _galeriaLocales[p.id.toString()],
@@ -2669,6 +2694,10 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
           if (p.esBorrador) 'eraBorrador': true,
           'minutos_trabajo': r.minutosTrabajo,
           'personas': r.personas,
+          // Firma del cliente (si la sede la pide): se envía con la cola, offline incluido.
+          if (r.firmaPath != null) 'firmaPath': r.firmaPath,
+          if ((r.firmaNombre ?? '').isNotEmpty) 'firma_nombre': r.firmaNombre,
+          if ((r.firmaMotivo ?? '').isNotEmpty) 'firma_motivo': r.firmaMotivo,
           ...camposMaquinaCola(r.maquinaId, maquinaUuidCompletar),
         };
         // ---------------------
@@ -2840,6 +2869,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
                               if (cItem['eraBorrador'] == true && cItem['imagePathDespues'] != null && File(cItem['imagePathDespues']).existsSync()) _fotosDespuesLocales[idStr] = cItem['imagePathDespues'];
                               final galeria = listaTextos(cItem['fotosExtra']);
                               if (galeria.isNotEmpty) _galeriaLocales[idStr] = galeria;
+                              borrarFirmaLocal(cItem['firmaPath']);   // al deshacer se volverá a firmar
                               _colaSalida.removeAt(i);
                             });
                             _guardarCache();
@@ -3081,10 +3111,10 @@ class _TabAvisosState extends State<TabAvisos> {
 
     await sincronizarLecturas(_urlPC!);
     List<String> ro = []; for (var id in _colaRestaurar) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$_urlPC/api/descompletar_aviso"), body: {'id': id, ...await uuidDeCola('avisos_cola_restaurar', id)}, headers: cabeceraOperacion(await opRestaurar(id))).timeout(const Duration(seconds: 5)); if (r.statusCode == 403) { avisarSinPermisoTrabajos(tt('lbl_restaurar_aviso', 'Restaurar aviso')); ro.add(id); } else if (r.statusCode == 200) ro.add(id); } catch (e) { /* */ } }
-    List<Map<String, String>> co = []; for (var item in _colaCompletados) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$_urlPC/api/completar_aviso"), headers: cabeceraOperacion(item['op']), body: {'id': item['id'], ...camposUuid(item), 'titulo': item['titulo'], 'fecha_custom': item['fecha'], if (item['checklist'] != null) 'checklist': item['checklist']!, if (item['checklist_plantilla'] != null) 'checklist_plantilla': item['checklist_plantilla']!, if (item['materiales'] != null) 'materiales': item['materiales']!, if (item['minutos_trabajo'] != null) 'minutos_trabajo': item['minutos_trabajo']!, if (item['personas'] != null) 'personas': item['personas']!, if (item['lectura'] != null) 'lectura': item['lectura']!, if (item['lectura_uid'] != null) 'lectura_uid': item['lectura_uid']!, if (item['lectura_fecha'] != null) 'lectura_fecha': item['lectura_fecha']!}).timeout(const Duration(seconds: 5)); if (r.statusCode == 403) { avisarSinPermisoTrabajos(item['titulo'] ?? tt('lbl_completar_aviso', 'Completar aviso')); co.add(item); } else if (r.statusCode == 200) co.add(item); } catch (e) { /* */ } }
+    List<Map<String, String>> co = []; for (var item in _colaCompletados) { try { final r = await postCompletarAviso(Uri.parse("$esquemaPC://$_urlPC/api/completar_aviso"), item, headers: cabeceraOperacion(item['op']), body: {'id': item['id'], ...camposUuid(item), 'titulo': item['titulo'], 'fecha_custom': item['fecha'], if (item['checklist'] != null) 'checklist': item['checklist']!, if (item['checklist_plantilla'] != null) 'checklist_plantilla': item['checklist_plantilla']!, if (item['materiales'] != null) 'materiales': item['materiales']!, if (item['minutos_trabajo'] != null) 'minutos_trabajo': item['minutos_trabajo']!, if (item['personas'] != null) 'personas': item['personas']!, if (item['lectura'] != null) 'lectura': item['lectura']!, if (item['lectura_uid'] != null) 'lectura_uid': item['lectura_uid']!, if (item['lectura_fecha'] != null) 'lectura_fecha': item['lectura_fecha']!}).timeout(const Duration(seconds: 5)); if (r.statusCode == 403) { avisarSinPermisoTrabajos(item['titulo'] ?? tt('lbl_completar_aviso', 'Completar aviso')); co.add(item); } else if (r.statusCode == 200) co.add(item); } catch (e) { /* */ } }
 
     if (ro.isNotEmpty || co.isNotEmpty) {
-      setState(() { for (var id in ro) _colaRestaurar.remove(id); for (var item in co) _colaCompletados.remove(item); });
+      setState(() { for (var id in ro) _colaRestaurar.remove(id); for (var item in co) { _colaCompletados.remove(item); borrarFirmaLocal(item['firmaPath']); } });
       await _guardarColas();
 
       // --- NUEVO: Descargar el nuevo historial en segundo plano al marcar avisos ---
@@ -3095,7 +3125,7 @@ class _TabAvisosState extends State<TabAvisos> {
           final List<dynamic> dH = body is Map ? (body['items'] ?? []) : body;
           List<Map<String, dynamic>> nuevosH = dH.map((i) => {
             'id': i['id'], 'titulo': "${i['fecha']}", 'detalles': i['descripcion'],
-            'tags': i['tags'], 'serverImageName': i['foto'], 'serverImageNameDespues': i['foto_d'], 'serverFotosExtra': listaTextos(i['fotos']), 'imagePath': i['raw_desc'], 'maquinaId': i['maquina_id'], 'maquinaNombre': i['maquina_nombre'], 'checklist': i['checklist'], 'materiales': i['materiales'] ?? [], 'minutosTrabajo': i['minutos_trabajo'], 'personas': i['personas'] ?? 1, 'sedeId': i['sede_id'], 'uuid': i['uuid'], 'maquinaUuid': i['maquina_id_uuid']
+            'tags': i['tags'], 'serverImageName': i['foto'], 'serverImageNameDespues': i['foto_d'], 'serverFotosExtra': listaTextos(i['fotos']), 'imagePath': i['raw_desc'], 'maquinaId': i['maquina_id'], 'maquinaNombre': i['maquina_nombre'], 'checklist': i['checklist'], 'materiales': i['materiales'] ?? [], 'minutosTrabajo': i['minutos_trabajo'], 'personas': i['personas'] ?? 1, 'sedeId': i['sede_id'], 'uuid': i['uuid'], 'maquinaUuid': i['maquina_id_uuid'], 'serverFirma': i['firma'], 'firmaNombre': i['firma_nombre'], 'firmaMotivo': i['firma_motivo']
           }).toList();
           await cachearFotosHistorial(_urlPC!, nuevosH);
           List<Map<String, dynamic>> cacheH = [];
@@ -3173,15 +3203,19 @@ class _TabAvisosState extends State<TabAvisos> {
       if (elegidos == null) return;   // cancelado: el aviso sigue como estaba
       materiales = elegidos;
     }
+    // Firma del cliente si la sede del aviso la pide; cancelar deja el aviso como estaba.
+    final firma = await pedirFirmaSiHace(context, a.sedeId);
+    if (firma == null || !mounted) return;
     borrarBorradorChecklist(claveBorrador);   // completada: ya no hay lista a medias
     setState(() => _colaCompletados.add({'id': a.id.toString(), if (a.uuid != null) 'uuid': a.uuid!, 'op': nuevaOperacion(), 'titulo': a.titulo, 'fecha': DateTime.now().toString().split(' ')[0], ...camposChecklist(lista),
         if (materiales.isNotEmpty) 'materiales': json.encode(materiales),
         if (minutos != null) 'minutos_trabajo': '$minutos', if (minutos != null) 'personas': '$personas',
         if (lectura != null) ...{'lectura': '$lectura', 'lectura_uid': nuevoUidLectura(), 'lectura_contador': '${contador!['contador_id']}',
-          'lectura_fecha': DateTime.now().toIso8601String().substring(0, 19)}})); await _guardarColas(); _sincronizar();
+          'lectura_fecha': DateTime.now().toIso8601String().substring(0, 19)},
+        ...firma.camposCola()})); await _guardarColas(); _sincronizar();
   }
   Future<void> _descompletar(AvisoPC a) async {
-    if (_colaCompletados.any((i) => i['id'] == a.id.toString())) { setState(() => _colaCompletados.removeWhere((i) => i['id'] == a.id.toString())); await _guardarColas(); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t("msg_deshecho")))); return; }
+    if (_colaCompletados.any((i) => i['id'] == a.id.toString())) { for (final c in _colaCompletados.where((i) => i['id'] == a.id.toString())) { borrarFirmaLocal(c['firmaPath']); } setState(() => _colaCompletados.removeWhere((i) => i['id'] == a.id.toString())); await _guardarColas(); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t("msg_deshecho")))); return; }
     if (await showDialog(context: context, builder: (ctx) => AlertDialog(title: Text(t("lbl_desmarcar")), content: Text(t("msg_volver_pendiente")), actions: [TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t("btn_cancelar_mayus"))), ElevatedButton(style: ElevatedButton.styleFrom(backgroundColor: Colors.red), onPressed: () => Navigator.pop(ctx, true), child: Text(t("btn_desmarcar_mayus"), style: const TextStyle(color: Colors.white)))])) != true) return;
     await guardarOpRestaurar(a.id.toString(), nuevaOperacion());
     await anotarUuidCola('avisos_cola_restaurar', a.id.toString(), a.uuid);
@@ -3344,7 +3378,7 @@ class _TabHistorialState extends State<TabHistorial> {
     final body = json.decode(res.body);
     final List<dynamic> d = body is Map ? (body['items'] ?? []) : body; // compat por si el servidor es antiguo
     _hayMas = body is Map ? (body['has_more'] ?? false) : false;
-    List<Registro> nuevos = d.map((i) => Registro(id: i['id'], titulo: "${i['fecha']}", detalles: i['descripcion'], tags: i['tags'], serverImageName: i['foto'], serverImageNameDespues: i['foto_d'], serverFotosExtra: listaTextos(i['fotos']), imagePath: i['raw_desc'], maquinaId: i['maquina_id'], maquinaNombre: i['maquina_nombre'], sedeId: i['sede_id'], uuid: i['uuid'] as String?, maquinaUuid: i['maquina_id_uuid'] as String?, checklist: i['checklist'] is Map ? Map<String, dynamic>.from(i['checklist']) : null,
+    List<Registro> nuevos = d.map((i) => Registro(id: i['id'], titulo: "${i['fecha']}", detalles: i['descripcion'], tags: i['tags'], serverImageName: i['foto'], serverImageNameDespues: i['foto_d'], serverFotosExtra: listaTextos(i['fotos']), imagePath: i['raw_desc'], maquinaId: i['maquina_id'], maquinaNombre: i['maquina_nombre'], sedeId: i['sede_id'], uuid: i['uuid'] as String?, maquinaUuid: i['maquina_id_uuid'] as String?, serverFirma: i['firma'] as String?, firmaNombre: i['firma_nombre'] as String?, firmaMotivo: i['firma_motivo'] as String?, checklist: i['checklist'] is Map ? Map<String, dynamic>.from(i['checklist']) : null,
         materiales: (i['materiales'] as List? ?? []).map((e) => Map<String, dynamic>.from(e)).toList(),
         minutosTrabajo: i['minutos_trabajo'], personas: i['personas'] ?? 1)).toList();
     final dir = await getApplicationDocumentsDirectory();
@@ -3488,7 +3522,8 @@ class _TabHistorialState extends State<TabHistorial> {
         fotosExtra: listaTextos(ep['fotosExtra']),
         materiales: ep.containsKey('materiales') ? List<Map<String, dynamic>>.from((ep['materiales'] as List).map((e) => Map<String, dynamic>.from(e))) : r.materiales,
         minutosTrabajo: ep.containsKey('minutos_trabajo') ? ep['minutos_trabajo'] : r.minutosTrabajo,
-        personas: ep.containsKey('minutos_trabajo') ? (ep['personas'] ?? 1) : r.personas),
+        personas: ep.containsKey('minutos_trabajo') ? (ep['personas'] ?? 1) : r.personas,
+        serverFirma: r.serverFirma, firmaNombre: r.firmaNombre, firmaMotivo: r.firmaMotivo),
         esHistorial: true, onSave: (re) async {
       Map<String, dynamic> ne = {'id': r.id.toString(), if (r.uuid != null) 'uuid': r.uuid, 'op': nuevaOperacion(), 'detalles': re.detalles, 'tags': re.tags, 'fotoPath': re.imagePath, 'fotoPathDespues': re.imagePathDespues, 'maquinaId': re.maquinaId,
           'fotosExtra': re.fotosExtra, 'fotosExtraMantener': re.serverFotosExtra,
@@ -3927,7 +3962,8 @@ class GaleriaFotosTrabajo extends StatelessWidget {
   }
 }
 
-class FormScreen extends StatefulWidget { final Function(Registro) onSave; final Function(Registro)? onUpdate; final PendientePC? pendientePC; final Registro? registroExistente; final bool esCrearPendiente, esHistorial; final String? fotoInicialPath, serverImageName, urlPC, serverImageNameDespues, tagsIniciales; const FormScreen({super.key, required this.onSave, this.onUpdate, this.pendientePC, this.registroExistente, this.esCrearPendiente=false, this.esHistorial=false, this.fotoInicialPath, this.serverImageName, this.urlPC, this.serverImageNameDespues, this.tagsIniciales, this.fotosExtraIniciales, this.maquinaInicialId, this.onBorrador, this.fotoDespuesInicialPath}); final List<String>? fotosExtraIniciales;
+class FormScreen extends StatefulWidget { final Function(Registro) onSave; final Function(Registro)? onUpdate; final PendientePC? pendientePC; final Registro? registroExistente; final bool esCrearPendiente, esHistorial; /// false = al terminar no se pide la firma del cliente.
+  final bool pedirFirma; final String? fotoInicialPath, serverImageName, urlPC, serverImageNameDespues, tagsIniciales; const FormScreen({super.key, required this.onSave, this.onUpdate, this.pendientePC, this.registroExistente, this.esCrearPendiente=false, this.esHistorial=false, this.pedirFirma=true, this.fotoInicialPath, this.serverImageName, this.urlPC, this.serverImageNameDespues, this.tagsIniciales, this.fotosExtraIniciales, this.maquinaInicialId, this.onBorrador, this.fotoDespuesInicialPath}); final List<String>? fotosExtraIniciales;
   /// «Dejar en borrador»: guarda el trabajo a medias como pendiente (ver PendientePC.borrador). Si es null, el botón no sale.
   final Function(Registro)? onBorrador;
   /// Foto «después» guardada en el móvil de un borrador (se muestra al reabrirlo).
@@ -4080,6 +4116,31 @@ class _FormScreenState extends State<FormScreen> {
           claveBorrador: claveBorradorChecklist('pendiente', widget.pendientePC!.uuid, widget.pendientePC!.id));
       if (lista == null || !mounted) return;
     }
+    // Firma del cliente al terminar (completar pendiente o registrar trabajo nuevo) si la sede la pide.
+    // Un trabajo local que se reedita conserva la que ya tenía. Cancelar = no se completa.
+    ResultadoFirma firma = ResultadoFirma(ruta: widget.registroExistente?.firmaPath, nombre: widget.registroExistente?.firmaNombre ?? '', motivo: widget.registroExistente?.firmaMotivo ?? '');
+    final cierraTrabajo = end && widget.pedirFirma && !widget.esHistorial && !widget.esCrearPendiente;
+    if (cierraTrabajo && firma.ruta == null && firma.motivo.isEmpty) {
+      int? sedeFirma;
+      if (widget.pendientePC != null) {
+        sedeFirma = widget.pendientePC!.sedeId;
+      } else {
+        sedeFirma = sedeElegidaNotifier.value;
+        // Sin sede elegida ni máquina: la principal; si el técnico no la tiene, la primera de sus sedes
+        // (misma regla que sedes.para_nuevo del servidor).
+        if (sedeFirma == null && SedesCache.lista.isNotEmpty && !SedesCache.lista.any((x) => x['principal'] == true || x['principal'] == 1)) {
+          sedeFirma = SedesCache.lista.first['id'] as int?;
+        }
+        if (_maquinaId != null) {
+          final m = (await MaquinasCache.obtener()).where((x) => x['id'] == _maquinaId).firstOrNull;
+          if (m != null && m['sede_id'] is int) sedeFirma = m['sede_id'] as int;
+        }
+      }
+      if (!mounted) return;
+      final pedida = await pedirFirmaSiHace(context, sedeFirma);
+      if (pedida == null || !mounted) return;
+      firma = pedida;
+    }
     List<String> l=[]; if(_u)l.add("Urgente"); if(_e)l.add("Eléctrico"); if(_m)l.add("Mecánico"); if(_p)l.add("Preventivo"); if(_tag.text.isNotEmpty)l.add(_tag.text.trim());
     String df = _d.text; if (widget.pendientePC != null) { final m = RegExp(r"\[REF:(\d+)\]").firstMatch(widget.pendientePC!.detalles); if (m != null) df += " ${m.group(0)}"; }
 
@@ -4106,7 +4167,8 @@ class _FormScreenState extends State<FormScreen> {
 
     Registro r = Registro(id: widget.registroExistente?.id, titulo: _t.text, detalles: df, tags: l.join(", "), imagePath: _img, imagePathDespues: _imgDespues, fecha: fechaFinal, maquinaId: _maquinaId, prioridad: _prioridad, materiales: _materiales, especialidadId: _especialidadId, fotosExtra: galeriaLocal, serverFotosExtra: galeriaServidor,
         checklist: (lista != null && lista.isNotEmpty) ? lista : null,
-        minutosTrabajo: leerDuracion(_tiempoCtrl.text), personas: _personas);
+        minutosTrabajo: leerDuracion(_tiempoCtrl.text), personas: _personas,
+        firmaPath: firma.ruta, firmaNombre: firma.nombre.isEmpty ? null : firma.nombre, firmaMotivo: firma.motivo.isEmpty ? null : firma.motivo);
     if (end && widget.pendientePC != null) {
       borrarBorradorChecklist(claveBorradorChecklist('pendiente', widget.pendientePC!.uuid, widget.pendientePC!.id));
     }
@@ -4211,6 +4273,9 @@ class _FormScreenState extends State<FormScreen> {
           ),
         ],
         const SizedBox(height: 20),
+        if (widget.registroExistente != null && FirmaTrabajoVista.hay(widget.registroExistente!.firmaPath, widget.registroExistente!.serverFirma, widget.registroExistente!.firmaNombre, widget.registroExistente!.firmaMotivo))
+          FirmaTrabajoVista(rutaLocal: widget.registroExistente!.firmaPath, nombreServidor: widget.registroExistente!.serverFirma,
+              firmante: widget.registroExistente!.firmaNombre, motivo: widget.registroExistente!.firmaMotivo, urlPC: widget.urlPC),
         if (widget.onBorrador != null && !widget.esCrearPendiente && !widget.esHistorial && !AuthService.esOperario) ...[
           OutlinedButton.icon(
             style: OutlinedButton.styleFrom(minimumSize: const Size.fromHeight(46)),
@@ -4471,10 +4536,12 @@ class SincronizadorGlobal {
           for (final fp in item.fotosExtra) {
             if (File(fp).existsSync()) req.files.add(await http.MultipartFile.fromPath('fotos_extra', fp));
           }
+          await adjuntarFirma(req, item.firmaPath, item.firmaNombre, item.firmaMotivo);
           if ((await req.send()).statusCode == 200) enviados.add(item);
         } catch (e) {}
       }
       await quitarDeColaGuardada(prefs, 'registros_pendientes', enviados.map((r) => r.toJson()));
+      for (final e in enviados) { borrarFirmaLocal(e.firmaPath); }
     }
 
     // 2. PENDIENTES PC
@@ -4515,6 +4582,7 @@ class SincronizadorGlobal {
         if (d['minutos_trabajo'] != null) { r.fields['minutos_trabajo'] = '${d['minutos_trabajo']}'; r.fields['personas'] = '${d['personas'] ?? 1}'; }
         if (d['imagePath'] != null && File(d['imagePath']).existsSync()) r.files.add(await http.MultipartFile.fromPath('foto', d['imagePath']));
         if (d['imagePathDespues'] != null && File(d['imagePathDespues']).existsSync()) r.files.add(await http.MultipartFile.fromPath('foto_despues', d['imagePathDespues']));
+        await adjuntarFirma(r, d['firmaPath'], d['firma_nombre'], d['firma_motivo']);
         for (final fp in listaTextos(d['fotosExtra'])) { if (File(fp).existsSync()) r.files.add(await http.MultipartFile.fromPath('fotos_extra', fp)); }
         final res = await r.send();
         ultimoEstado = res.statusCode;
@@ -4543,6 +4611,7 @@ class SincronizadorGlobal {
     await quitarDeColaGuardada(prefs, 'cola_nuevos', no);
     await quitarDeColaGuardada(prefs, 'cola_ediciones', eo);
     await quitarDeColaGuardada(prefs, 'cola_salida', so);
+    for (final t in so) { borrarFirmaLocal(t['firmaPath']); }
     await quitarDeColaGuardada(prefs, 'cola_revertir', rv);
 
     // 3. AVISOS (y antes, las lecturas de contadores apuntadas en las máquinas)
@@ -4553,9 +4622,10 @@ class SincronizadorGlobal {
     List<String> colaRestaurar = prefs.getString('avisos_cola_restaurar') != null ? List<String>.from(json.decode(prefs.getString('avisos_cola_restaurar')!)) : [];
 
     List<String> ro = []; for (var id in colaRestaurar) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/descompletar_aviso"), body: {'id': id, ...await uuidDeCola('avisos_cola_restaurar', id)}, headers: cabeceraOperacion(await opRestaurar(id))).timeout(const Duration(seconds: 5)); if (r.statusCode == 403) { avisarSinPermisoTrabajos(tt('lbl_restaurar_aviso', 'Restaurar aviso')); ro.add(id); } else if (r.statusCode == 200) ro.add(id); } catch (e) {} }
-    List<Map<String, String>> co = []; for (var item in colaCompletados) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/completar_aviso"), headers: cabeceraOperacion(item['op']), body: {'id': item['id'], ...camposUuid(item), 'titulo': item['titulo'], 'fecha_custom': item['fecha'], if (item['checklist'] != null) 'checklist': item['checklist']!, if (item['checklist_plantilla'] != null) 'checklist_plantilla': item['checklist_plantilla']!, if (item['materiales'] != null) 'materiales': item['materiales']!, if (item['minutos_trabajo'] != null) 'minutos_trabajo': item['minutos_trabajo']!, if (item['personas'] != null) 'personas': item['personas']!, if (item['lectura'] != null) 'lectura': item['lectura']!, if (item['lectura_uid'] != null) 'lectura_uid': item['lectura_uid']!, if (item['lectura_fecha'] != null) 'lectura_fecha': item['lectura_fecha']!}).timeout(const Duration(seconds: 5)); if (r.statusCode == 403) { avisarSinPermisoTrabajos(item['titulo'] ?? tt('lbl_completar_aviso', 'Completar aviso')); co.add(item); } else if (r.statusCode == 200) co.add(item); } catch (e) {} }
+    List<Map<String, String>> co = []; for (var item in colaCompletados) { try { final r = await postCompletarAviso(Uri.parse("$esquemaPC://$ip/api/completar_aviso"), item, headers: cabeceraOperacion(item['op']), body: {'id': item['id'], ...camposUuid(item), 'titulo': item['titulo'], 'fecha_custom': item['fecha'], if (item['checklist'] != null) 'checklist': item['checklist']!, if (item['checklist_plantilla'] != null) 'checklist_plantilla': item['checklist_plantilla']!, if (item['materiales'] != null) 'materiales': item['materiales']!, if (item['minutos_trabajo'] != null) 'minutos_trabajo': item['minutos_trabajo']!, if (item['personas'] != null) 'personas': item['personas']!, if (item['lectura'] != null) 'lectura': item['lectura']!, if (item['lectura_uid'] != null) 'lectura_uid': item['lectura_uid']!, if (item['lectura_fecha'] != null) 'lectura_fecha': item['lectura_fecha']!}).timeout(const Duration(seconds: 5)); if (r.statusCode == 403) { avisarSinPermisoTrabajos(item['titulo'] ?? tt('lbl_completar_aviso', 'Completar aviso')); co.add(item); } else if (r.statusCode == 200) co.add(item); } catch (e) {} }
 
     await quitarDeColaGuardada(prefs, 'avisos_cola_completados', co);
+    for (final c in co) { borrarFirmaLocal(c['firmaPath']); }
     await quitarDeColaGuardada(prefs, 'avisos_cola_restaurar', ro);
 
     // 4. HISTORIAL
@@ -4598,7 +4668,7 @@ class SincronizadorGlobal {
         final List<dynamic> dH = body is Map ? (body['items'] ?? []) : body;
         nuevosH = dH.map((i) => <String, dynamic>{
           'id': i['id'], 'titulo': "${i['fecha']}", 'detalles': i['descripcion'],
-          'tags': i['tags'], 'serverImageName': i['foto'], 'serverImageNameDespues': i['foto_d'], 'serverFotosExtra': listaTextos(i['fotos']), 'imagePath': i['raw_desc'], 'maquinaId': i['maquina_id'], 'maquinaNombre': i['maquina_nombre'], 'checklist': i['checklist'], 'materiales': i['materiales'] ?? [], 'minutosTrabajo': i['minutos_trabajo'], 'personas': i['personas'] ?? 1, 'sedeId': i['sede_id'], 'uuid': i['uuid'], 'maquinaUuid': i['maquina_id_uuid']
+          'tags': i['tags'], 'serverImageName': i['foto'], 'serverImageNameDespues': i['foto_d'], 'serverFotosExtra': listaTextos(i['fotos']), 'imagePath': i['raw_desc'], 'maquinaId': i['maquina_id'], 'maquinaNombre': i['maquina_nombre'], 'checklist': i['checklist'], 'materiales': i['materiales'] ?? [], 'minutosTrabajo': i['minutos_trabajo'], 'personas': i['personas'] ?? 1, 'sedeId': i['sede_id'], 'uuid': i['uuid'], 'maquinaUuid': i['maquina_id_uuid'], 'serverFirma': i['firma'], 'firmaNombre': i['firma_nombre'], 'firmaMotivo': i['firma_motivo']
         }).toList();
         List<Map<String, dynamic>> cacheH = [];
         final actual = prefs.getString('historial_cache');

@@ -225,7 +225,8 @@ class DialogoRellenarChecklist(QDialog):
         carpeta = tempfile.mkdtemp(prefix="mantpro_lista_")
         ruta = os.path.join(carpeta, self._nombre_fichero() + ".pdf")
         try:
-            informe_checklist.generar_pdf(self.tarea_id, ruta, self._logo(), self.items())
+            informe_checklist.generar_pdf(self.tarea_id, ruta, self._logo(), self.items(),
+                                          carpeta_fotos=getattr(self.parent(), "carpeta_fotos", None))
         except Exception as e:
             QMessageBox.critical(self, t("title_error"), str(e))
             return
@@ -254,7 +255,8 @@ class DialogoRellenarChecklist(QDialog):
             archivo += "." + formato
         try:
             if formato == "pdf":
-                informe_checklist.generar_pdf(self.tarea_id, archivo, self._logo(), self.items())
+                informe_checklist.generar_pdf(self.tarea_id, archivo, self._logo(), self.items(),
+                                              carpeta_fotos=getattr(self.parent(), "carpeta_fotos", None))
             else:
                 informe_checklist.generar_excel(self.tarea_id, archivo, self.items())
         except Exception as e:

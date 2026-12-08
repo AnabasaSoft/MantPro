@@ -35,7 +35,7 @@ import re
 from datetime import datetime
 
 from .. import idiomas
-from . import almacen, checklists, consumos, fotos as _fotos, mano_obra, sedes, usuarios
+from . import almacen, checklists, consumos, firmas as _firmas, fotos as _fotos, mano_obra, sedes, usuarios
 
 PRIORIDADES = ("Baja", "Media", "Alta", "Crítica")          # en el orden de los desplegables
 _ORDEN = {"Crítica": 0, "Alta": 1, "Media": 2, "Baja": 3}
@@ -521,7 +521,8 @@ def _tolerante(fecha, minutos, personas, repuestos):
 
 
 def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=None, personas=1, lista=None,
-              foto=None, fotos=MANTENER, foto_despues=None, texto=None, estricto=True, maquina_id=None):
+              foto=None, fotos=MANTENER, foto_despues=None, texto=None, estricto=True, maquina_id=None,
+              firma=None, firma_nombre="", firma_motivo=""):
     """Pasa un pendiente al historial (lo que hace «✅ Completar» en el PC, en MantPro Web y en la app MantPro)
     y devuelve el id del trabajo nuevo.
     [fecha]: AAAA-MM-DD. [repuestos]: [{material_id, cantidad}], que se descuentan del stock. [minutos] y
@@ -530,9 +531,13 @@ def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=N
     que sustituyen a las que tenía (None = las de siempre). [fotos]: la colección (MANTENER = la que traía).
     [texto]: (título, detalles) escritos al completar (la app deja cambiarlos; los detalles ya traen la referencia
     y la colección); None = los del pendiente. [maquina_id]: la del trabajo (None = la guardada en el pendiente).
+    [firma], [firma_nombre], [firma_motivo]: la firma del cliente (nombre del PNG ya guardado) o el motivo de no
+    haberla; si la sede la pide y es estricto, hace falta una de las dos cosas (ver firmas.py).
     [estricto]=False: lo que llega de la cola de un móvil (ver
     _tolerante; la lista tampoco es obligatoria)."""
     fila = _accesibles(db, usuario, [pendiente_id])[0]
+    firma, firma_nombre, firma_motivo = _firmas.comprobar(sedes.sede_de("pendientes", pendiente_id), firma,
+                                                          firma_nombre, firma_motivo, estricto=estricto)
     if estricto:
         fecha = _fecha(fecha)
         if minutos is not None and (isinstance(minutos, bool) or not isinstance(minutos, int) or not 0 <= minutos <= MAX_MINUTOS):
@@ -558,7 +563,8 @@ def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=N
     usuario_id = usuario["id"] if usuario else usuarios.id_actual()
     usuario_nombre = usuario["nombre"] if usuario else usuarios.nombre_actual()
     tarea_id = db.agregar_tarea(fecha, descripcion, tags or "", usuario_id, usuario_nombre,
-                                sede_id=sedes.sede_de("pendientes", pendiente_id), maquina_id=maquina_id if maquina_id else maquina_de(pendiente_id))
+                                sede_id=sedes.sede_de("pendientes", pendiente_id), maquina_id=maquina_id if maquina_id else maquina_de(pendiente_id),
+                                firma=firma, firma_nombre=firma_nombre, firma_motivo=firma_motivo)
     if not tarea_id:
         raise ValueError("no_guardado")
     consumos.registrar_consumo(tarea_id, items, usuario_id, usuario_nombre, titulo, fecha)

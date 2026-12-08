@@ -28,7 +28,7 @@ en el idioma activo (idiomas.t) y la fecha con su formato localizado.
 
 import os
 
-from . import checklists
+from . import checklists, firmas as _firmas
 from .conexion_bd import sqlite3, conectar
 
 
@@ -115,8 +115,9 @@ def _cabecera(d):
     return lineas
 
 
-def generar_pdf(tarea_id, ruta, ruta_logo=None, items=None):
-    """Escribe la lista rellenada del trabajo en un PDF (A4) en [ruta].
+def generar_pdf(tarea_id, ruta, ruta_logo=None, items=None, carpeta_fotos=None):
+    """Escribe la lista rellenada del trabajo en un PDF (A4) en [ruta]. Si el trabajo lleva firma del cliente (o el
+    motivo de no haberla), va al final; [carpeta_fotos]: donde está el PNG de la firma.
     Devuelve True, o False si el trabajo no tiene lista."""
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
@@ -180,6 +181,17 @@ def generar_pdf(tarea_id, ruta, ruta_logo=None, items=None):
         estilo += [("SPAN", (0, f), (-1, f)), ("BACKGROUND", (0, f), (-1, f), colors.HexColor("#d4ebf8"))]
     tabla.setStyle(TableStyle(estilo))
     elementos.append(tabla)
+    # Bloque de firma al final: miniatura + «Firmado por …», o «Sin firma: …»
+    datos_firma = _firmas.de_trabajos(None, [tarea_id]).get(tarea_id)
+    if datos_firma:
+        elementos.append(Spacer(1, 14))
+        if datos_firma["firma"] and carpeta_fotos:
+            from .informe_historial import _miniatura_pdf
+            miniatura = _miniatura_pdf(carpeta_fotos, os.path.basename(datos_firma["firma"]), 6 * cm, 2.5 * cm)
+            if miniatura:
+                miniatura.hAlign = "LEFT"
+                elementos.append(miniatura)
+        elementos.append(Paragraph(f"<b>{esc(_firmas.texto(datos_firma))}</b>", estilos["Normal"]))
     SimpleDocTemplate(ruta, pagesize=A4, rightMargin=1.5 * cm, leftMargin=1.5 * cm, topMargin=1.5 * cm,
                       bottomMargin=1.5 * cm, title=f"{_t('title_checklist')} - {d['titulo']}").build(elementos)
     return True

@@ -22,7 +22,7 @@ import re
 from xml.sax.saxutils import escape
 
 from .. import idiomas
-from . import checklists as _checklists, consumos, graficos_pdf, mano_obra, usuarios
+from . import checklists as _checklists, consumos, firmas as _firmas, graficos_pdf, mano_obra, usuarios
 from .fotos import _RE_GALERIA, fotos_galeria
 from .seguridad import es_video
 
@@ -299,7 +299,13 @@ def _miniatura_pdf(carpeta_fotos, nombre, ancho_max=None, alto_max=None):
         from io import BytesIO
         from PIL import Image as ImagenPIL, ImageOps
         with ImagenPIL.open(ruta) as original:
-            foto = ImageOps.exif_transpose(original).convert("RGB")
+            foto = ImageOps.exif_transpose(original)
+            if foto.mode in ("RGBA", "LA", "P"):         # PNG con transparencia (firmas): sobre fondo blanco, no negro
+                foto = foto.convert("RGBA")
+                fondo = ImagenPIL.new("RGB", foto.size, (255, 255, 255))
+                fondo.paste(foto, mask=foto.split()[-1])
+                foto = fondo
+            foto = foto.convert("RGB")
             foto.thumbnail((600, 600))
             buffer = BytesIO(); foto.save(buffer, "JPEG", quality=80); buffer.seek(0)
             ancho, alto = foto.size
@@ -375,6 +381,7 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
         listas = _checklists.resultados_de([f[5] for f in trabajo["datos"] if len(f) > 5])
         usados = consumos.materiales_de_trabajos([f[5] for f in trabajo["datos"] if len(f) > 5])
         tiempos = mano_obra.tiempos_de([f[5] for f in trabajo["datos"] if len(f) > 5])
+        de_firmas = _firmas.de_trabajos(None, [f[5] for f in trabajo["datos"] if len(f) > 5])
         moneda = consumos.moneda()
         data_tabla = [[cab(_t("hdr_fecha")), cab(_t("hdr_descripcion")), cab(_tt("hdr_maquina", "Máquina")),
                        cab(_tt("hdr_realizado_por", "Realizado por")),
@@ -437,6 +444,14 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
                                   + escape(texto_repuestos_export(mats, moneda, admin)).replace("\n", "<br/>"))
                 filas_coleccion.append(len(data_tabla))
                 data_tabla.append([Paragraph("<br/>".join(partes), style_cell), "", "", "", "", ""])
+
+            # Firma del cliente (o el motivo de no haberla): miniatura + «Firmado por …» / «Sin firma: …»
+            datos_firma = de_firmas.get(fila_pdf[5]) if len(fila_pdf) > 5 else None
+            if datos_firma:
+                miniatura_firma = _miniatura_pdf(carpeta_fotos, os.path.basename(datos_firma["firma"]), 5 * cm, 2 * cm) if datos_firma["firma"] else None
+                texto_firma = Paragraph(f"<b>{escape(_firmas.texto(datos_firma))}</b>", style_cell)
+                filas_coleccion.append(len(data_tabla))
+                data_tabla.append([[miniatura_firma, texto_firma] if miniatura_firma else texto_firma, "", "", "", "", ""])
 
             miniaturas = [m for m in (_miniatura_pdf(carpeta_fotos, n) for n in fotos_galeria(desc)) if m]
             if miniaturas:

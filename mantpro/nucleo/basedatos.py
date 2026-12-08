@@ -58,6 +58,13 @@ def reparar_base_datos(db_path):
     except sqlite3.OperationalError:
         pass
 
+    # 3. Firma del cliente al terminar un trabajo (nombre del PNG, quién firma y motivo de no firmar)
+    for columna in ("firma", "firma_nombre", "firma_motivo"):
+        try:
+            c.execute(f"ALTER TABLE tareas ADD COLUMN {columna} TEXT")
+        except sqlite3.OperationalError:
+            pass
+
     conn.commit()
     conn.close()
 
@@ -85,6 +92,9 @@ class GestorBaseDatos:
         # Tiempo trabajado en cada trabajo y coste de la hora
         from . import mano_obra
         mano_obra.inicializar()
+        # Firma del cliente en cada trabajo (columnas de tareas; idempotente)
+        from . import firmas
+        firmas.inicializar()
         # Control de las revisiones diarias del almacén (quién, cuándo, si revisó los 5)
         from . import revisiones_almacen
         revisiones_almacen.inicializar()
@@ -231,16 +241,19 @@ class GestorBaseDatos:
             conn.commit(); conn.close(); return True
         except: return False
 
-    def agregar_tarea(self, f, d, t, usuario_id=None, usuario_nombre=None, maquina_id=None, horas_paro=None, sede_id=None):
+    def agregar_tarea(self, f, d, t, usuario_id=None, usuario_nombre=None, maquina_id=None, horas_paro=None, sede_id=None,
+                     firma=None, firma_nombre=None, firma_motivo=None):
         """Guarda un registro atribuido al usuario que ha iniciado sesión. Con máquina, la sede
-        es la de la máquina (disparador); sin máquina, [sede_id] (None = la principal)."""
+        es la de la máquina (disparador); sin máquina, [sede_id] (None = la principal). La firma del cliente
+        (o el motivo de no haberla) se guarda en el mismo INSERT."""
         if usuario_id is None: usuario_id = usuarios.id_actual()
         if usuario_nombre is None: usuario_nombre = usuarios.nombre_actual()
         try:
             conn = self.conectar(); c = conn.cursor()
-            c.execute('INSERT INTO tareas (fecha,descripcion,tags,usuario_id,usuario_nombre,maquina_id,horas_paro,sede_id) VALUES (?,?,?,?,?,?,?,?)',
+            c.execute('INSERT INTO tareas (fecha,descripcion,tags,usuario_id,usuario_nombre,maquina_id,horas_paro,sede_id,firma,firma_nombre,firma_motivo) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
                       (f, d, t, usuario_id, usuario_nombre, maquina_id, horas_paro,
-                       None if maquina_id else _sedes.guardable(sede_id)))
+                       None if maquina_id else _sedes.guardable(sede_id),
+                       firma or None, firma_nombre or None, firma_motivo or None))
             nuevo_id = c.lastrowid
             conn.commit(); conn.close(); return nuevo_id   # id del trabajo (cierto, como antes)
         except Exception as e:

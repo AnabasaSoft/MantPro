@@ -36,6 +36,7 @@ from ..widgets.fotos import DialogoSelectorFoto, GaleriaFotosWidget, LabelArrast
 from ...nucleo import usuarios, trabajos
 from ...nucleo import pendientes as pendientes_nucleo
 from ..widgets.repuestos import RepuestosUsadosWidget
+from ..dialogos.firma import firma_para_cierre
 from ..widgets.tiempo import CampoTiempoTrabajo
 
 class PestanaRegistrar:
@@ -152,6 +153,11 @@ class PestanaRegistrar:
     def save_entry(self):
         d, r = self.ide.date().toString("yyyy-MM-dd"), self.ire.text().strip()
         if not r: QMessageBox.warning(self, t("title_atencion"), t("msg_falta_resumen")); return
+        # Si la sede del trabajo (la de la máquina o la elegida) pide firma del cliente, se recoge antes de guardar
+        firma_kw = firma_para_cierre(self, None, r, self.carpeta_fotos, requerida=trabajos.pide_firma(
+            usuarios.SESION_ACTUAL, self.combo_maquina_entry.currentData(), self.sede_filtro()))
+        if firma_kw is None:
+            return
         # Lo guarda el núcleo, igual que MantPro Web (descripción con sus fotos, repuestos, tiempo y sede)
         try:
             tarea_id = trabajos.registrar(
@@ -162,7 +168,7 @@ class PestanaRegistrar:
                 sede=self.sede_filtro(), repuestos=self.repuestos_entry.items(),
                 minutos=self.tiempo_entry.minutos(), personas=self.tiempo_entry.personas(),
                 foto=self.entry_foto_filename, foto_despues=self.entry_foto_despues_filename,
-                fotos=self.galeria_entry.nombres())
+                fotos=self.galeria_entry.nombres(), **firma_kw)
         except ValueError:
             tarea_id = None
         if tarea_id:
