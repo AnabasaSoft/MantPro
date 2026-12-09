@@ -67,20 +67,23 @@ def nombre_unico():
 def guardar_png(datos, carpeta):
     """Guarda los bytes de una firma (PNG) en [carpeta] con nombre único y devuelve ese nombre (None si no es una
     imagen válida: entonces no deja nada)."""
-    from . import seguridad
+    from . import cifrado_ficheros, seguridad
     nombre = nombre_unico()
     ruta = os.path.join(carpeta, nombre)
+    temporal = cifrado_ficheros.ruta_temporal_clara(ruta)      # se valida en claro y luego se publica (cifrado si toca)
     try:
-        with open(ruta, "wb") as f:
+        with open(temporal, "wb") as f:
             f.write(datos)
-    except OSError:
+        if not seguridad.foto_valida(temporal):
+            return None
+        cifrado_ficheros.publicar(temporal, ruta)
+    except (OSError, cifrado_ficheros.ErrorCifrado):
         return None
-    if not seguridad.foto_valida(ruta):
+    finally:
         try:
-            os.remove(ruta)
+            os.remove(temporal)
         except OSError:
             pass
-        return None
     return nombre
 
 

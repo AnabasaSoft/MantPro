@@ -36,7 +36,7 @@ from ..hilos import BackupThread, BackupManualThread, RestoreManualThread, Recif
 from ..dialogos.copias import DialogoCopiasAutomaticas, textos_problemas, fecha_hora
 from ...nucleo import usuarios
 from ...nucleo.seguridad import anadir_bd_a_zip
-from ...nucleo import cifrado_copias, conexion_bd, copias, sincro_fotos
+from ...nucleo import cifrado_copias, cifrado_ficheros, conexion_bd, copias, sincro_fotos
 
 class AccionesCopias:
     """Copias de seguridad, restauración, limpieza de fotos y borrado de trabajos antiguos.
@@ -381,7 +381,8 @@ class AccionesCopias:
             basura = []
             if os.path.exists(self.carpeta_fotos):
                 for f in os.listdir(self.carpeta_fotos):
-                    if f not in fotos_en_uso and f not in ["Logo.jpg", "icono.png"] and not f.startswith("QR_"):
+                    if f not in fotos_en_uso and f not in ["Logo.jpg", "icono.png"] and not f.startswith("QR_") \
+                            and not cifrado_ficheros.es_temporal(f):
                         basura.append(f)
 
             # Los ZIP de fotos del backup automático solo se revisan cuando se pide

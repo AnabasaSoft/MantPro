@@ -170,7 +170,7 @@ As mudanças de cada versão estão em [CHANGELOG.md](CHANGELOG.md).
 - **🔒 Permissões por registro**: um técnico só pode editar ou excluir seus próprios serviços; um administrador pode gerenciar qualquer um, inclusive reatribuir o autor de um ou vários registros de uma vez
 - **📋 Registro de Alterações**: quem alterou o quê, quando e de onde (PC ou celular) em serviços, pendentes, avisos, checklists, máquinas, almoxarifado, usuários, segurança e configurações, com cada campo antes → depois; filtros, busca e exportação para Excel/CSV (somente administradores)
 - **🔐 Sessões de dispositivos**: lista os celulares vinculados a cada usuário, com o modelo real, e permite revogar uma ou várias sessões específicas sem desativar o usuário inteiro (somente administradores). Ao entrar de novo pelo mesmo dispositivo, a sessão anterior é substituída automaticamente em vez de se acumular
-- **🛡️ Segurança**: sincronização com os celulares criptografada por HTTPS (o certificado do PC fica fixado pelo QR), **bancos de dados criptografados** opcionais (SQLCipher, com a chave no chaveiro do sistema) e **cópias de segurança criptografadas com senha**, tentativas de login limitadas contra força bruta, fotos recebidas dos celulares verificadas e cópias consistentes com verificação de integridade
+- **🛡️ Segurança**: sincronização com os celulares criptografada por HTTPS (o certificado do PC fica fixado pelo QR), **bancos de dados criptografados** opcionais (SQLCipher, com a chave no chaveiro do sistema), com as quais também são criptografados **fotos, assinaturas e documentos das máquinas**, e **cópias de segurança criptografadas com senha**, tentativas de login limitadas contra força bruta, fotos recebidas dos celulares verificadas e cópias consistentes com verificação de integridade
 - **📊 Painel com KPIs e gráficos**: cartões de avisos pendentes, tarefas a fazer, registros do mês e MTBF/MTTR médios de toda a planta, além de gráficos das máquinas com mais falhas e de falhas por mês, desenhados sem depender de bibliotecas externas, além do custo de manutenção do mês e do ano, das máquinas com maior custo e do custo por mês
 - **🎨 Temas visuais**: escolha entre modo escuro (padrão), claro ou um estilo retrô inspirado no Windows 98, no menu "Aparência". Os ícones dos seletores de arquivos e pastas são desenhados de acordo com cada tema, então aparecem bem mesmo que o tema de ícones do sistema seja escuro ou não haja nenhum (Windows)
 - **📅 Calendário interativo**: visualize e gerencie as tarefas de manutenção com códigos de cores (feriados, férias, dias com tarefas)
@@ -923,7 +923,7 @@ PC só atende por HTTPS.
 
 Os bancos de dados também podem ser salvos **criptografados** (`Ferramentas >
 Criptografia dos bancos de dados…`, SQLCipher): a chave fica no chaveiro do
-sistema e é mostrada uma chave de recuperação para você anotar. Vem desativado.
+sistema e é mostrada uma chave de recuperação para você anotar. Vem desativado. Também criptografa (AES-256-GCM) as fotos, as assinaturas e os documentos das máquinas, com a mesma chave de recuperação; os que já existiam são criptografados sozinhos em segundo plano, inclusive nas cópias automáticas. Sem essa criptografia, as fotos não são criptografadas (só o usuário do sistema consegue lê-las).
 
 ---
 
@@ -935,11 +935,12 @@ O MantPro é e continuará sendo **gratuito e de código aberto**: tudo o que es
 
 O **MantPro Cloud** é um serviço **opcional e pago** para quem precisa de mais do que uma rede local:
 
+- **🇪🇺 Servidor europeu e tudo criptografado: na Espanha (UE, GDPR), com a conexão por HTTPS e os bancos de dados, as fotos, os documentos e as cópias de segurança criptografados.**
 - **Vários PCs com os mesmos dados**: cada PC mantém seu próprio banco de dados e trabalha sem conexão; quando tem rede, envia e baixa as alterações.
 - **Os celulares sincronizam de qualquer lugar** (4G ou qualquer Wi-Fi), não só na rede do escritório. Se a nuvem não estiver disponível, continuam sincronizando com o PC como sempre.
 - **Fotos e vídeos na nuvem**, compartilhados entre PCs e celulares.
 - **Cópias de segurança automáticas fora da planta**, além das que o seu PC já faz.
-- **Dados criptografados em servidores na Espanha**: os bancos de dados da sua empresa ficam criptografados no servidor (SQLCipher, AES-256), as cópias de segurança também são criptografadas e toda a conexão usa HTTPS.
+- **Criptografado em trânsito e em repouso**: os bancos de dados da sua empresa ficam criptografados no servidor (SQLCipher, AES-256), as fotos e os documentos também (AES-256-GCM, com uma chave diferente por empresa), e as cópias de segurança são criptografadas (diárias no servidor, mais uma segunda cópia criptografada fora). Toda a conexão usa HTTPS.
 - **Avisos do serviço**: os comunicados do MantPro Cloud (por exemplo, uma parada programada) aparecem no PC, no MantPro Web e nos aplicativos até que cada usuário toque em «Entendi».
 - **Teste grátis de 30 dias.**
 - **Licença e espaço à vista**: em `Ferramentas` > `☁️ MantPro Cloud…` você vê o espaço usado pelo seu plano e tem botões para pagar a licença e comprar mais espaço; o MantPro avisa os administradores se a licença expirar ou se restar pouco espaço.

@@ -87,18 +87,25 @@ def guardar_recibida(fichero, carpeta, nombre, solo_imagen=False):
     con [nombre] saneado, y la comprueba (extensión, tamaño y que sea de verdad lo que dice; ver seguridad.py).
     Con [solo_imagen] (fotos de antes y de después) un vídeo no vale. Devuelve el nombre guardado, o None si no
     vale (y entonces no deja nada en la carpeta)."""
-    from . import seguridad
+    from . import cifrado_ficheros, seguridad
     nombre = nombre_seguro(nombre)
     ruta = ruta_en(carpeta, nombre)
     if ruta is None or (solo_imagen and seguridad.es_video(nombre)):
         return None
-    fichero.save(ruta)
-    if not seguridad.foto_valida(ruta):
+    # Se guarda en claro en un temporal, se valida y solo entonces se publica (cifrada si hay clave)
+    temporal = cifrado_ficheros.ruta_temporal_clara(ruta)
+    try:
+        fichero.save(temporal)
+        if not seguridad.foto_valida(temporal):
+            return None
+        cifrado_ficheros.publicar(temporal, ruta)
+    except (OSError, cifrado_ficheros.ErrorCifrado):
+        return None
+    finally:
         try:
-            os.remove(ruta)
+            os.remove(temporal)
         except OSError:
             pass
-        return None
     return nombre
 
 

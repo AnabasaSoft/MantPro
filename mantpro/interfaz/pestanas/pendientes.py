@@ -34,7 +34,7 @@ from ..comun import tt, _poblar_combo_maquinas
 from ..dialogos.trabajos import CompleteDialog, DialogoEditarPendiente
 from ..dialogos.firma import firma_para_cierre
 from ..widgets.fotos import GaleriaFotosWidget
-from ...nucleo import usuarios, checklists, sedes
+from ...nucleo import cifrado_ficheros, usuarios, checklists, sedes
 from ...nucleo import pendientes as pendientes_nucleo
 from ..dialogos.checklists import llenar_combo_plantillas, rellenar_para
 from ...nucleo.fotos import fotos_galeria
@@ -437,7 +437,7 @@ class PestanaPendientes:
                     ts = datetime.now().strftime('%Y%m%d_%H%M%S')
                     nombre_final = f"pc_edit_{ts}_{nombre_final}"
                     destino = os.path.join(self.carpeta_fotos, nombre_final)
-                    try: shutil.copy2(nueva_foto, destino)
+                    try: cifrado_ficheros.importar(nueva_foto, destino)
                     except: pass
             try:
                 guardado = pendientes_nucleo.editar(

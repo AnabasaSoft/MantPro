@@ -28,13 +28,55 @@ from PyQt6.QtCore import QSettings, QTranslator, QLibraryInfo
 from .qt_traducciones_extra import COMPLEMENTOS, TRADUCCIONES, TraductorQtExtra
 
 from ..idiomas import t
-from ..nucleo import maquinas, frecuencias
+from ..nucleo import maquinas, frecuencias, cifrado_ficheros
 
 def tt(clave, defecto):
     """t() con texto por defecto: si la clave aún no está en idiomas.py,
     devuelve el literal en castellano en vez del nombre de la clave."""
     valor = t(clave)
     return defecto if valor == clave else valor
+
+
+def imagen_de(ruta):
+    """QImage de la foto o firma [ruta], descifrándola si está cifrada (QImage(ruta) no sabe leerlas). Si no se
+    puede leer, una QImage nula (como QImage(ruta) con un fichero que no existe)."""
+    from PyQt6.QtGui import QImage
+    imagen = QImage()
+    if ruta:
+        try:
+            imagen.loadFromData(cifrado_ficheros.leer(ruta))
+        except (OSError, cifrado_ficheros.ErrorCifrado):
+            pass
+    return imagen
+
+
+def pixmap_de(ruta):
+    """QPixmap de la foto o firma [ruta], descifrándola si está cifrada. Nulo si no se puede leer."""
+    from PyQt6.QtGui import QPixmap
+    pixmap = QPixmap()
+    if ruta:
+        try:
+            pixmap.loadFromData(cifrado_ficheros.leer(ruta))
+        except (OSError, cifrado_ficheros.ErrorCifrado):
+            pass
+    return pixmap
+
+
+def abrir_fichero_local(ruta):
+    """Abre [ruta] (foto o documento) con el programa del sistema. Si está cifrada, abre una copia en claro en una
+    carpeta temporal privada (se borra al cerrar MantPro)."""
+    from PyQt6.QtCore import QUrl
+    from PyQt6.QtGui import QDesktopServices
+    try:
+        ruta = cifrado_ficheros.copia_temporal_clara(ruta)
+    except (OSError, cifrado_ficheros.ErrorCifrado) as ex:
+        from PyQt6.QtWidgets import QApplication, QMessageBox
+        codigo = getattr(ex, "codigo", "")
+        QMessageBox.warning(QApplication.activeWindow(), t("title_error"), tt("msg_no_se_puede_descifrar",
+            "No se puede abrir el fichero: está cifrado y no se ha podido descifrar (falta la clave, es otra o el "
+            "fichero está dañado).") + (f"\n\n({codigo})" if codigo else ""))
+        return False
+    return QDesktopServices.openUrl(QUrl.fromLocalFile(ruta))
 
 
 def traducir_motivo_movimiento(motivo):

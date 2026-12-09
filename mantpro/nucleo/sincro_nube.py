@@ -379,8 +379,8 @@ def _hacer_copia(carpeta=None, copia=None):
     if copia is not None:
         return bool(copia())
     from . import copias
-    c = nube._carpeta(carpeta)
-    fotos, destino = os.path.join(c, "fotos_recibidas"), os.path.join(c, "backups_auto")
+    from . import rutas
+    fotos, destino = rutas.carpeta_fotos(carpeta), rutas.carpeta_datos("backups_auto", carpeta)   # la misma regla que la ventana
     os.makedirs(fotos, exist_ok=True)
     os.makedirs(destino, exist_ok=True)
     return bool(copias.hacer_copia(fotos, destino, list(rutas_bd(carpeta).values()), motivo="nube").get("ok"))

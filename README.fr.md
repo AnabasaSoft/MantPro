@@ -171,7 +171,7 @@ dans [CHANGELOG.md](CHANGELOG.md).
 - **🔒 Droits par enregistrement** : un technicien ne peut modifier ou supprimer que ses propres interventions ; un administrateur peut gérer n'importe laquelle, y compris réassigner l'auteur d'un ou plusieurs enregistrements à la fois
 - **📋 Journal des modifications** : qui a modifié quoi, quand et d'où (PC ou mobile) pour les interventions, rappels, listes de contrôle, machines, magasin, utilisateurs, sécurité et réglages, avec chaque champ avant → après ; filtres, recherche et export Excel/CSV (administrateurs uniquement)
 - **🔐 Sessions des appareils** : liste les mobiles associés à chaque utilisateur, avec le modèle réel, et permet de révoquer une ou plusieurs sessions précises sans désactiver tout l'utilisateur (administrateurs uniquement). En se reconnectant depuis le même appareil, la session précédente est remplacée automatiquement au lieu de s'accumuler
-- **🛡️ Sécurité** : synchronisation avec les mobiles chiffrée en HTTPS (le certificat du PC est épinglé par le QR), **bases de données chiffrées** en option (SQLCipher, clé dans le trousseau du système) et **sauvegardes chiffrées par mot de passe**, tentatives de connexion limitées contre la force brute, photos reçues des mobiles vérifiées et sauvegardes cohérentes avec contrôle d'intégrité
+- **🛡️ Sécurité** : synchronisation avec les mobiles chiffrée en HTTPS (le certificat du PC est épinglé par le QR), **bases de données chiffrées** en option (SQLCipher, clé dans le trousseau du système), avec lesquelles les **photos, signatures et documents des machines** sont aussi chiffrés, et **sauvegardes chiffrées par mot de passe**, tentatives de connexion limitées contre la force brute, photos reçues des mobiles vérifiées et sauvegardes cohérentes avec contrôle d'intégrité
 - **📊 Tableau de bord avec KPI et graphiques** : cartes des rappels en attente, des tâches à faire, des enregistrements du mois et du MTBF/MTTR moyens de toute l'usine, ainsi que des graphiques des machines avec le plus de pannes et des pannes par mois, dessinés sans bibliothèque externe, ainsi que le coût de maintenance du mois et de l'année, les machines les plus coûteuses et le coût par mois
 - **🎨 Thèmes visuels** : choisissez entre mode sombre (par défaut), clair ou un style rétro inspiré de Windows 98, dans le menu « Apparence ». Les icônes des sélecteurs de fichiers et de dossiers sont dessinées assorties à chaque thème : elles restent lisibles même si le thème d'icônes du système est sombre ou absent (Windows)
 - **📅 Calendrier interactif** : visualisez et gérez les tâches de maintenance avec un code couleur (fériés, congés, jours avec tâches)
@@ -949,7 +949,7 @@ plus qu'en HTTPS.
 Les bases de données peuvent aussi être enregistrées **chiffrées** (`Outils >
 Chiffrement des bases de données…`, SQLCipher) : la clé est conservée dans le
 trousseau du système et une clé de récupération s'affiche pour être notée.
-C'est désactivé par défaut.
+C'est désactivé par défaut. Il chiffre aussi (AES-256-GCM) les photos, les signatures et les documents des machines, avec la même clé de récupération ; ceux qui existent déjà sont chiffrés tout seuls en arrière-plan, sauvegardes automatiques comprises. Sans ce chiffrement, les photos ne sont pas chiffrées (seul l'utilisateur du système peut les lire).
 
 ---
 
@@ -961,11 +961,12 @@ MantPro est et restera **gratuit et open source** : tout ce qui est décrit dans
 
 **MantPro Cloud** est un service **optionnel et payant** pour ceux qui ont besoin de plus qu'un réseau local :
 
+- **🇪🇺 Serveur européen et tout chiffré : en Espagne (UE, RGPD), avec la connexion en HTTPS et les bases de données, les photos, les documents et les sauvegardes chiffrés.**
 - **Plusieurs PC avec les mêmes données** : chaque PC garde sa propre base de données et fonctionne hors ligne ; dès qu'il a du réseau, il envoie et récupère les modifications.
 - **Les mobiles se synchronisent depuis n'importe où** (4G ou n'importe quel Wi-Fi), pas seulement sur le réseau du bureau. Si le cloud n'est pas disponible, ils continuent de se synchroniser avec le PC comme d'habitude.
 - **Photos et vidéos dans le cloud**, partagées entre PC et mobiles.
 - **Sauvegardes automatiques hors site**, en plus de celles que fait votre PC.
-- **Données chiffrées sur des serveurs en Espagne** : les bases de données de votre entreprise sont stockées chiffrées sur le serveur (SQLCipher, AES-256), les sauvegardes sont également chiffrées et toute la connexion passe par HTTPS.
+- **Chiffré en transit et au repos** : les bases de données de votre entreprise sont stockées chiffrées sur le serveur (SQLCipher, AES-256), les photos et les documents aussi (AES-256-GCM, avec une clé différente par entreprise), et les sauvegardes sont chiffrées (quotidiennes sur le serveur, plus une seconde copie chiffrée ailleurs). Toute la connexion passe par HTTPS.
 - **Annonces du service** : les avis de MantPro Cloud (par exemple, une coupure programmée) apparaissent sur le PC, dans MantPro Web et dans les applications jusqu'à ce que chaque utilisateur appuie sur « Compris ».
 - **Essai gratuit de 30 jours.**
 - **Licence et espace en un coup d'œil** : dans `Outils` > `☁️ MantPro Cloud…`, vous voyez l'espace utilisé par votre offre et avez des boutons pour payer la licence et acheter plus d'espace ; MantPro prévient les administrateurs si la licence expire ou si l'espace vient à manquer.

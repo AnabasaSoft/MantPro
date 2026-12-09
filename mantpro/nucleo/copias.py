@@ -62,7 +62,7 @@ from datetime import datetime, timedelta
 
 from .rutas import DATA_DIR
 from .seguridad import escribir_atomico, anadir_bd_a_zip
-from . import cifrado_copias, conexion_bd
+from . import cifrado_copias, cifrado_ficheros, conexion_bd
 
 RUTA_CONFIG = os.path.join(DATA_DIR, "config_copias.json")
 RUTA_ESTADO = os.path.join(DATA_DIR, "estado_copias.json")
@@ -194,7 +194,7 @@ def huella(rutas_bd, carpeta_fotos):
             except OSError:
                 partes.append(f"{os.path.basename(r)}:-")
     try:
-        fotos = sorted(os.listdir(carpeta_fotos))
+        fotos = sorted(n for n in os.listdir(carpeta_fotos) if not cifrado_ficheros.es_temporal(n))
     except OSError:
         fotos = []
     # hashlib y no hash(): hash() de un texto cambia en cada arranque
@@ -385,7 +385,8 @@ def _copiar_fotos(carpeta_fotos, carpeta_copias, clave, incluir_recientes, progr
     nombres = os.listdir(carpeta_fotos) if os.path.isdir(carpeta_fotos) else []
     for nombre in nombres:
         ruta = os.path.join(carpeta_fotos, nombre)
-        if nombre in ya_copiadas or not os.path.isfile(ruta) or (valido and not valido(nombre)):
+        if nombre in ya_copiadas or cifrado_ficheros.es_temporal(nombre) or not os.path.isfile(ruta) \
+                or (valido and not valido(nombre)):
             continue
         if not incluir_recientes and os.path.getmtime(ruta) > limite:
             aplazadas += 1
@@ -568,7 +569,7 @@ def probar_copia(abrir, nombre_bd, zips_fotos, claves, rutas_bd, carpeta_fotos, 
     limite = _ahora().timestamp() - _SEGUNDOS_FOTO_RECIENTE
     try:
         fotos = [n for n in os.listdir(carpeta_fotos)
-                 if os.path.isfile(os.path.join(carpeta_fotos, n))
+                 if not cifrado_ficheros.es_temporal(n) and os.path.isfile(os.path.join(carpeta_fotos, n))
                  and os.path.getmtime(os.path.join(carpeta_fotos, n)) <= limite]
     except OSError:
         fotos = []
@@ -599,7 +600,7 @@ def probar_copia(abrir, nombre_bd, zips_fotos, claves, rutas_bd, carpeta_fotos, 
             with abrir(nombre_zip) as f, zipfile.ZipFile(f) as zf:
                 for entrada in entradas_zip:
                     try:
-                        cifrado_copias.leer_entrada(zf, entrada, _Descarte(), claves)
+                        _comprobar_foto_de_copia(zf, entrada, claves)
                     except cifrado_copias.ContrasenaNecesaria:
                         pass   # cifrada con una contraseña anterior: no se puede comprobar aquí
                     except Exception as ex:
@@ -613,6 +614,305 @@ class _Descarte(io.RawIOBase):
     """Fichero que lo tira todo (para leer una foto solo para comprobarla)."""
     def writable(self): return True
     def write(self, datos): return len(datos)
+
+
+def _comprobar_foto_de_copia(zf, entrada, claves):
+    """Lee entera una foto o documento de la copia (comprueba el CRC o la
+    contraseña de la copia), en flujo y sin extraerla a disco. Si lo que hay
+    dentro es un fichero cifrado por cifrado_ficheros, comprueba además que se
+    descifra con la clave actual; sin clave es un problema («foto cifrada sin
+    clave»): no se puede restaurar con lo que hay en este equipo."""
+    verificador = cifrado_ficheros.Verificador()
+    try:
+        cifrado_copias.leer_entrada(zf, entrada, verificador, claves)
+        verificador.cerrar()
+    except cifrado_ficheros.ErrorCifrado as ex:
+        raise ValueError(f"fichero cifrado no válido ({ex.codigo})") from None
+    if verificador.cifrado and cifrado_ficheros.clave_actual() is None:
+        raise ValueError("foto cifrada sin clave")
+
+
+# ------------------- cifrar o dejar en claro los ficheros de las copias (al activar o desactivar el cifrado)
+
+class _Basta(Exception):
+    """Se han leído los bytes que hacían falta: no hace falta seguir descifrando."""
+
+
+class _PrimerosBytes:
+    """Destino de escritura que se queda con los primeros bytes y corta (para ver cómo empieza una entrada)."""
+    def __init__(self, cuantos):
+        self.cuantos, self.datos = cuantos, b""
+
+    def write(self, datos):
+        self.datos += bytes(datos)
+        if len(self.datos) >= self.cuantos:
+            raise _Basta()
+        return len(datos)
+
+
+def _inicio_de_entrada(zf, nombre, claves, cuantos=16):
+    """Los primeros [cuantos] bytes del contenido de la entrada [nombre] (quitada la capa de cifrado_copias, si
+    la lleva): bastan para ver si es un fichero cifrado por cifrado_ficheros y con qué clave."""
+    sonda = _PrimerosBytes(cuantos)
+    try:
+        cifrado_copias.leer_entrada(zf, nombre, sonda, claves)
+    except _Basta:
+        pass
+    return sonda.datos[:cuantos]
+
+
+def _firma_zip(ruta):
+    """Tamaño y fecha (en segundos) de un ZIP: lo que se anota al marcarlo como convertido."""
+    st = os.stat(ruta)
+    return [st.st_size, int(st.st_mtime)]
+
+
+def _convertir_zip_de_ficheros(ruta, cifrar, clave_ficheros, claves, log):
+    """Reescribe el ZIP [ruta] cambiando la capa de cifrado_ficheros de sus entradas: con [cifrar] cifra con
+    [clave_ficheros] las que están en claro (las ya cifradas con esa clave se dejan; las cifradas con OTRA clave
+    se dejan y se anotan); sin [cifrar] deja en claro las cifradas. Si la entrada además va cifrada con
+    cifrado_copias, se le vuelve a poner esa capa con la clave de copias actual (la capa no se pierde; ojo: al
+    reescribir, todas las entradas toman la contraseña de copias ACTUAL, no la que tuvieran). Escribe un
+    temporal y lo cambia por el ZIP con os.replace; conserva la fecha del fichero. Se hace con el cerrojo de las
+    copias: la copia automática también escribe en estos ZIP. Devuelve (cambiado, completo, firma): [completo]
+    es False si alguna entrada no se ha podido convertir o mirar (se deja como está) y [firma] es la del ZIP al
+    terminar (ver _firma_zip)."""
+    with _cerrojo:
+        cambiado, completo = _reescribir_zip_de_ficheros(ruta, cifrar, clave_ficheros, claves, log)
+        return cambiado, completo, _firma_zip(ruta)
+
+
+def _reescribir_zip_de_ficheros(ruta, cifrar, clave_ficheros, claves, log):
+    id_actual = cifrado_ficheros.id_de_clave(clave_ficheros)
+    completo = True
+    a_cambiar = set()
+    with zipfile.ZipFile(ruta) as zf:
+        for info in zf.infolist():
+            if info.is_dir():
+                continue
+            try:
+                inicio = _inicio_de_entrada(zf, info.filename, claves)
+            except (cifrado_copias.ContrasenaNecesaria, cifrado_copias.ErrorCifrado):
+                log(f"{ruta}/{info.filename}: no se puede saber si lleva cifrado (contraseña de copias que no se tiene)")
+                completo = False
+                continue
+            cifrada = inicio[:len(cifrado_ficheros.MAGIA)] == cifrado_ficheros.MAGIA
+            if not cifrar:
+                if cifrada:
+                    a_cambiar.add(info.filename)
+            elif not cifrada:
+                a_cambiar.add(info.filename)
+            elif cifrado_ficheros.id_de_cabecera(inicio) != id_actual:
+                log(f"{ruta}/{info.filename}: cifrada con otra clave de ficheros; se deja como está")
+    if not a_cambiar:
+        return False, completo
+    estado = os.stat(ruta)
+    temporal = ruta + ".tmp"
+    actual = cifrado_copias.clave_actual()
+    try:
+        # El temporal se abre aquí (no lo abre ZipFile) para poder hacer fsync antes de cerrarlo
+        with zipfile.ZipFile(ruta) as origen, open(temporal, "wb") as fichero_nuevo, \
+             zipfile.ZipFile(fichero_nuevo, "w", zipfile.ZIP_DEFLATED, allowZip64=True) as nuevo:
+            for info in origen.infolist():
+                nombre = info.filename
+                if nombre in a_cambiar:
+                    envuelta = cifrado_copias.esta_cifrada(nombre)
+                    with tempfile.TemporaryFile() as capa, tempfile.TemporaryFile() as resultado:
+                        try:
+                            cifrado_copias.leer_entrada(origen, nombre, capa, claves)
+                            capa.seek(0)
+                            if cifrar:
+                                cifrado_ficheros.cifrar_a_flujo(capa, resultado, clave_ficheros)
+                            else:
+                                for trozo in cifrado_ficheros.iterar_fichero(capa, 0, clave_ficheros):
+                                    resultado.write(trozo)
+                        except (cifrado_ficheros.ErrorCifrado, cifrado_copias.ErrorCifrado) as ex:
+                            log(f"{ruta}/{nombre}: no se puede convertir ({getattr(ex, 'codigo', '') or ex.__class__.__name__}); se deja como está")
+                            completo = False
+                        else:
+                            resultado.seek(0)
+                            real = cifrado_copias.nombre_real(nombre)
+                            if envuelta:
+                                sal = cifrado_copias.datos_cifrado(origen, nombre)[0]
+                                cifrado_copias.escribir_entrada(nuevo, resultado, real, actual or claves[sal])
+                            else:
+                                copia = zipfile.ZipInfo(real, info.date_time)
+                                copia.compress_type = zipfile.ZIP_STORED if cifrar else zipfile.ZIP_DEFLATED
+                                with nuevo.open(copia, "w", force_zip64=True) as destino:
+                                    shutil.copyfileobj(resultado, destino, 1024 * 1024)
+                            continue
+                copia = zipfile.ZipInfo(nombre, info.date_time)
+                copia.compress_type = info.compress_type
+                with origen.open(info) as f, nuevo.open(copia, "w", force_zip64=True) as destino:
+                    shutil.copyfileobj(f, destino, 1024 * 1024)
+            nuevo.close()
+            fichero_nuevo.flush()
+            os.fsync(fichero_nuevo.fileno())
+        # Antes de sustituir el original se comprueba el temporal: mismas entradas (nombre real) y CRC correctos.
+        # Si no, se borra y el original queda intacto (el ZIP sigue pendiente: se reintenta otro día).
+        if not _zip_equivalente(temporal, ruta):
+            log(f"{ruta}: el ZIP reescrito no supera la comprobación; se deja el original (queda pendiente)")
+            os.remove(temporal)
+            return False, False
+        os.replace(temporal, ruta)
+        _sincronizar_carpeta(os.path.dirname(os.path.abspath(ruta)))
+    except BaseException:
+        try: os.remove(temporal)
+        except OSError: pass
+        raise
+    os.utime(ruta, (estado.st_atime, estado.st_mtime))
+    return True, completo
+
+
+def _zip_equivalente(nuevo, original):
+    """True si el ZIP [nuevo] se abre, pasa testzip() y tiene las mismas entradas (nombre real) que [original]."""
+    try:
+        with zipfile.ZipFile(nuevo) as zn, zipfile.ZipFile(original) as zo:
+            if zn.testzip() is not None:
+                return False
+            return (sorted(cifrado_copias.nombre_real(i.filename) for i in zn.infolist())
+                    == sorted(cifrado_copias.nombre_real(i.filename) for i in zo.infolist()))
+    except Exception:
+        return False
+
+
+def _sincronizar_carpeta(carpeta):
+    """fsync de la carpeta para que el renombrado sobreviva a un corte de luz (no se puede en Windows)."""
+    if os.name == "nt":
+        return
+    try:
+        fd = os.open(carpeta, os.O_RDONLY)
+        try:
+            os.fsync(fd)
+        finally:
+            os.close(fd)
+    except OSError:
+        pass
+
+
+# Marcas de «esta carpeta de copias ya tiene sus ZIP de fotos y documentos cifrados» (en estado_copias.json, no
+# en la carpeta: el destino puede ser un USB o un NAS ajeno, y así no se escribe nada extra en él). Una marca por
+# carpeta (ruta real): {"id": id de la clave de ficheros, "zips": {nombre: firma del ZIP}}. Un ZIP que cambia
+# (la copia automática le añade fotos) deja de coincidir con su firma y se vuelve a mirar; al cambiar la clave o
+# al descifrar, las marcas se olvidan.
+_CLAVE_MARCAS = "ficheros_cifrados_en_copias"
+
+
+def _leer_marcas(id_clave):
+    with _cerrojo:
+        marcas = leer_estado().get(_CLAVE_MARCAS)
+    if not isinstance(marcas, dict):
+        return {}
+    return {c: m for c, m in marcas.items() if isinstance(m, dict) and m.get("id") == id_clave}
+
+
+def _guardar_marcas(id_clave, nuevas):
+    """Mezcla [nuevas] ({carpeta: {nombre: firma}}) con las marcas guardadas."""
+    with _cerrojo:
+        estado = leer_estado()
+        marcas = estado.get(_CLAVE_MARCAS) if isinstance(estado.get(_CLAVE_MARCAS), dict) else {}
+        marcas = {c: m for c, m in marcas.items() if isinstance(m, dict) and m.get("id") == id_clave}
+        for carpeta, zips in nuevas.items():
+            marcas[carpeta] = {"id": id_clave, "zips": zips}
+        estado[_CLAVE_MARCAS] = marcas
+        _guardar_estado(estado)
+
+
+def olvidar_marcas_de_cifrado():
+    """Borra las marcas de ZIP ya cifrados (al descifrar: dejan de valer)."""
+    with _cerrojo:
+        estado = leer_estado()
+        if _CLAVE_MARCAS in estado:
+            del estado[_CLAVE_MARCAS]
+            _guardar_estado(estado)
+
+
+def _convertir_ficheros_en_copias(carpetas, destinos, cifrar, clave_ficheros, log):
+    claves = {}
+    actual = cifrado_copias.clave_actual()
+    if actual:
+        claves[actual.sal] = actual
+    id_clave = cifrado_ficheros.id_de_clave(clave_ficheros).hex()
+    marcas = _leer_marcas(id_clave) if cifrar else {}
+    nuevas = {}
+    vistas, pendientes = set(), []
+    for carpeta in list(carpetas) + list(destinos):
+        if not carpeta:
+            continue
+        real = os.path.realpath(carpeta)
+        if real in vistas:
+            continue
+        vistas.add(real)
+        if not os.path.isdir(carpeta):
+            if carpeta in destinos:
+                log(f"Copias: {carpeta} no está accesible; sus ZIP de fotos y documentos no se han {'cifrado' if cifrar else 'descifrado'}")
+                pendientes.append(carpeta)
+            continue
+        try:
+            zips = _zips_fotos(carpeta) + _zips_documentos(carpeta)
+        except OSError as ex:
+            log(f"Copias: no se puede leer {carpeta}: {ex}")
+            pendientes.append(carpeta)
+            continue
+        hechos = dict(marcas.get(real, {}).get("zips", {}))
+        for nombre in zips:
+            ruta = os.path.join(carpeta, nombre)
+            try:
+                if cifrar and hechos.get(nombre) == _firma_zip(ruta):
+                    continue
+                _, completo, firma = _convertir_zip_de_ficheros(ruta, cifrar, clave_ficheros, claves, log)
+                if completo:
+                    hechos[nombre] = firma
+                else:
+                    hechos.pop(nombre, None)
+                    pendientes.append(ruta)
+            except (OSError, zipfile.BadZipFile, cifrado_copias.ErrorCifrado,
+                    cifrado_copias.ContrasenaNecesaria, cifrado_ficheros.ErrorCifrado) as ex:
+                log(f"Copias: no se ha podido reescribir {ruta}: {ex or ex.__class__.__name__}")
+                hechos.pop(nombre, None)
+                pendientes.append(ruta)
+        if cifrar:
+            nuevas[real] = {n: f for n, f in hechos.items() if n in zips}
+    if cifrar and nuevas:
+        _guardar_marcas(id_clave, nuevas)
+    return pendientes
+
+
+def cifrar_ficheros_en_copias(carpetas, clave_ficheros, destinos=(), log=print):
+    """Simétrica de descifrar_ficheros_en_copias: con el cifrado activo, los ZIP `fotos_backup_*` y
+    `documentos_backup_*` hechos cuando las fotos estaban en claro (o antes de activar el cifrado) se reescriben
+    con sus entradas cifradas con [clave_ficheros] (ver _convertir_zip_de_ficheros). [carpetas] son las locales
+    y [destinos] los externos (si no están accesibles no se hace nada con ellos y se reintenta otro día). Cada
+    ZIP revisado queda anotado con su firma: mientras no cambie no se vuelve a abrir (ver _CLAVE_MARCAS); un ZIP
+    con una entrada que no se puede mirar (contraseña de copias que no se tiene) o convertir no se anota.
+    Devuelve las rutas de lo que ha quedado pendiente (ZIP, o la carpeta de un destino inaccesible)."""
+    return _convertir_ficheros_en_copias(carpetas, destinos, True, clave_ficheros, log)
+
+
+def carpetas_de_copias(carpeta=None):
+    """(carpetas locales de copias, destinos externos): la manual y la automática, y el destino configurado."""
+    from . import rutas
+    locales = [rutas.carpeta_datos("backups", carpeta), rutas.carpeta_datos("backups_auto", carpeta)]
+    destinos = []
+    try:
+        destino = destino_de()
+        if destino:
+            destinos.append(destino.ruta)
+    except Exception:
+        pass
+    return locales, destinos
+
+
+def descifrar_ficheros_en_copias(carpetas, clave_ficheros, destinos=(), log=print):
+    """Al desactivar el cifrado de las bases de datos las fotos y documentos se descifran, pero los ZIP
+    `fotos_backup_*` y `documentos_backup_*` guardan los bytes de disco: se reescriben dejando en claro lo
+    cifrado (si no, al borrar la clave quedarían ilegibles sin la clave de recuperación). No toca las copias de
+    las bases de datos. [carpetas] son las locales (si no existen, no hay nada que hacer) y [destinos] los
+    externos (si no están accesibles, no se sabe qué hay). Un ZIP que no se puede reescribir no para nada: se
+    anota en [log] y se devuelve en la lista (rutas de ZIP, o de la carpeta de un destino que no se puede mirar)
+    de lo que sigue necesitando la clave de recuperación."""
+    olvidar_marcas_de_cifrado()
+    return _convertir_ficheros_en_copias(carpetas, destinos, False, clave_ficheros, log)
 
 
 def _probar_bd(zf, entrada, tabla, claves):

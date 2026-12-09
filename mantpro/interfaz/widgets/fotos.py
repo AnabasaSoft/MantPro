@@ -21,7 +21,6 @@
 """Widgets de fotos: visor, colección, selector y zona de arrastre."""
 
 import os
-import tempfile
 import shutil
 from datetime import datetime
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QListWidget,
@@ -33,7 +32,8 @@ from PyQt6.QtGui import (QIcon, QPixmap, QFileSystemModel, QDesktopServices, QIm
 
 from ...idiomas import t
 from ...nucleo.seguridad import EXTENSIONES_VIDEO, es_video, foto_valida
-from ..comun import _estilo_zona_arrastre, tt
+from ...nucleo import cifrado_ficheros
+from ..comun import _estilo_zona_arrastre, abrir_fichero_local, imagen_de, pixmap_de, tt
 
 class VisorFoto(QDialog):
     """Muestra una foto a tamaño completo. Si se le pasa [rutas] (la colección
@@ -63,7 +63,7 @@ class VisorFoto(QDialog):
         self.cargar()
 
     def cargar(self):
-        self.pixmap_original = QPixmap(self.rutas[self.indice]) if self.rutas else QPixmap()
+        self.pixmap_original = pixmap_de(self.rutas[self.indice]) if self.rutas else QPixmap()
         self.lbl_pos.setText(f"{self.indice + 1} / {len(self.rutas)}")
         if self.pixmap_original.isNull():
             self.label.setPixmap(QPixmap()); self.label.setText(t("msg_error_cargar_imagen"))
@@ -151,7 +151,7 @@ class GaleriaFotosWidget(QWidget):
             it.setToolTip(nombre)
             self.lista.addItem(it)
             return
-        pix = QPixmap(self._ruta(nombre))
+        pix = pixmap_de(self._ruta(nombre))
         if pix.isNull(): it.setText(nombre)
         else: it.setIcon(QIcon(pix.scaled(90, 90, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation)))
         it.setData(Qt.ItemDataRole.UserRole, nombre)
@@ -176,7 +176,7 @@ class GaleriaFotosWidget(QWidget):
             elif QPixmap(origen).isNull(): continue
             nuevo = f"pc_galeria_{ts}_{i}{os.path.splitext(origen)[1].lower()}"
             try:
-                shutil.copy2(origen, self._ruta(nuevo))
+                cifrado_ficheros.importar(origen, self._ruta(nuevo))
                 self._anadir_item(nuevo)
             except Exception as e:
                 QMessageBox.critical(self, t("title_error"), str(e))
@@ -207,7 +207,7 @@ class GaleriaFotosWidget(QWidget):
                 QMessageBox.information(self, tt("lbl_video", "Vídeo"), tt(
                     "msg_video_no_en_pc", "Este vídeo todavía no está en este PC (llegará al sincronizar)."))
                 return
-            QDesktopServices.openUrl(QUrl.fromLocalFile(self._ruta(nombre)))
+            abrir_fichero_local(self._ruta(nombre))
             return
         # El visor solo pasa de una foto a otra (los vídeos se abren aparte).
         rutas = [self._ruta(n) for n in self.nombres() if not es_video(n)]
@@ -284,7 +284,7 @@ class DialogoSelectorFoto(QDialog):
             self.accept()
 
     def mostrar_preview(self, path):
-        pix = QPixmap(path)
+        pix = pixmap_de(path)          # descifra si la foto está cifrada
         if not pix.isNull():
             self.preview_lbl.setPixmap(pix.scaled(
                 self.preview_lbl.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation
@@ -332,7 +332,7 @@ class VistaPreviaFoto(QLabel):
     def mostrar(self, ruta):
         """Carga la foto de [ruta] (vacía o inexistente: «Sin foto»)."""
         self.ruta = ruta if ruta and os.path.isfile(ruta) else ""
-        self.pixmap_original = QPixmap(self.ruta) if self.ruta else QPixmap()
+        self.pixmap_original = pixmap_de(self.ruta) if self.ruta else QPixmap()
         if self.pixmap_original.isNull():
             self.ruta = ""
             self.setPixmap(QPixmap()); self.setText(tt("lbl_sin_foto", "Sin foto"))
@@ -446,7 +446,7 @@ class DialogoDibujarFoto(QDialog):
         l = QVBoxLayout(self)
         ayuda = QLabel(tt("lbl_dibujar_ayuda", "Dibuja con el ratón sobre la foto. Al guardar se añade como una foto nueva; la original no se cambia."))
         ayuda.setWordWrap(True); l.addWidget(ayuda)
-        self.lienzo = _LienzoDibujo(QImage(ruta), self)
+        self.lienzo = _LienzoDibujo(imagen_de(ruta), self)
         l.addWidget(self.lienzo, 1)
         barra = QHBoxLayout()
         btn_deshacer = QPushButton(tt("btn_deshacer", "↩ Deshacer")); btn_deshacer.clicked.connect(self.lienzo.deshacer)
@@ -461,10 +461,12 @@ class DialogoDibujarFoto(QDialog):
     def _guardar(self):
         if not self.lienzo.trazos:      # sin dibujar nada no hay foto nueva que guardar
             self.reject(); return
-        carpeta = tempfile.mkdtemp(prefix="mantpro_dibujo_")
+        carpeta = cifrado_ficheros.carpeta_temporal_privada()      # 0o700 y se borra al salir (atexit)
         ruta = os.path.join(carpeta, f"dibujo_{datetime.now().strftime('%Y%m%d_%H%M%S')}.jpg")
         if not self.lienzo.resultado().save(ruta, "JPG", FOTO_CALIDAD_DIBUJADA):
             QMessageBox.critical(self, t("title_error"), t("msg_error_cargar_imagen")); return
+        try: os.chmod(ruta, 0o600)      # carpeta temporal privada y foto sin cifrar solo legible por el usuario
+        except OSError: pass
         self.ruta_resultado = ruta
         self.accept()
 
@@ -472,7 +474,7 @@ class DialogoDibujarFoto(QDialog):
 def dibujar_sobre_foto(parent, ruta):
     """Abre el editor sobre [ruta]. Devuelve la ruta de la foto nueva (JPEG temporal) o None si se cancela, no se
     dibuja nada o la foto no se puede abrir."""
-    if not ruta or not os.path.isfile(ruta) or QImage(ruta).isNull():
+    if not ruta or not os.path.isfile(ruta) or imagen_de(ruta).isNull():
         QMessageBox.warning(parent, t("title_error"), t("msg_error_cargar_imagen"))
         return None
     dlg = DialogoDibujarFoto(ruta, parent)

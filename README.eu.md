@@ -173,7 +173,7 @@ abisuak bakarrik jasotzen dituzte. Bertsio bakoitzaren aldaketak
 - **🔒 Erregistro bakoitzeko baimenak**: teknikari batek bere lanak baino ezin ditu editatu edo ezabatu; administratzaile batek edozein kudea dezake, baita erregistro baten edo batzuen egilea aldi berean berresleitu ere
 - **📋 Aldaketen erregistroa**: nork zer aldatu zuen, noiz eta nondik (PC edo mugikorra) lanetan, zain dauden lanetan, abisuetan, egiaztapen-zerrendetan, makinetan, biltegian, erabiltzaileetan, segurtasunean eta konfigurazioan, eremu bakoitza lehen → ondoren; iragazkiak, bilatzailea eta Excel/CSV esportazioa (administratzaileentzat bakarrik)
 - **🔐 Gailuen saioak**: erabiltzaile bakoitzari lotutako mugikorrak zerrendatzen ditu, haien benetako modeloarekin, eta saio jakin bat edo batzuk baliogabetzeko aukera ematen du erabiltzaile osoa desaktibatu gabe (administratzaileak soilik). Gailu beretik berriro saioa hastean, aurreko saioa automatikoki ordezten da, pilatu beharrean
-- **🛡️ Segurtasuna**: mugikorrekiko sinkronizazioa HTTPS bidez zifratuta (PCaren ziurtagiria QRaren bidez finkatuta), aukerako **datu-base zifratuak** (SQLCipher, gakoa sistemaren gako-sortan) eta **pasahitzarekin zifratutako babeskopiak**, saio-hasierako saiakerak mugatuta indar gordinaren aurka, mugikorretatik jasotako argazkiak egiaztatuta eta babeskopia koherenteak osotasun-egiaztapenarekin
+- **🛡️ Segurtasuna**: mugikorrekiko sinkronizazioa HTTPS bidez zifratuta (PCaren ziurtagiria QRaren bidez finkatuta), aukerako **datu-base zifratuak** (SQLCipher, gakoa sistemaren gako-sortan), horrekin **argazkiak, sinadurak eta makinen dokumentuak** ere zifratzen dira, eta **pasahitzarekin zifratutako babeskopiak**, saio-hasierako saiakerak mugatuta indar gordinaren aurka, mugikorretatik jasotako argazkiak egiaztatuta eta babeskopia koherenteak osotasun-egiaztapenarekin
 - **📊 Aginte-panela KPI eta grafikoekin**: egiteke dauden abisuen, egiteko zereginen, hilabeteko erregistroen eta lantegi osoko batez besteko MTBF/MTTRren txartelak, gehi matxura gehien dituzten makinen eta hilabeteko matxuren grafikoak, kanpoko liburutegirik gabe marraztuak, gehi hilabeteko eta urteko mantentze-lanen kostua, kostu handiena duten makinak eta hilabeteko kostua
 - **🎨 Gai bisualak**: aukeratu modu ilun (lehenetsia), argi edo Windows 98an inspiratutako estilo retro baten artean, "Itxura" menutik. Fitxategi- eta karpeta-hautatzaileetako ikonoak gai bakoitzaren arabera marrazten dira, eta ondo ikusten dira sistemaren ikono-gaia iluna izan arren edo bat ere ez egon arren (Windows)
 - **📅 Egutegi interaktiboa**: Ikusi eta kudeatu mantentze-zereginak kolore-kodeekin (jaiegunak, oporrak, zereginak dituzten egunak)
@@ -935,7 +935,7 @@ bidez bakarrik ematen du zerbitzua.
 
 Datu-baseak **zifratuta** ere gorde daitezke (`Tresnak > Datu-baseen
 zifratzea…`, SQLCipher): gakoa sistemaren gako-sortan gordetzen da eta
-berreskuratze-gako bat erakusten da idazteko. Desaktibatuta dator.
+berreskuratze-gako bat erakusten da idazteko. Desaktibatuta dator. Gainera, argazkiak, sinadurak eta makinen dokumentuak zifratzen ditu (AES-256-GCM), berreskuratze-gako berarekin; lehendik zeudenak beren kabuz zifratzen dira bigarren planoan, berez egindako babeskopiak barne. Zifratze hau gabe, argazkiak ez dira zifratzen (sistemako erabiltzaileak bakarrik irakur ditzake).
 
 ---
 
@@ -947,11 +947,12 @@ MantPro **doakoa eta kode irekikoa** da, eta hala izango da: README honetan azal
 
 **MantPro Cloud** zerbitzu **aukerakoa eta ordainpekoa** da, sare lokal bat baino gehiago behar dutenentzat:
 
+- **🇪🇺 Zerbitzari europarra eta dena zifratuta: Espainian (EB, DBEO), konexioa HTTPS bidez eta datu-baseak, argazkiak, dokumentuak eta babeskopiak zifratuta.**
 - **PC batzuk datu berberekin**: PC bakoitzak bere datu-basea gordetzen du eta konexiorik gabe lan egiten du; sarea duenean, aldaketak igo eta jaisten ditu.
 - **Mugikorrak edonondik sinkronizatzen dira** (4G edo edozein wifi), ez bulegoko sarean bakarrik. Hodeia erabilgarri ez badago, PCarekin sinkronizatzen jarraitzen dute, beti bezala.
 - **Argazkiak eta bideoak hodeian**, PCen eta mugikorren artean partekatuta.
 - **Babeskopia automatikoak plantatik kanpo**, zure PCak egiten dituenez gain.
-- **Datu zifratuak Espainiako zerbitzarietan**: zure enpresaren datu-baseak zifratuta gordetzen dira zerbitzarian (SQLCipher, AES-256), babeskopiak ere zifratuta daude eta konexio guztiak HTTPS bidez egiten dira.
+- **Zifratuta garraioan eta gordetzean**: zure enpresaren datu-baseak zifratuta gordetzen dira zerbitzarian (SQLCipher, AES-256), baita argazkiak eta dokumentuak ere (AES-256-GCM, enpresa bakoitzarentzat gako desberdin batekin), eta babeskopiak zifratuta daude (egunerokoak zerbitzarian, eta kanpoan zifratutako bigarren kopia bat). Konexio guztiak HTTPS bidez egiten dira.
 - **Zerbitzuaren iragarpenak**: MantPro Cloud-en abisuak (adibidez, etenaldi programatu bat) PCan, MantPro Webean eta aplikazioetan agertzen dira, erabiltzaile bakoitzak «Ulertuta» sakatu arte.
 - **30 eguneko doako proba.**
 - **Lizentzia eta lekua begi-bistan**: `Tresnak` > `☁️ MantPro Cloud…` atalean zure planak erabilitako lekua ikusten duzu, eta lizentzia ordaintzeko eta leku gehiago erosteko botoiak dituzu; MantPro-k administratzaileei abisatzen die lizentzia iraungitzen bada edo leku gutxi geratzen bada.

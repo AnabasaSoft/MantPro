@@ -40,7 +40,7 @@ import uuid
 from datetime import datetime
 
 from .. import idiomas
-from . import seguridad
+from . import cifrado_ficheros, seguridad
 from . import sedes as _sedes
 from . import usuarios as _usuarios
 
@@ -91,24 +91,15 @@ class AlmacenLocal:
         """Guarda [origen] (bytes o ruta de un fichero) como [nombre], escribiendo a un temporal y renombrando: nadie
         ve un documento a medias."""
         destino = self.ruta(nombre)
-        os.makedirs(self.carpeta, exist_ok=True)
-        fd, temporal = tempfile.mkstemp(dir=self.carpeta, prefix=".tmp-")
+        cifrado_ficheros.carpeta_privada(self.carpeta)
+        if isinstance(origen, (bytes, bytearray)):
+            cifrado_ficheros.escribir(destino, origen)       # atómico; cifrado si hay clave
+        else:
+            cifrado_ficheros.escribir_desde(destino, origen)
         try:
-            with os.fdopen(fd, "wb") as f:
-                if isinstance(origen, (bytes, bytearray)):
-                    f.write(origen)
-                else:
-                    with open(origen, "rb") as o:
-                        shutil.copyfileobj(o, f, 1024 * 1024)
-                f.flush()
-                os.fsync(f.fileno())
-            os.chmod(temporal, 0o640)
-            os.replace(temporal, destino)
-        finally:
-            try:
-                os.remove(temporal)
-            except OSError:
-                pass
+            os.chmod(destino, cifrado_ficheros.modo_fichero())
+        except OSError:
+            pass
         return destino
 
     def existe(self, nombre):

@@ -58,6 +58,7 @@ except ImportError:   # p. ej. paquetes de distribuciones sin SQLCipher
     import sqlite3
     HAY_SQLCIPHER = False
 
+from . import cifrado_ficheros
 from .rutas import DATA_DIR
 from .seguridad import escribir_atomico
 
@@ -247,6 +248,35 @@ def usar_clave(clave_hex):
     """Fija la clave con la que se abren las bases de datos cifradas."""
     global _clave_hex
     _clave_hex = clave_hex
+    # Las fotos y documentos se cifran con una clave derivada de la de las bases de datos, y solo si éstas
+    # están cifradas (ver cifrado_ficheros.py)
+    cifrado_ficheros.configurar(clave_de_ficheros(clave_hex) if clave_hex and cifrado_activo() else None)
+
+
+def clave_de_ficheros(clave_hex):
+    """Clave (bytes) con la que se cifran las fotos y documentos del PC, derivada de la clave de las bases de datos."""
+    return cifrado_ficheros.derivar_clave(bytes.fromhex(clave_hex), "pc")
+
+
+def carpetas_de_ficheros(carpeta=None):
+    """Las carpetas de fotos y de documentos de máquina de la carpeta de datos [carpeta] (sin ella, las que usa la
+    aplicación: ver rutas.carpeta_datos)."""
+    from . import rutas
+    return rutas.carpetas_de_ficheros(carpeta)
+
+
+def _convertir_ficheros(accion, clave_hex, carpeta, ilegibles=None):
+    """Cifra o descifra las fotos y documentos de la carpeta de datos. Devuelve los nombres que han fallado.
+    Al descifrar, si se pasa la lista [ilegibles], los ficheros dañados o con otra clave se apartan
+    (<nombre>.ilegible) y se anotan ahí en vez de contar como fallo."""
+    if not clave_hex:
+        return []
+    clave = clave_de_ficheros(clave_hex)
+    fallidos = []
+    for destino in carpetas_de_ficheros(carpeta):
+        if os.path.isdir(destino):
+            fallidos += cifrado_ficheros.convertir_carpeta(destino, accion, clave, ilegibles=ilegibles)[1]
+    return fallidos
 
 
 def preparar():
@@ -424,12 +454,23 @@ def _borrar_auxiliares(ruta):
         except OSError: pass
 
 
+class ResultadoConversion(int):
+    """Lo que devuelve convertir(): el número de bases de datos convertidas (es un int) y, al descifrar, lo que
+    el usuario debe saber: [ilegibles] (fotos y documentos que no se podían descifrar, apartados como
+    <nombre>.ilegible) y [copias_pendientes] (ZIP de copias de fotos o documentos que no se han podido dejar en
+    claro y necesitan la clave de recuperación)."""
+    ilegibles = ()
+    copias_pendientes = ()
+
+
 def convertir(accion, clave_hex, carpeta=None):
     """Cifra ("cifrar") o descifra ("descifrar") las bases de datos de la
     carpeta con [clave_hex]. Hay que llamarla sin ninguna conexión abierta (al
     arrancar). Primero se crean y comprueban todas las copias convertidas y
     solo entonces se cambian por las originales, así que si algo falla las
-    bases de datos se quedan como estaban."""
+    bases de datos se quedan como estaban. Al descifrar también se descifran las fotos y documentos y los
+    ZIP de copias que los llevan cifrados; lo que no se pueda se devuelve en el resultado (ver
+    ResultadoConversion) y no aborta la conversión."""
     hechas = []
     try:
         for ruta in rutas_bd(carpeta):
@@ -469,8 +510,35 @@ def convertir(accion, clave_hex, carpeta=None):
             try: os.remove(nueva)
             except OSError: pass
         raise
+    ilegibles, copias_pendientes = [], []
+    if accion == "descifrar":
+        # Las fotos y documentos se descifran ANTES de cambiar las bases de datos: aún se tiene la clave y, si algo
+        # falla, todo se queda como estaba (con la clave en su sitio). Los dañados o con otra clave se apartan
+        # (<nombre>.ilegible) y la conversión sigue: no se pueden recuperar con esta clave de todos modos.
+        fallidos = _convertir_ficheros(accion, clave_hex, carpeta, ilegibles)
+        if not fallidos:
+            # Los ZIP de copias de fotos y documentos guardan los bytes de disco (cifrados): se reescriben en
+            # claro antes de que se borre la clave. Lo que no se pueda no impide la conversión.
+            from . import copias
+            locales, destinos = copias.carpetas_de_copias(carpeta)
+            copias_pendientes = copias.descifrar_ficheros_en_copias(
+                locales, clave_de_ficheros(clave_hex), destinos,
+                log=lambda texto: print(texto))
+        if fallidos:
+            for _, nueva in hechas:
+                try: os.remove(nueva)
+                except OSError: pass
+            raise sqlite3.DatabaseError(f"no se han podido descifrar {len(fallidos)} fotos o documentos (p. ej. {fallidos[0]})")
     for ruta, nueva in hechas:
         _borrar_auxiliares(ruta)
         os.replace(nueva, ruta)
         _borrar_auxiliares(nueva)
-    return len(hechas)
+    if accion == "cifrar":
+        # Si alguna foto no se puede cifrar ahora se queda en claro: al arrancar se vuelve a intentar
+        _convertir_ficheros(accion, clave_hex, carpeta)
+        # Los ZIP de copias hechos con las fotos en claro NO se reescriben aquí (bloquearía el arranque): lo hace
+        # el hilo de cifrado_ficheros.preparar_carpetas al abrirse la ventana (convertir se llama antes en el arranque)
+    resultado = ResultadoConversion(len(hechas))
+    resultado.ilegibles = tuple(ilegibles)
+    resultado.copias_pendientes = tuple(copias_pendientes)
+    return resultado

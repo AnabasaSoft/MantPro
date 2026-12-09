@@ -171,7 +171,7 @@ versiones estables. Los cambios de cada versión están en
 - **🔒 Permisos por Registro**: un técnico solo puede editar o borrar sus propios trabajos; un administrador puede gestionar cualquiera, incluida la reasignación del autor de uno o varios registros a la vez
 - **📋 Registro de Cambios**: quién cambió qué, cuándo y desde dónde (PC o móvil) en trabajos, pendientes, avisos, listas de comprobación, máquinas, almacén, usuarios, seguridad y configuración, con cada campo antes → después; filtros, buscador y exportación a Excel/CSV (solo administradores)
 - **🔐 Sesiones de Dispositivos**: lista los móviles vinculados a cada usuario, con su modelo real, y permite revocar una o varias sesiones concretas sin desactivar al usuario entero (solo administradores). Al volver a iniciar sesión desde el mismo dispositivo, su sesión anterior se sustituye automáticamente en vez de acumularse
-- **🛡️ Seguridad**: sincronización con los móviles cifrada por HTTPS (el certificado del PC queda fijado por el QR), **bases de datos cifradas** opcionales (SQLCipher, con la clave en el llavero del sistema) y **copias de seguridad cifradas con contraseña**, intentos de inicio de sesión limitados contra la fuerza bruta, fotos recibidas de los móviles comprobadas y copias consistentes con comprobación de integridad
+- **🛡️ Seguridad**: sincronización con los móviles cifrada por HTTPS (el certificado del PC queda fijado por el QR), **bases de datos cifradas** opcionales (SQLCipher, con la clave en el llavero del sistema), con las que también se cifran las **fotos, firmas y documentos de las máquinas**, y **copias de seguridad cifradas con contraseña**, intentos de inicio de sesión limitados contra la fuerza bruta, fotos recibidas de los móviles comprobadas y copias consistentes con comprobación de integridad
 - **📊 Dashboard con KPIs y Gráficos**: tarjetas de avisos pendientes, tareas por hacer, registros del mes y MTBF/MTTR medios de toda la planta, más gráficos de máquinas con más averías y de averías por mes, dibujados sin depender de librerías externas, más el coste de mantenimiento del mes y del año, las máquinas con más coste y el coste por mes
 - **🎨 Temas Visuales**: elige entre modo oscuro (por defecto), claro o un estilo retro inspirado en Windows 98, desde el menú "Apariencia". Los iconos de los selectores de ficheros y carpetas se dibujan a juego con cada tema, así que se ven bien aunque el tema de iconos del sistema sea oscuro o no haya ninguno (Windows)
 - **📅 Calendario Interactivo**: Visualiza y gestiona tareas de mantenimiento con códigos de color (festivos, vacaciones, días con tareas)
@@ -922,7 +922,7 @@ solo atiende por HTTPS.
 Las bases de datos también se pueden guardar **cifradas** (`Herramientas >
 Cifrado de las bases de datos…`, SQLCipher): la clave va en el llavero del
 sistema y se muestra una clave de recuperación para apuntarla. Viene
-desactivado.
+desactivado. También cifra (AES-256-GCM) las fotos, las firmas y los documentos de las máquinas, con la misma clave de recuperación; los que ya había se cifran solos en segundo plano, copias automáticas incluidas. Sin este cifrado, las fotos no se cifran (solo las puede leer el usuario del sistema).
 
 ---
 
@@ -934,11 +934,12 @@ MantPro es y seguirá siendo **gratuito y de código abierto**: todo lo que se e
 
 **MantPro Cloud** es un servicio **opcional y de pago** para quien necesite más que una red local:
 
+- **🇪🇺 Servidor europeo y todo cifrado: en España (UE, RGPD), con la conexión por HTTPS y las bases de datos, las fotos, los documentos y las copias de seguridad cifrados.**
 - **Varios PCs con los mismos datos**: cada PC conserva su base de datos y trabaja sin conexión; cuando tiene red, sube y baja los cambios.
 - **Los móviles sincronizan desde cualquier sitio** (4G o cualquier wifi), no solo en la red de la oficina. Si la nube no está disponible, siguen sincronizando con el PC como siempre.
 - **Fotos y vídeos en la nube**, compartidos entre PCs y móviles.
 - **Copias de seguridad automáticas fuera de la planta**, además de las que hace tu PC.
-- **Datos cifrados en servidores en España**: las bases de datos de tu empresa se guardan cifradas en el servidor (SQLCipher, AES-256), las copias de seguridad también van cifradas y toda la conexión va por HTTPS.
+- **Cifrado en tránsito y en reposo**: las bases de datos de tu empresa se guardan cifradas en el servidor (SQLCipher, AES-256), las fotos y los documentos también (AES-256-GCM, con una clave distinta por empresa), y las copias de seguridad van cifradas (diarias en el servidor, más una segunda copia cifrada fuera). Toda la conexión va por HTTPS.
 - **Anuncios del servicio**: los avisos de MantPro Cloud (por ejemplo, un corte programado) salen en el PC, en MantPro Web y en las apps hasta que cada usuario pulsa «Entendido».
 - **Prueba gratuita de 30 días.**
 - **Licencia y espacio a la vista**: en `Herramientas` > `☁️ MantPro Cloud…` ves el espacio usado de tu plan y tienes botones para pagar la licencia y comprar más espacio; MantPro avisa a los administradores si la licencia caduca o si queda poco espacio.

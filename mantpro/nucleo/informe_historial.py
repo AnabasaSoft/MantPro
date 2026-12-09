@@ -23,6 +23,7 @@ from xml.sax.saxutils import escape
 
 from .. import idiomas
 from . import checklists as _checklists, consumos, firmas as _firmas, graficos_pdf, mano_obra, usuarios
+from . import cifrado_ficheros
 from .fotos import _RE_GALERIA, fotos_galeria
 from .seguridad import es_video
 
@@ -162,11 +163,17 @@ def generar_csv(datos, salida, mapa_maquinas, admin=None):
                          texto_tiempo_export(tiempos.get(tarea[0]), moneda, admin)])
 
 
+def _abrir_foto(ruta):
+    """Imagen de Pillow de la foto [ruta], descifrándola si está cifrada (Image.open(ruta) no sabe leerlas)."""
+    from io import BytesIO
+    from PIL import Image as ImagenPIL
+    return ImagenPIL.open(BytesIO(cifrado_ficheros.leer(ruta)))
+
+
 def _medidas(ruta_img):
     """(ancho, alto) en píxeles de una imagen, o None si no se puede leer."""
     try:
-        from PIL import Image as ImagenPIL
-        with ImagenPIL.open(ruta_img) as imagen:
+        with _abrir_foto(ruta_img) as imagen:
             ancho, alto = imagen.size
         return (ancho, alto) if ancho and alto else None
     except Exception:
@@ -179,7 +186,7 @@ def _miniatura_excel(ruta_img):
     try:
         from io import BytesIO
         from PIL import Image as ImagenPIL, ImageOps
-        with ImagenPIL.open(ruta_img) as original:
+        with _abrir_foto(ruta_img) as original:
             foto = ImageOps.exif_transpose(original).convert("RGB")
             foto.thumbnail((320, 320))
             buffer = BytesIO()
@@ -195,6 +202,7 @@ def generar_excel(datos, ruta, carpeta_fotos, mapa_maquinas, lineas_sede=None, a
     """El historial en Excel, con las fotos de antes y de después incrustadas y la colección en miniatura.
     [lineas_sede]: datos de la sede para el encabezado de cada página impresa."""
     import xlsxwriter
+    from io import BytesIO
     workbook = xlsxwriter.Workbook(ruta)
     worksheet = workbook.add_worksheet("Registro")
     bold = workbook.add_format({"bold": True, "bg_color": "#3daee9", "color": "white", "border": 1, "align": "center", "valign": "vcenter"})
@@ -258,7 +266,7 @@ def generar_excel(datos, ruta, carpeta_fotos, mapa_maquinas, lineas_sede=None, a
             try:
                 if not opc:
                     raise ValueError
-                worksheet.insert_image(row, col, ruta_img, opc)
+                worksheet.insert_image(row, col, ruta_img, dict(opc, image_data=BytesIO(cifrado_ficheros.leer(ruta_img))))   # en claro aunque esté cifrada
             except Exception:
                 worksheet.write(row, col, "Err Img", center)
         if col_lista is not None:
@@ -298,7 +306,7 @@ def _miniatura_pdf(carpeta_fotos, nombre, ancho_max=None, alto_max=None):
     try:
         from io import BytesIO
         from PIL import Image as ImagenPIL, ImageOps
-        with ImagenPIL.open(ruta) as original:
+        with _abrir_foto(ruta) as original:
             foto = ImageOps.exif_transpose(original)
             if foto.mode in ("RGBA", "LA", "P"):         # PNG con transparencia (firmas): sobre fondo blanco, no negro
                 foto = foto.convert("RGBA")

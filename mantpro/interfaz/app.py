@@ -53,7 +53,7 @@ from .pestanas.registrar import PestanaRegistrar
 from .pestanas.stock import PestanaStock
 from .servidor import PUERTO_POR_DEFECTO, ServidorSincronizacion, puerto_libre
 from .temas import Temas
-from ..nucleo import nube, sincro_nube, usuarios
+from ..nucleo import cifrado_ficheros, documentos, nube, rutas, sincro_nube, usuarios
 from ..nucleo.basedatos import GestorBaseDatos
 from ..nucleo.rutas import DATA_DIR
 from ..version import APP_VERSION, GESTOR_PAQUETES, REPO_NAME, REPO_OWNER
@@ -74,36 +74,19 @@ class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistra
         # GestorFestivos ahora necesita la BD para saber qué región usar
         self.gestor_festivos = GestorFestivos(self.db)
 
-        # --- USAR DATA_DIR PARA FOTOS Y BACKUPS ---
-        # Pero si existen localmente, usar la ruta local (Mantener compatibilidad)
-        cwd = os.path.abspath(".")
-
-        # Lógica para fotos:
-        local_fotos = os.path.join(cwd, "fotos_recibidas")
-        if os.path.exists(local_fotos):
-             self.carpeta_fotos = local_fotos
-        else:
-             self.carpeta_fotos = os.path.join(DATA_DIR, "fotos_recibidas")
-
+        # --- CARPETAS DE FOTOS Y BACKUPS (una sola regla para todo: rutas.carpeta_datos) ---
+        # Si existen en la carpeta actual se usan esas (compatibilidad); si no, las de DATA_DIR
+        self.carpeta_fotos = rutas.carpeta_fotos()
         if not os.path.exists(self.carpeta_fotos): os.makedirs(self.carpeta_fotos)
-
-        # Lógica para backups:
-        local_backups = os.path.join(cwd, "backups")
-        if os.path.exists(local_backups):
-             self.carpeta_backups = local_backups
-        else:
-             self.carpeta_backups = os.path.join(DATA_DIR, "backups")
-
+        # Permisos privados, borrado de copias en claro antiguas y, con cifrado activo, cifrar en segundo plano lo
+        # que haya quedado en claro (fotos y documentos de máquina)
+        self.carpeta_backups = rutas.carpeta_datos("backups")
         if not os.path.exists(self.carpeta_backups): os.makedirs(self.carpeta_backups)
 
-        # Lógica para backups auto:
-        local_backups_auto = os.path.join(cwd, "backups_auto")
-        if os.path.exists(local_backups_auto):
-             self.carpeta_backups_auto = local_backups_auto
-        else:
-             self.carpeta_backups_auto = os.path.join(DATA_DIR, "backups_auto")
-
+        self.carpeta_backups_auto = rutas.carpeta_datos("backups_auto")
         if not os.path.exists(self.carpeta_backups_auto): os.makedirs(self.carpeta_backups_auto)
+        cifrado_ficheros.preparar_carpetas([self.carpeta_fotos, documentos.carpeta_hermana(self.carpeta_fotos)],
+                                           carpetas_copias=[self.carpeta_backups, self.carpeta_backups_auto])
         # ------------------------------------------
 
         self.qr_dialog = None

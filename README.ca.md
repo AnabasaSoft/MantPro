@@ -171,7 +171,7 @@ estables. Els canvis de cada versió són a [CHANGELOG.md](CHANGELOG.md).
 - **🔒 Permisos per registre**: un tècnic només pot editar o esborrar els seus propis treballs; un administrador pot gestionar-ne qualsevol, inclosa la reassignació de l'autor d'un o diversos registres alhora
 - **📋 Registre de canvis**: qui va canviar què, quan i des d'on (PC o mòbil) en treballs, pendents, avisos, llistes de comprovació, màquines, magatzem, usuaris, seguretat i configuració, amb cada camp abans → després; filtres, cercador i exportació a Excel/CSV (només administradors)
 - **🔐 Sessions de dispositius**: llista els mòbils vinculats a cada usuari, amb el seu model real, i permet revocar una o diverses sessions concretes sense desactivar l'usuari sencer (només administradors). En tornar a iniciar sessió des del mateix dispositiu, la sessió anterior se substitueix automàticament en lloc d'acumular-se
-- **🛡️ Seguretat**: sincronització amb els mòbils xifrada per HTTPS (el certificat del PC queda fixat pel QR), **bases de dades xifrades** opcionals (SQLCipher, amb la clau al clauer del sistema) i **còpies de seguretat xifrades amb contrasenya**, intents d'inici de sessió limitats contra la força bruta, fotos rebudes dels mòbils comprovades i còpies consistents amb comprovació d'integritat
+- **🛡️ Seguretat**: sincronització amb els mòbils xifrada per HTTPS (el certificat del PC queda fixat pel QR), **bases de dades xifrades** opcionals (SQLCipher, amb la clau al clauer del sistema), amb les quals també es xifren les **fotos, signatures i documents de les màquines**, i **còpies de seguretat xifrades amb contrasenya**, intents d'inici de sessió limitats contra la força bruta, fotos rebudes dels mòbils comprovades i còpies consistents amb comprovació d'integritat
 - **📊 Tauler amb KPI i gràfics**: targetes d'avisos pendents, tasques per fer, registres del mes i MTBF/MTTR mitjans de tota la planta, a més de gràfics de les màquines amb més avaries i d'avaries per mes, dibuixats sense dependre de biblioteques externes, a més del cost de manteniment del mes i de l'any, de les màquines amb més cost i del cost per mes
 - **🎨 Temes visuals**: tria entre mode fosc (per defecte), clar o un estil retro inspirat en Windows 98, des del menú "Aparença". Les icones dels selectors de fitxers i carpetes es dibuixen a joc amb cada tema, de manera que es veuen bé encara que el tema d'icones del sistema sigui fosc o no n'hi hagi cap (Windows)
 - **📅 Calendari interactiu**: visualitza i gestiona les tasques de manteniment amb codis de color (festius, vacances, dies amb tasques)
@@ -921,7 +921,7 @@ per HTTPS.
 
 Les bases de dades també es poden desar **xifrades** (`Eines > Xifratge de
 les bases de dades…`, SQLCipher): la clau va al clauer del sistema i es mostra
-una clau de recuperació per apuntar-la. Ve desactivat.
+una clau de recuperació per apuntar-la. Ve desactivat. També xifra (AES-256-GCM) les fotos, les signatures i els documents de les màquines, amb la mateixa clau de recuperació; els que ja hi havia es xifren sols en segon pla, còpies automàtiques incloses. Sense aquest xifratge, les fotos no es xifren (només les pot llegir l'usuari del sistema).
 
 ---
 
@@ -933,11 +933,12 @@ MantPro és i continuarà sent **gratuït i de codi obert**: tot el que s'explic
 
 **MantPro Cloud** és un servei **opcional i de pagament** per a qui necessiti més que una xarxa local:
 
+- **🇪🇺 Servidor europeu i tot xifrat: a Espanya (UE, RGPD), amb la connexió per HTTPS i les bases de dades, les fotos, els documents i les còpies de seguretat xifrats.**
 - **Diversos PC amb les mateixes dades**: cada PC conserva la seva base de dades i treballa sense connexió; quan té xarxa, puja i baixa els canvis.
 - **Els mòbils sincronitzen des de qualsevol lloc** (4G o qualsevol wifi), no només a la xarxa de l'oficina. Si el núvol no està disponible, continuen sincronitzant amb el PC com sempre.
 - **Fotos i vídeos al núvol**, compartits entre PC i mòbils.
 - **Còpies de seguretat automàtiques fora de la planta**, a més de les que fa el teu PC.
-- **Dades xifrades en servidors a Espanya**: les bases de dades de la teva empresa es desen xifrades al servidor (SQLCipher, AES-256), les còpies de seguretat també van xifrades i tota la connexió va per HTTPS.
+- **Xifrat en trànsit i en repòs**: les bases de dades de la teva empresa es desen xifrades al servidor (SQLCipher, AES-256), les fotos i els documents també (AES-256-GCM, amb una clau diferent per empresa), i les còpies de seguretat van xifrades (diàries al servidor, més una segona còpia xifrada fora). Tota la connexió va per HTTPS.
 - **Anuncis del servei**: els avisos de MantPro Cloud (per exemple, un tall programat) surten al PC, a MantPro Web i a les apps fins que cada usuari prem «Entès».
 - **Prova gratuïta de 30 dies.**
 - **Llicència i espai a la vista**: a `Eines` > `☁️ MantPro Cloud…` veus l'espai que fa servir el teu pla i tens botons per pagar la llicència i comprar més espai; MantPro avisa els administradors si la llicència caduca o si queda poc espai.

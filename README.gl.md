@@ -170,7 +170,7 @@ Os cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 - **🔒 Permisos por rexistro**: un técnico só pode editar ou borrar os seus propios traballos; un administrador pode xestionar calquera, incluída a reasignación do autor dun ou varios rexistros á vez
 - **📋 Rexistro de cambios**: quen cambiou que, cando e desde onde (PC ou móbil) en traballos, pendentes, avisos, listas de comprobación, máquinas, almacén, usuarios, seguranza e configuración, con cada campo antes → despois; filtros, buscador e exportación a Excel/CSV (só administradores)
 - **🔐 Sesións de dispositivos**: lista os móbiles vinculados a cada usuario, co seu modelo real, e permite revogar unha ou varias sesións concretas sen desactivar o usuario enteiro (só administradores). Ao volver iniciar sesión dende o mesmo dispositivo, a sesión anterior substitúese automaticamente en vez de acumularse
-- **🛡️ Seguranza**: sincronización cos móbiles cifrada por HTTPS (o certificado do PC queda fixado polo QR), **bases de datos cifradas** opcionais (SQLCipher, coa chave no chaveiro do sistema) e **copias de seguranza cifradas con contrasinal**, intentos de inicio de sesión limitados contra a forza bruta, fotos recibidas dos móbiles comprobadas e copias consistentes con comprobación de integridade
+- **🛡️ Seguranza**: sincronización cos móbiles cifrada por HTTPS (o certificado do PC queda fixado polo QR), **bases de datos cifradas** opcionais (SQLCipher, coa chave no chaveiro do sistema), coas que tamén se cifran as **fotos, sinaturas e documentos das máquinas**, e **copias de seguranza cifradas con contrasinal**, intentos de inicio de sesión limitados contra a forza bruta, fotos recibidas dos móbiles comprobadas e copias consistentes con comprobación de integridade
 - **📊 Panel con KPI e gráficos**: tarxetas de avisos pendentes, tarefas por facer, rexistros do mes e MTBF/MTTR medios de toda a planta, ademais de gráficos das máquinas con máis avarías e de avarías por mes, debuxados sen depender de bibliotecas externas, ademais do custo de mantemento do mes e do ano, das máquinas con máis custo e do custo por mes
 - **🎨 Temas visuais**: escolle entre modo escuro (por defecto), claro ou un estilo retro inspirado en Windows 98, dende o menú "Aparencia". As iconas dos selectores de ficheiros e cartafoles debúxanse a xogo con cada tema, así que se ven ben aínda que o tema de iconas do sistema sexa escuro ou non haxa ningún (Windows)
 - **📅 Calendario interactivo**: visualiza e xestiona as tarefas de mantemento con códigos de cor (festivos, vacacións, días con tarefas)
@@ -915,7 +915,7 @@ móbiles se conectan aínda sen ela. A partir de entón o PC só atende por HTTP
 
 As bases de datos tamén se poden gardar **cifradas** (`Ferramentas > Cifrado
 das bases de datos…`, SQLCipher): a chave vai no chaveiro do sistema e
-móstrase unha chave de recuperación para apuntala. Vén desactivado.
+móstrase unha chave de recuperación para apuntala. Vén desactivado. Tamén cifra (AES-256-GCM) as fotos, as sinaturas e os documentos das máquinas, coa mesma chave de recuperación; os que xa había cífranse sós en segundo plano, copias automáticas incluídas. Sen este cifrado, as fotos non se cifran (só as pode ler o usuario do sistema).
 
 ---
 
@@ -927,11 +927,12 @@ MantPro é e seguirá sendo **gratuíto e de código aberto**: todo o que se exp
 
 **MantPro Cloud** é un servizo **opcional e de pagamento** para quen precise máis ca unha rede local:
 
+- **🇪🇺 Servidor europeo e todo cifrado: en España (UE, RXPD), coa conexión por HTTPS e as bases de datos, as fotos, os documentos e as copias de seguranza cifrados.**
 - **Varios PC cos mesmos datos**: cada PC conserva a súa base de datos e traballa sen conexión; cando ten rede, sobe e baixa os cambios.
 - **Os móbiles sincronizan desde calquera sitio** (4G ou calquera wifi), non só na rede da oficina. Se a nube non está dispoñible, seguen sincronizando co PC coma sempre.
 - **Fotos e vídeos na nube**, compartidos entre PC e móbiles.
 - **Copias de seguranza automáticas fóra da planta**, ademais das que fai o teu PC.
-- **Datos cifrados en servidores en España**: as bases de datos da túa empresa gárdanse cifradas no servidor (SQLCipher, AES-256), as copias de seguranza tamén van cifradas e toda a conexión vai por HTTPS.
+- **Cifrado en tránsito e en repouso**: as bases de datos da túa empresa gárdanse cifradas no servidor (SQLCipher, AES-256), as fotos e os documentos tamén (AES-256-GCM, cunha chave distinta por empresa), e as copias de seguranza van cifradas (diarias no servidor, máis unha segunda copia cifrada fóra). Toda a conexión vai por HTTPS.
 - **Anuncios do servizo**: os avisos de MantPro Cloud (por exemplo, un corte programado) saen no PC, en MantPro Web e nas apps ata que cada usuario preme «Entendido».
 - **Proba gratuíta de 30 días.**
 - **Licenza e espazo á vista**: en `Ferramentas` > `☁️ MantPro Cloud…` ves o espazo usado do teu plan e tes botóns para pagar a licenza e comprar máis espazo; MantPro avisa os administradores se a licenza caduca ou se queda pouco espazo.

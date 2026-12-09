@@ -168,7 +168,7 @@ The changes in each version are listed in [CHANGELOG.md](CHANGELOG.md).
 - **🔒 Per-Record Permissions**: a technician can only edit or delete their own jobs; an administrator can manage any of them, including reassigning the author of one or several records at once
 - **📋 Change Log**: who changed what, when and from where (PC or phone) for jobs, pending jobs, reminders, checklists, machines, warehouse, users, security and settings, with each field before → after; filters, search and export to Excel/CSV (administrators only)
 - **🔐 Device Sessions**: lists the phones linked to each user, with their real model, and lets you revoke one or several specific sessions without deactivating the whole user (administrators only). When someone signs in again from the same device, their previous session is replaced automatically instead of piling up
-- **🛡️ Security**: phone sync encrypted with HTTPS (the PC's certificate is pinned by the QR code), optional **encrypted databases** (SQLCipher, key in the system keyring) and **password-encrypted backups**, sign-in attempts limited against brute force, photos received from phones checked, and consistent backups with an integrity check
+- **🛡️ Security**: phone sync encrypted with HTTPS (the PC's certificate is pinned by the QR code), optional **encrypted databases** (SQLCipher, key in the system keyring), with which the **photos, signatures and machine documents** are also encrypted, and **password-encrypted backups**, sign-in attempts limited against brute force, photos received from phones checked, and consistent backups with an integrity check
 - **📊 Dashboard with KPIs and Charts**: cards for pending alerts, to-do tasks, records this month and plant-wide average MTBF/MTTR, plus charts of the machines with the most breakdowns and breakdowns per month, drawn without relying on external libraries, plus the maintenance cost of the month and the year, the machines with the highest cost and the cost per month
 - **🎨 Visual Themes**: choose between dark mode (default), light mode or a retro style inspired by Windows 98, from the "Appearance" menu. The icons in the file and folder pickers are drawn to match each theme, so they look right even if the system icon theme is dark or there is none (Windows)
 - **📅 Interactive Calendar**: View and manage maintenance tasks with colour codes (public holidays, vacations, days with tasks)
@@ -909,7 +909,7 @@ connect without it. From then on the PC only serves over HTTPS.
 
 The databases can also be stored **encrypted** (`Tools > Database encryption…`,
 SQLCipher): the key is kept in the system keyring and a recovery key is shown
-to write down. It is off by default.
+to write down. It is off by default. It also encrypts (AES-256-GCM) the photos, signatures and machine documents with the same recovery key; the ones that already exist are encrypted by themselves in the background, automatic backups included. Without this encryption, photos are not encrypted (they can only be read by the system user).
 
 ---
 
@@ -921,11 +921,12 @@ MantPro is and will remain **free and open source**: everything in this README w
 
 **MantPro Cloud** is an **optional, paid service** for those who need more than a local network:
 
+- **🇪🇺 European server and everything encrypted: in Spain (EU, GDPR), with the connection over HTTPS and the databases, photos, documents and backups all encrypted.**
 - **Several PCs sharing the same data**: each PC keeps its own database and works offline; when it has a connection, it uploads and downloads the changes.
 - **Phones sync from anywhere** (4G or any Wi-Fi), not just on the office network. If the cloud is unavailable, they keep syncing with the PC as always.
 - **Photos and videos in the cloud**, shared between PCs and phones.
 - **Automatic off-site backups**, on top of the ones your PC makes.
-- **Encrypted data on servers in Spain**: your company's databases are stored encrypted on the server (SQLCipher, AES-256), backups are encrypted too, and every connection goes over HTTPS.
+- **Encrypted in transit and at rest**: your company's databases are stored encrypted on the server (SQLCipher, AES-256), photos and documents too (AES-256-GCM, with a different key for each company), and backups are encrypted (daily on the server, plus a second encrypted copy kept elsewhere). Every connection goes over HTTPS.
 - **Service announcements**: MantPro Cloud notices (for example, a planned outage) appear on the PC, in MantPro Web and in the apps until each user presses “Understood”.
 - **30-day free trial.**
 - **Licence and storage at a glance**: in `Tools` > `☁️ MantPro Cloud…` you see the storage used by your plan and have buttons to pay for the licence and buy more storage; MantPro warns administrators if the licence expires or storage runs low.

@@ -29,7 +29,7 @@ import secrets
 import logging
 import threading
 import time
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 from flask import Flask, Response, request, jsonify, make_response, send_from_directory, g
 from werkzeug.datastructures import ImmutableMultiDict, MultiDict
 try:
@@ -47,6 +47,7 @@ from ..nucleo import avisos as avisos_nucleo
 from ..nucleo import pendientes as pendientes_nucleo
 from ..nucleo import subidas_temporales
 from ..nucleo import nube
+from ..nucleo import cifrado_ficheros
 from ..nucleo import trabajos as trabajos_nucleo
 
 PUERTO_POR_DEFECTO = 5000
@@ -78,6 +79,137 @@ def primer_puerto_libre(desde):
 # Datos de compras (precio, proveedor habitual, objetivo y múltiplo de pedido): solo los ve un
 # administrador. Al resto, la API se los quita de los artículos.
 _CAMPOS_DE_COMPRAS = ("precio", "proveedor_id", "proveedor_nombre", "stock_objetivo", "multiplo_pedido")
+
+
+class _CuerpoDeFichero:
+    """Cuerpo de una respuesta en streaming que cierra el fichero abierto al terminar (o si no se llega a leer)."""
+
+    def __init__(self, f, trozos):
+        self._f, self._trozos = f, trozos
+
+    def __iter__(self):
+        return self._trozos
+
+    def close(self):
+        try:
+            self._trozos.close()
+        finally:
+            self._f.close()
+
+
+def _trozos_en_claro(primero, resto, longitud):
+    """Los primeros [longitud] bytes de [primero] (ya leído) seguido de [resto]. Un fallo de descifrado a mitad
+    (cuando ya se ha empezado a contestar) se anota en el log y se vuelve a lanzar: la respuesta queda cortada."""
+    faltan = longitud
+    try:
+        for trozo in _encadenar(primero, resto):
+            if faltan <= 0:
+                return
+            trozo = trozo[:faltan]
+            faltan -= len(trozo)
+            yield trozo
+    except cifrado_ficheros.ErrorCifrado as ex:
+        print(f"Descifrado interrumpido a mitad de una respuesta: {ex.codigo}")
+        raise
+
+
+def _encadenar(primero, resto):
+    if primero:
+        yield primero
+    yield from resto
+
+
+def _trozos_de_claro_sin_cifrar(f, desde):
+    f.seek(desde)
+    while True:
+        trozo = f.read(65536)
+        if not trozo:
+            return
+        yield trozo
+
+
+def enviar_en_claro(carpeta, nombre, mimetype=None):
+    """Respuesta Flask con el fichero [nombre] de [carpeta] EN CLARO, esté o no cifrado en disco (como
+    send_from_directory: 404 si no existe o el nombre se sale de la carpeta). El fichero se abre UNA vez y se
+    decide sobre ese mismo descriptor si está cifrado (así, si otro proceso lo cifra o lo sustituye mientras
+    tanto, nunca se sirven bytes cifrados como si fueran el claro). Siempre en streaming, con Content-Length del
+    claro, ETag y Last-Modified (304 con If-None-Match / If-Modified-Since) y Range (206, Content-Range,
+    Accept-Ranges: los navegadores e iOS lo piden para reproducir vídeos). Un fallo al descifrar da 500."""
+    import mimetypes
+    import stat
+    from zlib import adler32
+    from werkzeug.exceptions import NotFound
+    from werkzeug.http import http_date, is_resource_modified, parse_etags, parse_range_header
+    from werkzeug.utils import safe_join
+    ruta = safe_join(carpeta, nombre)
+    if ruta is None:
+        raise NotFound()
+    try:
+        f = open(ruta, "rb")
+    except OSError:
+        raise NotFound()
+    try:
+        st = os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode):
+            raise NotFound()
+        cifrado = f.read(len(cifrado_ficheros.MAGIA)) == cifrado_ficheros.MAGIA
+        longitud = cifrado_ficheros.tamano_claro_fichero(f)
+    except cifrado_ficheros.ErrorCifrado as ex:
+        f.close()
+        print(f"No se puede descifrar {nombre}: {ex.codigo}")
+        return Response("error", status=500, mimetype="text/plain")
+    except BaseException:
+        f.close()
+        raise
+    entorno = request.environ
+    etag = f"{st.st_mtime_ns}-{st.st_size}-{adler32(ruta.encode()) & 0xFFFFFFFF}"
+    modificado = datetime.fromtimestamp(int(st.st_mtime), timezone.utc)
+    cabeceras = {"ETag": f'"{etag}"', "Last-Modified": http_date(modificado), "Cache-Control": "no-cache",
+                 "Accept-Ranges": "bytes"}
+    desde, cuantos, estado = 0, longitud, 200
+    if entorno.get("REQUEST_METHOD") in ("GET", "HEAD"):
+        # ¿Rango? Solo si el If-Range (si lo hay) sigue valiendo
+        procesable = "HTTP_RANGE" in entorno and ("HTTP_IF_RANGE" not in entorno or not is_resource_modified(
+            entorno, etag, None, modificado, ignore_if_range=False))
+        if procesable and longitud > 0:
+            pedido = parse_range_header(entorno.get("HTTP_RANGE"))
+            tramo = pedido.range_for_length(longitud) if pedido else None
+            cabecera_rango = pedido.to_content_range_header(longitud) if pedido else None
+            if tramo is None or cabecera_rango is None:
+                f.close()
+                return Response(status=416, headers={"Content-Range": f"bytes */{longitud}"})
+            desde, cuantos, estado = tramo[0], tramo[1] - tramo[0], 206
+            cabeceras["Content-Range"] = str(cabecera_rango)
+        elif not is_resource_modified(entorno, etag, None, modificado):
+            f.close()
+            respuesta = Response(status=412 if parse_etags(entorno.get("HTTP_IF_MATCH")) else 304)
+            for clave, valor in cabeceras.items():
+                respuesta.headers[clave] = valor
+            return respuesta
+    nombre_base = os.path.basename(ruta)
+    tipo = mimetype or mimetypes.guess_type(nombre_base)[0] or "application/octet-stream"
+    try:
+        if cifrado:
+            trozos = cifrado_ficheros.iterar_fichero(f, desde)
+            primero = next(trozos, b"")         # comprueba ya la clave y el primer bloque, antes de contestar
+            cuerpo = _trozos_en_claro(primero, trozos, cuantos)
+        else:
+            cuerpo = _trozos_en_claro(b"", _trozos_de_claro_sin_cifrar(f, desde), cuantos)
+    except cifrado_ficheros.ErrorCifrado as ex:
+        f.close()
+        print(f"No se puede descifrar {nombre}: {ex.codigo}")
+        return Response("error", status=500, mimetype="text/plain")
+    respuesta = Response(_CuerpoDeFichero(f, cuerpo), status=estado, mimetype=tipo)
+    for clave, valor in cabeceras.items():
+        respuesta.headers[clave] = valor
+    try:
+        nombre_base.encode("ascii")
+        respuesta.headers.set("Content-Disposition", "inline", filename=nombre_base)
+    except UnicodeEncodeError:
+        from urllib.parse import quote
+        respuesta.headers.set("Content-Disposition", "inline", **{"filename*": f"UTF-8''{quote(nombre_base)}"})
+    respuesta.headers["Content-Length"] = str(cuantos)
+    return respuesta
 
 
 def _quitar_datos_de_compras(material):
@@ -1517,7 +1649,7 @@ class ServidorSincronizacion(QThread):
             if request.is_secure and _usuario_peticion() is None:
                 return jsonify({"status": "error", "error": "token_invalido"}), 401
             try:
-                return send_from_directory(self.carpeta_destino, filename)
+                return enviar_en_claro(self.carpeta_destino, filename)
             except Exception as e:
                 return str(e), 404
 
@@ -1548,7 +1680,7 @@ class ServidorSincronizacion(QThread):
                 return jsonify({"status": "error", "error": "sin_permiso"}), 403
             tipo = "application/pdf" if doc["tipo"] == "pdf" else {
                 ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}[os.path.splitext(fichero)[1]]
-            respuesta = send_from_directory(self.almacen_documentos.carpeta, fichero, mimetype=tipo)
+            respuesta = enviar_en_claro(self.almacen_documentos.carpeta, fichero, mimetype=tipo)
             respuesta.headers["X-Content-Type-Options"] = "nosniff"     # que el navegador no «adivine» otro tipo
             return respuesta
 

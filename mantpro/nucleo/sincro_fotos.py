@@ -53,7 +53,7 @@ from urllib.parse import quote
 
 import requests
 
-from . import conexion_bd, nube
+from . import cifrado_ficheros, conexion_bd, nube
 from .seguridad import (EXTENSIONES_FOTO, TAMANO_MAXIMO_DOCUMENTO, documento_valido, escribir_atomico, foto_valida,
                         tamano_maximo)
 
@@ -247,7 +247,15 @@ def documentos_en_uso(carpeta=None):
 def _locales(carpeta=None, tipo=FOTOS):
     ruta = carpeta_fotos(carpeta, tipo)
     try:
-        return {e.name: e.stat().st_size for e in os.scandir(ruta) if e.is_file() and es_sincronizable(e.name, tipo)}
+        # Tamaño del contenido EN CLARO (lo que se compara con la nube), aunque en disco esté cifrado
+        locales = {}
+        for e in os.scandir(ruta):
+            if e.is_file() and es_sincronizable(e.name, tipo):
+                try:
+                    locales[e.name] = cifrado_ficheros.tamano_claro(e.path)
+                except (OSError, cifrado_ficheros.ErrorCifrado):
+                    continue                   # ilegible o dañado: no se sincroniza
+        return locales
     except OSError:
         return {}
 
@@ -420,9 +428,8 @@ def sincronizar(carpeta=None, nube_fotos=None, progreso=None, parar=None, tipo=F
             try:
                 if locales[n] > tipo.tamano_maximo(n) or locales[n] == 0:
                     raise ValueError(("foto_" if tipo is FOTOS else "documento_") + ("demasiado_grande" if locales[n] else ("vacia" if tipo is FOTOS else "vacio")))
-                with open(ruta, "rb") as f:
-                    contenido = f.read()
-            except (OSError, ValueError) as ex:
+                contenido = cifrado_ficheros.leer(ruta)      # en claro: por la red viaja siempre sin cifrar
+            except (OSError, ValueError, cifrado_ficheros.ErrorCifrado) as ex:
                 if isinstance(ex, ValueError):
                     e["rechazadas"][n] = {"bytes": locales[n], "motivo": str(ex)}
                     resumen["rechazadas"] += 1
@@ -460,6 +467,10 @@ def sincronizar(carpeta=None, nube_fotos=None, progreso=None, parar=None, tipo=F
             if err:
                 _guardar(e, carpeta, tipo)
                 return resumen, err
+            if len(contenido) != en_nube.get(n):
+                # llegó cortada (o la nube falló a mitad de un fichero cifrado): no se guarda, se reintenta en la próxima
+                print(f"Sincro: {n} ha llegado con {len(contenido)} bytes y la nube dice {en_nube.get(n)}: no se guarda")
+                continue
             if _guardar_foto_bajada(carpeta, n, contenido, tipo):
                 resumen["bajadas"] += 1
             else:
@@ -480,7 +491,7 @@ def _guardar_foto_bajada(carpeta, nombre, contenido, tipo=FOTOS):
     if not es_sincronizable(nombre, tipo) or not isinstance(contenido, (bytes, bytearray)) or not contenido:
         return False
     destino_dir = carpeta_fotos(carpeta, tipo)
-    os.makedirs(destino_dir, exist_ok=True)
+    cifrado_ficheros.carpeta_privada(destino_dir)
     destino = os.path.join(destino_dir, nombre)
     if os.path.exists(destino):
         return True
@@ -488,11 +499,11 @@ def _guardar_foto_bajada(carpeta, nombre, contenido, tipo=FOTOS):
     try:
         with open(temporal, "wb") as f:
             f.write(contenido)
-        if not tipo.valido(temporal):
+        if not tipo.valido(temporal):          # la validación se hace sobre el claro, antes de cifrar
             return False
-        os.replace(temporal, destino)
+        cifrado_ficheros.publicar(temporal, destino)      # cifra si toca, permisos configurados y os.replace
         return True
-    except OSError:
+    except (OSError, cifrado_ficheros.ErrorCifrado):
         return False
     finally:
         try:

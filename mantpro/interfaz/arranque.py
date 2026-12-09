@@ -161,7 +161,7 @@ def preparar_bases_de_datos():
                     return False
                 QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
                 clave = conexion_bd._clave_hex
-            conexion_bd.convertir(accion, clave)
+            resultado = conexion_bd.convertir(accion, clave)
             conexion_bd.cancelar_conversion()
             if accion == "descifrar":
                 conexion_bd.usar_clave(None)
@@ -170,6 +170,16 @@ def preparar_bases_de_datos():
             QMessageBox.information(None, titulo,
                 tt("msg_bd_cifradas", "Las bases de datos ya están cifradas.") if accion == "cifrar"
                 else tt("msg_bd_descifradas", "Las bases de datos ya no están cifradas."))
+            if accion == "descifrar" and resultado.ilegibles:
+                QMessageBox.warning(None, titulo, tt("msg_descifrar_ilegibles",
+                    "{n} fotos o documentos no se han podido descifrar (están dañados o los cifró otra clave). "
+                    "No se han borrado: se han renombrado con la terminación «.ilegible» en su carpeta.").format(
+                        n=len(resultado.ilegibles)))
+            if accion == "descifrar" and resultado.copias_pendientes:
+                QMessageBox.warning(None, titulo, tt("msg_descifrar_copias_pendientes",
+                    "{n} copias de seguridad de fotos o documentos (o su destino externo) no se han podido dejar sin "
+                    "cifrar. Para restaurarlas necesitarás la clave de recuperación que se mostró al activar el cifrado: "
+                    "guárdala.").format(n=len(resultado.copias_pendientes)))
         except Exception as e:
             QApplication.restoreOverrideCursor()
             conexion_bd.cancelar_conversion()

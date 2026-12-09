@@ -32,10 +32,10 @@ from PyQt6.QtGui import QPixmap
 
 from ... import idiomas
 from ...idiomas import t
-from ..comun import (_crear_checks_etiquetas, _estilo_label_dialogo, _estilo_zona_arrastre,
+from ..comun import (pixmap_de, _crear_checks_etiquetas, _estilo_label_dialogo, _estilo_zona_arrastre,
                      _poblar_combo_maquinas, _tags_desde_checks, tt, combo_frecuencias)
 from ..widgets.fotos import DialogoSelectorFoto, GaleriaFotosWidget, LabelArrastrable, VisorFoto, dibujar_y_usar
-from ...nucleo import maquinas, sedes, usuarios
+from ...nucleo import cifrado_ficheros, maquinas, sedes, usuarios
 
 
 def _combo_sede(dialogo, sede_id):
@@ -222,7 +222,7 @@ class EditDialog(QDialog):
         if self.foto_filename:
             ruta = os.path.join(self.carpeta_fotos, self.foto_filename)
             if os.path.exists(ruta):
-                self.lbl_foto.setPixmap(QPixmap(ruta).scaled(self.lbl_foto.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+                self.lbl_foto.setPixmap(pixmap_de(ruta).scaled(self.lbl_foto.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
                 self.lbl_foto.setStyleSheet("border: 2px solid #3daee9;")
             else: self.lbl_foto.setText(f"Error: {self.foto_filename}")
         else: self.lbl_foto.setText(t("lbl_arrastra_click")); self.lbl_foto.setStyleSheet(_estilo_zona_arrastre())
@@ -230,7 +230,7 @@ class EditDialog(QDialog):
         if hasattr(self, 'foto_despues_filename') and self.foto_despues_filename:
             ruta_d = os.path.join(self.carpeta_fotos, self.foto_despues_filename)
             if os.path.exists(ruta_d):
-                self.lbl_foto_d.setPixmap(QPixmap(ruta_d).scaled(self.lbl_foto_d.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+                self.lbl_foto_d.setPixmap(pixmap_de(ruta_d).scaled(self.lbl_foto_d.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
                 self.lbl_foto_d.setStyleSheet("border: 2px solid #2ecc71;")
             else: self.lbl_foto_d.setText(f"Error: {self.foto_despues_filename}")
         else: self.lbl_foto_d.setText(t("lbl_arrastra_click")); self.lbl_foto_d.setStyleSheet(_estilo_zona_arrastre())
@@ -244,7 +244,7 @@ class EditDialog(QDialog):
     def procesar_nueva_foto(self, ruta_origen):
         try:
             nuevo = f"pc_drag_{datetime.now().strftime('%Y%m%d_%H%M%S')}{os.path.splitext(ruta_origen)[1]}"; destino = os.path.join(self.carpeta_fotos, nuevo)
-            shutil.copy2(ruta_origen, destino); self.foto_filename = nuevo; self.actualizar_vista_foto()
+            cifrado_ficheros.importar(ruta_origen, destino); self.foto_filename = nuevo; self.actualizar_vista_foto()
         except Exception as e: QMessageBox.critical(self, t("title_error"), str(e))
 
     def abrir_o_buscar_d(self, event):
@@ -256,7 +256,7 @@ class EditDialog(QDialog):
     def procesar_nueva_foto_d(self, ruta_origen):
         try:
             nuevo = f"pc_drag_d_{datetime.now().strftime('%Y%m%d_%H%M%S')}{os.path.splitext(ruta_origen)[1]}"; destino = os.path.join(self.carpeta_fotos, nuevo)
-            shutil.copy2(ruta_origen, destino); self.foto_despues_filename = nuevo; self.actualizar_vista_foto()
+            cifrado_ficheros.importar(ruta_origen, destino); self.foto_despues_filename = nuevo; self.actualizar_vista_foto()
         except Exception as e: QMessageBox.critical(self, t("title_error"), str(e))
     def borrar_foto_antes(self):
         self.foto_filename = None; self.actualizar_vista_foto()
@@ -358,7 +358,7 @@ class DialogoEditarPendiente(QDialog):
         b = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel); b.button(QDialogButtonBox.StandardButton.Ok).setText(t("btn_aceptar")); b.button(QDialogButtonBox.StandardButton.Cancel).setText(t("btn_cancelar")); b.accepted.connect(self.accept); b.rejected.connect(self.reject); _montar_con_desplazamiento(self, l, b)
     def actualizar_vista_foto(self):
         if self.ruta_foto_seleccionada and os.path.exists(self.ruta_foto_seleccionada):
-            pix = QPixmap(self.ruta_foto_seleccionada)
+            pix = pixmap_de(self.ruta_foto_seleccionada)
             if not pix.isNull():
                 self.lbl_preview.setPixmap(pix.scaled(self.lbl_preview.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
                 self.lbl_preview.setStyleSheet("border: 2px solid #3daee9; background-color: #000;")
@@ -461,8 +461,8 @@ class CompleteDialog(QDialog):
         try:
             ts = datetime.now().strftime("%Y%m%d_%H%M%S"); ext = os.path.splitext(ruta)[1]
             nuevo = f"pc_complete_{ts}{ext}"; dest = os.path.join(self.carpeta_fotos, nuevo)
-            shutil.copy2(ruta, dest); self.foto_filename = nuevo
-            self.lbl_foto.setPixmap(QPixmap(dest).scaled(self.lbl_foto.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            cifrado_ficheros.importar(ruta, dest); self.foto_filename = nuevo
+            self.lbl_foto.setPixmap(pixmap_de(dest).scaled(self.lbl_foto.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
             self.lbl_foto.setStyleSheet("border: 2px solid #3daee9;")
         except Exception as e: QMessageBox.critical(self, t("title_error"), str(e))
     def get_data(self):

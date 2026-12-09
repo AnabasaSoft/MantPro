@@ -30,10 +30,10 @@ from PyQt6.QtCore import QDate, Qt
 from PyQt6.QtGui import QPixmap
 
 from ...idiomas import t
-from ..comun import (_crear_checks_etiquetas, _estilo_zona_arrastre, _poblar_combo_maquinas,
+from ..comun import (pixmap_de, _crear_checks_etiquetas, _estilo_zona_arrastre, _poblar_combo_maquinas,
                      _tags_desde_checks, tt)
 from ..widgets.fotos import DialogoSelectorFoto, GaleriaFotosWidget, LabelArrastrable, VisorFoto, dibujar_y_usar
-from ...nucleo import usuarios, trabajos
+from ...nucleo import cifrado_ficheros, usuarios, trabajos
 from ...nucleo import pendientes as pendientes_nucleo
 from ..widgets.repuestos import RepuestosUsadosWidget
 from ..dialogos.firma import firma_para_cierre
@@ -132,8 +132,8 @@ class PestanaRegistrar:
         try:
             ts = datetime.now().strftime("%Y%m%d_%H%M%S"); ext = os.path.splitext(ruta_origen)[1]
             nuevo = f"pc_entry_d_{ts}{ext}"; destino = os.path.join(self.carpeta_fotos, nuevo)
-            shutil.copy2(ruta_origen, destino); self.entry_foto_despues_filename = nuevo
-            pix = QPixmap(destino); self.lbl_entry_foto_d.setPixmap(pix.scaled(self.lbl_entry_foto_d.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            cifrado_ficheros.importar(ruta_origen, destino); self.entry_foto_despues_filename = nuevo
+            pix = pixmap_de(destino); self.lbl_entry_foto_d.setPixmap(pix.scaled(self.lbl_entry_foto_d.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
             self.lbl_entry_foto_d.setStyleSheet("border: 2px solid #2ecc71;"); self.lbl_entry_foto_d.setText(""); self.btn_del_foto_d.show(); self.btn_dib_foto_d.show()
         except Exception as e: QMessageBox.critical(self, t("title_error"), str(e))
 
@@ -149,8 +149,8 @@ class PestanaRegistrar:
         try:
             ts = datetime.now().strftime("%Y%m%d_%H%M%S"); ext = os.path.splitext(ruta_origen)[1]
             nuevo = f"pc_entry_{ts}{ext}"; destino = os.path.join(self.carpeta_fotos, nuevo)
-            shutil.copy2(ruta_origen, destino); self.entry_foto_filename = nuevo
-            pix = QPixmap(destino); self.lbl_entry_foto.setPixmap(pix.scaled(self.lbl_entry_foto.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
+            cifrado_ficheros.importar(ruta_origen, destino); self.entry_foto_filename = nuevo
+            pix = pixmap_de(destino); self.lbl_entry_foto.setPixmap(pix.scaled(self.lbl_entry_foto.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
             self.lbl_entry_foto.setStyleSheet("border: 2px solid #2ecc71;"); self.lbl_entry_foto.setText(""); self.btn_del_foto.show(); self.btn_dib_foto.show()
         except Exception as e: QMessageBox.critical(self, t("title_error"), str(e))
 

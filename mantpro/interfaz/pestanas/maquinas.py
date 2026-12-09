@@ -31,13 +31,13 @@ from PyQt6.QtGui import QColor, QPixmap, QBrush, QDesktopServices
 
 from ... import idiomas
 from ...idiomas import t
-from ..comun import _estilo_zona_arrastre, abrir_url_externa, tt
+from ..comun import _estilo_zona_arrastre, abrir_fichero_local, abrir_url_externa, pixmap_de, tt
 from ..dialogos.maquinas import DialogoEditarMaquina, DialogoRepuestoMaquina
 from ..widgets.documentos import ZonaSoltarFicheros
 from ..widgets.fotos import VisorFoto
 from ..widgets.graficos import GraficoCircularTrabajos
 from ..widgets.ordenables import _ItemArbolOrdenable, _ItemTablaOrdenable
-from ...nucleo import almacen, documentos, etiquetas, ficha_maquinas, informe_repuestos, maquinas, seguridad, sedes, usuarios
+from ...nucleo import almacen, cifrado_ficheros, documentos, etiquetas, ficha_maquinas, informe_repuestos, maquinas, seguridad, sedes, usuarios
 
 class PestanaMaquinas:
     """Pestaña «Máquinas»: árbol, fotos e indicadores.
@@ -418,7 +418,7 @@ class PestanaMaquinas:
         if not self.almacen_documentos.existe(d["fichero"]):
             QMessageBox.information(self, t("aviso"), tt("doc_msg_sin_fichero", "El fichero de este documento todavía no está en este equipo (se descarga al sincronizar con MantPro Cloud)."))
             return
-        QDesktopServices.openUrl(QUrl.fromLocalFile(self.almacen_documentos.ruta(d["fichero"])))
+        abrir_fichero_local(self.almacen_documentos.ruta(d["fichero"]))
 
     def _documento_cambiar_titulo(self):
         d = self._documento_seleccionado()
@@ -442,7 +442,7 @@ class PestanaMaquinas:
         destino = self.guardar_archivo_dialogo(tt("doc_btn_copia", "💾 Guardar copia…"), nombre, f"(*{extension})")
         if not destino: return
         try:
-            shutil.copyfile(self.almacen_documentos.ruta(d["fichero"]), destino)
+            cifrado_ficheros.escribir_desde(destino, self.almacen_documentos.ruta(d["fichero"]), None)   # la copia que se lleva el usuario va en claro
             caja = QMessageBox(QMessageBox.Icon.Information, t("aviso"), tt("doc_msg_copia_guardada", "Copia guardada en:\n{ruta}").format(ruta=destino), parent=self)
             caja.setTextFormat(Qt.TextFormat.PlainText)
             caja.exec()
@@ -488,7 +488,7 @@ class PestanaMaquinas:
             if maquina and maquina.get("foto"):
                 ruta = os.path.join(self.carpeta_fotos, maquina["foto"])
         if ruta and os.path.exists(ruta):
-            pix = QPixmap(ruta)
+            pix = pixmap_de(ruta)
             if not pix.isNull():
                 self.lbl_foto_maquina.setPixmap(pix.scaled(self.lbl_foto_maquina.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
                 self.lbl_foto_maquina.setStyleSheet("border: 2px solid #3daee9; background-color: #000;")
@@ -649,7 +649,7 @@ class PestanaMaquinas:
         nuevo = f"maquina_{ts}{os.path.splitext(ruta_origen)[1]}"
         destino = os.path.join(self.carpeta_fotos, nuevo)
         try:
-            shutil.copy2(ruta_origen, destino)
+            cifrado_ficheros.importar(ruta_origen, destino)
             return nuevo
         except Exception:
             return None

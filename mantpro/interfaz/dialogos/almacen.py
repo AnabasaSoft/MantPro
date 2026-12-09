@@ -31,7 +31,7 @@ from PyQt6.QtCore import Qt, QSettings
 from PyQt6.QtGui import QColor, QPixmap
 
 from ...idiomas import t
-from ..comun import _estilo_zona_arrastre, _poblar_combo_maquinas, tt
+from ..comun import _estilo_zona_arrastre, _poblar_combo_maquinas, pixmap_de, tt
 from ..widgets.fotos import DialogoSelectorFoto, VisorFoto
 from ...nucleo import almacen, almacenes, maquinas, consumos, usuarios, proveedores, pedidos, config_almacen
 
@@ -838,7 +838,7 @@ class DialogoEditarMaterial(QDialog):
 
     def _refrescar_preview(self):
         if self.ruta_foto_seleccionada and os.path.exists(self.ruta_foto_seleccionada):
-            pix = QPixmap(self.ruta_foto_seleccionada)
+            pix = pixmap_de(self.ruta_foto_seleccionada)
             if not pix.isNull():
                 self.lbl_preview.setPixmap(pix.scaled(self.lbl_preview.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
                 self.lbl_preview.setStyleSheet("border: 2px solid #3daee9; background-color: #000;")

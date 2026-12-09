@@ -171,7 +171,7 @@ Hinweise auf stabile Versionen. Die Änderungen jeder Version stehen in
 - **🔒 Berechtigungen pro Eintrag**: Ein Techniker kann nur seine eigenen Arbeiten bearbeiten oder löschen; ein Administrator kann alle verwalten, einschließlich der Neuzuweisung des Autors eines oder mehrerer Einträge auf einmal
 - **📋 Änderungsprotokoll**: wer was wann und von wo (PC oder Handy) geändert hat, bei Arbeiten, offenen Arbeiten, Erinnerungen, Checklisten, Maschinen, Lager, Benutzern, Sicherheit und Einstellungen, mit jedem Feld vorher → nachher; Filter, Suche und Export nach Excel/CSV (nur Administratoren)
 - **🔐 Gerätesitzungen**: listet die mit jedem Benutzer verbundenen Handys mit ihrem echten Modell auf und erlaubt, einzelne oder mehrere Sitzungen zu widerrufen, ohne den ganzen Benutzer zu deaktivieren (nur Administratoren). Bei erneuter Anmeldung vom selben Gerät wird seine vorherige Sitzung automatisch ersetzt, statt sich anzuhäufen
-- **🛡️ Sicherheit**: Synchronisierung mit den Handys per HTTPS verschlüsselt (das Zertifikat des PCs wird über den QR-Code festgelegt), optional **verschlüsselte Datenbanken** (SQLCipher, mit dem Schlüssel im Schlüsselbund des Systems) und **passwortverschlüsselte Sicherungen**, begrenzte Anmeldeversuche gegen Brute-Force-Angriffe, geprüfte Fotos von den Handys und konsistente Sicherungen mit Integritätsprüfung
+- **🛡️ Sicherheit**: Synchronisierung mit den Handys per HTTPS verschlüsselt (das Zertifikat des PCs wird über den QR-Code festgelegt), optional **verschlüsselte Datenbanken** (SQLCipher, mit dem Schlüssel im Schlüsselbund des Systems), mit denen auch **Fotos, Unterschriften und Maschinendokumente** verschlüsselt werden, und **passwortverschlüsselte Sicherungen**, begrenzte Anmeldeversuche gegen Brute-Force-Angriffe, geprüfte Fotos von den Handys und konsistente Sicherungen mit Integritätsprüfung
 - **📊 Dashboard mit KPIs und Diagrammen**: Karten mit offenen Erinnerungen, zu erledigenden Aufgaben, Einträgen des Monats und mittlerer MTBF/MTTR des ganzen Werks, dazu Diagramme der Maschinen mit den meisten Störungen und der Störungen pro Monat, ohne externe Bibliotheken gezeichnet, sowie die Wartungskosten des Monats und des Jahres, die Maschinen mit den höchsten Kosten und die Kosten pro Monat
 - **🎨 Designs**: Wählen Sie im Menü „Darstellung“ zwischen dunklem Modus (Standard), hellem Modus oder einem an Windows 98 angelehnten Retro-Stil. Die Symbole der Datei- und Ordnerauswahl werden passend zu jedem Design gezeichnet, sodass sie auch bei dunklem oder fehlendem System-Symboldesign (Windows) gut aussehen
 - **📅 Interaktiver Kalender**: Wartungsaufgaben mit Farbcodes anzeigen und verwalten (Feiertage, Urlaub, Tage mit Aufgaben)
@@ -924,7 +924,7 @@ nur noch über HTTPS.
 Die Datenbanken lassen sich auch **verschlüsselt** speichern (`Werkzeuge >
 Verschlüsselung der Datenbanken…`, SQLCipher): Der Schlüssel liegt im Schlüsselbund des
 Systems, und es wird ein Wiederherstellungsschlüssel zum Notieren angezeigt. Standardmäßig
-deaktiviert.
+deaktiviert. Außerdem werden die Fotos, die Unterschriften und die Maschinendokumente verschlüsselt (AES-256-GCM), mit demselben Wiederherstellungsschlüssel; bereits vorhandene werden im Hintergrund von selbst verschlüsselt, automatische Sicherungen eingeschlossen. Ohne diese Verschlüsselung werden Fotos nicht verschlüsselt (nur der Systembenutzer kann sie lesen).
 
 ---
 
@@ -936,11 +936,12 @@ MantPro ist und bleibt **kostenlos und Open Source**: Alles, was in diesem READM
 
 **MantPro Cloud** ist ein **optionaler, kostenpflichtiger Dienst** für alle, die mehr als ein lokales Netzwerk brauchen:
 
+- **🇪🇺 Europäischer Server und alles verschlüsselt: in Spanien (EU, DSGVO), mit HTTPS-Verbindung und verschlüsselten Datenbanken, Fotos, Dokumenten und Sicherungen.**
 - **Mehrere PCs mit denselben Daten**: Jeder PC behält seine eigene Datenbank und arbeitet offline; sobald er eine Verbindung hat, lädt er die Änderungen hoch und herunter.
 - **Handys synchronisieren von überall** (4G oder jedes WLAN), nicht nur im Büronetz. Ist die Cloud nicht erreichbar, synchronisieren sie wie gewohnt mit dem PC.
 - **Fotos und Videos in der Cloud**, gemeinsam für PCs und Handys.
 - **Automatische Sicherungen außerhalb des Betriebs**, zusätzlich zu denen Ihres PCs.
-- **Verschlüsselte Daten auf Servern in Spanien**: Die Datenbanken Ihres Unternehmens werden auf dem Server verschlüsselt gespeichert (SQLCipher, AES-256), auch die Sicherungen sind verschlüsselt, und jede Verbindung läuft über HTTPS.
+- **Verschlüsselt bei der Übertragung und im Ruhezustand**: Die Datenbanken Ihres Unternehmens werden auf dem Server verschlüsselt gespeichert (SQLCipher, AES-256), die Fotos und Dokumente ebenso (AES-256-GCM, mit einem eigenen Schlüssel pro Firma), und die Sicherungen sind verschlüsselt (täglich auf dem Server, plus eine zweite verschlüsselte Kopie an anderer Stelle). Jede Verbindung läuft über HTTPS.
 - **Ankündigungen des Dienstes**: Hinweise zu MantPro Cloud (zum Beispiel eine geplante Abschaltung) erscheinen am PC, in MantPro Web und in den Apps, bis jeder Benutzer auf „Verstanden“ drückt.
 - **30 Tage kostenlos testen.**
 - **Lizenz und Speicherplatz im Blick**: unter `Werkzeuge` > `☁️ MantPro Cloud…` sehen Sie den belegten Speicherplatz Ihres Tarifs und haben Schaltflächen, um die Lizenz zu bezahlen und mehr Speicherplatz zu kaufen; MantPro warnt die Administratoren, wenn die Lizenz abläuft oder der Speicherplatz knapp wird.

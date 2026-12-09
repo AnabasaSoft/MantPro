@@ -29,6 +29,7 @@ from PyQt6.QtWidgets import (QDialog, QDialogButtonBox, QHBoxLayout, QInputDialo
                              QPushButton, QVBoxLayout)
 
 from ...idiomas import t
+from ..comun import pixmap_de
 from ..widgets.firma import LienzoFirma
 
 
@@ -146,7 +147,7 @@ class DialogoVerFirma(QDialog):
         self.lbl_aviso = None
         if datos.get("firma"):
             ruta = os.path.join(carpeta_fotos or "", os.path.basename(datos["firma"]))
-            pix = QPixmap(ruta) if os.path.isfile(ruta) else QPixmap()
+            pix = pixmap_de(ruta) if os.path.isfile(ruta) else QPixmap()
             if pix.isNull():
                 self.lbl_aviso = QLabel(t("firma_no_encontrada"))
                 self.lbl_aviso.setWordWrap(True)

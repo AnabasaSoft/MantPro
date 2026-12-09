@@ -36,7 +36,7 @@ from ..dialogos.almacen import (DialogoHistorialAlmacen, DialogoConfigurarAlmace
                                 DialogoSeleccionarUbicacion)
 from ..widgets.ordenables import _ItemTablaOrdenable
 from ..widgets.fotos import VistaPreviaFoto
-from ...nucleo import usuarios, almacen, almacenes, consumos, ficha_stock, informe_stock
+from ...nucleo import cifrado_ficheros, usuarios, almacen, almacenes, consumos, ficha_stock, informe_stock
 
 # En QSettings (cada PC el suyo): posición de los divisores de la pestaña de stock.
 CLAVE_DIVISOR_STOCK = "stock_divisor_tabla"          # tabla ↕ historial
@@ -534,7 +534,7 @@ class PestanaStock:
         nuevo = f"almacen_{ts}{os.path.splitext(ruta_origen)[1]}"
         destino = os.path.join(self.carpeta_fotos, nuevo)
         try:
-            shutil.copy2(ruta_origen, destino)
+            cifrado_ficheros.importar(ruta_origen, destino)
             return nuevo
         except Exception:
             return None

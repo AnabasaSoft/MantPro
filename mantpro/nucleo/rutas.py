@@ -69,3 +69,31 @@ def obtener_ruta_datos():
 
 # Variable global que decide dónde se guarda TODO
 DATA_DIR = obtener_ruta_datos()
+
+
+# ----------------------------------------------- carpetas de datos (fotos, documentos, copias)
+
+def carpeta_datos(nombre, base=None):
+    """Ruta de la carpeta de datos [nombre] ("fotos_recibidas", "backups"…). Con [base] (carpeta de datos
+    explícita), dentro de ella. Sin [base]: la de la carpeta actual si ya existe allí (modo desarrollo o
+    portable, compatibilidad) y, si no, la de DATA_DIR. Es LA regla: la usan la ventana principal, la conversión
+    de cifrado y todo lo que necesite saber dónde están las fotos o las copias."""
+    if base:
+        return os.path.join(base, nombre)
+    local = os.path.join(os.path.abspath("."), nombre)
+    return local if os.path.exists(local) else os.path.join(DATA_DIR, nombre)
+
+
+def carpeta_fotos(base=None):
+    """La carpeta de fotos (y firmas) recibidas."""
+    return carpeta_datos("fotos_recibidas", base)
+
+
+def carpeta_documentos(base=None):
+    """La carpeta de documentos de máquina: hermana de la de fotos (misma carpeta padre)."""
+    return os.path.join(os.path.dirname(os.path.abspath(carpeta_fotos(base))), "documentos_maquinas")
+
+
+def carpetas_de_ficheros(base=None):
+    """Las carpetas de fotos y de documentos de máquina."""
+    return [carpeta_fotos(base), carpeta_documentos(base)]
