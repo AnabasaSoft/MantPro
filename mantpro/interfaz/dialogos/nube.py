@@ -370,6 +370,16 @@ class DialogoNube(QDialog):
             form.addRow(tt("nube_comprobada", "Última comprobación") + ":",
                         self._etiqueta(formato_fecha_localizada(comprobada)))
         l.addLayout(form)
+        copia = nube.copia_comprobada_valida(datos.get("copia_comprobada"))
+        if copia:
+            if copia["ok"]:
+                texto_copia = tt("nube_copia_comprobada", "Copia de seguridad en la nube comprobada el {fecha} ✓").format(
+                    fecha=formato_fecha_localizada(copia["fecha"][:10]))
+            else:
+                texto_copia = tt("nube_copia_problema",
+                                 "La última comprobación de la copia en la nube encontró un problema; ya estamos avisados")
+            self.etiqueta_copia = self._etiqueta(texto_copia)
+            l.addWidget(self.etiqueta_copia)
 
         mensaje = {
             "gracia": tt("lbl_nube_gracia",

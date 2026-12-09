@@ -926,6 +926,7 @@ MantPro is and will remain **free and open source**: everything in this README w
 - **Phones sync from anywhere** (4G or any Wi-Fi), not just on the office network. If the cloud is unavailable, they keep syncing with the PC as always.
 - **Photos and videos in the cloud**, shared between PCs and phones.
 - **Automatic off-site backups**, on top of the ones your PC makes.
+- **Backups checked every night**: each night's cloud backup is restored as a test and checked, and the date of the last check is shown on the PC and in MantPro Web.
 - **Encrypted in transit and at rest**: your company's databases are stored encrypted on the server (SQLCipher, AES-256), photos and documents too (AES-256-GCM, with a different key for each company), and backups are encrypted (daily on the server, plus a second encrypted copy kept elsewhere). Every connection goes over HTTPS.
 - **Service announcements**: MantPro Cloud notices (for example, a planned outage) appear on the PC, in MantPro Web and in the apps until each user presses “Understood”.
 - **30-day free trial.**

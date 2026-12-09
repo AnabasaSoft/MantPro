@@ -952,6 +952,7 @@ MantPro **doakoa eta kode irekikoa** da, eta hala izango da: README honetan azal
 - **Mugikorrak edonondik sinkronizatzen dira** (4G edo edozein wifi), ez bulegoko sarean bakarrik. Hodeia erabilgarri ez badago, PCarekin sinkronizatzen jarraitzen dute, beti bezala.
 - **Argazkiak eta bideoak hodeian**, PCen eta mugikorren artean partekatuta.
 - **Babeskopia automatikoak plantatik kanpo**, zure PCak egiten dituenez gain.
+- **Gauero egiaztatutako babeskopiak**: hodeiko babeskopia gauero proba gisa leheneratu eta egiaztatzen da, eta azken egiaztapenaren data PCan eta MantPro Web-en ikusten da.
 - **Zifratuta garraioan eta gordetzean**: zure enpresaren datu-baseak zifratuta gordetzen dira zerbitzarian (SQLCipher, AES-256), baita argazkiak eta dokumentuak ere (AES-256-GCM, enpresa bakoitzarentzat gako desberdin batekin), eta babeskopiak zifratuta daude (egunerokoak zerbitzarian, eta kanpoan zifratutako bigarren kopia bat). Konexio guztiak HTTPS bidez egiten dira.
 - **Zerbitzuaren iragarpenak**: MantPro Cloud-en abisuak (adibidez, etenaldi programatu bat) PCan, MantPro Webean eta aplikazioetan agertzen dira, erabiltzaile bakoitzak «Ulertuta» sakatu arte.
 - **30 eguneko doako proba.**

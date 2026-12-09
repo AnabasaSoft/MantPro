@@ -1421,6 +1421,8 @@
   "nube_licencia": "Licencia",
   "nube_valida_hasta": "Válida hasta",
   "nube_comprobada": "Última comprobación",
+  "nube_copia_comprobada": "Copia de seguridad en la nube comprobada el {fecha} ✓",
+  "nube_copia_problema": "La última comprobación de la copia en la nube encontró un problema; ya estamos avisados",
   "nube_dias_restantes": "{n} días restantes",
   "nube_estado_activa": "Activa",
   "nube_estado_gracia": "Caducada, en margen de gracia",

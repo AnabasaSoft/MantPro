@@ -1421,6 +1421,8 @@
   "nube_licencia": "Lizenz",
   "nube_valida_hasta": "Gültig bis",
   "nube_comprobada": "Letzte Prüfung",
+  "nube_copia_comprobada": "Cloud-Sicherung am {fecha} geprüft ✓",
+  "nube_copia_problema": "Die letzte Prüfung der Cloud-Sicherung hat ein Problem festgestellt; wir wurden bereits benachrichtigt",
   "nube_dias_restantes": "noch {n} Tage",
   "nube_estado_activa": "Aktiv",
   "nube_estado_gracia": "Abgelaufen, in der Kulanzfrist",

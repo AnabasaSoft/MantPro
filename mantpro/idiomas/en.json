@@ -1421,6 +1421,8 @@
   "nube_licencia": "License",
   "nube_valida_hasta": "Valid until",
   "nube_comprobada": "Last check",
+  "nube_copia_comprobada": "Cloud backup checked on {fecha} ✓",
+  "nube_copia_problema": "The last check of the cloud backup found a problem; we have already been notified",
   "nube_dias_restantes": "{n} days left",
   "nube_estado_activa": "Active",
   "nube_estado_gracia": "Expired, in grace period",

@@ -940,6 +940,7 @@ O **MantPro Cloud** é um serviço **opcional e pago** para quem precisa de mais
 - **Os celulares sincronizam de qualquer lugar** (4G ou qualquer Wi-Fi), não só na rede do escritório. Se a nuvem não estiver disponível, continuam sincronizando com o PC como sempre.
 - **Fotos e vídeos na nuvem**, compartilhados entre PCs e celulares.
 - **Cópias de segurança automáticas fora da planta**, além das que o seu PC já faz.
+- **Cópias verificadas toda noite**: o backup da nuvem é restaurado toda noite como teste e verificado, e a data da última verificação aparece no PC e no MantPro Web.
 - **Criptografado em trânsito e em repouso**: os bancos de dados da sua empresa ficam criptografados no servidor (SQLCipher, AES-256), as fotos e os documentos também (AES-256-GCM, com uma chave diferente por empresa), e as cópias de segurança são criptografadas (diárias no servidor, mais uma segunda cópia criptografada fora). Toda a conexão usa HTTPS.
 - **Avisos do serviço**: os comunicados do MantPro Cloud (por exemplo, uma parada programada) aparecem no PC, no MantPro Web e nos aplicativos até que cada usuário toque em «Entendi».
 - **Teste grátis de 30 dias.**

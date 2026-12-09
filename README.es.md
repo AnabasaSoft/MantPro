@@ -939,6 +939,7 @@ MantPro es y seguirá siendo **gratuito y de código abierto**: todo lo que se e
 - **Los móviles sincronizan desde cualquier sitio** (4G o cualquier wifi), no solo en la red de la oficina. Si la nube no está disponible, siguen sincronizando con el PC como siempre.
 - **Fotos y vídeos en la nube**, compartidos entre PCs y móviles.
 - **Copias de seguridad automáticas fuera de la planta**, además de las que hace tu PC.
+- **Copias comprobadas cada noche**: la copia de seguridad de la nube se restaura cada noche como prueba y se comprueba, y la fecha de la última comprobación se ve en el PC y en MantPro Web.
 - **Cifrado en tránsito y en reposo**: las bases de datos de tu empresa se guardan cifradas en el servidor (SQLCipher, AES-256), las fotos y los documentos también (AES-256-GCM, con una clave distinta por empresa), y las copias de seguridad van cifradas (diarias en el servidor, más una segunda copia cifrada fuera). Toda la conexión va por HTTPS.
 - **Anuncios del servicio**: los avisos de MantPro Cloud (por ejemplo, un corte programado) salen en el PC, en MantPro Web y en las apps hasta que cada usuario pulsa «Entendido».
 - **Prueba gratuita de 30 días.**

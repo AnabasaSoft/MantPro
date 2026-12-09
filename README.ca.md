@@ -938,6 +938,7 @@ MantPro és i continuarà sent **gratuït i de codi obert**: tot el que s'explic
 - **Els mòbils sincronitzen des de qualsevol lloc** (4G o qualsevol wifi), no només a la xarxa de l'oficina. Si el núvol no està disponible, continuen sincronitzant amb el PC com sempre.
 - **Fotos i vídeos al núvol**, compartits entre PC i mòbils.
 - **Còpies de seguretat automàtiques fora de la planta**, a més de les que fa el teu PC.
+- **Còpies comprovades cada nit**: la còpia de seguretat del núvol es restaura cada nit com a prova i es comprova, i la data de l'última comprovació es veu al PC i a MantPro Web.
 - **Xifrat en trànsit i en repòs**: les bases de dades de la teva empresa es desen xifrades al servidor (SQLCipher, AES-256), les fotos i els documents també (AES-256-GCM, amb una clau diferent per empresa), i les còpies de seguretat van xifrades (diàries al servidor, més una segona còpia xifrada fora). Tota la connexió va per HTTPS.
 - **Anuncis del servei**: els avisos de MantPro Cloud (per exemple, un tall programat) surten al PC, a MantPro Web i a les apps fins que cada usuari prem «Entès».
 - **Prova gratuïta de 30 dies.**

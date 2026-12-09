@@ -1421,6 +1421,8 @@
   "nube_licencia": "Licence",
   "nube_valida_hasta": "Valable jusqu'au",
   "nube_comprobada": "Dernière vérification",
+  "nube_copia_comprobada": "Sauvegarde dans le cloud vérifiée le {fecha} ✓",
+  "nube_copia_problema": "La dernière vérification de la sauvegarde dans le cloud a détecté un problème ; nous en avons déjà été avertis",
   "nube_dias_restantes": "{n} jours restants",
   "nube_estado_activa": "Active",
   "nube_estado_gracia": "Expirée, en période de grâce",

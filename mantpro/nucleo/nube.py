@@ -284,8 +284,19 @@ def comprobar_licencia(carpeta=None, ahora=None):
     # Anuncios del operador activos (si el servidor es antiguo y no los trae, se queda lo último que hubiera)
     if not error_cuenta and isinstance(cuenta.get("anuncios"), list):
         actual["anuncios"] = [a for a in cuenta["anuncios"] if isinstance(a, dict)]
+    # Prueba de restauración de la copia en la nube de esta empresa (si el servidor es antiguo y no la trae, se queda la última)
+    if not error_cuenta and "copia_comprobada" in cuenta:
+        actual["copia_comprobada"] = copia_comprobada_valida(cuenta["copia_comprobada"])
     _guardar_sesion(actual, carpeta)
     return actual, None
+
+
+def copia_comprobada_valida(valor):
+    """{"fecha": "AAAA-MM-DD...", "ok": bool} tal cual lo manda el servidor, o None si no hay prueba o no es de fiar."""
+    if (isinstance(valor, dict) and isinstance(valor.get("fecha"), str) and len(valor["fecha"]) >= 10
+            and isinstance(valor.get("ok"), bool)):
+        return {"fecha": valor["fecha"], "ok": valor["ok"]}
+    return None
 
 
 def refrescar_anuncios(carpeta=None, timeout=3):

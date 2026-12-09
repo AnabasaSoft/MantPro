@@ -1421,6 +1421,8 @@
   "nube_licencia": "Llicència",
   "nube_valida_hasta": "Vàlida fins",
   "nube_comprobada": "Darrera comprovació",
+  "nube_copia_comprobada": "Còpia de seguretat al núvol comprovada el {fecha} ✓",
+  "nube_copia_problema": "L'última comprovació de la còpia al núvol ha trobat un problema; ja estem avisats",
   "nube_dias_restantes": "{n} dies restants",
   "nube_estado_activa": "Activa",
   "nube_estado_gracia": "Caducada, en marge de gràcia",

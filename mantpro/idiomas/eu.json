@@ -1421,6 +1421,8 @@
   "nube_licencia": "Lizentzia",
   "nube_valida_hasta": "Baliozkoa hona arte",
   "nube_comprobada": "Azken egiaztapena",
+  "nube_copia_comprobada": "Hodeiko babeskopia egiaztatuta: {fecha} ✓",
+  "nube_copia_problema": "Hodeiko babeskopiaren azken egiaztapenak arazo bat aurkitu du; jada abisatuta gaude",
   "nube_dias_restantes": "{n} egun geratzen dira",
   "nube_estado_activa": "Aktibo",
   "nube_estado_gracia": "Iraungita, graziazko epean",

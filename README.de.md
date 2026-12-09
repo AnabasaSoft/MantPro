@@ -941,6 +941,7 @@ MantPro ist und bleibt **kostenlos und Open Source**: Alles, was in diesem READM
 - **Handys synchronisieren von überall** (4G oder jedes WLAN), nicht nur im Büronetz. Ist die Cloud nicht erreichbar, synchronisieren sie wie gewohnt mit dem PC.
 - **Fotos und Videos in der Cloud**, gemeinsam für PCs und Handys.
 - **Automatische Sicherungen außerhalb des Betriebs**, zusätzlich zu denen Ihres PCs.
+- **Jede Nacht geprüfte Sicherungen**: Die Cloud-Sicherung wird jede Nacht testweise wiederhergestellt und geprüft, und das Datum der letzten Prüfung wird am PC und in MantPro Web angezeigt.
 - **Verschlüsselt bei der Übertragung und im Ruhezustand**: Die Datenbanken Ihres Unternehmens werden auf dem Server verschlüsselt gespeichert (SQLCipher, AES-256), die Fotos und Dokumente ebenso (AES-256-GCM, mit einem eigenen Schlüssel pro Firma), und die Sicherungen sind verschlüsselt (täglich auf dem Server, plus eine zweite verschlüsselte Kopie an anderer Stelle). Jede Verbindung läuft über HTTPS.
 - **Ankündigungen des Dienstes**: Hinweise zu MantPro Cloud (zum Beispiel eine geplante Abschaltung) erscheinen am PC, in MantPro Web und in den Apps, bis jeder Benutzer auf „Verstanden“ drückt.
 - **30 Tage kostenlos testen.**
