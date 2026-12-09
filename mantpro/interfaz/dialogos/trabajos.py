@@ -34,7 +34,7 @@ from ... import idiomas
 from ...idiomas import t
 from ..comun import (_crear_checks_etiquetas, _estilo_label_dialogo, _estilo_zona_arrastre,
                      _poblar_combo_maquinas, _tags_desde_checks, tt, combo_frecuencias)
-from ..widgets.fotos import DialogoSelectorFoto, GaleriaFotosWidget, LabelArrastrable, VisorFoto
+from ..widgets.fotos import DialogoSelectorFoto, GaleriaFotosWidget, LabelArrastrable, VisorFoto, dibujar_y_usar
 from ...nucleo import maquinas, sedes, usuarios
 
 
@@ -132,6 +132,7 @@ class EditDialog(QDialog):
         v_antes.addWidget(self.lbl_foto)
         h_btns_a = QHBoxLayout()
         btn_foto = QPushButton(t("btn_cambiar_foto")); btn_foto.clicked.connect(self.seleccionar_foto_boton); h_btns_a.addWidget(btn_foto)
+        btn_dib_a = QPushButton(t("btn_dibujar")); btn_dib_a.clicked.connect(lambda: dibujar_y_usar(self, self.carpeta_fotos, self.foto_filename, self.procesar_nueva_foto)); h_btns_a.addWidget(btn_dib_a)
         btn_borrar_a = QPushButton(t("btn_borrar_foto")); btn_borrar_a.setStyleSheet("background-color: #c0392b; color: white;"); btn_borrar_a.clicked.connect(self.borrar_foto_antes); h_btns_a.addWidget(btn_borrar_a)
         v_antes.addLayout(h_btns_a)
         h_fotos.addLayout(v_antes)
@@ -142,6 +143,7 @@ class EditDialog(QDialog):
         v_despues.addWidget(self.lbl_foto_d)
         h_btns_d = QHBoxLayout()
         btn_foto_d = QPushButton(t("btn_cambiar_foto")); btn_foto_d.clicked.connect(self.seleccionar_foto_boton_d); h_btns_d.addWidget(btn_foto_d)
+        btn_dib_d = QPushButton(t("btn_dibujar")); btn_dib_d.clicked.connect(lambda: dibujar_y_usar(self, self.carpeta_fotos, self.foto_despues_filename, self.procesar_nueva_foto_d)); h_btns_d.addWidget(btn_dib_d)
         btn_borrar_d = QPushButton(t("btn_borrar_foto")); btn_borrar_d.setStyleSheet("background-color: #c0392b; color: white;"); btn_borrar_d.clicked.connect(self.borrar_foto_despues); h_btns_d.addWidget(btn_borrar_d)
         v_despues.addLayout(h_btns_d)
         h_fotos.addLayout(v_despues)
@@ -346,6 +348,7 @@ class DialogoEditarPendiente(QDialog):
         h_center = QHBoxLayout(); h_center.addStretch(); h_center.addWidget(self.lbl_preview); h_center.addStretch(); l.addLayout(h_center)
         h_btns = QHBoxLayout(); self.lbl_nombre = QLabel(""); self.lbl_nombre.setStyleSheet("color: #777; font-size: 10px;"); h_btns.addWidget(self.lbl_nombre); h_btns.addStretch()
         btn_ver = QPushButton(t("btn_ver_grande")); btn_ver.clicked.connect(self.ver_grande); h_btns.addWidget(btn_ver)
+        btn_dib = QPushButton(t("btn_dibujar")); btn_dib.clicked.connect(lambda: dibujar_y_usar(self, "", self.ruta_foto_seleccionada, self.procesar_foto_arrastrada)); h_btns.addWidget(btn_dib)
         btn_cambiar = QPushButton(t("btn_cambiar_foto")); btn_cambiar.clicked.connect(self.seleccionar_foto); h_btns.addWidget(btn_cambiar)
         btn_borrar = QPushButton(t("btn_borrar_foto")); btn_borrar.setStyleSheet("background-color: #c0392b; color: white;"); btn_borrar.clicked.connect(self.borrar_foto); h_btns.addWidget(btn_borrar)
         l.addLayout(h_btns)
@@ -413,6 +416,7 @@ class CompleteDialog(QDialog):
         self.lbl_foto = LabelArrastrable(); self.lbl_foto.setFixedHeight(180); self.lbl_foto.setCursor(Qt.CursorShape.PointingHandCursor)
         self.lbl_foto.mousePressEvent = self.click_foto; self.lbl_foto.archivo_soltado.connect(self.procesar_foto); l.addWidget(self.lbl_foto)
         btn = QPushButton(t("btn_buscar_foto_manual")); btn.clicked.connect(self.buscar_foto); l.addWidget(btn)
+        btn_dib = QPushButton(t("btn_dibujar")); btn_dib.clicked.connect(lambda: dibujar_y_usar(self, self.carpeta_fotos, self.foto_filename, self.procesar_foto)); l.addWidget(btn_dib)
         l.addWidget(QLabel(t("lbl_etiquetas_rapidas"))); h_tags = QHBoxLayout()
         _crear_checks_etiquetas(self, h_tags, incluir_averia=False)
         l.addLayout(h_tags)

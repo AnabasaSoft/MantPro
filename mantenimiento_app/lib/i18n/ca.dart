@@ -86,6 +86,7 @@ const Map<String, String> traduccionesCa = {
     "lbl_tags_extra": "Etiquetes extra",
     "btn_bajar": "BAIXAR",
     "btn_foto_camara": "FOTO",
+    "btn_dibujar": "Dibuixar sobre la foto",
     "btn_actualizar": "Actualitzar",
     "btn_terminar": "FINALITZAR",
     "btn_guardar_form": "DESAR",

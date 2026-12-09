@@ -108,6 +108,7 @@ const Map<String, String> traduccionesDe = {
   "lbl_tags_extra": "Weitere Tags",
   "btn_bajar": "HERUNTERLADEN",
   "btn_foto_camara": "FOTO",
+  "btn_dibujar": "Auf dem Foto zeichnen",
   "btn_actualizar": "Aktualisieren",
   "btn_terminar": "ABSCHLIESSEN",
   "btn_guardar_form": "SPEICHERN",

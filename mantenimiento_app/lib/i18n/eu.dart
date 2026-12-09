@@ -74,6 +74,7 @@ const Map<String, String> traduccionesEu = {
     "lbl_tags_extra": "Etiketa gehigarriak",
     "btn_bajar": "DESKARGATU",
     "btn_foto_camara": "ARGAZKIA",
+    "btn_dibujar": "Marraztu argazkiaren gainean",
     "btn_actualizar": "Eguneratu",
     "btn_terminar": "AMAIERATU",
     "btn_guardar_form": "GORDE",

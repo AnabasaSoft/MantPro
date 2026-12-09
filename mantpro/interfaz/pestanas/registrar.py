@@ -32,7 +32,7 @@ from PyQt6.QtGui import QPixmap
 from ...idiomas import t
 from ..comun import (_crear_checks_etiquetas, _estilo_zona_arrastre, _poblar_combo_maquinas,
                      _tags_desde_checks, tt)
-from ..widgets.fotos import DialogoSelectorFoto, GaleriaFotosWidget, LabelArrastrable, VisorFoto
+from ..widgets.fotos import DialogoSelectorFoto, GaleriaFotosWidget, LabelArrastrable, VisorFoto, dibujar_y_usar
 from ...nucleo import usuarios, trabajos
 from ...nucleo import pendientes as pendientes_nucleo
 from ..widgets.repuestos import RepuestosUsadosWidget
@@ -57,7 +57,9 @@ class PestanaRegistrar:
         self.lbl_entry_foto.archivo_soltado.connect(self.procesar_foto_entry); self.lbl_entry_foto.mousePressEvent = self.buscar_foto_entry_click
         v_foto.addWidget(self.lbl_entry_foto)
         self.btn_del_foto = QPushButton(t("btn_quitar_foto")); self.btn_del_foto.setStyleSheet("background-color: #c0392b; color: white; border-radius: 4px; padding: 2px;"); self.btn_del_foto.setFixedHeight(20); self.btn_del_foto.clicked.connect(self.borrar_foto_entry); self.btn_del_foto.hide()
-        v_foto.addWidget(self.btn_del_foto)
+        self.btn_dib_foto = QPushButton(t("btn_dibujar")); self.btn_dib_foto.setFixedHeight(20); self.btn_dib_foto.hide()
+        self.btn_dib_foto.clicked.connect(lambda: dibujar_y_usar(self, self.carpeta_fotos, self.entry_foto_filename, self.procesar_foto_entry))
+        h_bf = QHBoxLayout(); h_bf.addWidget(self.btn_del_foto, 1); h_bf.addWidget(self.btn_dib_foto); v_foto.addLayout(h_bf)
 
         self.lbl_entry_foto_d = LabelArrastrable(); self.lbl_entry_foto_d.setFixedHeight(100); self.lbl_entry_foto_d.setCursor(Qt.CursorShape.PointingHandCursor)
         self.lbl_entry_foto_d.setText(t("lbl_arrastra_despues"))
@@ -65,7 +67,9 @@ class PestanaRegistrar:
         v_foto.addWidget(self.lbl_entry_foto_d)
 
         self.btn_del_foto_d = QPushButton(t("btn_quitar_foto_despues")); self.btn_del_foto_d.setStyleSheet("background-color: #c0392b; color: white; border-radius: 4px; padding: 2px;"); self.btn_del_foto_d.setFixedHeight(20); self.btn_del_foto_d.clicked.connect(self.borrar_foto_entry_d); self.btn_del_foto_d.hide()
-        v_foto.addWidget(self.btn_del_foto_d)
+        self.btn_dib_foto_d = QPushButton(t("btn_dibujar")); self.btn_dib_foto_d.setFixedHeight(20); self.btn_dib_foto_d.hide()
+        self.btn_dib_foto_d.clicked.connect(lambda: dibujar_y_usar(self, self.carpeta_fotos, self.entry_foto_despues_filename, self.procesar_foto_entry_d))
+        h_bf_d = QHBoxLayout(); h_bf_d.addWidget(self.btn_del_foto_d, 1); h_bf_d.addWidget(self.btn_dib_foto_d); v_foto.addLayout(h_bf_d)
 
         h_top.addLayout(v_foto, 60); l.addLayout(h_top)
         self.galeria_entry = GaleriaFotosWidget(self.carpeta_fotos, self)
@@ -111,10 +115,10 @@ class PestanaRegistrar:
         l_tab = QVBoxLayout(self.tab_entry); l_tab.setContentsMargins(0, 0, 0, 0); l_tab.addWidget(scroll)
 
     def borrar_foto_entry(self):
-        self.entry_foto_filename = None; self.lbl_entry_foto.setPixmap(QPixmap()); self.lbl_entry_foto.setText(t("lbl_arrastra_foto")); self.lbl_entry_foto.setStyleSheet(_estilo_zona_arrastre()); self.btn_del_foto.hide()
+        self.entry_foto_filename = None; self.lbl_entry_foto.setPixmap(QPixmap()); self.lbl_entry_foto.setText(t("lbl_arrastra_foto")); self.lbl_entry_foto.setStyleSheet(_estilo_zona_arrastre()); self.btn_del_foto.hide(); self.btn_dib_foto.hide()
 
     def borrar_foto_entry_d(self):
-        self.entry_foto_despues_filename = None; self.lbl_entry_foto_d.setPixmap(QPixmap()); self.lbl_entry_foto_d.setText(t("lbl_arrastra_despues")); self.lbl_entry_foto_d.setStyleSheet(_estilo_zona_arrastre()); self.btn_del_foto_d.hide()
+        self.entry_foto_despues_filename = None; self.lbl_entry_foto_d.setPixmap(QPixmap()); self.lbl_entry_foto_d.setText(t("lbl_arrastra_despues")); self.lbl_entry_foto_d.setStyleSheet(_estilo_zona_arrastre()); self.btn_del_foto_d.hide(); self.btn_dib_foto_d.hide()
 
     def buscar_foto_entry_click_d(self, e):
         if self.entry_foto_despues_filename:
@@ -130,7 +134,7 @@ class PestanaRegistrar:
             nuevo = f"pc_entry_d_{ts}{ext}"; destino = os.path.join(self.carpeta_fotos, nuevo)
             shutil.copy2(ruta_origen, destino); self.entry_foto_despues_filename = nuevo
             pix = QPixmap(destino); self.lbl_entry_foto_d.setPixmap(pix.scaled(self.lbl_entry_foto_d.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
-            self.lbl_entry_foto_d.setStyleSheet("border: 2px solid #2ecc71;"); self.lbl_entry_foto_d.setText(""); self.btn_del_foto_d.show()
+            self.lbl_entry_foto_d.setStyleSheet("border: 2px solid #2ecc71;"); self.lbl_entry_foto_d.setText(""); self.btn_del_foto_d.show(); self.btn_dib_foto_d.show()
         except Exception as e: QMessageBox.critical(self, t("title_error"), str(e))
 
     def buscar_foto_entry_click(self, e):
@@ -147,7 +151,7 @@ class PestanaRegistrar:
             nuevo = f"pc_entry_{ts}{ext}"; destino = os.path.join(self.carpeta_fotos, nuevo)
             shutil.copy2(ruta_origen, destino); self.entry_foto_filename = nuevo
             pix = QPixmap(destino); self.lbl_entry_foto.setPixmap(pix.scaled(self.lbl_entry_foto.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
-            self.lbl_entry_foto.setStyleSheet("border: 2px solid #2ecc71;"); self.lbl_entry_foto.setText(""); self.btn_del_foto.show()
+            self.lbl_entry_foto.setStyleSheet("border: 2px solid #2ecc71;"); self.lbl_entry_foto.setText(""); self.btn_del_foto.show(); self.btn_dib_foto.show()
         except Exception as e: QMessageBox.critical(self, t("title_error"), str(e))
 
     def save_entry(self):

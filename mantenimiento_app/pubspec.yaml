@@ -20,6 +20,7 @@ dependencies:
   crypto: ^3.0.7  # Huella SHA-256 del certificado del PC (conexión HTTPS)
   flutter_secure_storage: ^10.3.4  # Token de sesión en el Keystore de Android, no en claro
   image_painter: ^0.7.0
+  image: ^4.7.2           # Pasar a JPEG las fotos en las que se dibuja
   path: ^1.8.3
   url_launcher: ^6.3.2
   timezone: ^0.11.1

@@ -132,3 +132,9 @@ String conMarcaFotoDespues(String detallesEnviados, String? detallesOriginales, 
 
 /// Material de un borrador sin id (el material ya no existe en el almacén): no se envía al completar.
 bool materialHuerfano(Map<String, dynamic> m) => m['material_id'] == null;
+
+/// ¿Tiene el pendiente [id] (o el creado en el móvil con [ref]) algún cambio del móvil aún sin enviar en [colas]
+/// (nuevos, ediciones…)? Mientras lo tenga, lo que se ve en el móvil (p. ej. su foto) es lo local; cuando ya no,
+/// manda lo que tiene el PC, que puede haberse cambiado allí.
+bool tieneCambiosSinEnviar(Iterable<List<Map<String, dynamic>>> colas, Object id, String? ref) => colas.any((cola) =>
+    cola.any((e) => (e['id'] != null && '${e['id']}' == '$id') || (ref != null && e['ref'] != null && '${e['ref']}' == ref)));

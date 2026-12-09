@@ -21,13 +21,15 @@
 """Widgets de fotos: visor, colección, selector y zona de arrastre."""
 
 import os
+import tempfile
 import shutil
 from datetime import datetime
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QListWidget,
                              QMessageBox, QDialog, QAbstractItemView, QListWidgetItem, QFileDialog,
                              QSizePolicy, QTreeView, QStyle)
-from PyQt6.QtCore import Qt, pyqtSignal, QDir, QSize, QUrl
-from PyQt6.QtGui import QIcon, QPixmap, QFileSystemModel, QDesktopServices
+from PyQt6.QtCore import Qt, pyqtSignal, QDir, QSize, QUrl, QPointF, QRectF
+from PyQt6.QtGui import (QIcon, QPixmap, QFileSystemModel, QDesktopServices, QImage, QPainter, QPen, QColor,
+                         QPainterPath)
 
 from ...idiomas import t
 from ...nucleo.seguridad import EXTENSIONES_VIDEO, es_video, foto_valida
@@ -353,3 +355,138 @@ class VistaPreviaFoto(QLabel):
             VisorFoto(self.ruta, self.window()).exec()
         else:
             super().mousePressEvent(event)
+
+
+# --- Dibujar sobre una foto ------------------------------------------------------------------------------------------
+
+FOTO_LADO_MAX = 1920        # igual que en las apps móviles
+FOTO_CALIDAD_DIBUJADA = 75  # JPEG; algo más alta que la de la cámara para que los trazos se vean nítidos
+
+
+class _LienzoDibujo(QWidget):
+    """La foto, ajustada al hueco, con trazos a mano alzada en rojo. Los trazos se guardan en coordenadas de la
+    foto (no de la pantalla), para que no se muevan al cambiar el tamaño de la ventana."""
+    def __init__(self, imagen, parent=None):
+        super().__init__(parent)
+        self.imagen = imagen
+        self.trazos = []
+        self.setMinimumSize(400, 300)
+        self.setCursor(Qt.CursorShape.CrossCursor)
+        # Grosor proporcional a la foto: se ve igual en una foto pequeña que en una grande.
+        self.grosor = max(3.0, max(imagen.width(), imagen.height()) / 300)
+
+    def _rect(self):
+        tam = self.imagen.size().scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio)
+        return QRectF((self.width() - tam.width()) / 2, (self.height() - tam.height()) / 2, tam.width(), tam.height())
+
+    def _a_foto(self, pos):
+        r = self._rect()
+        if r.width() <= 0 or not r.contains(pos): return None
+        escala = self.imagen.width() / r.width()
+        return QPointF((pos.x() - r.x()) * escala, (pos.y() - r.y()) * escala)
+
+    def mousePressEvent(self, e):
+        p = self._a_foto(e.position()) if e.button() == Qt.MouseButton.LeftButton else None
+        if p is not None:
+            self.trazos.append([p]); self.update()
+
+    def mouseMoveEvent(self, e):
+        if not self.trazos or not (e.buttons() & Qt.MouseButton.LeftButton): return
+        p = self._a_foto(e.position())
+        if p is not None:
+            self.trazos[-1].append(p); self.update()
+
+    def deshacer(self):
+        if self.trazos: self.trazos.pop(); self.update()
+
+    def borrar(self):
+        self.trazos.clear(); self.update()
+
+    @staticmethod
+    def _pintar_trazos(pintor, trazos, grosor, escala=1.0):
+        pintor.setRenderHint(QPainter.RenderHint.Antialiasing)
+        pintor.setPen(QPen(QColor("red"), grosor * escala, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap,
+                           Qt.PenJoinStyle.RoundJoin))
+        for trazo in trazos:
+            if len(trazo) == 1:
+                pintor.drawPoint(trazo[0] * escala)
+                continue
+            camino = QPainterPath(trazo[0] * escala)
+            for p in trazo[1:]: camino.lineTo(p * escala)
+            pintor.drawPath(camino)
+
+    def paintEvent(self, _):
+        pintor = QPainter(self)
+        r = self._rect()
+        pintor.drawImage(r, self.imagen)
+        pintor.translate(r.x(), r.y())
+        self._pintar_trazos(pintor, self.trazos, self.grosor, r.width() / self.imagen.width())
+        pintor.end()
+
+    def resultado(self):
+        """La foto con los trazos, reducida a FOTO_LADO_MAX por el lado largo si hace falta."""
+        img = self.imagen.convertToFormat(QImage.Format.Format_RGB32)
+        if max(img.width(), img.height()) > FOTO_LADO_MAX:
+            img = img.scaled(FOTO_LADO_MAX, FOTO_LADO_MAX, Qt.AspectRatioMode.KeepAspectRatio,
+                             Qt.TransformationMode.SmoothTransformation)
+        pintor = QPainter(img)
+        self._pintar_trazos(pintor, self.trazos, self.grosor, img.width() / self.imagen.width())
+        pintor.end()
+        return img
+
+
+class DialogoDibujarFoto(QDialog):
+    """Dibujar a mano alzada sobre una foto. Al guardar deja una foto NUEVA (JPEG en una carpeta temporal) en
+    [ruta_resultado]; la original no se toca."""
+    def __init__(self, ruta, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(tt("title_dibujar_foto", "Dibujar sobre la foto"))
+        self.resize(1000, 760)
+        self.ruta_resultado = None
+        l = QVBoxLayout(self)
+        ayuda = QLabel(tt("lbl_dibujar_ayuda", "Dibuja con el ratón sobre la foto. Al guardar se añade como una foto nueva; la original no se cambia."))
+        ayuda.setWordWrap(True); l.addWidget(ayuda)
+        self.lienzo = _LienzoDibujo(QImage(ruta), self)
+        l.addWidget(self.lienzo, 1)
+        barra = QHBoxLayout()
+        btn_deshacer = QPushButton(tt("btn_deshacer", "↩ Deshacer")); btn_deshacer.clicked.connect(self.lienzo.deshacer)
+        btn_borrar = QPushButton(tt("btn_borrar_dibujo", "Borrar dibujo")); btn_borrar.clicked.connect(self.lienzo.borrar)
+        btn_cancelar = QPushButton(tt("btn_cancelar", "Cancelar")); btn_cancelar.clicked.connect(self.reject)
+        btn_guardar = QPushButton(tt("btn_guardar", "Guardar")); btn_guardar.setDefault(True); btn_guardar.clicked.connect(self._guardar)
+        for b in (btn_deshacer, btn_borrar): barra.addWidget(b)
+        barra.addStretch()
+        for b in (btn_cancelar, btn_guardar): barra.addWidget(b)
+        l.addLayout(barra)
+
+    def _guardar(self):
+        if not self.lienzo.trazos:      # sin dibujar nada no hay foto nueva que guardar
+            self.reject(); return
+        carpeta = tempfile.mkdtemp(prefix="mantpro_dibujo_")
+        ruta = os.path.join(carpeta, f"dibujo_{datetime.now().strftime('%Y%m%d_%H%M%S')}.jpg")
+        if not self.lienzo.resultado().save(ruta, "JPG", FOTO_CALIDAD_DIBUJADA):
+            QMessageBox.critical(self, t("title_error"), t("msg_error_cargar_imagen")); return
+        self.ruta_resultado = ruta
+        self.accept()
+
+
+def dibujar_sobre_foto(parent, ruta):
+    """Abre el editor sobre [ruta]. Devuelve la ruta de la foto nueva (JPEG temporal) o None si se cancela, no se
+    dibuja nada o la foto no se puede abrir."""
+    if not ruta or not os.path.isfile(ruta) or QImage(ruta).isNull():
+        QMessageBox.warning(parent, t("title_error"), t("msg_error_cargar_imagen"))
+        return None
+    dlg = DialogoDibujarFoto(ruta, parent)
+    return dlg.ruta_resultado if dlg.exec() == QDialog.DialogCode.Accepted else None
+
+
+def dibujar_y_usar(parent, carpeta_fotos, foto, usar):
+    """Botón «Dibujar» de una zona de foto: abre el editor sobre [foto] (nombre dentro de [carpeta_fotos] o ruta
+    completa) y pasa la foto dibujada a [usar], la misma función que recibe una foto arrastrada a esa zona, para
+    que se guarde y se sincronice como cualquier foto nueva."""
+    if not foto:
+        QMessageBox.information(parent, tt("title_dibujar_foto", "Dibujar sobre la foto"),
+                                tt("msg_dibujar_sin_foto", "Primero añade una foto para poder dibujar sobre ella."))
+        return
+    nueva = dibujar_sobre_foto(parent, os.path.join(carpeta_fotos or "", foto))
+    if nueva:
+        usar(nueva)

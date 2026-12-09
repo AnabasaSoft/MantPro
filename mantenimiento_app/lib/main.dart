@@ -51,6 +51,7 @@ import 'anuncios.dart';
 import 'colas_pendientes.dart';
 import 'firma_trabajo.dart';
 import 'documentos_maquina.dart';
+import 'fotos_comprimidas.dart';
 
 
 // ==========================================================================
@@ -2508,10 +2509,16 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
   }
   String? _obtenerFotoServer(PendientePC p) { final m = RegExp(r"\[FOTO:\s*(.*?)\]").firstMatch(p.detalles); return m?.group(1)?.trim(); }
   String? _obtenerRutaFoto(PendientePC p) {
-    String? ref = RegExp(r"\[REF:(\d+)\]").firstMatch(p.detalles)?.group(1);
+    final ref = refDeDetalles(p.detalles);
+    final porId = _fotosLocales[p.id.toString()];
+    // Sin cambios del móvil por enviar, manda la foto que tiene ahora el PC (puede haberse cambiado o dibujado
+    // allí): la bajada la deja con su nombre bajo el id. Con cambios por enviar, la local (la que puso el técnico).
+    final fs = _obtenerFotoServer(p);
+    if (fs != null && porId != null && path.basename(porId) == fs && !tieneCambiosSinEnviar([_colaNuevos, _colaEdiciones], p.id, ref)) {
+      return porId;
+    }
     if (ref != null && _fotosLocales.containsKey(ref)) return _fotosLocales[ref];
-    if (_fotosLocales.containsKey(p.id.toString())) return _fotosLocales[p.id.toString()];
-    return null;
+    return porId;
   }
   void _olvidarGaleriaSubida(Map<String, dynamic> item) {
     final clave = item['galeriaClave']?.toString();
@@ -4045,7 +4052,7 @@ class _FormScreenState extends State<FormScreen> {
     _cargarEspecialidades();
   }
   Future<void> _galeriaCamara() async {
-    final f = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 60);
+    final f = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: kFotoCalidad, maxWidth: kFotoLadoMax, maxHeight: kFotoLadoMax);
     if (f == null) return;
     await _anadirAGaleria([f]);
   }
@@ -4057,7 +4064,7 @@ class _FormScreenState extends State<FormScreen> {
   }
   /// Fotos y vídeos ya hechos, de la galería del móvil.
   Future<void> _galeriaElegir() async {
-    final fs = await ImagePicker().pickMultipleMedia(imageQuality: 60);
+    final fs = await ImagePicker().pickMultipleMedia(imageQuality: kFotoCalidad, maxWidth: kFotoLadoMax, maxHeight: kFotoLadoMax);
     if (fs.isNotEmpty) await _anadirAGaleria(fs);
   }
   /// Copia las fotos y vídeos a la carpeta de la app (los ficheros del
@@ -4196,9 +4203,22 @@ class _FormScreenState extends State<FormScreen> {
     if (end) widget.onSave(r); else if (widget.onUpdate != null) widget.onUpdate!(r); else widget.onSave(r);
     if (widget.onUpdate == null || end) Navigator.pop(context);
   }
-  Future<void> _cam() async { final f = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 60); if (f!=null) { final d = await getApplicationDocumentsDirectory(); final n = path.join(d.path, 'foto_${DateTime.now().millisecondsSinceEpoch}.jpg'); await File(f.path).copy(n); setState(() => _img = n); } }
+  /// Abre el editor de dibujo sobre una copia de la foto con nombre nuevo (así viaja como foto nueva aunque fuera
+  /// una ya bajada del PC). Devuelve la ruta de la copia si se guarda; si se cancela, la borra y devuelve null.
+  Future<String?> _dibujarEn(String? ruta, String prefijo) async {
+    if (ruta == null || !File(ruta).existsSync()) return null;
+    final d = await getApplicationDocumentsDirectory();
+    final copia = File(path.join(d.path, '$prefijo${DateTime.now().millisecondsSinceEpoch}.jpg'));
+    await File(ruta).copy(copia.path);
+    if (!mounted) return null;
+    final ok = await Navigator.push<bool>(context, MaterialPageRoute(builder: (_) => ImageEditorScreen(imageFile: copia)));
+    if (ok == true) return copia.path;
+    try { await copia.delete(); } catch (_) {}
+    return null;
+  }
+  Future<void> _cam() async { final f = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: kFotoCalidad, maxWidth: kFotoLadoMax, maxHeight: kFotoLadoMax); if (f!=null) { final d = await getApplicationDocumentsDirectory(); final n = path.join(d.path, 'foto_${DateTime.now().millisecondsSinceEpoch}.jpg'); await File(f.path).copy(n); setState(() => _img = n); } }
   Future<void> _down() async { String? sn = widget.serverImageName ?? widget.registroExistente?.serverImageName; if (sn!=null && widget.urlPC!=null) { final d = await getApplicationDocumentsDirectory(); final fp = path.join(d.path, sn); var r = await httpGetAuth(Uri.parse("$esquemaPC://${widget.urlPC}/api/foto/$sn")); if (r.statusCode==200) { await File(fp).writeAsBytes(r.bodyBytes); setState(() => _img = fp); } } }
-  Future<void> _camDespues() async { final f = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: 60); if (f!=null) { final d = await getApplicationDocumentsDirectory(); final n = path.join(d.path, 'foto_d_${DateTime.now().millisecondsSinceEpoch}.jpg'); await File(f.path).copy(n); setState(() => _imgDespues = n); } }
+  Future<void> _camDespues() async { final f = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: kFotoCalidad, maxWidth: kFotoLadoMax, maxHeight: kFotoLadoMax); if (f!=null) { final d = await getApplicationDocumentsDirectory(); final n = path.join(d.path, 'foto_d_${DateTime.now().millisecondsSinceEpoch}.jpg'); await File(f.path).copy(n); setState(() => _imgDespues = n); } }
   Future<void> _downDespues() async { String? sn = widget.serverImageNameDespues ?? widget.registroExistente?.serverImageNameDespues; if (sn!=null && widget.urlPC!=null) { final d = await getApplicationDocumentsDirectory(); final fp = path.join(d.path, sn); var r = await httpGetAuth(Uri.parse("$esquemaPC://${widget.urlPC}/api/foto/$sn")); if (r.statusCode==200) { await File(fp).writeAsBytes(r.bodyBytes); setState(() => _imgDespues = fp); } } }
   @override Widget build(BuildContext context) {
     return Scaffold(appBar: AppBar(title: Text(widget.esHistorial ? t("lbl_editar") : t("lbl_nuevo"))), body: SingleChildScrollView(padding: const EdgeInsets.all(16), child: Column(children: [
@@ -4267,7 +4287,7 @@ class _FormScreenState extends State<FormScreen> {
           children: [
             Expanded(child: Column(children: [
               Text(t("lbl_antes"), style: const TextStyle(fontWeight: FontWeight.bold)),
-              if (_img != null) ...[GestureDetector(onTap: () => _verFoto(0), child: SizedBox(height: 150, child: Image.file(File(_img!)))), TextButton.icon(icon: const Icon(Icons.delete, color: Colors.red), label: const Text("X", style: TextStyle(color: Colors.red)), onPressed: () => setState(() => _img = null))]
+              if (_img != null) ...[GestureDetector(onTap: () => _verFoto(0), child: SizedBox(height: 150, child: Image.file(File(_img!)))), Row(mainAxisAlignment: MainAxisAlignment.center, children: [IconButton(icon: const Icon(Icons.brush, color: Colors.orange), tooltip: t("btn_dibujar"), onPressed: () async { final n = await _dibujarEn(_img, "foto_"); if (n != null && mounted) setState(() => _img = n); }), TextButton.icon(icon: const Icon(Icons.delete, color: Colors.red), label: const Text("X", style: TextStyle(color: Colors.red)), onPressed: () => setState(() => _img = null))])]
                 else ...[
                   if (widget.serverImageName != null || widget.registroExistente?.serverImageName != null) ElevatedButton.icon(icon: const Icon(Icons.cloud_download), label: Text(t("btn_bajar")), onPressed: _down),
                     ElevatedButton.icon(icon: const Icon(Icons.camera_alt), label: Text(t("btn_foto_camara")), onPressed: _cam)
@@ -4275,7 +4295,7 @@ class _FormScreenState extends State<FormScreen> {
             ])),
             Expanded(child: Column(children: [
               Text(t("lbl_despues"), style: const TextStyle(fontWeight: FontWeight.bold)),
-              if (_imgDespues != null) ...[GestureDetector(onTap: () => _verFoto(_img != null ? 1 : 0), child: SizedBox(height: 150, child: Image.file(File(_imgDespues!)))), TextButton.icon(icon: const Icon(Icons.delete, color: Colors.red), label: const Text("X", style: TextStyle(color: Colors.red)), onPressed: () => setState(() => _imgDespues = null))]
+              if (_imgDespues != null) ...[GestureDetector(onTap: () => _verFoto(_img != null ? 1 : 0), child: SizedBox(height: 150, child: Image.file(File(_imgDespues!)))), Row(mainAxisAlignment: MainAxisAlignment.center, children: [IconButton(icon: const Icon(Icons.brush, color: Colors.orange), tooltip: t("btn_dibujar"), onPressed: () async { final n = await _dibujarEn(_imgDespues, "foto_d_"); if (n != null && mounted) setState(() => _imgDespues = n); }), TextButton.icon(icon: const Icon(Icons.delete, color: Colors.red), label: const Text("X", style: TextStyle(color: Colors.red)), onPressed: () => setState(() => _imgDespues = null))])]
                 else ...[
                   if (widget.serverImageNameDespues != null || widget.registroExistente?.serverImageNameDespues != null) ElevatedButton.icon(icon: const Icon(Icons.cloud_download), label: Text(t("btn_bajar")), onPressed: _downDespues),
                     ElevatedButton.icon(icon: const Icon(Icons.camera_alt), label: Text(t("btn_foto_camara")), onPressed: _camDespues)
@@ -4500,7 +4520,7 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
   final _c = ImagePainterController(color: Colors.red, strokeWidth: 4.0, mode: PaintMode.freeStyle); bool _g = false;
   @override void initState() { super.initState(); SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp]); }
   @override void dispose() { SystemChrome.setPreferredOrientations([DeviceOrientation.portraitUp, DeviceOrientation.portraitDown, DeviceOrientation.landscapeLeft, DeviceOrientation.landscapeRight]); super.dispose(); }
-  @override Widget build(BuildContext context) { return WillPopScope(onWillPop: () async => !_g, child: Scaffold(backgroundColor: Colors.black, appBar: AppBar(actions: [IconButton(icon: const Icon(Icons.check), onPressed: () async { setState(()=>_g=true); final b = await _c.exportImage(); if (b!=null) { await widget.imageFile.writeAsBytes(b); if (mounted) Navigator.pop(context, true); } setState(()=>_g=false); })]), body: ImagePainter.file(widget.imageFile, controller: _c, scalable: true))); }
+  @override Widget build(BuildContext context) { return WillPopScope(onWillPop: () async => !_g, child: Scaffold(backgroundColor: Colors.black, appBar: AppBar(actions: [IconButton(icon: const Icon(Icons.check), onPressed: () async { setState(()=>_g=true); final b = await _c.exportImage(); if (b!=null) { await widget.imageFile.writeAsBytes(await fotoDibujadaAJpeg(b)); if (mounted) Navigator.pop(context, true); } setState(()=>_g=false); })]), body: ImagePainter.file(widget.imageFile, controller: _c, scalable: true))); }
 }
 
 class SincronizadorGlobal {
