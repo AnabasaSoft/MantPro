@@ -25,8 +25,8 @@ import shutil
 from datetime import datetime
 from PyQt6.QtWidgets import (QWidget, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton,
                              QListWidget, QMessageBox, QTableWidget, QHeaderView, QAbstractItemView,
-                             QComboBox, QMenu, QSplitter)
-from PyQt6.QtCore import Qt, QItemSelection, QItemSelectionModel
+                             QComboBox, QMenu, QSplitter, QScrollArea, QFrame)
+from PyQt6.QtCore import Qt, QItemSelection, QItemSelectionModel, QSettings
 from PyQt6.QtGui import QColor, QBrush
 
 from ...idiomas import t, formato_fecha_localizada
@@ -35,7 +35,12 @@ from ..dialogos.almacen import (DialogoHistorialAlmacen, DialogoConfigurarAlmace
                                 DialogoExportarStock, DialogoMovimientoStock,
                                 DialogoSeleccionarUbicacion)
 from ..widgets.ordenables import _ItemTablaOrdenable
+from ..widgets.fotos import VistaPreviaFoto
 from ...nucleo import usuarios, almacen, almacenes, consumos, ficha_stock, informe_stock
+
+# En QSettings (cada PC el suyo): posición de los divisores de la pestaña de stock.
+CLAVE_DIVISOR_STOCK = "stock_divisor_tabla"          # tabla ↕ historial
+CLAVE_DIVISOR_FICHA_STOCK = "stock_divisor_ficha"    # historial ↔ foto y descripción
 
 class PestanaStock:
     """Pestañas «Stock de almacén» y «Stock bajo mínimo».
@@ -124,8 +129,33 @@ class PestanaStock:
         vh.addWidget(self.lbl_usado_en_stock)
         self.lista_historial_stock = QListWidget()
         vh.addWidget(self.lista_historial_stock)
-        split.addWidget(panel_hist)
+
+        # A la derecha del historial, la foto y la descripción del artículo, con un divisor movible.
+        self.split_historial_stock = QSplitter(Qt.Orientation.Horizontal)
+        self.split_historial_stock.addWidget(panel_hist)
+        panel_ficha = QWidget(); vf = QVBoxLayout(panel_ficha)
+        self.foto_stock = VistaPreviaFoto()
+        vf.addWidget(self.foto_stock, 3)
+        self.lbl_descripcion_stock = QLabel("")
+        self.lbl_descripcion_stock.setWordWrap(True)
+        self.lbl_descripcion_stock.setAlignment(Qt.AlignmentFlag.AlignTop | Qt.AlignmentFlag.AlignLeft)
+        self.lbl_descripcion_stock.setTextInteractionFlags(Qt.TextInteractionFlag.TextSelectableByMouse)
+        zona_desc = QScrollArea(); zona_desc.setWidgetResizable(True); zona_desc.setFrameShape(QFrame.Shape.NoFrame)
+        zona_desc.setWidget(self.lbl_descripcion_stock)
+        vf.addWidget(zona_desc, 2)
+        self.split_historial_stock.addWidget(panel_ficha)
+        self.split_historial_stock.setStretchFactor(0, 3); self.split_historial_stock.setStretchFactor(1, 1)
+
+        split.addWidget(self.split_historial_stock)
         split.setStretchFactor(0, 3); split.setStretchFactor(1, 1)
+        self.split_stock = split
+        # Cada PC recuerda dónde dejó los divisores.
+        ajustes = QSettings("MyCompany", "MantenimientoApp")
+        for divisor, clave in ((split, CLAVE_DIVISOR_STOCK), (self.split_historial_stock, CLAVE_DIVISOR_FICHA_STOCK)):
+            guardado = ajustes.value(clave)
+            if guardado: divisor.restoreState(guardado)
+            divisor.splitterMoved.connect(lambda *_, d=divisor, c=clave:
+                                          QSettings("MyCompany", "MantenimientoApp").setValue(c, d.saveState()))
         l.addWidget(split)
 
         self.tab_stock.setLayout(l)
@@ -427,8 +457,13 @@ class PestanaStock:
         self.lista_historial_stock.clear()
         self.lbl_historial_stock.setText(tt("lbl_historial_movimientos", "Historial de movimientos"))
         self.lbl_usado_en_stock.setText(""); self.lbl_usado_en_stock.setVisible(False)
+        self.foto_stock.mostrar(""); self.lbl_descripcion_stock.setText("")
         material_id = self._material_seleccionado()
         if not material_id: return
+        m = almacen.obtener_material(material_id) or {}
+        foto = os.path.basename(m.get("foto") or "")
+        self.foto_stock.mostrar(os.path.join(self.carpeta_fotos, foto) if foto else "")
+        self.lbl_descripcion_stock.setText(m.get("descripcion") or "")
         d = ficha_stock.detalle(material_id)      # lo mismo que la web
         texto = "\n".join(x for x in (("🔩 " + d["usado_en"]) if d["usado_en"] else "", ("🏬 " + d["otros_almacenes"]) if d["otros_almacenes"] else "") if x)
         self.lbl_usado_en_stock.setText(texto); self.lbl_usado_en_stock.setVisible(bool(texto))

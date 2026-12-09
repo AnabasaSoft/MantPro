@@ -313,3 +313,43 @@ class LabelArrastrable(QLabel):
             ruta = urls[0].toLocalFile()
             if ruta.lower().endswith(('.png', '.jpg', '.jpeg', '.bmp', '.gif')): self.archivo_soltado.emit(ruta)
             else: self.setText(t("lbl_formato_invalido")); self.setStyleSheet("border: 2px dashed red; color: red;")
+
+
+class VistaPreviaFoto(QLabel):
+    """Miniatura de una foto que se ajusta al tamaño disponible (sin deformarla) y, al
+    pulsarla, la abre en grande con VisorFoto. Sin foto, muestra «Sin foto»."""
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.setSizePolicy(QSizePolicy.Policy.Ignored, QSizePolicy.Policy.Ignored)
+        self.setMinimumSize(80, 60)
+        self.ruta = ""
+        self.pixmap_original = QPixmap()
+        self.mostrar("")
+
+    def mostrar(self, ruta):
+        """Carga la foto de [ruta] (vacía o inexistente: «Sin foto»)."""
+        self.ruta = ruta if ruta and os.path.isfile(ruta) else ""
+        self.pixmap_original = QPixmap(self.ruta) if self.ruta else QPixmap()
+        if self.pixmap_original.isNull():
+            self.ruta = ""
+            self.setPixmap(QPixmap()); self.setText(tt("lbl_sin_foto", "Sin foto"))
+            self.setCursor(Qt.CursorShape.ArrowCursor)
+        else:
+            self.setText(""); self.setCursor(Qt.CursorShape.PointingHandCursor)
+            self._escalar()
+
+    def _escalar(self):
+        if not self.pixmap_original.isNull() and self.width() > 0 and self.height() > 0:
+            self.setPixmap(self.pixmap_original.scaled(self.size(), Qt.AspectRatioMode.KeepAspectRatio,
+                                                       Qt.TransformationMode.SmoothTransformation))
+
+    def resizeEvent(self, event):
+        self._escalar()
+        super().resizeEvent(event)
+
+    def mousePressEvent(self, event):
+        if self.ruta and event.button() == Qt.MouseButton.LeftButton:
+            VisorFoto(self.ruta, self.window()).exec()
+        else:
+            super().mousePressEvent(event)
