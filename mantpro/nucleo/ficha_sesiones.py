@@ -32,6 +32,9 @@ TEXTOS = {"solo_admin": "msg_solo_admin", "elige": "sesiones_selecciona", "elige
           "sin_id": "msg_adjudicar_sin_id", "es_web": "msg_adjudicar_web", "no_existe": "usr_err_no_existe"}
 
 
+REF_MOVIL = "movil:"     # prefijo de la «ref» de un móvil sin sesiones (no hay token de donde sacarla)
+
+
 def texto_error(codigo):
     return idiomas.t(TEXTOS.get(codigo, "usr_err_no_existe"))
 
@@ -61,7 +64,10 @@ def texto_cifrado(s):
 def filas():
     """La tabla del PC, las más recientes primero: [{ref, token, usuario_txt, dispositivo, iniciada, expira,
     activa, estado_txt, en_linea, conexion_txt, contacto, cifrado_txt, sin_cifrar, adjudicado_txt,
-    dispositivo_id, adjudicado_id, iniciada_iso, expira_iso, contacto_iso}]."""
+    dispositivo_id, adjudicado_id, iniciada_iso, expira_iso, contacto_iso, sin_sesion}].
+    Al final van los móviles dados de alta que NO tienen ninguna sesión (alta por QR sin entrar aún, o con todas
+    revocadas): «sin_sesion» True, «token» vacío, «ref» = «movil:<dispositivo_id>», «activa» False y el estado
+    «sin sesión». Se pueden adjudicar y quitar igual que los demás (adjudicar, quitar_movil) y no se pueden revocar."""
     resultado = []
     for s in usuarios.listar_sesiones():
         resultado.append({
@@ -77,7 +83,18 @@ def filas():
             "contacto_iso": s.get("ultimo_contacto") or "",
             "cifrado_txt": texto_cifrado(s), "sin_cifrar": bool(s["activa"] and s.get("cifrada") is False),
             "adjudicado_txt": s.get("adjudicado_nombre") or "—", "adjudicado_id": s.get("adjudicado_id"),
-            "dispositivo_id": s.get("dispositivo_id") or "", "login": s["login"], "nombre": s.get("nombre") or ""})
+            "dispositivo_id": s.get("dispositivo_id") or "", "login": s["login"], "nombre": s.get("nombre") or "",
+            "sin_sesion": False})
+    for m in usuarios.listar_moviles_sin_sesion():
+        resultado.append({
+            "ref": REF_MOVIL + m["dispositivo_id"], "token": "",
+            "usuario_txt": "—", "dispositivo": m["modelo"] or m["dispositivo_id"],
+            "iniciada": "—", "iniciada_iso": "", "expira": "—", "expira_iso": "",
+            "activa": False, "estado_txt": idiomas.t("sesiones_sin_sesion"),
+            "en_linea": False, "conexion_txt": "—", "contacto": ficha_usuarios.fecha_hora(m.get("visto")),
+            "contacto_iso": m.get("visto") or "", "cifrado_txt": "—", "sin_cifrar": False,
+            "adjudicado_txt": m.get("adjudicado_nombre") or "—", "adjudicado_id": m.get("adjudicado_id"),
+            "dispositivo_id": m["dispositivo_id"], "login": "", "nombre": "", "sin_sesion": True})
     return resultado
 
 
@@ -90,7 +107,7 @@ def revocar(admin, refs):
     """Revoca las sesiones elegidas (tendrán que volver a iniciar sesión) y lo apunta en el registro de cambios.
     Devuelve cuántas ha revocado."""
     _admin(admin)
-    elegidas = _por_ref(dict.fromkeys(refs or ()))
+    elegidas = [s for s in _por_ref(dict.fromkeys(refs or ())) if not s["sin_sesion"]]   # sin sesión: nada que revocar
     if not elegidas:
         raise ValueError("elige")
     for s in elegidas:
@@ -119,6 +136,50 @@ def adjudicar(admin, ref_sesion, usuario_id):
     if usuario_id is not None and usuario_id not in {u["id"] for u in tecnicos}:
         raise ValueError("no_existe")
     if not usuarios.adjudicar_movil(s["dispositivo_id"], usuario_id):
+        raise ValueError("sin_id")
+
+
+def tecnicos_para_alta(admin):
+    """Técnicos activos entre los que elegir para «📲 Vincular móvil nuevo para…»."""
+    _admin(admin)
+    return usuarios.listar_usuarios(incluir_inactivos=False)
+
+
+def crear_alta(admin, usuario_id):
+    """Crea un alta de móvil de un solo uso para un técnico activo (None: «Nadie», sin adjudicar). Devuelve
+    (código en claro, nombre del técnico o None)."""
+    tecnicos = tecnicos_para_alta(admin)
+    nombre = None
+    if usuario_id is not None:
+        elegido = next((u for u in tecnicos if u["id"] == usuario_id), None)
+        if elegido is None:
+            raise ValueError("no_existe")
+        nombre = elegido["nombre"] or elegido["login"]
+    try:
+        return usuarios.crear_alta_movil(usuario_id), nombre
+    except ValueError:
+        raise ValueError("no_existe")
+
+
+def solo_dados_de_alta():
+    """Estado del ajuste «Solo pueden entrar los móviles dados de alta»."""
+    return usuarios.solo_moviles_dados_de_alta()
+
+
+def fijar_solo_dados_de_alta(admin, activo):
+    _admin(admin)
+    usuarios.fijar_solo_moviles_dados_de_alta(bool(activo))
+
+
+def quitar_movil(admin, ref_sesion):
+    """Quita el móvil de la sesión elegida de los dados de alta y cierra todas sus sesiones."""
+    _admin(admin)
+    s = next(iter(_por_ref([ref_sesion])), None) if ref_sesion else None
+    if s is None:
+        raise ValueError("elige_movil")
+    if usuarios.es_sesion_web(s):
+        raise ValueError("es_web")
+    if not s["dispositivo_id"] or not usuarios.quitar_movil(s["dispositivo_id"]):
         raise ValueError("sin_id")
 
 

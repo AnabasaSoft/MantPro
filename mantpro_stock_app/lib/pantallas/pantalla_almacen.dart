@@ -18,9 +18,13 @@
 // Deberías haber recibido una copia de la Licencia Pública General Affero de
 // GNU junto con este programa. Si no, consulta <https://www.gnu.org/licenses/>.
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../api.dart';
+import '../aviso_certificado.dart';
+import '../conexion_segura.dart';
+import '../main.dart' show reescanearVinculacion;
 import '../i18n/strings.dart';
 import '../modelos.dart';
 import '../sincronizador.dart';
@@ -211,7 +215,12 @@ class _PantallaAlmacenState extends State<PantallaAlmacen> {
     // forzar la actualización con un arrastre hacia abajo aunque todavía no
     // haya ninguna estantería configurada.
     return RefreshIndicator(
-      onRefresh: _cargar,
+      onRefresh: () async {
+        await _cargar();
+        if (mounted && certificadoCambiado.value != null) {
+          unawaited(mostrarAvisoCertificado(context, () => reescanearVinculacion(context)));
+        }
+      },
       child: _error != null
           ? ListView(children: [
               Padding(

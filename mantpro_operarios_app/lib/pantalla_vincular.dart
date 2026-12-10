@@ -25,6 +25,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
+import 'aviso_certificado.dart';
 import 'boton_idioma.dart';
 import 'conexion_segura.dart';
 import 'i18n/strings.dart';
@@ -84,6 +85,11 @@ class _PantallaVincularState extends State<PantallaVincular> {
     setState(() { _trabajando = true; _error = null; });
     final error = await AuthService.iniciarSesion(_ip!, _usuario.text.trim(), _contrasena.text);
     if (!mounted) return;
+    if (error == kErrorCertificadoCambiado) {
+      setState(() { _trabajando = false; _error = null; });
+      await mostrarAvisoCertificado(context, _escanear);
+      return;
+    }
     if (error != null) {
       setState(() { _trabajando = false; _error = error; });
       return;
@@ -98,6 +104,11 @@ class _PantallaVincularState extends State<PantallaVincular> {
     // Con avisos en la cola, primero solo se baja la lista de usuarios: nada se envía antes de decidir.
     final fallo = await Sincronizador.sincronizar(manual: true, soloDescargar: true);
     if (!mounted) return;
+    if (fallo == 'sin_conexion' && certificadoCambiado.value != null) {
+      setState(() { _trabajando = false; _error = null; });
+      await mostrarAvisoCertificado(context, _escanear);
+      return;
+    }
     if (fallo != null) {
       final detalle = switch (fallo) {
         'sin_conexion' => t('vinc_fallo_sin_conexion'),
@@ -199,6 +210,7 @@ class _PantallaVincularState extends State<PantallaVincular> {
                           ),
                         ),
                       ),
+                      AvisoCertificadoTarjeta(escanear: _escanear),
                       if (_error != null)
                         Container(
                           margin: const EdgeInsets.only(top: 12),

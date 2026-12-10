@@ -241,6 +241,7 @@ class Sincronizador {
 
   static Future<String?> _sincronizar(bool manual, bool soloDescargar) async {
     sincronizando.value = true;
+    empezarIntentoPC();
     if (!AuthService.autenticado) return 'sin_ruta';
     // Con la nube activa, cada tictac vuelve a probar el PC; si se pide a mano se decide de nuevo.
     if (manual) {
@@ -308,7 +309,10 @@ class Sincronizador {
     return error;
   }
 
-  static void _marcarConectado() => estado.value = RutasServidor.enNube.value ? EstadoConexion.nube : EstadoConexion.pc;
+  static void _marcarConectado() {
+    alRecibirRespuestaDelPC();
+    estado.value = RutasServidor.enNube.value ? EstadoConexion.nube : EstadoConexion.pc;
+  }
 
   /// Marca el estado según una respuesta: devuelve true si es un 401 real (sesión caducada). Un 401 recién
   /// iniciada la sesión, estando en la otra ruta (PC/nube), puede ser solo que esa ruta aún no la conoce.

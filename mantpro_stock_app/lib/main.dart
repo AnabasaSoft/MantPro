@@ -32,6 +32,7 @@ import 'i18n/strings.dart';
 import 'actualizador.dart';
 import 'servicio_conexion.dart';
 import 'conexion_segura.dart';
+import 'aviso_certificado.dart';
 import 'api.dart';
 import 'rutas_servidor.dart';
 import 'sincronizador.dart';
@@ -395,6 +396,18 @@ class MyApp extends StatelessWidget {
 // ==========================================================================
 // PANTALLAS DE ACCESO
 // ==========================================================================
+
+/// Abre el escáner de vinculación desde el aviso «El PC ha cambiado»: guarda el PC del QR nuevo (que limpia el
+/// aviso) y vuelve a sincronizar.
+Future<void> reescanearVinculacion(BuildContext context) async {
+  final leido = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const QRScanScreen()));
+  final ip = await guardarVinculacion(leido);
+  if (ip == null) return;
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setString('pc_ip_url', ip);
+  unawaited(StockSincronizador.sincronizarTodo(ip, silencioso: true));
+}
+
 class AuthGate extends StatefulWidget {
   const AuthGate({super.key});
   @override
@@ -404,6 +417,8 @@ class AuthGate extends StatefulWidget {
 class _AuthGateState extends State<AuthGate> {
   bool _cargando = true;
   String? _ip;
+  // Sube con cada QR escaneado: reconstruye el login para que vuelva a preguntar al PC quién es el técnico del móvil.
+  int _vinculaciones = 0;
 
   @override
   void initState() {
@@ -429,7 +444,7 @@ class _AuthGateState extends State<AuthGate> {
     if (c != null) {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('pc_ip_url', c);
-      if (mounted) setState(() => _ip = c);
+      if (mounted) setState(() { _ip = c; _vinculaciones++; });
     }
   }
 
@@ -442,7 +457,7 @@ class _AuthGateState extends State<AuthGate> {
       valueListenable: sesionNotifier,
       builder: (context, haySesion, _) {
         if (haySesion) return const MainScreen();
-        return LoginScreen(ip: _ip, onVincular: _vincular);
+        return LoginScreen(key: ValueKey(_vinculaciones), ip: _ip, onVincular: _vincular);
       },
     );
   }
@@ -513,7 +528,10 @@ class _LoginScreenState extends State<LoginScreen> {
     final error = await AuthService.iniciarSesion(
         widget.ip!, _usuario.text.trim(), _password.text);
     if (!mounted) return;
-    setState(() { _cargando = false; _error = error; });
+    setState(() { _cargando = false; _error = error == kErrorCertificadoCambiado ? null : error; });
+    if (error == kErrorCertificadoCambiado) {
+      await mostrarAvisoCertificado(context, () async => widget.onVincular());
+    }
   }
 
   @override
@@ -571,6 +589,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 12),
+                AvisoCertificadoTarjeta(escanear: () async => widget.onVincular()),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(_error!,
@@ -876,19 +896,29 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
             PopupMenuButton<String>(
               // Verde con conexión al PC, rojo sin ella (también mientras no
               // se ha comprobado todavía, al arrancar).
-              icon: ValueListenableBuilder<bool?>(
-                valueListenable: ConexionPC.estado,
-                builder: (_, conectado, __) => Icon(Icons.account_circle,
-                    color: conectado == true ? Colors.green : Colors.red),
+              icon: ListenableBuilder(
+                listenable: Listenable.merge([ConexionPC.estado, certificadoCambiado]),
+                builder: (_, __) => Icon(Icons.account_circle,
+                    color: certificadoCambiado.value != null ? Colors.orange
+                        : ConexionPC.estado.value == true ? Colors.green : Colors.red),
               ),
               tooltip: AuthService.nombre ?? '',
-              onSelected: (v) { if (v == 'salir') _cerrarSesion(); },
+              onSelected: (v) {
+                if (v == 'salir') _cerrarSesion();
+                if (v == 'cert') mostrarAvisoCertificado(context, () => reescanearVinculacion(context));
+              },
               itemBuilder: (_) => [
                 PopupMenuItem<String>(
                   enabled: false,
                   child: Text('👤 ${AuthService.nombre ?? ''}',
                       style: const TextStyle(fontWeight: FontWeight.bold)),
                 ),
+                if (certificadoCambiado.value != null && ConexionPC.estado.value != true)
+                  PopupMenuItem<String>(
+                    value: 'cert',
+                    child: Text('⚠️ ${t('cert_cambiado_titulo')}'),
+                  )
+                else
                 PopupMenuItem<String>(
                   enabled: false,
                   child: Text(ConexionPC.estado.value == true

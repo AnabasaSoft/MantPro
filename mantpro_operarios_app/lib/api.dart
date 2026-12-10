@@ -103,6 +103,7 @@ class AuthService {
   /// Inicia sesión con un administrador. Devuelve el texto del error, o null si ha ido bien (la tablet
   /// queda con token y datos guardados, pero la puerta de entrada no cambia hasta [confirmarVinculacion]).
   static Future<String?> iniciarSesion(String ip, String usuario, String password) async {
+    empezarIntentoPC();
     try {
       // Con ruta de nube: el PC si responde y, si no, la nube (sin ella no cambia nada).
       await RutasServidor.resolver();
@@ -111,14 +112,15 @@ class AuthService {
           .post(
             Uri.parse('$esquemaPC://$ip/api/login'),
             headers: {'Content-Type': 'application/json'},
-            body: json.encode({
+            body: json.encode(conAlta({
               'login': usuario,
               'password': password,
               'dispositivo': '${await _nombreDispositivo()} (Operarios)',
               'dispositivo_id': await _idMovil(),
-            }),
+            }, await altaPendiente())),
           )
           .timeout(const Duration(seconds: 10));
+      await alRecibirRespuestaAlta(res.body);
 
       final datos = json.decode(res.body) as Map<String, dynamic>;
       if (res.statusCode == 200 && datos['status'] == 'ok') {
@@ -154,11 +156,13 @@ class AuthService {
       if (datos['error'] == 'movil_adjudicado') {
         return t('login_movil_adjudicado').replaceAll('{nombre}', '${datos['tecnico'] ?? ''}');
       }
+      if (datos['error'] == 'movil_no_dado_de_alta') return t('login_movil_no_dado_de_alta');
       if (datos['error'] == 'limite_moviles') return t('login_limite_moviles');
       if (res.statusCode == 402 || res.statusCode >= 500) return t('login_nube_no_disponible');
       if (datos['error'] == 'credenciales') return t('login_error');
       return (datos['message'] ?? t('login_error')).toString();
     } catch (e) {
+      if (certificadoCambiado.value != null) return kErrorCertificadoCambiado;
       if (await RutasServidor.hayNube()) return t('login_sin_conexion_nube');
       return t('login_sin_conexion');
     }

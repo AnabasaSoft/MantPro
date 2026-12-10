@@ -18,8 +18,12 @@
 // Deberías haber recibido una copia de la Licencia Pública General Affero de
 // GNU junto con este programa. Si no, consulta <https://www.gnu.org/licenses/>.
 
+import 'dart:async';
 import 'package:flutter/material.dart';
 import '../api.dart';
+import '../aviso_certificado.dart';
+import '../conexion_segura.dart';
+import '../main.dart' show reescanearVinculacion;
 import '../i18n/strings.dart';
 import '../modelos.dart';
 import 'pantalla_articulo.dart';
@@ -85,7 +89,12 @@ class _PantallaBajoMinimoState extends State<PantallaBajoMinimo> {
   Widget _construir(BuildContext context) {
     if (_cargando) return const Center(child: CircularProgressIndicator());
     return RefreshIndicator(
-      onRefresh: _cargar,
+      onRefresh: () async {
+        await _cargar();
+        if (mounted && certificadoCambiado.value != null) {
+          unawaited(mostrarAvisoCertificado(context, () => reescanearVinculacion(context)));
+        }
+      },
       child: _error != null
           ? ListView(children: [Padding(padding: const EdgeInsets.all(24), child: Text(_error!))])
           : _materiales.isEmpty

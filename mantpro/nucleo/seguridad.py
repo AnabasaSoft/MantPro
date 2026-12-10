@@ -81,6 +81,9 @@ LOGIN_RED_IP = LimiteIntentos(maximo=20)
 # En la ventana del PC se lleva aparte, para que un ataque desde la red no
 # deje sin poder entrar a quien está sentado delante del ordenador.
 LOGIN_LOCAL = LimiteIntentos(maximo=5, bloqueo=60)
+# Códigos de alta de móvil no válidos desde una IP: 10 en 15 minutos bloquean los intentos de alta de esa IP
+# (el código tiene 144 bits, esto solo frena el ruido). Ver servidor.py, _aplicar_alta.
+ALTA_MOVIL_IP = LimiteIntentos(maximo=10)
 
 
 # ---------------------------------------------------------------- fotos recibidas

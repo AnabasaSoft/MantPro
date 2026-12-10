@@ -1862,5 +1862,17 @@
   "encuesta_btn_enviar": "Enviar",
   "encuesta_btn_no_volver": "Não perguntar novamente",
   "encuesta_btn_ahora_no": "Agora não",
-  "encuesta_gracias": "Obrigado!"
+  "encuesta_gracias": "Obrigado!",
+  "sesiones_vincular": "📲 Vincular celular novo para…",
+  "tt_sesiones_vincular": "Cria um QR de uso único (expira em 24 h) para cadastrar um celular novo antes de ele iniciar sessão. Se você escolher um técnico, o celular fica atribuído a ele.",
+  "vincular_titulo": "Vincular celular novo",
+  "vincular_texto": "Técnico para quem o celular novo será vinculado:",
+  "vincular_nadie": "— Ninguém (qualquer um pode entrar) —",
+  "vincular_qr_texto": "QR de uso único para {tecnico} · expira em 24 h",
+  "vincular_qr_nadie": "QR de uso único, sem técnico (qualquer um pode entrar) · expira em 24 h",
+  "sesiones_solo_alta": "Só podem entrar os celulares cadastrados",
+  "tt_sesiones_solo_alta": "Os celulares que já se conectaram contam como cadastrados. Um celular novo precisa ser vinculado antes com um QR de «Vincular celular novo». Os administradores sempre entram.",
+  "sesiones_quitar_movil": "🗑 Remover celular",
+  "sesiones_quitar_confirmar": "Remover o celular «{movil}»? Todas as sessões dele serão encerradas e, com «Só podem entrar os celulares cadastrados» ativado, ele não poderá entrar de novo até ser vinculado outra vez.",
+  "sesiones_sin_sesion": "Sem sessão"
 }

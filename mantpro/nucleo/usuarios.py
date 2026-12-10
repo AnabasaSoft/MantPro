@@ -34,13 +34,14 @@ El usuario autenticado se guarda en usuarios.SESION_ACTUAL (dict o None).
 
 from .conexion_bd import sqlite3, conectar
 import hashlib
+import logging
 import hmac
 import secrets
 import base64
 import json
 import threading
 from collections import deque
-from datetime import datetime, timedelta
+from datetime import datetime, timedelta, timezone
 
 RUTA_DB = "mantenimiento.db"
 
@@ -227,6 +228,18 @@ def inicializar():
             modelo         TEXT NOT NULL DEFAULT '',
             usuario_id     INTEGER REFERENCES usuarios(id) ON DELETE SET NULL,
             visto          TEXT NOT NULL
+        )
+    """)
+    # Altas previas de móviles por QR de un solo uso. Se guarda la HUELLA (SHA-256) del código, nunca el
+    # código en claro. usuario_id NULL = «Nadie»: el móvil se da de alta sin adjudicarlo. Viaja a la nube.
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS altas_movil (
+            huella         TEXT PRIMARY KEY,
+            usuario_id     INTEGER REFERENCES usuarios(id) ON DELETE CASCADE,
+            creado         TEXT NOT NULL,
+            expira         TEXT NOT NULL,
+            usado          TEXT,
+            dispositivo_id TEXT
         )
     """)
 
@@ -816,7 +829,13 @@ def crear_token(usuario_id, dispositivo=None, dispositivo_id=None, horas=None):
     token = secrets.token_urlsafe(32)
     dispositivo_id = limpiar_dispositivo_id(dispositivo_id)
     if dispositivo_id:
-        registrar_movil(dispositivo_id, dispositivo)
+        # En modo estricto, entrar (p. ej. un administrador) NO da de alta un móvil desconocido: solo lo
+        # hace un QR de alta o el modo normal. La sesión se crea igual.
+        con0 = _conn()
+        conocido = con0.execute("SELECT 1 FROM moviles WHERE dispositivo_id = ?", (dispositivo_id,)).fetchone()
+        con0.close()
+        if conocido or not solo_moviles_dados_de_alta():
+            registrar_movil(dispositivo_id, dispositivo)
     ahora = datetime.now()
     caduca = ahora + (timedelta(hours=horas) if horas else timedelta(days=dias_sesion()))
     con = _conn()
@@ -1328,15 +1347,33 @@ def registrar_movil(dispositivo_id, modelo=None):
     """Anota (o actualiza) que este móvil ha conectado. El modelo se guarda sin
     el « (Stock)» que MantPro Stock añade a su nombre, para que las dos apps del
     mismo teléfono lo llamen igual."""
-    modelo = (modelo or "").replace(" (Stock)", "").strip()[:120]
     con = _conn()
+    _registrar_movil_en(con, dispositivo_id, modelo)
+    con.commit()
+    con.close()
+
+
+def _registrar_movil_en(con, dispositivo_id, modelo=None):
+    """registrar_movil sobre una conexión abierta, sin confirmar (para hacerlo en la transacción de quien llama)."""
+    modelo = (modelo or "").replace(" (Stock)", "").strip()[:120]
     con.execute(
         "INSERT INTO moviles (dispositivo_id, modelo, visto) VALUES (?, ?, ?) "
         "ON CONFLICT(dispositivo_id) DO UPDATE SET modelo = CASE WHEN excluded.modelo != '' "
         "THEN excluded.modelo ELSE moviles.modelo END, visto = excluded.visto",
         (dispositivo_id, modelo, datetime.now().isoformat(timespec="seconds")))
-    con.commit()
+
+
+def listar_moviles_sin_sesion():
+    """Móviles de `moviles` que no tienen ninguna sesión (dados de alta por QR y aún sin entrar, o con todas las
+    sesiones revocadas): [{dispositivo_id, modelo, visto, adjudicado_id, adjudicado_nombre}]."""
+    con = _conn()
+    filas = con.execute(
+        "SELECT m.dispositivo_id, m.modelo, m.visto, m.usuario_id AS adjudicado_id, ua.nombre AS adjudicado_nombre "
+        "FROM moviles m LEFT JOIN usuarios ua ON ua.id = m.usuario_id "
+        "WHERE NOT EXISTS (SELECT 1 FROM sesiones s WHERE s.dispositivo_id = m.dispositivo_id) "
+        "ORDER BY m.visto DESC").fetchall()
     con.close()
+    return [dict(f) for f in filas]
 
 
 def movil_adjudicado(dispositivo_id):
@@ -1353,20 +1390,71 @@ def movil_adjudicado(dispositivo_id):
     return dict(fila) if fila else None
 
 
+CLAVE_SOLO_MOVILES_ALTA = "solo_moviles_alta"   # ajuste de empresa (config compartida, viaja a la nube)
+HORAS_VALIDEZ_ALTA = 24
+_ALFABETO_ALTA = frozenset("ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789-_")
+
+
+def solo_moviles_dados_de_alta():
+    """True si la empresa exige que el móvil esté dado de alta (modo estricto). Desactivado por defecto."""
+    try:
+        con = _conn()
+        fila = con.execute("SELECT valor FROM config WHERE clave = ?", (CLAVE_SOLO_MOVILES_ALTA,)).fetchone()
+        con.close()
+        return bool(fila) and str(fila[0]) == "1"
+    except Exception:
+        # Si no se puede leer el ajuste, se falla CERRADO (modo estricto): el administrador entra igualmente
+        logging.getLogger(__name__).exception("No se pudo leer el ajuste «solo móviles dados de alta»: se asume activado")
+        return True
+
+
+def fijar_solo_moviles_dados_de_alta(activo):
+    """Activa o desactiva el modo estricto y lo apunta en el registro de cambios."""
+    antes = solo_moviles_dados_de_alta()
+    con = _conn()
+    con.execute("INSERT OR REPLACE INTO config (clave, valor) VALUES (?, ?)",
+                (CLAVE_SOLO_MOVILES_ALTA, "1" if activo else "0"))
+    con.commit()
+    con.close()
+    if antes != bool(activo):
+        auditar("seguridad", "configurar", "Solo pueden entrar los móviles dados de alta",
+                cambios=[{"campo": "Solo pueden entrar los móviles dados de alta",
+                          "antes": "Sí" if antes else "No", "despues": "Sí" if activo else "No"}])
+
+
 def movil_permite_a(usuario, dispositivo_id):
     """(True, None) si [usuario] puede iniciar sesión en ese móvil, o
     (False, adjudicado) si está adjudicado a otro técnico. Los administradores
     pueden entrar en cualquiera (para probar o ayudar); un móvil sin
-    adjudicar o que no manda identificador no restringe a nadie."""
+    adjudicar o que no manda identificador no restringe a nadie.
+    Con el modo estricto (solo_moviles_dados_de_alta), un móvil que no está en
+    `moviles` (o que no manda identificador) no deja entrar a nadie salvo a un
+    administrador: devuelve (False, None) (adjudicado None = «no dado de alta»).
+    OJO: el dispositivo_id lo envía el cliente y no es un secreto (cualquiera que lo conozca puede mandarlo):
+    el modo estricto frena móviles ajenos, no a un atacante que ya conozca el identificador de uno dado de alta."""
+    if es_admin(usuario):
+        return True, None
+    if solo_moviles_dados_de_alta():
+        dispositivo = limpiar_dispositivo_id(dispositivo_id)
+        if not dispositivo:
+            return False, None
+        con = _conn()
+        conocido = con.execute("SELECT 1 FROM moviles WHERE dispositivo_id = ?", (dispositivo,)).fetchone()
+        con.close()
+        if not conocido:
+            return False, None
     adjudicado = movil_adjudicado(dispositivo_id)
-    if adjudicado is None or adjudicado["id"] == usuario["id"] or es_admin(usuario):
+    if adjudicado is None or adjudicado["id"] == usuario["id"]:
         return True, None
     return False, adjudicado
 
 
 def adjudicar_movil(dispositivo_id, usuario_id):
     """Adjudica el móvil a un técnico (usuario_id None: lo deja libre). Queda
-    en el registro de cambios. Las sesiones abiertas no se tocan."""
+    en el registro de cambios. Al adjudicarlo a alguien se CIERRAN las sesiones
+    abiertas en ese móvil de cualquier otro usuario (administradores incluidos);
+    las de ese técnico y las de otros móviles no se tocan. Al dejarlo libre no
+    se cierra ninguna."""
     dispositivo_id = limpiar_dispositivo_id(dispositivo_id)
     if not dispositivo_id:
         return False
@@ -1380,12 +1468,137 @@ def adjudicar_movil(dispositivo_id, usuario_id):
         return u[0] if u else ""
     antes, despues = nombre(fila["usuario_id"]), nombre(usuario_id)
     con.execute("UPDATE moviles SET usuario_id = ? WHERE dispositivo_id = ?", (usuario_id, dispositivo_id))
+    if usuario_id is not None:
+        con.execute("DELETE FROM sesiones WHERE dispositivo_id = ? AND usuario_id != ?", (dispositivo_id, usuario_id))
     con.commit()
     con.close()
     if antes != despues:
         auditar("seguridad", "configurar", fila["modelo"] or dispositivo_id,
                 cambios=[{"campo": "Móvil adjudicado a", "antes": antes, "despues": despues}])
     return True
+
+
+def quitar_movil(dispositivo_id):
+    """Quita el móvil de los dados de alta: borra su fila de `moviles`, cierra TODAS sus sesiones y olvida los
+    códigos de alta que usó (para que su QR no lo vuelva a dar de alta). Queda en el registro de cambios."""
+    dispositivo_id = limpiar_dispositivo_id(dispositivo_id)
+    if not dispositivo_id:
+        return False
+    con = _conn()
+    fila = con.execute("SELECT modelo FROM moviles WHERE dispositivo_id = ?", (dispositivo_id,)).fetchone()
+    if fila is None:
+        con.close()
+        return False
+    con.execute("DELETE FROM sesiones WHERE dispositivo_id = ?", (dispositivo_id,))
+    con.execute("DELETE FROM altas_movil WHERE dispositivo_id = ?", (dispositivo_id,))
+    con.execute("DELETE FROM moviles WHERE dispositivo_id = ?", (dispositivo_id,))
+    con.commit()
+    con.close()
+    auditar("seguridad", "borrar", fila["modelo"] or dispositivo_id,
+            detalle="Móvil quitado de los dados de alta y sus sesiones cerradas")
+    return True
+
+
+# ---------------------------------------------------------------- alta previa de móviles por QR
+
+def limpiar_codigo_alta(valor):
+    """El código de alta tal como lo manda la app (letras, cifras, «-» y «_»; hasta 64), o None si no vale."""
+    if not isinstance(valor, str):
+        return None
+    valor = valor.strip()
+    if not valor or len(valor) > 64 or not all(c in _ALFABETO_ALTA for c in valor):
+        return None
+    return valor
+
+
+def _ahora_utc():
+    return datetime.now(timezone.utc).strftime("%Y-%m-%dT%H:%M:%SZ")
+
+
+def crear_alta_movil(usuario_id=None):
+    """Crea un alta de móvil de un solo uso (válida 24 h) y devuelve el CÓDIGO EN CLARO (solo se guarda su huella).
+    [usuario_id]: el técnico al que se adjudicará el móvil, o None («Nadie»: se da de alta sin adjudicar).
+    Lanza ValueError si el usuario no existe o no está activo. De paso limpia las altas caducadas o usadas hace
+    más de 7 días."""
+    con = _conn()
+    nombre = ""
+    if usuario_id is not None:
+        u = con.execute("SELECT nombre, activo FROM usuarios WHERE id = ?", (usuario_id,)).fetchone()
+        if u is None or not u["activo"]:
+            con.close()
+            raise ValueError("no_existe")
+        nombre = u["nombre"]
+    ahora = datetime.now(timezone.utc)
+    ahora_txt = ahora.strftime("%Y-%m-%dT%H:%M:%SZ")
+    con.execute("DELETE FROM altas_movil WHERE (usado IS NULL AND expira < ?) OR (usado IS NOT NULL AND usado < ?)",
+                (ahora_txt, (ahora - timedelta(days=7)).strftime("%Y-%m-%dT%H:%M:%SZ")))
+    codigo = secrets.token_urlsafe(18)
+    con.execute("INSERT INTO altas_movil (huella, usuario_id, creado, expira) VALUES (?, ?, ?, ?)",
+                (huella_token(codigo), usuario_id, ahora_txt,
+                 (ahora + timedelta(hours=HORAS_VALIDEZ_ALTA)).strftime("%Y-%m-%dT%H:%M:%SZ")))
+    con.commit()
+    con.close()
+    auditar("seguridad", "crear", f"Alta de móvil para {nombre or 'nadie (sin adjudicar)'}",
+            detalle="QR de un solo uso, caduca en 24 h")
+    return codigo
+
+
+def aplicar_alta_movil(codigo, dispositivo_id, modelo=None):
+    """Aplica un código de alta al móvil [dispositivo_id]: lo da de alta, lo adjudica al técnico del alta (si lo
+    hay; cierra las sesiones de otros en ese móvil) y marca el código como usado. Devuelve
+    {"adjudicado": {id, login, nombre} o None si es un alta sin técnico}, o None si el código no vale (no existe,
+    caducado, o ya lo usó OTRO móvil). Idempotente: el mismo móvil con el mismo código ya usado vuelve a recibir
+    éxito (reintentos sin conexión).
+    Limitación conocida (carrera PC↔nube): si el MISMO código se aplica en el PC y en la nube antes de que se
+    sincronicen, ambos lo darán por bueno y quedarán dos móviles dados de alta. Exige que el QR se haya filtrado
+    y que dos móviles lo usen en esa ventana; la sincronización posterior deja usado el código en ambos."""
+    codigo = limpiar_codigo_alta(codigo)
+    dispositivo_id = limpiar_dispositivo_id(dispositivo_id)
+    if not codigo or not dispositivo_id:
+        return None
+    huella = huella_token(codigo)
+    ahora = _ahora_utc()
+    con = _conn()
+    fila = con.execute("SELECT usuario_id, expira, usado, dispositivo_id FROM altas_movil WHERE huella = ?",
+                       (huella,)).fetchone()
+    if fila is None:
+        con.close()
+        return None
+    if fila["usado"]:
+        if fila["dispositivo_id"] != dispositivo_id:
+            con.close()
+            return None
+        # Reintento del mismo móvil: se asegura de que sigue dado de alta (p. ej. si se quitó y se reintenta)
+        if con.execute("SELECT 1 FROM moviles WHERE dispositivo_id = ?", (dispositivo_id,)).fetchone() is None:
+            _registrar_movil_en(con, dispositivo_id, modelo)
+            con.commit()
+        con.close()
+        return {"adjudicado": movil_adjudicado(dispositivo_id)}
+    if fila["expira"] < ahora:
+        con.close()
+        return None
+    # Reserva el código de forma atómica: si dos móviles llegan a la vez, solo uno lo consigue
+    cur = con.execute("UPDATE altas_movil SET usado = ?, dispositivo_id = ? WHERE huella = ? AND usado IS NULL",
+                      (ahora, dispositivo_id, huella))
+    if cur.rowcount != 1:
+        con.rollback()
+        con.close()
+        return None
+    # El móvil se registra en la MISMA transacción que marca el código como usado
+    _registrar_movil_en(con, dispositivo_id, modelo)
+    con.commit()
+    con.close()
+    adjudicado = None
+    if fila["usuario_id"] is not None:
+        con = _conn()
+        u = con.execute("SELECT activo FROM usuarios WHERE id = ?", (fila["usuario_id"],)).fetchone()
+        con.close()
+        if u is not None and u["activo"]:
+            adjudicar_movil(dispositivo_id, fila["usuario_id"])
+            adjudicado = movil_adjudicado(dispositivo_id)
+    auditar("seguridad", "configurar", (modelo or "").replace(" (Stock)", "").strip() or dispositivo_id,
+            detalle="Móvil dado de alta por QR" + (f" y adjudicado a {adjudicado['nombre']}" if adjudicado else ""))
+    return {"adjudicado": adjudicado}
 
 
 def dispositivo_id_de_token(token):

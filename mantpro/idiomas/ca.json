@@ -1862,5 +1862,17 @@
   "encuesta_btn_enviar": "Envia",
   "encuesta_btn_no_volver": "No tornis a preguntar",
   "encuesta_btn_ahora_no": "Ara no",
-  "encuesta_gracias": "Gràcies!"
+  "encuesta_gracias": "Gràcies!",
+  "sesiones_vincular": "📲 Vincular mòbil nou per a…",
+  "tt_sesiones_vincular": "Crea un QR d'un sol ús (caduca en 24 h) per donar d'alta un mòbil nou abans que iniciï sessió. Si tries un tècnic, el mòbil queda adjudicat a ell.",
+  "vincular_titulo": "Vincular mòbil nou",
+  "vincular_texto": "Tècnic per al qual es vincula el mòbil nou:",
+  "vincular_nadie": "— Ningú (qualsevol pot entrar) —",
+  "vincular_qr_texto": "QR d'un sol ús per a {tecnico} · caduca en 24 h",
+  "vincular_qr_nadie": "QR d'un sol ús, sense tècnic (qualsevol pot entrar) · caduca en 24 h",
+  "sesiones_solo_alta": "Només poden entrar els mòbils donats d'alta",
+  "tt_sesiones_solo_alta": "Els mòbils que ja han connectat compten com a donats d'alta. Un mòbil nou s'ha de vincular abans amb un QR de «Vincular mòbil nou». Els administradors entren sempre.",
+  "sesiones_quitar_movil": "🗑 Treure mòbil",
+  "sesiones_quitar_confirmar": "Vols treure el mòbil «{movil}»? Es tancaran totes les seves sessions i, amb «Només poden entrar els mòbils donats d'alta» activat, no podrà tornar a entrar fins que es vinculi de nou.",
+  "sesiones_sin_sesion": "Sense sessió"
 }

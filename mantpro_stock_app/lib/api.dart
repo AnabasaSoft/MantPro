@@ -267,8 +267,9 @@ class AuthService {
       final res = await http.post(
         Uri.parse('$esquemaPC://$ip/api/movil/adjudicado'),
         headers: {'Content-Type': 'application/json'},
-        body: json.encode({'dispositivo_id': await _idMovil()}),
+        body: json.encode(conAlta({'dispositivo_id': await _idMovil()}, await altaPendiente())),
       ).timeout(const Duration(seconds: 4));
+      await alRecibirRespuestaAlta(res.body);
       final datos = json.decode(res.body) as Map<String, dynamic>;
       if (res.statusCode == 200 && datos['status'] == 'ok') {
         await _guardarAdjudicado(await SharedPreferences.getInstance(), datos['movil_adjudicado']);
@@ -277,6 +278,7 @@ class AuthService {
   }
 
   static Future<String?> iniciarSesion(String ip, String usuario, String password) async {
+    empezarIntentoPC();
     try {
       // Con ruta de nube: el PC si responde y, si no, la nube (sin ella no cambia nada).
       await RutasServidor.resolver();
@@ -284,13 +286,14 @@ class AuthService {
       final res = await http.post(
         Uri.parse('$esquemaPC://$ip/api/login'),
         headers: {'Content-Type': 'application/json'},
-        body: json.encode({
+        body: json.encode(conAlta({
           'login': usuario,
           'password': password,
           'dispositivo': '${await _nombreDispositivo()} (Stock)',
           'dispositivo_id': await _idMovil(),
-        }),
+        }, await altaPendiente())),
       ).timeout(const Duration(seconds: 10));
+      await alRecibirRespuestaAlta(res.body);
 
       final datos = json.decode(res.body) as Map<String, dynamic>;
       if (res.statusCode == 200 && datos['status'] == 'ok') {
@@ -332,6 +335,10 @@ class AuthService {
         return tt('login_movil_adjudicado', 'Este móvil está adjudicado a {nombre}.')
             .replaceAll('{nombre}', '${datos['tecnico'] ?? ''}');
       }
+      if (datos['error'] == 'movil_no_dado_de_alta') {
+        return tt('login_movil_no_dado_de_alta',
+            'Este móvil no está dado de alta en MantPro. Pide al responsable un QR de alta en Sesiones de dispositivos y escanéalo.');
+      }
       if (datos['error'] == 'limite_moviles') {
         return tt('login_limite_moviles', 'Se ha alcanzado el máximo de móviles del plan de MantPro Cloud.');
       }
@@ -341,6 +348,7 @@ class AuthService {
       if (datos['error'] == 'credenciales') return tt('login_error', 'Usuario o contraseña incorrectos.');
       return datos['message'] ?? tt('login_error', 'Usuario o contraseña incorrectos.');
     } catch (e) {
+      if (certificadoCambiado.value != null) return kErrorCertificadoCambiado;
       if (await RutasServidor.hayNube()) {
         return tt('login_sin_conexion_nube',
             'No se pudo conectar con el PC ni con MantPro Cloud. Comprueba la WiFi o la conexión a internet.');
@@ -418,6 +426,7 @@ Future<void> comprobar401(int codigo) async {
 Future<http.Response> httpGetAuth(Uri url) async {
   final res = await http.get(url, headers: AuthService.cabeceras());
   ConexionPC.marcarExito();
+  if (res.statusCode < 500) alRecibirRespuestaDelPC();
   await comprobar401(res.statusCode);
   return res;
 }

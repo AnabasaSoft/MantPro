@@ -1862,5 +1862,17 @@
   "encuesta_btn_enviar": "Senden",
   "encuesta_btn_no_volver": "Nicht mehr fragen",
   "encuesta_btn_ahora_no": "Jetzt nicht",
-  "encuesta_gracias": "Danke!"
+  "encuesta_gracias": "Danke!",
+  "sesiones_vincular": "📲 Neues Handy verknüpfen für…",
+  "tt_sesiones_vincular": "Erstellt einen Einmal-QR-Code (24 Std. gültig), um ein neues Handy vor der ersten Anmeldung zu registrieren. Wenn du einen Techniker wählst, wird das Handy ihm zugewiesen.",
+  "vincular_titulo": "Neues Handy verknüpfen",
+  "vincular_texto": "Techniker, für den das neue Handy verknüpft wird:",
+  "vincular_nadie": "— Niemand (jeder darf sich anmelden) —",
+  "vincular_qr_texto": "Einmal-QR-Code für {tecnico} · gültig 24 Std.",
+  "vincular_qr_nadie": "Einmal-QR-Code ohne Techniker (jeder darf sich anmelden) · gültig 24 Std.",
+  "sesiones_solo_alta": "Nur registrierte Handys dürfen sich anmelden",
+  "tt_sesiones_solo_alta": "Handys, die sich bereits verbunden haben, gelten als registriert. Ein neues Handy muss zuvor mit einem QR-Code über „Neues Handy verknüpfen“ verknüpft werden. Administratoren dürfen sich immer anmelden.",
+  "sesiones_quitar_movil": "🗑 Handy entfernen",
+  "sesiones_quitar_confirmar": "Das Handy „{movil}“ entfernen? Alle seine Sitzungen werden beendet und, wenn „Nur registrierte Handys dürfen sich anmelden“ aktiv ist, kann es sich erst nach erneuter Verknüpfung wieder anmelden.",
+  "sesiones_sin_sesion": "Ohne Sitzung"
 }

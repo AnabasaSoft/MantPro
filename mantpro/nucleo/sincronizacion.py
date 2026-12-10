@@ -281,7 +281,7 @@ def encolar_todo(con, base, solo=None):
 # Ajustes compartidos por toda la empresa (los demás de `config` son de cada PC:
 # idioma, puerto_servidor, dias_sesion, http_desactivado, ultimo_usuario…).
 CONFIG_COMPARTIDA = ("coste_hora", "moneda", "factor_objetivo",
-                     "country_iso", "region_iso", "parent_iso")
+                     "country_iso", "region_iso", "parent_iso", "solo_moviles_alta")
 
 TABLAS = {
     "mant": {
@@ -299,6 +299,9 @@ TABLAS = {
         # Los móviles conocidos y a qué técnico están adjudicados: valen para toda la empresa.
         "moviles": {"tipo": "entidad", "uuid_desde": "dispositivo_id", "silenciosas": ("visto",),
                     "refs": {"usuario_id": "mant.usuarios"}},
+        # Altas previas de móviles por QR (huella del código, nunca el código): un QR hecho en el PC vale si el
+        # móvil entra por la nube y al revés.
+        "altas_movil": {"tipo": "entidad", "uuid_desde": "huella", "refs": {"usuario_id": "mant.usuarios"}},
         "zonas": {"tipo": "entidad", "refs": {}},
         # Sedes: la principal tiene uuid fijo ("sede-principal"), así dos PCs no crean dos.
         "sedes": {"tipo": "entidad", "refs": {}},

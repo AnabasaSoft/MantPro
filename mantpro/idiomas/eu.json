@@ -1862,5 +1862,17 @@
   "encuesta_btn_enviar": "Bidali",
   "encuesta_btn_no_volver": "Ez galdetu berriro",
   "encuesta_btn_ahora_no": "Orain ez",
-  "encuesta_gracias": "Eskerrik asko!"
+  "encuesta_gracias": "Eskerrik asko!",
+  "sesiones_vincular": "📲 Mugikor berria lotu honentzat…",
+  "tt_sesiones_vincular": "Behin erabiltzeko QR bat sortzen du (24 ordutan iraungitzen da) mugikor berria saioa hasi aurretik alta emateko. Teknikari bat aukeratzen baduzu, mugikorra berari esleituta geratzen da.",
+  "vincular_titulo": "Mugikor berria lotu",
+  "vincular_texto": "Mugikor berria zein teknikarirentzat lotzen den:",
+  "vincular_nadie": "— Inor ez (edonork sar daiteke) —",
+  "vincular_qr_texto": "Behin erabiltzeko QR kodea: {tecnico} · 24 ordutan iraungitzen da",
+  "vincular_qr_nadie": "Behin erabiltzeko QR kodea, teknikaririk gabe (edonork sar daiteke) · 24 ordutan iraungitzen da",
+  "sesiones_solo_alta": "Alta emandako mugikorrek bakarrik sar daitezke",
+  "tt_sesiones_solo_alta": "Dagoeneko konektatu diren mugikorrak alta emandakotzat hartzen dira. Mugikor berri bat lehenago lotu behar da «Mugikor berria lotu» aukerako QR batekin. Administratzaileak beti sar daitezke.",
+  "sesiones_quitar_movil": "🗑 Kendu mugikorra",
+  "sesiones_quitar_confirmar": "«{movil}» mugikorra kendu nahi duzu? Haren saio guztiak itxiko dira eta, «Alta emandako mugikorrek bakarrik sar daitezke» aktibatuta dagoenean, ezingo da berriro sartu berriro lotu arte.",
+  "sesiones_sin_sesion": "Saiorik gabe"
 }

@@ -34,6 +34,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'anuncios.dart';
 import 'api.dart';
 import 'boton_idioma.dart';
+import 'conexion_segura.dart' show certificadoCambiado;
 import 'cola.dart';
 import 'contrasenas.dart';
 import 'i18n/strings.dart';
@@ -529,13 +530,15 @@ class _PantallaQuioscoState extends State<PantallaQuiosco> {
 
   Widget _indicador(TokensTema k) {
     return ListenableBuilder(
-      listenable: Listenable.merge([Sincronizador.estado, Sincronizador.cola, RutasServidor.enNube]),
+      listenable: Listenable.merge([Sincronizador.estado, Sincronizador.cola, RutasServidor.enNube, certificadoCambiado]),
       builder: (context, _) {
         final estado = Sincronizador.estado.value;
         final (texto, color) = switch (estado) {
           EstadoConexion.pc => (t('op_conexion_pc'), colorVerde),
           EstadoConexion.nube => (t('op_conexion_nube'), colorVerde),
-          EstadoConexion.sinConexion => (t('op_sin_conexion'), k.textoSuave),
+          EstadoConexion.sinConexion => certificadoCambiado.value != null
+              ? (t('cert_cambiado_titulo'), k.error)
+              : (t('op_sin_conexion'), k.textoSuave),
           EstadoConexion.sesionCaducada => (t('op_sesion_caducada_corto'), k.error),
           EstadoConexion.desconocido => (t('op_comprobando_conexion'), k.textoSuave),
         };

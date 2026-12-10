@@ -28,12 +28,13 @@
 /// Los móviles vinculados con una versión anterior (QR sin huella, por HTTP)
 /// pasan solos a HTTPS la primera vez que conectan ([migrarAHttps]).
 ///
-/// Este fichero es igual en mantenimiento_app y mantpro_stock_app.
+/// Este fichero es igual en mantenimiento_app, mantpro_stock_app y mantpro_operarios_app.
 library;
 
 import 'dart:convert';
 import 'dart:io';
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -49,15 +50,136 @@ String? huellaPC;
 
 const _claveHuella = 'pc_huella';
 
+/// Aviso de «el PC ha cambiado»: la huella del certificado que presenta el PC ya no coincide con la que se
+/// guardó al vincular. Se limpia al vincular con un QR nuevo o al volver a ver el certificado bueno.
+class CertificadoCambiado {
+  final String huellaVista;
+  final DateTime hora;
+  const CertificadoCambiado(this.huellaVista, this.hora);
+}
+
+/// Distinto de null mientras el último certificado rechazado fue por huella distinta (nunca se acepta solo).
+final ValueNotifier<CertificadoCambiado?> certificadoCambiado = ValueNotifier(null);
+
+/// Qué hacer con un certificado del PC. [rechazar]: no hay huella guardada (nada que comparar, no es un
+/// cambio). [rechazarPorCambio]: hay huella y es otra.
+enum DecisionCertificado { aceptar, rechazar, rechazarPorCambio }
+
+/// Llamar al empezar cada intento de conexión con el PC (login, sincronización): el aviso del certificado
+/// no se arrastra de un intento anterior. Si el intento vuelve a fallar por la huella, se marca otra vez.
+void empezarIntentoPC() {
+  if (certificadoCambiado.value != null) certificadoCambiado.value = null;
+}
+
+/// Llamar al recibir una respuesta correcta del PC: si el certificado se había marcado como cambiado,
+/// ya no lo está. (Con la nube activa la respuesta no es del PC y no cuenta.)
+void alRecibirRespuestaDelPC() {
+  if (certificadoCambiado.value != null && !RutasServidor.enNube.value) certificadoCambiado.value = null;
+}
+
+/// Host (sin puerto) del PC vinculado; null si no hay PC (vinculado solo con la nube).
+String? hostPC;
+
+/// Host de una ruta «ip:puerto» o «dominio/m/empresa».
+String? hostDeRuta(String? ruta) {
+  if (ruta == null || ruta.isEmpty) return null;
+  var h = ruta.split('/').first;
+  if (h.contains(':')) h = h.substring(0, h.lastIndexOf(':'));
+  return h.isEmpty ? null : h.toLowerCase();
+}
+
+/// Actualiza [hostPC] con la ruta del PC (null si ya no hay PC). Lo llama RutasServidor al guardar la ruta.
+void fijarRutaPC(String? ruta) => hostPC = hostDeRuta(ruta);
+
+/// true si [host] es el del PC vinculado: solo para él vale la huella guardada y solo en él un certificado
+/// distinto significa «el PC ha cambiado». Un certificado inválido de otro host (portal cautivo, inspección
+/// TLS, imágenes externas) se rechaza sin más.
+bool esHostDelPC(String host, String? hostGuardado) => hostGuardado != null && host.toLowerCase() == hostGuardado;
+
+/// Comparación pura de la huella guardada con la que presenta el PC.
+DecisionCertificado decidirCertificado(String? guardada, String vista) {
+  if (guardada == null) return DecisionCertificado.rechazar;
+  if (guardada.toLowerCase() == vista.toLowerCase()) return DecisionCertificado.aceptar;
+  return DecisionCertificado.rechazarPorCambio;
+}
+
+/// Lo que devuelve el login cuando no ha podido conectar porque el PC ha cambiado de certificado: quien
+/// lo recibe enseña `mostrarAvisoCertificado` en vez de «sin conexión».
+const kErrorCertificadoCambiado = 'certificado_cambiado';
+
+/// true mientras [migrarAHttps] prueba la huella nueva: ahí un rechazo no es «el PC ha cambiado».
+bool _migrando = false;
+
+/// Decide si se acepta un certificado que no valida la cadena normal. Solo para el host del PC vinculado y
+/// con la huella guardada; marca [certificadoCambiado] solo si es ese host y la huella es otra.
+bool evaluarCertificado(List<int> der, String host) {
+  if (!esHostDelPC(host, hostPC)) return false;
+  final vista = sha256.convert(der).toString();
+  switch (decidirCertificado(huellaPC, vista)) {
+    case DecisionCertificado.aceptar:
+      if (certificadoCambiado.value != null) certificadoCambiado.value = null;
+      return true;
+    case DecisionCertificado.rechazarPorCambio:
+      if (!_migrando && certificadoCambiado.value?.huellaVista != vista) {
+        certificadoCambiado.value = CertificadoCambiado(vista, DateTime.now());
+      }
+      return false;
+    case DecisionCertificado.rechazar:
+      return false;
+  }
+}
+
 /// Acepta el certificado del PC solo si su huella coincide con la guardada.
 class _FijacionCertificado extends HttpOverrides {
   @override
   HttpClient createHttpClient(SecurityContext? context) {
     return super.createHttpClient(context)
-      ..badCertificateCallback = (X509Certificate cert, String host, int port) =>
-          huellaPC != null && sha256.convert(cert.der).toString() == huellaPC;
+      ..badCertificateCallback = (X509Certificate cert, String host, int port) => evaluarCertificado(cert.der, host);
   }
 }
+
+// ---- Alta previa del móvil por QR ------------------------------------------------------------------------
+
+/// Código de alta que llevaba el último QR de vinculación (`a=`), pendiente de mandar al PC.
+const claveAltaMovil = 'alta_movil_codigo';
+final RegExp _patronAlta = RegExp(r'^[A-Za-z0-9_-]{1,64}$');
+
+/// Código `a` del QR, o null si no lo lleva o no es válido.
+String? altaDelQr(Uri? uri) {
+  final a = uri?.queryParameters['a'];
+  return a != null && _patronAlta.hasMatch(a) ? a : null;
+}
+
+/// Alta que queda guardada tras escanear un QR: la del QR si la trae; si no, se conserva la pendiente solo
+/// si el PC vinculado es el mismo (otra huella, IP o empresa: se borra).
+String? altaTrasVincular({String? altaQr, String? altaGuardada, required bool mismoPC}) =>
+    altaQr ?? (mismoPC ? altaGuardada : null);
+
+/// Alta pendiente de mandar, o null.
+Future<String?> altaPendiente() async {
+  final a = (await SharedPreferences.getInstance()).getString(claveAltaMovil);
+  return a != null && _patronAlta.hasMatch(a) ? a : null;
+}
+
+/// Cuerpo con `"alta": código` si hay alta pendiente.
+Map<String, dynamic> conAlta(Map<String, dynamic> cuerpo, String? alta) =>
+    alta == null ? cuerpo : {...cuerpo, 'alta': alta};
+
+/// true si la respuesta del servidor dice que el alta ya se aplicó o que no vale: se borra del móvil.
+bool respuestaCierraAlta(Object? datos) =>
+    datos is Map && (datos['alta_aplicada'] == true || datos['alta_no_valida'] == true);
+
+/// Borra el alta pendiente si el cuerpo de la respuesta (con cualquier código HTTP) la cierra. Un fallo
+/// de red nunca llega aquí, así que el alta se conserva para el siguiente intento.
+Future<void> alRecibirRespuestaAlta(String cuerpo) async {
+  try {
+    if (!respuestaCierraAlta(json.decode(cuerpo))) return;
+    await (await SharedPreferences.getInstance()).remove(claveAltaMovil);
+  } catch (_) {}
+}
+
+String _identidadPC(SharedPreferences prefs) =>
+    '${prefs.getString(_claveHuella)}|${prefs.getString('ruta_pc')}|${prefs.getString('ruta_nube')}|${prefs.getBool('ruta_solo_nube')}';
 
 /// Llamar al arrancar la app, antes de cualquier conexión con el PC: vale
 /// para todo (http, Image.network...), porque todos crean su HttpClient.
@@ -67,14 +189,39 @@ Future<void> iniciarConexionSegura() async {
   huellaPC = prefs.getString(_claveHuella);
   // Vinculado solo con la nube (QR de MantPro Web): también https, con el certificado público de la nube.
   esquemaPC = huellaPC != null || prefs.getBool(RutasServidor.claveSoloNube) == true ? 'https' : 'http';
+  pcUrlNotifier.value = prefs.getString(RutasServidor.claveActiva);
+  fijarRutaPC(prefs.getString('ruta_pc') ?? (prefs.getString('ruta_nube') == null ? pcUrlNotifier.value : null));
 }
+
+/// Dirección ("ip:puerto") del PC vinculado: única fuente de verdad en memoria. La actualiza
+/// [guardarVinculacion] y las pestañas que la cachean la escuchan para usar la nueva al momento.
+final ValueNotifier<String?> pcUrlNotifier = ValueNotifier(null);
 
 /// Guarda el PC leído del QR y devuelve su dirección ("ip:puerto") para
 /// guardarla en 'pc_ip_url'. Admite el QR nuevo
 /// (https://ip:puerto/?h=HUELLA&p=puertoHttp) y el de versiones anteriores
-/// del PC (http://ip:puerto).
+/// del PC (http://ip:puerto). Guarda también el código de alta (`a=`) y limpia el aviso de certificado cambiado.
 Future<String?> guardarVinculacion(String? leido) async {
   if (leido == null || leido.trim().isEmpty) return null;
+  final prefs = await SharedPreferences.getInstance();
+  final antes = _identidadPC(prefs);
+  final ruta = await _guardarVinculacionPC(leido);
+  if (ruta == null) return null;
+  final alta = altaTrasVincular(
+      altaQr: altaDelQr(Uri.tryParse(leido.trim())),
+      altaGuardada: prefs.getString(claveAltaMovil),
+      mismoPC: antes == _identidadPC(prefs));
+  if (alta == null) {
+    await prefs.remove(claveAltaMovil);
+  } else {
+    await prefs.setString(claveAltaMovil, alta);
+  }
+  certificadoCambiado.value = null;
+  pcUrlNotifier.value = prefs.getString(RutasServidor.claveActiva) ?? ruta;   // tras guardar: las pestañas usan la nueva
+  return ruta;
+}
+
+Future<String?> _guardarVinculacionPC(String leido) async {
   final prefs = await SharedPreferences.getInstance();
   final uri = Uri.tryParse(leido.trim());
   final huella = uri?.queryParameters['h'];
@@ -138,16 +285,20 @@ Future<String> migrarAHttps(String ip) async {
     final nueva = '$host:$puerto';
     final anterior = huellaPC;
     huellaPC = huella;
+    _migrando = true;
     try {
       final ping = await http.get(Uri.parse('https://$nueva/api/ping')).timeout(const Duration(seconds: 4));
       if (ping.statusCode != 200) { huellaPC = anterior; return ip; }
     } catch (_) {
       huellaPC = anterior;
       return ip;
+    } finally {
+      _migrando = false;
     }
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString(_claveHuella, huella);
     await prefs.setString('pc_ip_url', nueva);
+    pcUrlNotifier.value = nueva;
     esquemaPC = 'https';
     return nueva;
   } catch (_) {

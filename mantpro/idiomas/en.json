@@ -1862,5 +1862,17 @@
   "encuesta_btn_enviar": "Send",
   "encuesta_btn_no_volver": "Don't ask again",
   "encuesta_btn_ahora_no": "Not now",
-  "encuesta_gracias": "Thank you!"
+  "encuesta_gracias": "Thank you!",
+  "sesiones_vincular": "📲 Link a new phone for…",
+  "tt_sesiones_vincular": "Creates a one-time QR code (expires in 24 h) to register a new phone before it signs in. If you pick a technician, the phone is assigned to them.",
+  "vincular_titulo": "Link a new phone",
+  "vincular_texto": "Technician the new phone is linked for:",
+  "vincular_nadie": "— Nobody (anyone can sign in) —",
+  "vincular_qr_texto": "One-time QR code for {tecnico} · expires in 24 h",
+  "vincular_qr_nadie": "One-time QR code, no technician (anyone can sign in) · expires in 24 h",
+  "sesiones_solo_alta": "Only registered phones can sign in",
+  "tt_sesiones_solo_alta": "Phones that have already connected count as registered. A new phone must first be linked with a QR code from «Link a new phone». Administrators can always sign in.",
+  "sesiones_quitar_movil": "🗑 Remove phone",
+  "sesiones_quitar_confirmar": "Remove the phone «{movil}»? All its sessions will be closed and, with «Only registered phones can sign in» turned on, it will not be able to sign in again until it is linked again.",
+  "sesiones_sin_sesion": "No session"
 }

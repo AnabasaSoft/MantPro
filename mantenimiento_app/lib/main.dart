@@ -48,6 +48,7 @@ import 'contadores.dart';
 import 'lecturas.dart';
 import 'sedes.dart';
 import 'anuncios.dart';
+import 'aviso_certificado.dart';
 import 'colas_pendientes.dart';
 import 'firma_trabajo.dart';
 import 'documentos_maquina.dart';
@@ -206,8 +207,9 @@ class AuthService {
       final res = await http.post(
         Uri.parse('$esquemaPC://$ip/api/movil/adjudicado'),
         headers: {'Content-Type': 'application/json'},
-        body: json.encode({'dispositivo_id': await _idMovil()}),
+        body: json.encode(conAlta({'dispositivo_id': await _idMovil()}, await altaPendiente())),
       ).timeout(const Duration(seconds: 4));
+      await alRecibirRespuestaAlta(res.body);
       final datos = json.decode(res.body) as Map<String, dynamic>;
       if (res.statusCode == 200 && datos['status'] == 'ok') {
         await _guardarAdjudicado(await SharedPreferences.getInstance(), datos['movil_adjudicado']);
@@ -216,6 +218,7 @@ class AuthService {
   }
 
   static Future<String?> iniciarSesion(String ip, String usuario, String password) async {
+    empezarIntentoPC();
     try {
       // Con ruta de nube: el PC si responde y, si no, la nube (sin ella no cambia nada).
       await RutasServidor.resolver();
@@ -223,13 +226,14 @@ class AuthService {
       final res = await http.post(
         Uri.parse('$esquemaPC://$ip/api/login'),
         headers: {'Content-Type': 'application/json'},
-        body: json.encode({
+        body: json.encode(conAlta({
           'login': usuario,
           'password': password,
           'dispositivo': await _nombreDispositivo(),
           'dispositivo_id': await _idMovil(),
-        }),
+        }, await altaPendiente())),
       ).timeout(const Duration(seconds: 10));
+      await alRecibirRespuestaAlta(res.body);
 
       final datos = json.decode(res.body) as Map<String, dynamic>;
       if (res.statusCode == 200 && datos['status'] == 'ok') {
@@ -260,6 +264,10 @@ class AuthService {
         return tt('login_movil_adjudicado', 'Este móvil está adjudicado a {nombre}.')
             .replaceAll('{nombre}', '${datos['tecnico'] ?? ''}');
       }
+      if (datos['error'] == 'movil_no_dado_de_alta') {
+        return tt('login_movil_no_dado_de_alta',
+            'Este móvil no está dado de alta en MantPro. Pide al responsable un QR de alta en Sesiones de dispositivos y escanéalo.');
+      }
       if (datos['error'] == 'limite_moviles') {
         return tt('login_limite_moviles', 'Se ha alcanzado el máximo de móviles del plan de MantPro Cloud.');
       }
@@ -269,6 +277,7 @@ class AuthService {
       if (datos['error'] == 'credenciales') return tt('login_error', 'Usuario o contraseña incorrectos.');
       return datos['message'] ?? tt('login_error', 'Usuario o contraseña incorrectos.');
     } catch (e) {
+      if (certificadoCambiado.value != null) return kErrorCertificadoCambiado;
       if (await RutasServidor.hayNube()) {
         return tt('login_sin_conexion_nube',
             'No se pudo conectar con el PC ni con MantPro Cloud. Comprueba la WiFi o la conexión a internet.');
@@ -316,6 +325,17 @@ Future<void> sincronizarLecturas(String ip) async {
 /// no se ha comprobado aún.
 final ValueNotifier<bool?> conexionNotifier = ValueNotifier(null);
 
+/// Abre el escáner de vinculación desde el aviso «El PC ha cambiado»: guarda el PC del QR nuevo (que limpia el
+/// aviso) y vuelve a sincronizar.
+Future<void> reescanearVinculacion(BuildContext context) async {
+  final leido = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const QRScanScreen()));
+  final ip = await guardarVinculacion(leido);
+  if (ip == null) return;
+  final prefs = await SharedPreferences.getInstance();
+  await prefs.setString('pc_ip_url', ip);
+  unawaited(SincronizadorGlobal.sincronizarTodo(ip));
+}
+
 /// Si el PC responde 401, el token ya no vale: cerramos sesión y volvemos al login.
 Future<void> comprobar401(int codigo) async {
   // Licencia de la nube caducada o suspendida, servidor caído...: se vuelve a decidir entre el PC y la nube.
@@ -330,9 +350,17 @@ Future<void> comprobar401(int codigo) async {
   }
 }
 
+/// Con la primera respuesta correcta (del PC o de la nube) el icono de conexión pasa a verde al momento, sin
+/// esperar a que acabe la primera sincronización completa (que con muchas fotos tarda).
+void _marcarConectado(int codigo) {
+  if (codigo == 200 && conexionNotifier.value != true) conexionNotifier.value = true;
+}
+
 /// GET autenticado contra el PC.
 Future<http.Response> httpGetAuth(Uri url, {Map<String, String>? headers}) async {
   final res = await http.get(url, headers: {...AuthService.cabeceras(), ...?headers});
+  if (res.statusCode < 500) alRecibirRespuestaDelPC();
+  _marcarConectado(res.statusCode);
   await comprobar401(res.statusCode);
   return res;
 }
@@ -340,6 +368,8 @@ Future<http.Response> httpGetAuth(Uri url, {Map<String, String>? headers}) async
 /// POST autenticado contra el PC (mantiene el body form-urlencoded existente).
 Future<http.Response> httpPostAuth(Uri url, {Object? body, Map<String, String>? headers}) async {
   final res = await http.post(url, body: body, headers: {...AuthService.cabeceras(), ...?headers});
+  if (res.statusCode < 500) alRecibirRespuestaDelPC();
+  _marcarConectado(res.statusCode);
   await comprobar401(res.statusCode);
   return res;
 }
@@ -542,6 +572,8 @@ class AuthGate extends StatefulWidget {
 class _AuthGateState extends State<AuthGate> {
   bool _cargando = true;
   String? _ip;
+  // Sube con cada QR escaneado: reconstruye el login para que vuelva a preguntar al PC quién es el técnico del móvil.
+  int _vinculaciones = 0;
 
   @override
   void initState() {
@@ -567,7 +599,7 @@ class _AuthGateState extends State<AuthGate> {
     if (c != null) {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('pc_ip_url', c);
-      if (mounted) setState(() => _ip = c);
+      if (mounted) setState(() { _ip = c; _vinculaciones++; });
     }
   }
 
@@ -581,6 +613,7 @@ class _AuthGateState extends State<AuthGate> {
       builder: (context, haySesion, _) {
         if (haySesion) return const MainScreen();
         return LoginScreen(
+          key: ValueKey(_vinculaciones),
           ip: _ip,
           onVincular: _vincular,
         );
@@ -654,7 +687,10 @@ class _LoginScreenState extends State<LoginScreen> {
     final error = await AuthService.iniciarSesion(
         widget.ip!, _usuario.text.trim(), _password.text);
     if (!mounted) return;
-    setState(() { _cargando = false; _error = error; });
+    setState(() { _cargando = false; _error = error == kErrorCertificadoCambiado ? null : error; });
+    if (error == kErrorCertificadoCambiado) {
+      await mostrarAvisoCertificado(context, () async => widget.onVincular());
+    }
   }
 
   @override
@@ -712,6 +748,8 @@ class _LoginScreenState extends State<LoginScreen> {
                     ),
                   ),
                 ),
+                const SizedBox(height: 12),
+                AvisoCertificadoTarjeta(escanear: () async => widget.onVincular()),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(_error!,
@@ -1821,18 +1859,28 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               PopupMenuButton<String>(
                 // Verde con conexión (al PC o a la nube), rojo sin ella (también mientras no se ha comprobado).
                 icon: ListenableBuilder(
-                  listenable: Listenable.merge([conexionNotifier, RutasServidor.enNube]),
+                  listenable: Listenable.merge([conexionNotifier, RutasServidor.enNube, certificadoCambiado]),
                   builder: (_, __) => Icon(Icons.account_circle,
-                      color: conexionNotifier.value == true ? Colors.green : Colors.red),
+                      color: certificadoCambiado.value != null ? Colors.orange
+                          : conexionNotifier.value == true ? Colors.green : Colors.red),
                 ),
                 tooltip: AuthService.nombre ?? '',
-                onSelected: (v) { if (v == 'salir') _cerrarSesion(); },
+                onSelected: (v) {
+                  if (v == 'salir') _cerrarSesion();
+                  if (v == 'cert') mostrarAvisoCertificado(context, () => reescanearVinculacion(context));
+                },
                 itemBuilder: (_) => [
                   PopupMenuItem<String>(
                     enabled: false,
                     child: Text('👤 ${AuthService.nombre ?? ''}',
                         style: const TextStyle(fontWeight: FontWeight.bold)),
                   ),
+                  if (certificadoCambiado.value != null && conexionNotifier.value != true)
+                    PopupMenuItem<String>(
+                      value: 'cert',
+                      child: Text('⚠️ ${t('cert_cambiado_titulo')}'),
+                    )
+                  else
                   PopupMenuItem<String>(
                     enabled: false,
                     child: Text(conexionNotifier.value == true
@@ -1910,11 +1958,12 @@ class _TabDashboardState extends State<TabDashboard> {
   String? _urlPC;
   bool _conexionActiva = false;
 
+  void _alCambiarUrlPC() { if (mounted) setState(() => _urlPC = pcUrlNotifier.value); }
   @override
   void initState() {
     super.initState();
     _inicializarDatos();
-    datosSincronizadosNotifier.addListener(_alSincronizar);
+    datosSincronizadosNotifier.addListener(_alSincronizar); pcUrlNotifier.addListener(_alCambiarUrlPC);
     sedeElegidaNotifier.addListener(_alSincronizar);   // al cambiar de sede, las cifras de esa sede
     conexionNotifier.addListener(_alCambiarConexion);
     RutasServidor.enNube.addListener(_alCambiarConexion);
@@ -1931,7 +1980,7 @@ class _TabDashboardState extends State<TabDashboard> {
 
   @override
   void dispose() {
-    datosSincronizadosNotifier.removeListener(_alSincronizar);
+    datosSincronizadosNotifier.removeListener(_alSincronizar); pcUrlNotifier.removeListener(_alCambiarUrlPC);
     sedeElegidaNotifier.removeListener(_alSincronizar);
     conexionNotifier.removeListener(_alCambiarConexion);
     RutasServidor.enNube.removeListener(_alCambiarConexion);
@@ -2113,9 +2162,10 @@ class _TabDashboardState extends State<TabDashboard> {
 class TabMisRegistros extends StatefulWidget { const TabMisRegistros({super.key}); @override State<TabMisRegistros> createState() => _TabMisRegistrosState(); }
 class _TabMisRegistrosState extends State<TabMisRegistros> {
   List<Registro> _pendientes = []; bool _cargando = false; String? _urlPC;
-  @override void initState() { super.initState(); _inicializar(); datosSincronizadosNotifier.addListener(_alSincronizar); }
+  void _alCambiarUrlPC() { if (mounted) setState(() => _urlPC = pcUrlNotifier.value); }
+  @override void initState() { super.initState(); _inicializar(); datosSincronizadosNotifier.addListener(_alSincronizar); pcUrlNotifier.addListener(_alCambiarUrlPC); }
   void _alSincronizar() { if (mounted) _inicializar(); }
-  @override void dispose() { datosSincronizadosNotifier.removeListener(_alSincronizar); super.dispose(); }
+  @override void dispose() { datosSincronizadosNotifier.removeListener(_alSincronizar); pcUrlNotifier.removeListener(_alCambiarUrlPC); super.dispose(); }
   Future<void> _inicializar() async {
     final prefs = await SharedPreferences.getInstance();
     final String? datosJson = prefs.getString('registros_pendientes');
@@ -2142,6 +2192,7 @@ class _TabMisRegistrosState extends State<TabMisRegistros> {
     final prefs = await SharedPreferences.getInstance();
     String? urlUsar = nuevaUrl ?? prefs.getString('pc_ip_url');
     if (urlUsar == null) return;
+    empezarIntentoPC();
     setState(() => _cargando = true);
     final uri = Uri.parse("$esquemaPC://$urlUsar/api/upload");
     List<Registro> enviados = [];
@@ -2173,9 +2224,12 @@ class _TabMisRegistrosState extends State<TabMisRegistros> {
           if (File(fp).existsSync()) req.files.add(await http.MultipartFile.fromPath('fotos_extra', fp));
         }
         await adjuntarFirma(req, item.firmaPath, item.firmaNombre, item.firmaMotivo);
-        if ((await req.send()).statusCode == 200) enviados.add(item);
+        final resEnvio = await req.send();
+        await comprobar401(resEnvio.statusCode);
+        if (resEnvio.statusCode == 200) enviados.add(item);
       } catch (e) { /* Error */ }
     }
+    if (mounted && certificadoCambiado.value != null) unawaited(mostrarAvisoCertificado(context, () => reescanearVinculacion(context)));
     if (mounted) {
       setState(() { _cargando = false; for (var e in enviados) { _pendientes.remove(e); borrarFirmaLocal(e.firmaPath); } });
       _guardarDatos();
@@ -2301,7 +2355,8 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
   int _ultimoEstado = 0;
   bool _cargando = false; String? _urlPC;
 
-  @override void initState() { super.initState(); manejadorNuevoBorrador = _anadirBorradorNuevo; _cargarCache(); datosSincronizadosNotifier.addListener(_alSincronizar); sedeElegidaNotifier.addListener(_alCambiarSede); }
+  void _alCambiarUrlPC() { if (mounted) setState(() => _urlPC = pcUrlNotifier.value); }
+  @override void initState() { super.initState(); manejadorNuevoBorrador = _anadirBorradorNuevo; _cargarCache(); datosSincronizadosNotifier.addListener(_alSincronizar); pcUrlNotifier.addListener(_alCambiarUrlPC); sedeElegidaNotifier.addListener(_alCambiarSede); }
   /// Alta de un borrador desde fuera de esta pestaña (ficha de máquina) mientras está montada: se añade
   /// a lo que tiene en memoria, para que su siguiente guardado no lo pise.
   Future<void> _anadirBorradorNuevo(Map<String, dynamic> entrada, PendientePC pendiente, String ref) async {
@@ -2320,7 +2375,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
   }
   void _alCambiarSede() { if (mounted) setState(() {}); }
   void _alSincronizar() { if (mounted) _cargarCache(); }
-  @override void dispose() { if (manejadorNuevoBorrador == _anadirBorradorNuevo) manejadorNuevoBorrador = null; datosSincronizadosNotifier.removeListener(_alSincronizar); sedeElegidaNotifier.removeListener(_alCambiarSede); super.dispose(); }
+  @override void dispose() { if (manejadorNuevoBorrador == _anadirBorradorNuevo) manejadorNuevoBorrador = null; datosSincronizadosNotifier.removeListener(_alSincronizar); pcUrlNotifier.removeListener(_alCambiarUrlPC); sedeElegidaNotifier.removeListener(_alCambiarSede); super.dispose(); }
   Future<void> _cargarCache() async {
     final prefs = await SharedPreferences.getInstance();
     setState(() {
@@ -3088,9 +3143,10 @@ class _TabAvisosState extends State<TabAvisos> {
   List<String> _colaRestaurar = [];
   bool _cargando = false; String? _urlPC;
 
-  @override void initState() { super.initState(); _inicializar(); datosSincronizadosNotifier.addListener(_alSincronizar); sedeElegidaNotifier.addListener(_alCambiarSede); }
+  void _alCambiarUrlPC() { if (mounted) setState(() => _urlPC = pcUrlNotifier.value); }
+  @override void initState() { super.initState(); _inicializar(); datosSincronizadosNotifier.addListener(_alSincronizar); pcUrlNotifier.addListener(_alCambiarUrlPC); sedeElegidaNotifier.addListener(_alCambiarSede); }
   void _alSincronizar() { if (mounted) _inicializar(); }
-  @override void dispose() { datosSincronizadosNotifier.removeListener(_alSincronizar); sedeElegidaNotifier.removeListener(_alCambiarSede); super.dispose(); }
+  @override void dispose() { datosSincronizadosNotifier.removeListener(_alSincronizar); pcUrlNotifier.removeListener(_alCambiarUrlPC); sedeElegidaNotifier.removeListener(_alCambiarSede); super.dispose(); }
   Future<void> _inicializar() async {
     final prefs = await SharedPreferences.getInstance();
     setState(() => _urlPC = prefs.getString('pc_ip_url'));
@@ -3134,6 +3190,7 @@ class _TabAvisosState extends State<TabAvisos> {
     if (ip != null) _urlPC = ip;
     if (_urlPC == null) return;
     if (!mounted) return;
+    empezarIntentoPC();
     setState(() => _cargando = true);
 
     await sincronizarLecturas(_urlPC!);
@@ -3180,6 +3237,7 @@ class _TabAvisosState extends State<TabAvisos> {
     } catch (e) { /* */ } finally {
       evaluarNotificacionesAvisos();
       if (mounted) setState(() => _cargando = false);
+      if (mounted && certificadoCambiado.value != null) unawaited(mostrarAvisoCertificado(context, () => reescanearVinculacion(context)));
     }
   }
   Future<void> _completar(AvisoPC a) async {
@@ -3306,17 +3364,18 @@ class _TabHistorialState extends State<TabHistorial> {
   }
   final _scrollCtrl = ScrollController();
   int _pagina = 0; bool _hayMas = true; bool _cargandoMas = false; bool _sinConexion = false;
+  void _alCambiarUrlPC() { if (mounted) setState(() => _urlPC = pcUrlNotifier.value); }
   @override void initState() {
     super.initState();
     _inicializarHistorial();
-    datosSincronizadosNotifier.addListener(_alSincronizar);
+    datosSincronizadosNotifier.addListener(_alSincronizar); pcUrlNotifier.addListener(_alCambiarUrlPC);
     sedeElegidaNotifier.addListener(_alCambiarSede);
     _scrollCtrl.addListener(() {
       if (_scrollCtrl.position.pixels >= _scrollCtrl.position.maxScrollExtent - 400) _cargarMas();
     });
   }
   void _alSincronizar() { if (mounted) _inicializarHistorial(); }
-  @override void dispose() { datosSincronizadosNotifier.removeListener(_alSincronizar); sedeElegidaNotifier.removeListener(_alCambiarSede); _scrollCtrl.dispose(); super.dispose(); }
+  @override void dispose() { datosSincronizadosNotifier.removeListener(_alSincronizar); pcUrlNotifier.removeListener(_alCambiarUrlPC); sedeElegidaNotifier.removeListener(_alCambiarSede); _scrollCtrl.dispose(); super.dispose(); }
   Future<void> _inicializarHistorial() async {
     await _actualizarAnios();
     final prefs = await SharedPreferences.getInstance();
@@ -4529,6 +4588,7 @@ class SincronizadorGlobal {
     // La sincronización puede lanzarse fuera de la UI: recargamos el token.
     if (!AuthService.autenticado) await AuthService.cargar();
     if (!AuthService.autenticado) return; // sin sesión no se envía nada
+    empezarIntentoPC();
 
     void progreso(String texto, [double? fraccion]) =>
         progresoSincronizacion.value = ProgresoSincronizacion(texto, fraccion);
@@ -4577,7 +4637,9 @@ class SincronizadorGlobal {
             if (File(fp).existsSync()) req.files.add(await http.MultipartFile.fromPath('fotos_extra', fp));
           }
           await adjuntarFirma(req, item.firmaPath, item.firmaNombre, item.firmaMotivo);
-          if ((await req.send()).statusCode == 200) enviados.add(item);
+          final resEnvio = await req.send();
+          await comprobar401(resEnvio.statusCode);
+          if (resEnvio.statusCode == 200) enviados.add(item);
         } catch (e) {}
       }
       await quitarDeColaGuardada(prefs, 'registros_pendientes', enviados.map((r) => r.toJson()));
@@ -4626,6 +4688,7 @@ class SincronizadorGlobal {
         await adjuntarFirma(r, d['firmaPath'], d['firma_nombre'], d['firma_motivo']);
         for (final fp in listaTextos(d['fotosExtra'])) { if (File(fp).existsSync()) r.files.add(await http.MultipartFile.fromPath('fotos_extra', fp)); }
         final res = await r.send();
+        await comprobar401(res.statusCode);
         ultimoEstado = res.statusCode;
         if (res.statusCode == 403) { avisarSinPermisoTrabajos(d['titulo']?.toString() ?? ep); return true; }
         return res.statusCode == 200;

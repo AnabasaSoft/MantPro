@@ -290,13 +290,9 @@ class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistra
             QMessageBox.information(self, tt("title_puerto_servidor", "Puerto de sincronización"),
                 tt("msg_puerto_reiniciar", "El nuevo puerto se usará la próxima vez que abras MantPro."))
 
-    def mostrar_dialogo_qr(self):
-        if not getattr(self, "sincronizacion_activa", True):
-            QMessageBox.warning(self, tt("title_puerto_servidor", "Puerto de sincronización"),
-                tt("msg_sincronizacion_desactivada", "La sincronización con los móviles está desactivada en esta sesión "
-                   "porque su puerto estaba ocupado. Cierra el programa que lo usa o cambia el puerto en "
-                   "Herramientas > Puerto de sincronización, y vuelve a abrir MantPro."))
-            return
+    def url_vinculacion(self, extra=""):
+        """(url del QR de vinculación, texto visible), o None si la sincronización está desactivada (puerto
+        ocupado). [extra]: parámetros que se añaden al final de la URL, p. ej. «&a=<código>» del alta de un móvil."""
         ip = self.server_thread.obtener_ip_local()
         huella = self.server_thread.huella
         if huella:
@@ -311,8 +307,22 @@ class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistra
             if extra_nube:
                 url += extra_nube
                 visible += "  ☁"
+            url += extra
         else:
             url = visible = f"http://{ip}:{self.server_thread.server_port}"
+        return url, visible
+
+    def aviso_sincronizacion_desactivada(self):
+        QMessageBox.warning(self, tt("title_puerto_servidor", "Puerto de sincronización"),
+            tt("msg_sincronizacion_desactivada", "La sincronización con los móviles está desactivada en esta sesión "
+               "porque su puerto estaba ocupado. Cierra el programa que lo usa o cambia el puerto en "
+               "Herramientas > Puerto de sincronización, y vuelve a abrir MantPro."))
+
+    def mostrar_dialogo_qr(self):
+        if not getattr(self, "sincronizacion_activa", True):
+            self.aviso_sincronizacion_desactivada()
+            return
+        url, visible = self.url_vinculacion()
         self.qr_dialog = DialogoQR(url, self, texto_visible=visible)
         self.qr_dialog.exec(); self.qr_dialog = None
 

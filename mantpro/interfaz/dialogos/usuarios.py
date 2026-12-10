@@ -740,6 +740,18 @@ class DialogoSesiones(QDialog):
         fila_dias.addWidget(self.combo_dias); fila_dias.addStretch()
         layout.addLayout(fila_dias)
 
+        # Modo estricto: solo entran los móviles dados de alta (los que ya conectaron cuentan como tales)
+        self.casilla_solo_alta = QCheckBox(t("sesiones_solo_alta", "Solo pueden entrar los móviles dados de alta"))
+        self.casilla_solo_alta.setChecked(ficha_sesiones.solo_dados_de_alta())
+        self.casilla_solo_alta.toggled.connect(self._cambiar_solo_alta)
+        layout.addWidget(self.casilla_solo_alta)
+        info_alta = QLabel(t("tt_sesiones_solo_alta",
+            "Los móviles que ya han conectado cuentan como dados de alta. Un móvil nuevo tiene que vincularse antes "
+            "con un QR de «Vincular móvil nuevo». Los administradores entran siempre."))
+        info_alta.setWordWrap(True)
+        info_alta.setStyleSheet("color: gray;")
+        layout.addWidget(info_alta)
+
         acciones = QHBoxLayout()
         boton_actualizar = QPushButton(t("sesiones_actualizar", "🔄 Actualizar"))
         boton_revocar = QPushButton(t("sesiones_revocar", "🚫 Revocar sesión"))
@@ -747,10 +759,17 @@ class DialogoSesiones(QDialog):
         boton_adjudicar.setToolTip(t("tt_sesiones_adjudicar",
             "El móvil solo deja iniciar sesión a su técnico (también en MantPro Stock) y la app le rellena el usuario. "
             "Los administradores pueden entrar siempre."))
+        boton_vincular = QPushButton(t("sesiones_vincular", "📲 Vincular móvil nuevo para…"))
+        boton_vincular.setToolTip(t("tt_sesiones_vincular",
+            "Crea un QR de un solo uso (caduca en 24 h) para dar de alta un móvil nuevo antes de que inicie sesión. "
+            "Si eliges un técnico, el móvil queda adjudicado a él."))
+        boton_quitar = QPushButton(t("sesiones_quitar_movil", "🗑 Quitar móvil"))
         boton_cerrar = QPushButton(t("cerrar", "Cerrar"))
         acciones.addWidget(boton_actualizar)
         acciones.addWidget(boton_revocar)
         acciones.addWidget(boton_adjudicar)
+        acciones.addWidget(boton_vincular)
+        acciones.addWidget(boton_quitar)
         acciones.addStretch()
         acciones.addWidget(boton_cerrar)
         layout.addLayout(acciones)
@@ -758,6 +777,8 @@ class DialogoSesiones(QDialog):
         boton_actualizar.clicked.connect(self.refrescar)
         boton_revocar.clicked.connect(self._revocar)
         boton_adjudicar.clicked.connect(self._adjudicar)
+        boton_vincular.clicked.connect(self._vincular)
+        boton_quitar.clicked.connect(self._quitar_movil)
         boton_cerrar.clicked.connect(self.accept)
 
         self.refrescar()
@@ -925,6 +946,84 @@ class DialogoSesiones(QDialog):
             ficha_sesiones.adjudicar(usuarios.SESION_ACTUAL, s["ref"], tecnicos[indice - 1]["id"] if indice else None)
         except ValueError as e:
             QMessageBox.information(self, titulo, ficha_sesiones.texto_error(str(e)))
+        self.refrescar()
+
+    def _ventana_principal(self):
+        """La ventana que sabe construir la URL del QR de vinculación (la principal de MantPro), o None."""
+        w = self.parent()
+        while w is not None and not hasattr(w, "url_vinculacion"):
+            w = w.parent()
+        return w
+
+    def _vincular(self):
+        """Crea un alta de móvil de un solo uso (para un técnico o para nadie) y enseña el QR de vinculación
+        con «&a=<código>» añadido."""
+        from PyQt6.QtWidgets import QApplication
+        from .sistema import DialogoQR
+        titulo = t("sesiones_titulo", "Sesiones de dispositivos")
+        principal = self._ventana_principal()
+        if principal is None or not getattr(principal, "sincronizacion_activa", True):
+            if principal is not None:
+                principal.aviso_sincronizacion_desactivada()
+            return
+        try:
+            tecnicos = ficha_sesiones.tecnicos_para_alta(usuarios.SESION_ACTUAL)
+        except ValueError as e:
+            QMessageBox.information(self, titulo, ficha_sesiones.texto_error(str(e)))
+            return
+        nadie = t("vincular_nadie", "— Nadie (cualquiera puede entrar) —")
+        opciones = [nadie] + [f"{u['nombre']} ({u['login']})" for u in tecnicos]
+        elegido, ok = QInputDialog.getItem(
+            self, t("vincular_titulo", "Vincular móvil nuevo"),
+            t("vincular_texto", "Técnico para el que se vincula el móvil nuevo:"), opciones, 0, False)
+        if not ok:
+            return
+        indice = opciones.index(elegido)
+        try:
+            codigo, tecnico = ficha_sesiones.crear_alta(usuarios.SESION_ACTUAL, tecnicos[indice - 1]["id"] if indice else None)
+        except ValueError as e:
+            QMessageBox.information(self, titulo, ficha_sesiones.texto_error(str(e)))
+            return
+        url, visible = principal.url_vinculacion(f"&a={codigo}")
+        aviso = (t("vincular_qr_texto", "QR de un solo uso para {tecnico} · caduca en 24 h").format(tecnico=tecnico)
+                 if tecnico else t("vincular_qr_nadie", "QR de un solo uso, sin técnico (cualquiera puede entrar) · caduca en 24 h"))
+        # Cuelga de la ventana modal activa (este diálogo) para que en Wayland quede por delante
+        padre = QApplication.activeModalWidget() or QApplication.activeWindow() or self
+        DialogoQR(url, padre, texto_visible=f"{visible}\n{aviso}").exec()
+
+    def _cambiar_solo_alta(self, activo):
+        try:
+            ficha_sesiones.fijar_solo_dados_de_alta(usuarios.SESION_ACTUAL, activo)
+        except Exception as e:
+            # No se pudo guardar: la casilla vuelve a su estado anterior sin disparar otra vez la señal
+            self.casilla_solo_alta.blockSignals(True)
+            self.casilla_solo_alta.setChecked(not activo)
+            self.casilla_solo_alta.blockSignals(False)
+            texto = ficha_sesiones.texto_error(str(e)) if isinstance(e, ValueError) else str(e)
+            QMessageBox.warning(self, t("title_error"), texto)
+
+    def _quitar_movil(self):
+        """Quita el móvil de la fila seleccionada (con confirmación): cierra todas sus sesiones."""
+        titulo = t("sesiones_titulo", "Sesiones de dispositivos")
+        filas = sorted({i.row() for i in self.tabla.selectedItems()})
+        if not filas:
+            QMessageBox.information(self, titulo, t("msg_adjudicar_elige", "Selecciona primero una sesión del móvil."))
+            return
+        ref_sesion = self.tabla.item(filas[0], self.COL_TOKEN).text()
+        nombre = self.tabla.item(filas[0], 1).text()
+        if QMessageBox.question(self, titulo, t("sesiones_quitar_confirmar",
+                "¿Quitar el móvil «{movil}»? Se cerrarán todas sus sesiones y, con «Solo pueden entrar los móviles "
+                "dados de alta» activado, no podrá volver a entrar hasta que se vincule de nuevo.").format(movil=nombre),
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
+                QMessageBox.StandardButton.No) != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            ficha_sesiones.quitar_movil(usuarios.SESION_ACTUAL, ref_sesion)
+        except ValueError as e:
+            if str(e) == "elige_movil":
+                self.refrescar()
+            QMessageBox.information(self, titulo, ficha_sesiones.texto_error(str(e)))
+            return
         self.refrescar()
 
     def _revocar(self):

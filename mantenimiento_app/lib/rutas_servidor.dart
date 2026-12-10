@@ -120,12 +120,16 @@ class RutasServidor {
     final p = await SharedPreferences.getInstance();
     if (pc == null) {
       await p.setString(claveActiva, nube!);
+      pcUrlNotifier.value = nube;
+      fijarRutaPC(null);
       await p.remove(_clavePc);
       await p.setString(_claveNube, nube);
       await p.setBool(claveSoloNube, true);
       enNube.value = true;
     } else {
       await p.setString(claveActiva, pc);
+      pcUrlNotifier.value = pc;
+      fijarRutaPC(pc);
       await p.setString(_clavePc, pc);
       await p.remove(claveSoloNube);
       if (nube == null) {
@@ -182,8 +186,9 @@ class RutasServidor {
   }
 
   static Future<void> _fijar(SharedPreferences p, String? pc, String nube, bool aNube) async {
-    if (pc != null) await p.setString(_clavePc, pc);
+    if (pc != null) { await p.setString(_clavePc, pc); fijarRutaPC(pc); }
     await p.setString(claveActiva, aNube ? nube : pc!);
+    pcUrlNotifier.value = aNube ? nube : pc;
     enNube.value = aNube;
   }
 

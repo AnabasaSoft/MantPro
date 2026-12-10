@@ -1862,5 +1862,17 @@
   "encuesta_btn_enviar": "Envoyer",
   "encuesta_btn_no_volver": "Ne plus demander",
   "encuesta_btn_ahora_no": "Pas maintenant",
-  "encuesta_gracias": "Merci !"
+  "encuesta_gracias": "Merci !",
+  "sesiones_vincular": "📲 Associer un nouveau mobile pour…",
+  "tt_sesiones_vincular": "Crée un QR à usage unique (expire en 24 h) pour enregistrer un nouveau mobile avant sa première connexion. Si vous choisissez un technicien, le mobile lui est attribué.",
+  "vincular_titulo": "Associer un nouveau mobile",
+  "vincular_texto": "Technicien pour qui le nouveau mobile est associé :",
+  "vincular_nadie": "— Personne (tout le monde peut se connecter) —",
+  "vincular_qr_texto": "QR à usage unique pour {tecnico} · expire dans 24 h",
+  "vincular_qr_nadie": "QR à usage unique, sans technicien (tout le monde peut se connecter) · expire dans 24 h",
+  "sesiones_solo_alta": "Seuls les mobiles enregistrés peuvent se connecter",
+  "tt_sesiones_solo_alta": "Les mobiles déjà connectés comptent comme enregistrés. Un nouveau mobile doit d'abord être associé avec un QR de « Associer un nouveau mobile ». Les administrateurs peuvent toujours se connecter.",
+  "sesiones_quitar_movil": "🗑 Retirer le mobile",
+  "sesiones_quitar_confirmar": "Retirer le mobile « {movil} » ? Toutes ses sessions seront fermées et, avec « Seuls les mobiles enregistrés peuvent se connecter » activé, il ne pourra plus se connecter tant qu'il n'est pas associé à nouveau.",
+  "sesiones_sin_sesion": "Sans session"
 }

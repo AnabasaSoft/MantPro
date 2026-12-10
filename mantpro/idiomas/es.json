@@ -1862,5 +1862,17 @@
   "encuesta_btn_enviar": "Enviar",
   "encuesta_btn_no_volver": "No volver a preguntar",
   "encuesta_btn_ahora_no": "Ahora no",
-  "encuesta_gracias": "¡Gracias!"
+  "encuesta_gracias": "¡Gracias!",
+  "sesiones_vincular": "📲 Vincular móvil nuevo para…",
+  "tt_sesiones_vincular": "Crea un QR de un solo uso (caduca en 24 h) para dar de alta un móvil nuevo antes de que inicie sesión. Si eliges un técnico, el móvil queda adjudicado a él.",
+  "vincular_titulo": "Vincular móvil nuevo",
+  "vincular_texto": "Técnico para el que se vincula el móvil nuevo:",
+  "vincular_nadie": "— Nadie (cualquiera puede entrar) —",
+  "vincular_qr_texto": "QR de un solo uso para {tecnico} · caduca en 24 h",
+  "vincular_qr_nadie": "QR de un solo uso, sin técnico (cualquiera puede entrar) · caduca en 24 h",
+  "sesiones_solo_alta": "Solo pueden entrar los móviles dados de alta",
+  "tt_sesiones_solo_alta": "Los móviles que ya han conectado cuentan como dados de alta. Un móvil nuevo tiene que vincularse antes con un QR de «Vincular móvil nuevo». Los administradores entran siempre.",
+  "sesiones_quitar_movil": "🗑 Quitar móvil",
+  "sesiones_quitar_confirmar": "¿Quitar el móvil «{movil}»? Se cerrarán todas sus sesiones y, con «Solo pueden entrar los móviles dados de alta» activado, no podrá volver a entrar hasta que se vincule de nuevo.",
+  "sesiones_sin_sesion": "Sin sesión"
 }

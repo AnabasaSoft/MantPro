@@ -629,6 +629,28 @@ class ServidorSincronizacion(QThread):
             return jsonify({"status": "ok", "sedes": lista,
                             "limitado": sedes.permitidas(g.usuario_mantpro) is not None})
 
+        def _aplicar_alta(datos, dispositivo_id, modelo):
+            """Aplica el código de alta («alta») que mande el móvil, si lo manda. Devuelve los campos que se añaden a
+            la respuesta: {"alta_aplicada": True} si se aplicó (o ya estaba aplicada a ese mismo móvil),
+            {"alta_no_valida": True} si se miró el código y no vale, o {} si no venía o no se pudo mirar. Los códigos no válidos cuentan contra
+            la IP (seguridad.ALTA_MOVIL_IP): bloqueada, no se mira el código."""
+            bruto = datos.get('alta')
+            if bruto is None or bruto == '':
+                return {}
+            codigo = usuarios.limpiar_codigo_alta(bruto)
+            if codigo is None:
+                return {}      # no cumple el formato: se ignora
+            ip = request.remote_addr or "?"
+            # Sin dispositivo_id o con la IP bloqueada NO se ha mirado el código: no se dice «no válida» (la app
+            # lo tomaría como definitivo y borraría un código bueno; en la nube varios móviles comparten IP).
+            if not dispositivo_id or seguridad.ALTA_MOVIL_IP.segundos_bloqueo(ip):
+                return {}
+            if usuarios.aplicar_alta_movil(codigo, dispositivo_id, modelo) is not None:
+                seguridad.ALTA_MOVIL_IP.acierto(ip)
+                return {"alta_aplicada": True}
+            seguridad.ALTA_MOVIL_IP.fallo(ip)
+            return {"alta_no_valida": True}
+
         @self.app.route('/api/login', methods=['POST'])
         def api_login():
             datos = request.get_json(silent=True) or request.form
@@ -662,18 +684,23 @@ class ServidorSincronizacion(QThread):
             seguridad.LOGIN_RED_USUARIO.acierto(clave_usuario)
             seguridad.LOGIN_RED_IP.acierto(clave_ip)
             dispositivo_id = usuarios.limpiar_dispositivo_id(datos.get('dispositivo_id'))
+            # Alta previa por QR: se aplica ANTES de comprobar el móvil
+            extra_alta = _aplicar_alta(datos, dispositivo_id, dispositivo)
             # Móvil adjudicado a un técnico: solo entra él (o un administrador)
             permitido, adjudicado = usuarios.movil_permite_a(usuario, dispositivo_id)
+            if not permitido and adjudicado is None:
+                return jsonify({"status": "error", "error": "movil_no_dado_de_alta",
+                                "message": "Este móvil no está dado de alta en la empresa.", **extra_alta}), 403
             if not permitido:
                 return jsonify({"status": "error", "error": "movil_adjudicado",
                                 "tecnico": adjudicado["nombre"], "login": adjudicado["login"],
-                                "message": f"Este móvil está adjudicado a {adjudicado['nombre']}."}), 403
+                                "message": f"Este móvil está adjudicado a {adjudicado['nombre']}.", **extra_alta}), 403
             token = usuarios.crear_token(usuario['id'], dispositivo, dispositivo_id)
             return jsonify({"status": "ok", "token": token, "usuario": {
                 "id": usuario['id'], "login": usuario['login'],
                 "nombre": usuario['nombre'], "rol": usuario['rol'],
                 "roles": usuario['roles']},
-                "movil_adjudicado": usuarios.movil_adjudicado(dispositivo_id)})
+                "movil_adjudicado": usuarios.movil_adjudicado(dispositivo_id), **extra_alta})
 
         @self.app.route('/api/movil/adjudicado', methods=['POST'])
         def api_movil_adjudicado():
@@ -681,8 +708,11 @@ class ServidorSincronizacion(QThread):
             # adjudicado el móvil para rellenar el usuario. Solo devuelve el
             # nombre y el usuario del técnico, y solo si se conoce el móvil.
             datos = request.get_json(silent=True) or {}
+            # Un código de alta (el QR es la credencial) se aplica aquí aunque no haya sesión
+            extra_alta = _aplicar_alta(datos, usuarios.limpiar_dispositivo_id(datos.get('dispositivo_id')),
+                                       (datos.get('dispositivo') or '')[:120])
             return jsonify({"status": "ok",
-                            "movil_adjudicado": usuarios.movil_adjudicado(datos.get('dispositivo_id'))})
+                            "movil_adjudicado": usuarios.movil_adjudicado(datos.get('dispositivo_id')), **extra_alta})
 
         @self.app.route('/api/logout', methods=['POST'])
         @requiere_token

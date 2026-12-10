@@ -26,6 +26,8 @@ import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'anuncios.dart';
 import 'api.dart' show AuthService;
+import 'aviso_certificado.dart';
+import 'conexion_segura.dart' show certificadoCambiado;
 import 'formatos.dart';
 import 'i18n/strings.dart';
 import 'main.dart' show kAppVersion, comprobarActualizacionGitHub;
@@ -107,12 +109,15 @@ class _PantallaAdminState extends State<PantallaAdmin> {
       _resultadoBueno = r == null;
       _resultado = switch (r) {
         null => sedeDesaparecida ? 'adm_sede_desaparecida' : 'adm_sync_ok',
-        'sin_conexion' => 'op_sin_conexion',
+        'sin_conexion' => certificadoCambiado.value != null ? 'cert_cambiado_titulo' : 'op_sin_conexion',
         'sesion_caducada' => 'op_sesion_caducada',
         'sin_usuarios' => 'vinc_fallo_sin_usuarios',
         _ => 'adm_sync_error',
       };
     });
+    if (r == 'sin_conexion' && certificadoCambiado.value != null && mounted) {
+      unawaited(mostrarAvisoCertificado(context, () async { await reescanearVinculacion(context); }));
+    }
   }
 
   Future<void> _desvincular() async {
@@ -146,7 +151,8 @@ class _PantallaAdminState extends State<PantallaAdmin> {
   String _textoEstado(EstadoConexion e) => switch (e) {
         EstadoConexion.pc => t('op_conexion_pc'),
         EstadoConexion.nube => t('op_conexion_nube'),
-        EstadoConexion.sinConexion => t('op_sin_conexion'),
+        EstadoConexion.sinConexion =>
+          certificadoCambiado.value != null ? t('cert_cambiado_titulo') : t('op_sin_conexion'),
         EstadoConexion.sesionCaducada => t('op_sesion_caducada'),
         EstadoConexion.desconocido => t('op_comprobando_conexion'),
       };
@@ -180,6 +186,7 @@ class _PantallaAdminState extends State<PantallaAdmin> {
         Sincronizador.descartados,
         Sincronizador.ultimaCorrecta,
         RutasServidor.enNube,
+        certificadoCambiado,
       ]),
       builder: (context, _) {
         final idioma = idiomaNotifier.value;

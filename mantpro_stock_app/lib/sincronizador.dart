@@ -323,6 +323,7 @@ class StockSincronizador {
   }
 
   static Future<void> _sincronizarTodo(String ip, {bool silencioso = false}) async {
+    empezarIntentoPC();
     // Sin conexión no se recorre ninguna cola ni se avisa a las pantallas:
     // lo guardado sigue en el móvil y se enviará en cuanto vuelva el PC.
     if (!await ConexionPC.accesible(ip, forzar: true)) return;
