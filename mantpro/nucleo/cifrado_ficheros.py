@@ -341,6 +341,202 @@ def leer(ruta, clave=_POR_DEFECTO):
     return b"".join(iterar(ruta, 0, clave))
 
 
+def huella_claro(ruta, clave=_POR_DEFECTO):
+    """sha256 (hex) del contenido en claro de [ruta], en streaming (sin cargarlo entero en memoria)."""
+    h = hashlib.sha256()
+    for trozo in iterar(ruta, 0, clave):
+        h.update(trozo)
+    return h.hexdigest()
+
+
+class LectorEnClaro:
+    """Objeto tipo fichero de SOLO LECTURA sobre el contenido en claro de [ruta] (cifrado o no), que tira de
+    iterar() por bloques sin cargar el fichero entero (salvo read() sin tamaño). len() da el tamaño del claro.
+    A propósito NO define tell() ni seek(): así requests no intenta rebobinarlo ni medirlo por su cuenta."""
+
+    def __init__(self, ruta, clave=_POR_DEFECTO):
+        self._f = open(ruta, "rb")
+        try:
+            self._longitud = tamano_claro_fichero(self._f)
+            self._trozos = iterar_fichero(self._f, 0, clave)
+        except BaseException:
+            self._f.close()
+            raise
+        self._resto = b""
+
+    def __len__(self):
+        return self._longitud
+
+    def read(self, n=-1):
+        if n is None or n < 0:
+            datos = [self._resto]
+            self._resto = b""
+            datos.extend(self._trozos)
+            return b"".join(datos)
+        while len(self._resto) < n:
+            trozo = next(self._trozos, None)
+            if trozo is None:
+                break
+            self._resto += trozo
+        datos, self._resto = self._resto[:n], self._resto[n:]
+        return datos
+
+    def close(self):
+        try:
+            self._trozos.close()
+        finally:
+            self._f.close()
+
+    def __enter__(self):
+        return self
+
+    def __exit__(self, *_):
+        self.close()
+
+
+class _CuerpoDeFichero:
+    """Cuerpo de una respuesta en streaming que cierra el fichero abierto al terminar (o si no se llega a leer)."""
+
+    def __init__(self, f, trozos):
+        self._f, self._trozos = f, trozos
+
+    def __iter__(self):
+        return self._trozos
+
+    def close(self):
+        try:
+            self._trozos.close()
+        finally:
+            self._f.close()
+
+
+def _trozos_en_claro(primero, resto, longitud):
+    """Los primeros [longitud] bytes de [primero] (ya leído) seguido de [resto]. Un fallo de descifrado a mitad
+    (cuando ya se ha empezado a contestar) se anota en stderr, sin nombre de fichero, y se vuelve a lanzar: la
+    respuesta queda cortada."""
+    faltan = longitud
+    try:
+        if primero and faltan > 0:
+            primero = primero[:faltan]
+            faltan -= len(primero)
+            yield primero
+        for trozo in resto:
+            if faltan <= 0:
+                return
+            trozo = trozo[:faltan]
+            faltan -= len(trozo)
+            yield trozo
+    except ErrorCifrado as ex:
+        import sys
+        print(f"Descifrado interrumpido a mitad de una respuesta: {ex.codigo}", file=sys.stderr)
+        raise
+
+
+def _trozos_de_claro_sin_cifrar(f, desde):
+    f.seek(desde)
+    while True:
+        trozo = f.read(TAM_BLOQUE)
+        if not trozo:
+            return
+        yield trozo
+
+
+def _error_de_descifrado(ex):
+    import sys
+    from flask import Response
+    print(f"No se puede descifrar un fichero: {ex.codigo}", file=sys.stderr)
+    return Response("error", status=500, mimetype="text/plain", headers={"X-Error": ex.codigo})
+
+
+def respuesta_http(ruta, clave=_POR_DEFECTO, mimetype=None, nombre_descarga=None, adjunto=False):
+    """Respuesta Flask con el fichero [ruta] EN CLARO, esté o no cifrado en disco. 404 si no existe o no es un
+    fichero regular. El fichero se abre UNA vez y se decide sobre ese mismo descriptor si está cifrado (así, si
+    otro proceso lo cifra o lo sustituye mientras tanto, nunca se sirven bytes cifrados como si fueran el claro).
+    Siempre en streaming, con Content-Length del tramo, ETag y Last-Modified (304 con If-None-Match /
+    If-Modified-Since, 412 con If-Match) y Range (206, Content-Range, Accept-Ranges, 416; If-Range): los
+    navegadores e iOS lo piden para reproducir vídeos. Un fallo al descifrar antes de contestar da 500 "error"
+    con la cabecera X-Error; si falla a mitad, la respuesta se corta. Los imports de Flask van dentro para que
+    el módulo se pueda importar sin Flask."""
+    import mimetypes
+    import stat
+    from datetime import datetime, timezone
+    from zlib import adler32
+    from flask import Response, request
+    from werkzeug.exceptions import NotFound
+    from werkzeug.http import http_date, is_resource_modified, parse_etags, parse_range_header
+    try:
+        f = open(ruta, "rb")
+    except OSError:
+        raise NotFound()
+    try:
+        st = os.fstat(f.fileno())
+        if not stat.S_ISREG(st.st_mode):
+            raise NotFound()
+        cifrado = f.read(len(MAGIA)) == MAGIA
+        longitud = tamano_claro_fichero(f)
+    except ErrorCifrado as ex:
+        f.close()
+        return _error_de_descifrado(ex)
+    except BaseException:
+        f.close()
+        raise
+    entorno = request.environ
+    etag = f"{st.st_mtime_ns}-{st.st_size}-{adler32(str(ruta).encode()) & 0xFFFFFFFF}"
+    modificado = datetime.fromtimestamp(int(st.st_mtime), timezone.utc)
+    cabeceras = {"ETag": f'"{etag}"', "Last-Modified": http_date(modificado), "Cache-Control": "no-cache",
+                 "Accept-Ranges": "bytes"}
+    desde, cuantos, estado = 0, longitud, 200
+    if entorno.get("REQUEST_METHOD") in ("GET", "HEAD"):
+        # ¿Rango? Solo si el If-Range (si lo hay) sigue valiendo
+        procesable = "HTTP_RANGE" in entorno and ("HTTP_IF_RANGE" not in entorno or not is_resource_modified(
+            entorno, etag, None, modificado, ignore_if_range=False))
+        if procesable and longitud > 0:
+            pedido = parse_range_header(entorno.get("HTTP_RANGE"))
+            tramo = pedido.range_for_length(longitud) if pedido else None
+            cabecera_rango = pedido.to_content_range_header(longitud) if pedido else None
+            if tramo is None or cabecera_rango is None:
+                f.close()
+                return Response(status=416, headers={"Content-Range": f"bytes */{longitud}"})
+            desde, cuantos, estado = tramo[0], tramo[1] - tramo[0], 206
+            cabeceras["Content-Range"] = str(cabecera_rango)
+        elif not is_resource_modified(entorno, etag, None, modificado):
+            f.close()
+            respuesta = Response(status=412 if parse_etags(entorno.get("HTTP_IF_MATCH")) else 304)
+            for clave_c, valor in cabeceras.items():
+                respuesta.headers[clave_c] = valor
+            return respuesta
+    nombre_base = os.path.basename(str(ruta))
+    tipo = mimetype or mimetypes.guess_type(nombre_base)[0] or "application/octet-stream"
+    try:
+        if cifrado:
+            trozos = iterar_fichero(f, desde, clave)
+            primero = next(trozos, b"")         # comprueba ya la clave y el primer bloque, antes de contestar
+            cuerpo = _trozos_en_claro(primero, trozos, cuantos)
+        else:
+            cuerpo = _trozos_en_claro(b"", _trozos_de_claro_sin_cifrar(f, desde), cuantos)
+    except ErrorCifrado as ex:
+        f.close()
+        return _error_de_descifrado(ex)
+    except BaseException:
+        f.close()
+        raise
+    respuesta = Response(_CuerpoDeFichero(f, cuerpo), status=estado, mimetype=tipo)
+    for clave_c, valor in cabeceras.items():
+        respuesta.headers[clave_c] = valor
+    disposicion = "attachment" if adjunto else "inline"
+    nombre_cabecera = nombre_descarga or nombre_base
+    try:
+        nombre_cabecera.encode("ascii")
+        respuesta.headers.set("Content-Disposition", disposicion, filename=nombre_cabecera)
+    except UnicodeEncodeError:
+        from urllib.parse import quote
+        respaldo = nombre_cabecera.encode("ascii", "replace").decode().replace("?", "_")
+        respuesta.headers.set("Content-Disposition", disposicion, filename=respaldo,
+                              **{"filename*": f"UTF-8''{quote(nombre_cabecera)}"})
+    respuesta.headers["Content-Length"] = str(cuantos)
+    return respuesta
+
+
 # --------------------------------------------------------------- escritura
 
 def _trozos_de(origen):

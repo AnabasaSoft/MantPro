@@ -43,7 +43,6 @@ nada. Va en un hilo propio y nunca bloquea la sincronización de datos. Sin Qt, 
 El estado (qué borrados faltan por avisar, qué ficheros se rechazaron) va en `sync_fotos.json` (`sync_documentos.json`
 para los documentos) FUERA de las bases de datos, como el de la sincronización de datos."""
 
-import hashlib
 import json
 import os
 import re
@@ -277,6 +276,11 @@ def _limpiar_sin_uso(carpeta, tipo, locales, usadas, en_nube):
 
 # ---------------------------------------------------------------- la nube (red)
 
+# Errores internos de NubeFotos.bajar que afectan a UN fichero (la pasada sigue con los demás)
+ERROR_DE_FICHERO = "error_de_fichero"
+ERROR_DE_DISCO = "error_de_disco"
+
+
 class NubeFotos:
     """Habla con `/sync/fotos` de la nube. Cada método devuelve (resultado, None) o (None, código de error).
     Las pruebas lo sustituyen por uno falso con los mismos cuatro métodos."""
@@ -307,8 +311,10 @@ class NubeFotos:
         if not nube._url_valida(base):
             return None, nube.URL_NO_VALIDA
         try:
+            # [contenido] puede ser un LectorEnClaro (sin tell/seek, se envía por trozos): el Content-Length va explícito
             r = requests.put(f"{base}{self.tipo.ruta_api}/{quote(nombre)}", data=contenido, timeout=TIMEOUT_FICHERO,
-                             headers=self._cab({"X-Sha256": sha256, "Content-Type": "application/octet-stream"}))
+                             headers=self._cab({"X-Sha256": sha256, "Content-Type": "application/octet-stream",
+                                                "Content-Length": str(len(contenido))}))
         except (requests.RequestException, OSError):
             return None, nube.SIN_CONEXION
         if r.status_code >= 400:
@@ -318,17 +324,39 @@ class NubeFotos:
         except ValueError:
             return None, nube.RESPUESTA_NO_VALIDA
 
-    def bajar(self, nombre):
+    def bajar(self, nombre, destino, maximo=None):
+        """Baja [nombre] escribiéndolo por trozos en el fichero abierto [destino] (nunca entero en memoria).
+        Devuelve (bytes_escritos, error). Si llega más de [maximo] bytes, corta y da RESPUESTA_NO_VALIDA."""
         base = nube.url_base()
         if not nube._url_valida(base):
             return None, nube.URL_NO_VALIDA
+        r = None
         try:
-            r = requests.get(f"{base}{self.tipo.ruta_api}/{quote(nombre)}", headers=self._cab(), timeout=TIMEOUT_FICHERO)
-        except (requests.RequestException, OSError):
-            return None, nube.SIN_CONEXION
-        if r.status_code != 200:
-            return None, self._error(r)
-        return r.content, None
+            try:
+                r = requests.get(f"{base}{self.tipo.ruta_api}/{quote(nombre)}", headers=self._cab(), timeout=TIMEOUT_FICHERO,
+                                 stream=True)
+            except (requests.RequestException, OSError):
+                return None, nube.SIN_CONEXION            # no se llega a la nube: se para la pasada
+            if r.status_code == 500 and r.headers.get("X-Error"):
+                return None, ERROR_DE_FICHERO             # la nube no puede descifrar ESE fichero: se salta
+            if r.status_code != 200:
+                return None, self._error(r)
+            total = 0
+            try:
+                for trozo in r.iter_content(1024 * 1024):
+                    total += len(trozo)
+                    if maximo is not None and total > maximo:
+                        return None, ERROR_DE_FICHERO     # de más: ese fichero no cuadra, se salta
+                    try:
+                        destino.write(trozo)
+                    except OSError:
+                        return None, ERROR_DE_DISCO       # disco lleno o similar: es de aquí, no de la red
+            except (requests.RequestException, OSError):
+                return None, ERROR_DE_FICHERO             # corte a mitad del cuerpo: ese fichero se reintenta luego
+            return total, None
+        finally:
+            if r is not None:
+                r.close()
 
 
 # ---------------------------------------------------------------- una pasada
@@ -428,13 +456,17 @@ def sincronizar(carpeta=None, nube_fotos=None, progreso=None, parar=None, tipo=F
             try:
                 if locales[n] > tipo.tamano_maximo(n) or locales[n] == 0:
                     raise ValueError(("foto_" if tipo is FOTOS else "documento_") + ("demasiado_grande" if locales[n] else ("vacia" if tipo is FOTOS else "vacio")))
-                contenido = cifrado_ficheros.leer(ruta)      # en claro: por la red viaja siempre sin cifrar
+                sha = cifrado_ficheros.huella_claro(ruta)     # en streaming y del claro: por la red viaja siempre sin cifrar
             except (OSError, ValueError, cifrado_ficheros.ErrorCifrado) as ex:
                 if isinstance(ex, ValueError):
                     e["rechazadas"][n] = {"bytes": locales[n], "motivo": str(ex)}
                     resumen["rechazadas"] += 1
                 continue                       # desapareció o no se puede leer ahora: se mira otra vez más tarde
-            _, err = nube_fotos.subir(n, contenido, hashlib.sha256(contenido).hexdigest())
+            try:
+                with cifrado_ficheros.LectorEnClaro(ruta) as lector:
+                    _, err = nube_fotos.subir(n, lector, sha)
+            except (OSError, ValueError, cifrado_ficheros.ErrorCifrado):
+                continue                       # fallo leyendo a mitad (nunca es un rechazo): se mira otra vez más tarde
             if err in tipo.descartan:
                 e["rechazadas"][n] = {"bytes": locales[n], "motivo": err}
                 resumen["rechazadas"] += 1
@@ -461,17 +493,15 @@ def sincronizar(carpeta=None, nube_fotos=None, progreso=None, parar=None, tipo=F
                 return resumen, "parado"
             avisar(n, i, len(necesarias))
             _marcar("bajando", i, len(necesarias), tipo)
-            contenido, err = nube_fotos.bajar(n)
+            resultado, err = _bajar_foto(carpeta, n, nube_fotos, en_nube.get(n), tipo)
             if err == tipo.no_existe:
                 continue
             if err:
                 _guardar(e, carpeta, tipo)
                 return resumen, err
-            if len(contenido) != en_nube.get(n):
-                # llegó cortada (o la nube falló a mitad de un fichero cifrado): no se guarda, se reintenta en la próxima
-                print(f"Sincro: {n} ha llegado con {len(contenido)} bytes y la nube dice {en_nube.get(n)}: no se guarda")
+            if resultado == "cortada":
                 continue
-            if _guardar_foto_bajada(carpeta, n, contenido, tipo):
+            if resultado == "guardada":
                 resumen["bajadas"] += 1
             else:
                 resumen["rechazadas"] += 1
@@ -485,26 +515,39 @@ def sincronizar(carpeta=None, nube_fotos=None, progreso=None, parar=None, tipo=F
         tipo.cerrojo.release()
 
 
-def _guardar_foto_bajada(carpeta, nombre, contenido, tipo=FOTOS):
-    """Escribe un fichero bajado de la nube, comprobando que de verdad es lo que dice su extensión (lo que llega de
-    fuera no es de fiar). Primero a un fichero temporal y se publica de golpe. True si quedó guardado."""
-    if not es_sincronizable(nombre, tipo) or not isinstance(contenido, (bytes, bytearray)) or not contenido:
-        return False
+def _bajar_foto(carpeta, nombre, nube_fotos, esperado, tipo=FOTOS):
+    """Baja un fichero de la nube directamente a un temporal (por trozos, nunca entero en memoria), comprobando que
+    de verdad es lo que dice su extensión (lo que llega de fuera no es de fiar), y lo publica de golpe.
+    Devuelve (estado, error): estado "guardada", "rechazada" o "cortada" (el tamaño no es el que dice la nube:
+    no se guarda y se reintenta en la próxima pasada); con error de la nube, (None, error)."""
+    if not es_sincronizable(nombre, tipo):
+        return "rechazada", None
     destino_dir = carpeta_fotos(carpeta, tipo)
     cifrado_ficheros.carpeta_privada(destino_dir)
     destino = os.path.join(destino_dir, nombre)
     if os.path.exists(destino):
-        return True
+        return "guardada", None
     temporal = os.path.join(destino_dir, f".bajando-{os.getpid()}-{threading.get_ident()}{os.path.splitext(nombre)[1].lower()}")
     try:
         with open(temporal, "wb") as f:
-            f.write(contenido)
-        if not tipo.valido(temporal):          # la validación se hace sobre el claro, antes de cifrar
-            return False
+            escritos, err = nube_fotos.bajar(nombre, f, min(esperado, tipo.tamano_maximo(nombre)))
+        if err == ERROR_DE_DISCO:
+            return "rechazada", None
+        if err == ERROR_DE_FICHERO:
+            print(f"Sincro: {nombre} no se ha podido bajar entero: se reintenta en la próxima pasada")
+            return "cortada", None
+        if err:
+            return None, err
+        if escritos != esperado:
+            # llegó cortada (o la nube falló a mitad de un fichero cifrado): no se guarda
+            print(f"Sincro: {nombre} ha llegado con {escritos} bytes y la nube dice {esperado}: no se guarda")
+            return "cortada", None
+        if not escritos or not tipo.valido(temporal):          # la validación se hace sobre el claro, antes de cifrar
+            return "rechazada", None
         cifrado_ficheros.publicar(temporal, destino)      # cifra si toca, permisos configurados y os.replace
-        return True
+        return "guardada", None
     except (OSError, cifrado_ficheros.ErrorCifrado):
-        return False
+        return "rechazada", None
     finally:
         try:
             os.remove(temporal)
