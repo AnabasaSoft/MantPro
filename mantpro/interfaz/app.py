@@ -35,6 +35,7 @@ from .acciones.copias import AccionesCopias
 from .acciones.exportar import AccionesExportar
 from .acciones.importacion import AccionesImportacion
 from .acciones.nube import AccionesNube
+from .acciones.encuesta import AccionesEncuesta
 from .acciones.sedes import AccionesSedes
 from .acciones.usuarios import AccionesUsuarios
 from .comun import abrir_url_externa, instalar_traductor_qt, resource_path, tt
@@ -62,7 +63,7 @@ from ..version import APP_VERSION, GESTOR_PAQUETES, REPO_NAME, REPO_OWNER
 # 4. APLICACIÓN PRINCIPAL
 # ==========================================
 
-class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistrar, PestanaAvisos, PestanaHistorial, PestanaPendientes, PestanaMaquinas, PestanaStock, AccionesCopias, AccionesExportar, AccionesImportacion, AccionesNube, AccionesUsuarios, AccionesSedes, QMainWindow):
+class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistrar, PestanaAvisos, PestanaHistorial, PestanaPendientes, PestanaMaquinas, PestanaStock, AccionesCopias, AccionesExportar, AccionesImportacion, AccionesNube, AccionesEncuesta, AccionesUsuarios, AccionesSedes, QMainWindow):
     def __init__(self):
         super().__init__()
         self.db = GestorBaseDatos()
@@ -142,6 +143,7 @@ class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistra
         self.refresh_all(); self.pintar_calendario(); self.update_calendar_list(); self.refresh_avisos(); self.refresh_todos(); self.setup_autocompletado()
         self.iniciar_copias_automaticas()
         self.iniciar_sincronizacion_nube()
+        self.iniciar_encuesta()
 
         # NOTA: La comprobación automática de actualizaciones YA NO se lanza aquí.
         # Se dispara desde el punto de entrada (bloque __main__), una vez que la
