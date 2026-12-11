@@ -4275,9 +4275,24 @@ class _FormScreenState extends State<FormScreen> {
     try { await copia.delete(); } catch (_) {}
     return null;
   }
-  Future<void> _cam() async { final f = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: kFotoCalidad, maxWidth: kFotoLadoMax, maxHeight: kFotoLadoMax); if (f!=null) { final d = await getApplicationDocumentsDirectory(); final n = path.join(d.path, 'foto_${DateTime.now().millisecondsSinceEpoch}.jpg'); await File(f.path).copy(n); setState(() => _img = n); } }
+  /// Foto de «antes» o «después»: pregunta si se hace con la cámara o se elige de la galería, la copia a la
+  /// carpeta de la app (el fichero del selector es temporal) y devuelve su ruta, o null si se cancela.
+  Future<String?> _elegirFotoAntesDespues(String prefijo) async {
+    final origen = await showModalBottomSheet<ImageSource>(context: context, builder: (ctx) => SafeArea(child: Column(mainAxisSize: MainAxisSize.min, children: [
+      ListTile(leading: const Icon(Icons.camera_alt), title: Text(tt("btn_foto_coleccion_camara", "Hacer foto")), onTap: () => Navigator.pop(ctx, ImageSource.camera)),
+      ListTile(leading: const Icon(Icons.photo_library), title: Text(tt("btn_fotos_coleccion_galeria", "Elegir de la galería")), onTap: () => Navigator.pop(ctx, ImageSource.gallery)),
+    ])));
+    if (origen == null) return null;
+    final f = await ImagePicker().pickImage(source: origen, imageQuality: kFotoCalidad, maxWidth: kFotoLadoMax, maxHeight: kFotoLadoMax);
+    if (f == null) return null;
+    final d = await getApplicationDocumentsDirectory();
+    final n = path.join(d.path, '$prefijo${DateTime.now().millisecondsSinceEpoch}.jpg');
+    await File(f.path).copy(n);
+    return n;
+  }
+  Future<void> _cam() async { final n = await _elegirFotoAntesDespues('foto_'); if (n != null && mounted) setState(() => _img = n); }
   Future<void> _down() async { String? sn = widget.serverImageName ?? widget.registroExistente?.serverImageName; if (sn!=null && widget.urlPC!=null) { final d = await getApplicationDocumentsDirectory(); final fp = path.join(d.path, sn); var r = await httpGetAuth(Uri.parse("$esquemaPC://${widget.urlPC}/api/foto/$sn")); if (r.statusCode==200) { await File(fp).writeAsBytes(r.bodyBytes); setState(() => _img = fp); } } }
-  Future<void> _camDespues() async { final f = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: kFotoCalidad, maxWidth: kFotoLadoMax, maxHeight: kFotoLadoMax); if (f!=null) { final d = await getApplicationDocumentsDirectory(); final n = path.join(d.path, 'foto_d_${DateTime.now().millisecondsSinceEpoch}.jpg'); await File(f.path).copy(n); setState(() => _imgDespues = n); } }
+  Future<void> _camDespues() async { final n = await _elegirFotoAntesDespues('foto_d_'); if (n != null && mounted) setState(() => _imgDespues = n); }
   Future<void> _downDespues() async { String? sn = widget.serverImageNameDespues ?? widget.registroExistente?.serverImageNameDespues; if (sn!=null && widget.urlPC!=null) { final d = await getApplicationDocumentsDirectory(); final fp = path.join(d.path, sn); var r = await httpGetAuth(Uri.parse("$esquemaPC://${widget.urlPC}/api/foto/$sn")); if (r.statusCode==200) { await File(fp).writeAsBytes(r.bodyBytes); setState(() => _imgDespues = fp); } } }
   @override Widget build(BuildContext context) {
     return Scaffold(appBar: AppBar(title: Text(widget.esHistorial ? t("lbl_editar") : t("lbl_nuevo"))), body: SingleChildScrollView(padding: const EdgeInsets.all(16), child: Column(children: [
