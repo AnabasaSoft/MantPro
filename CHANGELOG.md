@@ -6,6 +6,8 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 
 ## Sin publicar
 
+## 3.10.15 — 2026-12-11
+
 ### Novedades
 - **Fotos de «antes» y «después» también desde la galería en MantPro (móvil).** El botón «FOTO» de cada una pregunta ahora si se hace con la cámara o se elige una foto ya hecha de la galería del móvil.
 - **Mini encuesta anónima y opcional en el PC.** Al tercer arranque sale una encuesta de 5 preguntas (sector, personas que hacen mantenimiento, qué se usaba antes, cómo se conoció MantPro, interés en usarlo desde el móvil y el navegador sin el PC encendido) con un texto libre opcional. Solo envía las respuestas, el idioma, la versión y el sistema operativo; funciona sin conexión y se envía cuando la hay. Botones «Enviar», «Ahora no» (vuelve 3 arranques después, como mucho 3 veces) y «No volver a preguntar». En MantPro Cloud, el panel del operador tiene una página «Encuesta» con recuentos, porcentajes, comentarios y botones para borrar.
