@@ -317,7 +317,7 @@ class PestanaPendientes:
             it.setData(Qt.ItemDataRole.UserRole + 4, fila["prioridad"])
             it.setData(Qt.ItemDataRole.UserRole + 5, fila["especialidad_id"])
             if fila["tiene_foto"]:
-                it.setToolTip("📸 Tiene foto adjunta")
+                it.setToolTip("📸 " + t("cal_tiene_foto"))
             self.todo_list.addItem(it)
 
     def del_todo(self):

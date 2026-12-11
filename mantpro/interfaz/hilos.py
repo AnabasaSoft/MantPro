@@ -114,7 +114,7 @@ class GeneradorPDFThread(QThread):
             # Lo genera el núcleo (también lo usa MantPro Web); aquí solo va en segundo plano
             informe_historial.generar_pdf(self.lista_trabajos, self.carpeta_fotos, self.mapa_maquinas,
                                           ruta_logo=os.path.join(DATA_DIR, "Logo.jpg"))
-            self.resultado.emit(True, "PDF(s) generado(s) correctamente.")
+            self.resultado.emit(True, tt("msg_pdfs_generados", "PDF(s) generado(s) correctamente."))
         except Exception as e:
             self.resultado.emit(False, str(e))
         finally:

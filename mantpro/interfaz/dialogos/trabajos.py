@@ -224,7 +224,7 @@ class EditDialog(QDialog):
             if os.path.exists(ruta):
                 self.lbl_foto.setPixmap(pixmap_de(ruta).scaled(self.lbl_foto.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
                 self.lbl_foto.setStyleSheet("border: 2px solid #3daee9;")
-            else: self.lbl_foto.setText(f"Error: {self.foto_filename}")
+            else: self.lbl_foto.setText(t("lbl_error_foto").format(nombre=self.foto_filename))
         else: self.lbl_foto.setText(t("lbl_arrastra_click")); self.lbl_foto.setStyleSheet(_estilo_zona_arrastre())
 
         if hasattr(self, 'foto_despues_filename') and self.foto_despues_filename:
@@ -232,7 +232,7 @@ class EditDialog(QDialog):
             if os.path.exists(ruta_d):
                 self.lbl_foto_d.setPixmap(pixmap_de(ruta_d).scaled(self.lbl_foto_d.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
                 self.lbl_foto_d.setStyleSheet("border: 2px solid #2ecc71;")
-            else: self.lbl_foto_d.setText(f"Error: {self.foto_despues_filename}")
+            else: self.lbl_foto_d.setText(t("lbl_error_foto").format(nombre=self.foto_despues_filename))
         else: self.lbl_foto_d.setText(t("lbl_arrastra_click")); self.lbl_foto_d.setStyleSheet(_estilo_zona_arrastre())
 
     def abrir_o_buscar(self, event):
@@ -363,8 +363,8 @@ class DialogoEditarPendiente(QDialog):
                 self.lbl_preview.setPixmap(pix.scaled(self.lbl_preview.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
                 self.lbl_preview.setStyleSheet("border: 2px solid #3daee9; background-color: #000;")
                 self.lbl_nombre.setText(os.path.basename(self.ruta_foto_seleccionada))
-            else: self.lbl_preview.setText("❌ Error de imagen"); self.lbl_preview.setStyleSheet("border: 2px dashed red;")
-        else: self.lbl_preview.setPixmap(QPixmap()); self.lbl_preview.setText("Sin Foto Asignada"); self.lbl_preview.setStyleSheet("border: 2px dashed #555; color: #777;"); self.lbl_nombre.setText("")
+            else: self.lbl_preview.setText(t("lbl_error_imagen")); self.lbl_preview.setStyleSheet("border: 2px dashed red;")
+        else: self.lbl_preview.setPixmap(QPixmap()); self.lbl_preview.setText(t("lbl_sin_foto")); self.lbl_preview.setStyleSheet("border: 2px dashed #555; color: #777;"); self.lbl_nombre.setText("")
     def seleccionar_foto(self):
         dlg = DialogoSelectorFoto(self)
         if dlg.exec() and dlg.selectedFiles(): self.ruta_foto_seleccionada = dlg.selectedFiles()[0]; self.actualizar_vista_foto()
@@ -406,7 +406,7 @@ class CompleteDialog(QDialog):
         super().__init__(parent)
         self.carpeta_fotos = parent.carpeta_fotos if parent else ""
         self.foto_filename = None
-        self.setWindowTitle(f"Completar: {titulo}"); self.resize(500, 550); l = QVBoxLayout()
+        self.setWindowTitle(t("title_completar_trabajo").format(titulo=titulo)); self.resize(500, 550); l = QVBoxLayout()
         oscuro = QSettings("MyCompany", "MantenimientoApp").value("tema", "oscuro") == "oscuro"
         lbl_info = QLabel(f"<b>{tt('lbl_trabajo', 'Trabajo:')}</b> {titulo}<br><i>{quitar_marcas_foto(detalles)}</i>"); lbl_info.setWordWrap(True)
         lbl_info.setStyleSheet("background-color: #333; padding: 10px; border-radius: 5px; color: #eee;" if oscuro
@@ -554,7 +554,7 @@ class DialogoExportarPDF(QDialog):
         self.rb_todo = QRadioButton(t("lbl_exportar_todo")); self.rb_todo.setChecked(True); self.rb_todo.toggled.connect(self.toggle_fechas); gl.addWidget(self.rb_todo)
 
         # Nueva opción por meses
-        texto_meses = t("lbl_exportar_por_mes") if t("lbl_exportar_por_mes") != "lbl_exportar_por_mes" else "Exportar un PDF por mes"
+        texto_meses = t("lbl_exportar_por_mes")
         self.rb_meses = QRadioButton(texto_meses); self.rb_meses.toggled.connect(self.toggle_fechas); gl.addWidget(self.rb_meses)
 
         self.rb_rango = QRadioButton(t("lbl_exportar_rango")); gl.addWidget(self.rb_rango)

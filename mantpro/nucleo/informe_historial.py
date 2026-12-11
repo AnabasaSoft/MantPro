@@ -204,7 +204,7 @@ def generar_excel(datos, ruta, carpeta_fotos, mapa_maquinas, lineas_sede=None, a
     import xlsxwriter
     from io import BytesIO
     workbook = xlsxwriter.Workbook(ruta)
-    worksheet = workbook.add_worksheet("Registro")
+    worksheet = workbook.add_worksheet(_tt("xls_hoja_registro", "Registro")[:31])
     bold = workbook.add_format({"bold": True, "bg_color": "#3daee9", "color": "white", "border": 1, "align": "center", "valign": "vcenter"})
     wrap = workbook.add_format({"text_wrap": True, "valign": "top", "border": 1})
     center = workbook.add_format({"valign": "vcenter", "align": "center", "border": 1})
@@ -260,7 +260,7 @@ def generar_excel(datos, ruta, carpeta_fotos, mapa_maquinas, lineas_sede=None, a
                 continue
             ruta_img = os.path.join(carpeta_fotos, nombre)
             if not os.path.exists(ruta_img):
-                worksheet.write(row, col, "No File", center)
+                worksheet.write(row, col, _tt("xls_sin_fichero", "Sin fichero"), center)
                 continue
             opc = opciones_img(ruta_img)
             try:
@@ -268,7 +268,7 @@ def generar_excel(datos, ruta, carpeta_fotos, mapa_maquinas, lineas_sede=None, a
                     raise ValueError
                 worksheet.insert_image(row, col, ruta_img, dict(opc, image_data=BytesIO(cifrado_ficheros.leer(ruta_img))))   # en claro aunque esté cifrada
             except Exception:
-                worksheet.write(row, col, "Err Img", center)
+                worksheet.write(row, col, _tt("lbl_error_imagen", "❌ Error de imagen"), center)
         if col_lista is not None:
             worksheet.write(row, col_lista, texto_export(listas.get(tarea[0])), wrap)
         if col_repuestos is not None:
@@ -286,7 +286,7 @@ def generar_excel(datos, ruta, carpeta_fotos, mapa_maquinas, lineas_sede=None, a
                     raise ValueError
                 worksheet.insert_image(row, col_coleccion + k, nombre_g, opc)
             except Exception:
-                worksheet.write(row, col_coleccion + k, "No File" if not opc else "Err Img", center)
+                worksheet.write(row, col_coleccion + k, _tt("xls_sin_fichero", "Sin fichero") if not opc else _tt("lbl_error_imagen", "❌ Error de imagen"), center)
         worksheet.set_row(row, 90)
     workbook.close()
 

@@ -232,9 +232,8 @@ def main():
         if primer_arranque:
             QMessageBox.information(
                 None, "MantPro",
-                "Se ha creado el usuario administrador inicial.\n\n"
-                "Usuario: admin\nContraseña: admin\n\n"
-                "Se te pedirá cambiarla al entrar.")
+                tt("msg_admin_inicial", "Se ha creado el usuario administrador inicial.\n\n"
+                   "Usuario: admin\nContraseña: admin\n\nSe te pedirá cambiarla al entrar."))
     except Exception as e:
         print(f"❌ Error inicializando usuarios: {e}")
 

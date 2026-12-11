@@ -68,7 +68,7 @@ def titulo(solo_bajo_minimo, ambito):
 
 def nombre_fichero(solo_bajo_minimo, ambito, formato):
     sufijo = re.sub(r"[^\w-]+", "_", ambito).strip("_") if ambito else ""
-    base = "Stock_bajo_minimo" if solo_bajo_minimo else "Stock"
+    base = re.sub(r"[^\w-]+", "_", idiomas.t("fich_stock_bajo_minimo" if solo_bajo_minimo else "fich_stock")).strip("_")
     return f"{base}{'_' + sufijo if sufijo else ''}_{datetime.now().strftime('%Y%m%d')}.{formato}"
 
 

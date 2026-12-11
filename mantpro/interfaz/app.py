@@ -273,7 +273,7 @@ class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistra
         # ELIMINADO EL GUARDADO DUPLICADO (self.db.agregar_tarea).
         # La BD ya se actualizó en la API, así que solo refrescamos la vista:
         self.refresh_all()
-        self.statusBar().showMessage(f"📲 Recibido: {titulo}", 4000)
+        self.statusBar().showMessage(tt("msg_movil_recibido", "📲 Recibido: {titulo}").format(titulo=titulo), 4000)
 
     def _servidor_no_arranca(self, detalle):
         self.sincronizacion_activa = False
@@ -376,7 +376,7 @@ class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistra
                        "MantPro se está ejecutando desde el código fuente: no se buscan actualizaciones."))
             return
         self._check_manual = manual
-        if manual: self.statusBar().showMessage("🔄 Buscando actualizaciones en GitHub...", 3000)
+        if manual: self.statusBar().showMessage(tt("msg_buscando_actualizaciones", "🔄 Buscando actualizaciones en GitHub..."), 3000)
         self.hilo_updates = ChequeadorActualizaciones()
         self.hilo_updates.resultado.connect(self.on_actualizacion_comprobada)
         self.hilo_updates.start()

@@ -273,7 +273,7 @@ class PestanaMaquinas:
         if not self._repuestos_actuales:
             QMessageBox.information(self, t("aviso"), tt("msg_sin_repuestos", "Esta máquina no tiene repuestos asignados.")); return
         menu = QMenu(self)
-        a_pdf = menu.addAction("📄 PDF"); menu.addAction("📊 Excel")
+        a_pdf = menu.addAction("📄 PDF"); menu.addAction("📊 Excel")  # i18n: fijo (nombres de formato)
         elegida = menu.exec(self.btn_repuesto_exportar.mapToGlobal(self.btn_repuesto_exportar.rect().bottomLeft()))
         if elegida is None: return
         formato = "pdf" if elegida is a_pdf else "xlsx"

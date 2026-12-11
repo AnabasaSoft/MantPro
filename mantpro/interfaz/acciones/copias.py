@@ -170,7 +170,8 @@ class AccionesCopias:
                     "No se ha podido guardar la clave; las bases de datos no se cifrarán."))
                 return
             DialogoClaveRecuperacion(conexion_bd.formato_recuperacion(clave), self).exec()
-            detalle = "fichero clave_bd.json" if donde == "fichero" else "llavero"
+            detalle = ("Cifrado de las bases de datos activado (clave en fichero clave_bd.json)" if donde == "fichero"
+                       else "Cifrado de las bases de datos activado (clave en llavero)")
         else:
             msg = QMessageBox(self)
             msg.setIcon(QMessageBox.Icon.Warning)
@@ -181,10 +182,9 @@ class AccionesCopias:
             msg.addButton(t("btn_cancelar"), QMessageBox.ButtonRole.RejectRole)
             msg.exec()
             if msg.clickedButton() != btn_si: return
-            detalle = ""
+            detalle = "Cifrado de las bases de datos quitado"
         conexion_bd.programar_conversion(dlg.accion)
-        usuarios.auditar("seguridad", "configurar", ("Cifrado de las bases de datos activado (clave en " + detalle + ")") if dlg.accion == "cifrar"
-            else "Cifrado de las bases de datos quitado")
+        usuarios.auditar("seguridad", "configurar", detalle)   # se traduce al mostrarlo (registro_cambios._FIJOS)
         QMessageBox.information(self, titulo, tt("msg_reabrir_para_cifrar",
             "MantPro se cerrará ahora (con su copia de seguridad de siempre). Al volver a abrirlo se hará el cambio, "
             "que tarda unos segundos."))

@@ -105,7 +105,7 @@ class PestanaHistorial:
 
             if self._hay_foto_disponible(desc):
                 item_d.setIcon(icon_foto)
-                item_d.setToolTip(f"📸 CON FOTO(S) ADJUNTA(S)\n\n{desc_limpia}")
+                item_d.setToolTip(tt("tooltip_con_fotos", "📸 CON FOTO(S) ADJUNTA(S)") + f"\n\n{desc_limpia}")
             else:
                 item_d.setIcon(icon_vacio)
 
@@ -182,10 +182,10 @@ class PestanaHistorial:
 
         btn_layout = QHBoxLayout()
         btn_expand = QPushButton("🠇")
-        btn_expand.setToolTip("Desplegar todas las ramas")
+        btn_expand.setToolTip(tt("tooltip_desplegar_ramas", "Desplegar todas las ramas"))
         btn_expand.setFixedWidth(35)
         btn_collapse = QPushButton("🠅")
-        btn_collapse.setToolTip("Plegar todas las ramas")
+        btn_collapse.setToolTip(tt("tooltip_plegar_ramas", "Plegar todas las ramas"))
         btn_collapse.setFixedWidth(35)
 
         btn_expand.clicked.connect(lambda: self.tree_history.expandAll())
@@ -295,7 +295,7 @@ class PestanaHistorial:
     def init_search_tab(self):
         l = QVBoxLayout(); sl = QHBoxLayout()
         self.s_in = QLineEdit(); self.s_in.setPlaceholderText(t("ph_buscar_texto")); self.s_in.textChanged.connect(self.search); sl.addWidget(self.s_in)
-        self.s_chk_date = QCheckBox("📅 Fecha:"); self.s_chk_date.toggled.connect(lambda: self.s_date.setEnabled(self.s_chk_date.isChecked())); self.s_chk_date.toggled.connect(self.search); sl.addWidget(self.s_chk_date)
+        self.s_chk_date = QCheckBox("📅 " + t("lbl_fecha")); self.s_chk_date.toggled.connect(lambda: self.s_date.setEnabled(self.s_chk_date.isChecked())); self.s_chk_date.toggled.connect(self.search); sl.addWidget(self.s_chk_date)
         self.s_date = QDateEdit(); self.s_date.setCalendarPopup(True); self.s_date.setDate(QDate.currentDate()); self.s_date.setDisplayFormat("yyyy-MM-dd"); self.s_date.setEnabled(False); self.s_date.dateChanged.connect(self.search); sl.addWidget(self.s_date); l.addLayout(sl)
         fl = QHBoxLayout(); fl.setSpacing(20)
         self.chk_s_urg = QCheckBox(f"🚨 {t('tag_urgente')}"); self.chk_s_elec = QCheckBox(f"⚡ {t('tag_electrico')}"); self.chk_s_mec = QCheckBox(f"⚙️ {t('tag_mecanico')}"); self.chk_s_prev = QCheckBox(f"🛡️ {t('tag_preventivo')}")

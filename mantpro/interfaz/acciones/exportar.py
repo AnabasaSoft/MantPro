@@ -174,7 +174,7 @@ class AccionesExportar:
                 if not datos: return
 
                 # Pedir carpeta en vez de archivo
-                carpeta_destino = QFileDialog.getExistingDirectory(self, "Seleccionar Carpeta para Guardar los PDFs", "", options=QFileDialog.Option.DontUseNativeDialog)
+                carpeta_destino = QFileDialog.getExistingDirectory(self, t("title_seleccionar_carpeta_pdf"), "", options=QFileDialog.Option.DontUseNativeDialog)
                 if not carpeta_destino: return
 
                 # Agrupar por mes (YYYY-MM)

@@ -1049,7 +1049,7 @@ class DialogoExportarStock(QDialog):
 
         g_formato = QGroupBox(tt("lbl_formato", "Formato"))
         h = QHBoxLayout(g_formato)
-        self.rb_pdf = QRadioButton("PDF"); self.rb_csv = QRadioButton("CSV"); self.rb_excel = QRadioButton("Excel")
+        self.rb_pdf = QRadioButton("PDF"); self.rb_csv = QRadioButton("CSV"); self.rb_excel = QRadioButton("Excel")  # i18n: fijo (nombre de formato)
         self.rb_pdf.setChecked(True)
         for rb in (self.rb_pdf, self.rb_csv, self.rb_excel): h.addWidget(rb)
         l.addWidget(g_formato)

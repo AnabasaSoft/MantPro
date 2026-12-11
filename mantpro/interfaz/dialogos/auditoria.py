@@ -173,13 +173,14 @@ class DialogoRegistroCambios(QDialog):
             return
         cats, accs = nombres_categoria(), nombres_accion()
         self.lbl_detalle.setText(f"<b>{accs.get(r['accion'], r['accion'])}</b> · {cats.get(r['categoria'], r['categoria'])}"
-                                 f" · {r.get('objeto') or ''}<br>{(r.get('fecha') or '').replace('T', ' ')} · "
+                                 f" · {registro_cambios.texto(r.get('objeto') or '')}<br>{(r.get('fecha') or '').replace('T', ' ')} · "
                                  f"{r.get('usuario_nombre') or '—'} · {r.get('origen') or '💻 PC'}")
         cambios = r.get("cambios") or []
         self.tabla_cambios.setVisible(bool(cambios))
         self.tabla_cambios.setRowCount(len(cambios))
         for i, c in enumerate(cambios):
-            for col, texto in enumerate((campo(c.get("campo", "")), c.get("antes", ""), c.get("despues", ""))):
+            for col, texto in enumerate((campo(c.get("campo", "")), registro_cambios.texto(c.get("antes", "")),
+                                         registro_cambios.texto(c.get("despues", "")))):
                 item = QTableWidgetItem(texto if texto != "" else "—")
                 if col == 1 and texto:
                     item.setForeground(Qt.GlobalColor.darkRed)
@@ -188,7 +189,7 @@ class DialogoRegistroCambios(QDialog):
                 self.tabla_cambios.setItem(i, col, item)
         self.tabla_cambios.resizeRowsToContents()
         self.texto_detalle.setVisible(bool(r.get("detalle")))
-        self.texto_detalle.setPlainText(r.get("detalle") or "")
+        self.texto_detalle.setPlainText(registro_cambios.texto(r.get("detalle") or ""))
 
     # ----------------------------------------------------------- exportar
     def _exportar(self):

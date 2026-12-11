@@ -223,6 +223,13 @@ class DialogoCambioPassword(QDialog):
             return
         ok, mensaje = usuarios.cambiar_password(
             self.usuario["id"], self.nueva.text(), self.actual.text())
+        # El núcleo responde en español (también lo usa la API): se traduce aquí.
+        clave = {"Contraseña actualizada.": "usr_clave_actualizada",
+                 "La contraseña debe tener al menos 4 caracteres.": "usr_err_clave_corta",
+                 "La contraseña actual no es correcta.": "usr_err_clave_actual",
+                 "Usuario no encontrado.": "usr_err_no_existe"}.get(mensaje)
+        if clave:
+            mensaje = t(clave, mensaje)
         if not ok:
             QMessageBox.warning(self, t("aviso", "Aviso"), mensaje)
             return

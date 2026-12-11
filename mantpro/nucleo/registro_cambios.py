@@ -24,6 +24,7 @@ lo muestra)."""
 
 import csv
 import io
+import re
 from datetime import date, timedelta
 
 from .. import idiomas
@@ -106,7 +107,67 @@ _CAMPOS = {
     "Proveedor habitual": "aud_f_proveedor_habitual",
     "Stock objetivo": "aud_f_objetivo", "Múltiplo de pedido": "aud_f_multiplo",
     "Objetivo por defecto (× mínimo)": "aud_f_factor_objetivo",
+    "Descuento sobre su tarifa (%)": "aud_f_descuento_tarifa", "Documento": "aud_f_documento",
+    "Solo pueden entrar los móviles dados de alta": "aud_f_solo_moviles_alta",
+    "Almacén": "aud_f_almacen", "Plazo de entrega (días)": "tar_campo_plazo",
+    "Caducidad de las sesiones del móvil": "aud_f_caducidad_sesiones",
 }
+
+# Textos fijos que el código guarda en español en «Afecta a», «Detalle» y los
+# valores de los cambios: se traducen al mostrarlos (también los registros
+# antiguos). Exactos y con partes variables; cada grupo con nombre del patrón
+# es un {marcador} del texto de la clave.
+_FIJOS = {
+    "Sí": "rev_si", "No": "rev_no",
+    "Marcado como recibido": "aud_t_recibido",
+    "Repuestos usados corregidos (stock ajustado)": "aud_t_repuestos_corregidos",
+    "Máquinas en las que se usa como repuesto": "aud_t_maquinas_repuesto",
+    "Pasa al historial": "aud_t_pasa_historial",
+    "sus trabajos se conservan, sin máquina asignada": "aud_t_maquina_borrada",
+    "Contraseña restablecida por un administrador (deberá cambiarla al entrar); se cierran sus sesiones":
+        "aud_t_pwd_restablecida",
+    "Contraseña cambiada por el propio usuario; se cierran sus sesiones": "aud_t_pwd_cambiada",
+    "Se quita a los usuarios, pendientes y avisos que la tenían": "aud_t_especialidad_borrada",
+    "Móvil quitado de los dados de alta y sus sesiones cerradas": "aud_t_movil_quitado",
+    "QR de un solo uso, caduca en 24 h": "aud_t_qr_un_uso",
+    "Móvil dado de alta por QR": "aud_t_movil_alta_qr",
+    "Sesión del móvil revocada: tendrá que volver a iniciar sesión": "aud_t_sesion_revocada",
+    "Copia automática": "aud_t_copia_automatica", "Copia completa": "aud_t_copia_completa",
+    "Contraseña de las copias de seguridad quitada": "aud_t_pwd_copias_quitada",
+    "Contraseña de las copias de seguridad puesta o cambiada": "aud_t_pwd_copias_puesta",
+    "Cifrado de las bases de datos activado (clave en fichero clave_bd.json)": "aud_t_cifrado_fichero",
+    "Cifrado de las bases de datos activado (clave en llavero)": "aud_t_cifrado_llavero",
+    "Cifrado de las bases de datos quitado": "aud_t_cifrado_quitado",
+    "Conexión sin cifrar (HTTP) permitida otra vez": "aud_t_http_permitida",
+    "Conexión sin cifrar (HTTP) desactivada": "aud_t_http_desactivada",
+    "nadie (sin adjudicar)": "aud_t_nadie",
+}
+_PATRONES = [(re.compile(rf"^{p}$"), clave) for p, clave in (
+    (r"Pedido (?P<n>\d+) a (?P<proveedor>.+)", "aud_t_pedido"),
+    (r"Proveedor «(?P<nombre>.+)»", "aud_t_proveedor"),
+    (r"Especialidad «(?P<nombre>.+)»", "aud_t_especialidad"),
+    (r"Día especial (?P<fecha>.+)", "aud_t_dia_especial"),
+    (r"Alta de móvil para (?P<nombre>.+)", "aud_t_alta_movil_para"),
+    (r"Estado: (?P<estado>.+)", "aud_t_estado"),
+    (r"Artículos que lo tenían como proveedor habitual: (?P<n>.+)", "aud_t_articulos_habitual"),
+    (r"Stock inicial: (?P<n>.+)", "aud_t_stock_inicial"),
+    (r"Stock en el momento de borrarlo: (?P<n>.+)", "aud_t_stock_al_borrar"),
+    (r"Ubicación: (?P<ubicacion>.+)", "aud_t_ubicacion"),
+    (r"Repuesto quitado: (?P<repuesto>.+)", "aud_t_repuesto_quitado"),
+    (r"Completado el (?P<fecha>.+)", "aud_t_completado_el"),
+    (r"Tipo: (?P<tipo>.+)", "aud_t_tipo"),
+    (r"Se quita de (?P<avisos>\d+) avisos y (?P<pendientes>\d+) pendientes", "aud_t_checklist_quitada"),
+    (r"Con (?P<n>\d+) submáquinas; sus trabajos se conservan, sin máquina asignada", "aud_t_maquina_borrada_sub"),
+    (r"Móvil dado de alta por QR y adjudicado a (?P<nombre>.+)", "aud_t_movil_alta_qr_adjudicado"),
+    (r"Copia previa: (?P<ruta>.+)", "aud_t_copia_previa"),
+    (r"Lista de comprobación «(?P<plantilla>.+)» corregida", "aud_t_checklist_corregida"),
+    (r"Tarifa de (?P<proveedor>.+) \((?P<fichero>[^()]+)\)", "aud_t_tarifa_de_fichero"),
+    (r"Tarifa de (?P<proveedor>.+)", "aud_t_tarifa_de"),
+    (r"Proveedor: (?P<nombre>.+)", "aud_t_proveedor_linea"),
+    (r"Precios de la tarifa: (?P<relaciones>\d+) · en el historial: (?P<historial>\d+) · precios de artículo "
+     r"cambiados: (?P<cambiados>\d+) · artículos nuevos: (?P<nuevos>\d+) · filas con avisos: (?P<avisos>\d+)",
+     "aud_t_resumen_tarifa"),
+)]
 
 
 def campo(texto):
@@ -115,13 +176,39 @@ def campo(texto):
     return _tt(clave, texto) if clave else texto
 
 
+def _linea(texto):
+    if texto in _CAMPOS:
+        return campo(texto)
+    if texto in _FIJOS:
+        return _tt(_FIJOS[texto], texto)
+    for patron, clave in _PATRONES:
+        m = patron.match(texto)
+        if m:
+            plantilla = _tt(clave, "")
+            if not plantilla:
+                return texto
+            try:
+                return plantilla.format(**{k: _linea(v) for k, v in m.groupdict().items()})
+            except (KeyError, IndexError, ValueError):
+                return texto
+    return texto
+
+
+def texto(valor):
+    """Traduce, línea a línea, los textos fijos que el código guarda en español en el registro
+    («Afecta a», «Detalle», valores de los cambios); lo que escribió el usuario sale tal cual."""
+    if not isinstance(valor, str) or not valor:
+        return valor
+    return "\n".join(_linea(l) for l in valor.split("\n"))
+
+
 def resumen(r):
     """Texto corto de la columna «Cambios»."""
     if r.get("cambios"):
         n = len(r["cambios"])
         campos = ", ".join(campo(c["campo"]) for c in r["cambios"][:3]) + ("…" if n > 3 else "")
         return _tt("aud_n_cambios", "{n} cambios: {campos}").format(n=n, campos=campos) if n > 1 else campos
-    return (r.get("detalle") or "").split("\n")[0]
+    return texto((r.get("detalle") or "").split("\n")[0])
 
 
 def textos_periodo():
@@ -159,10 +246,10 @@ def fila(r):
     origen = r.get("origen") or "💻 PC"
     return {"id": r.get("id"), "fecha": fecha, "usuario": r.get("usuario_nombre") or "—", "origen": origen,
             "categoria": categoria, "accion": accion, "rojo": r["accion"] in ACCIONES_ROJAS,
-            "objeto": campo(r.get("objeto") or "") or (f"#{r['tarea_id']}" if r.get("tarea_id") else ""),
-            "objeto_crudo": r.get("objeto") or "", "resumen": resumen(r), "detalle": r.get("detalle") or "",
-            "cambios": [{"campo": campo(c.get("campo", "")), "antes": c.get("antes", ""),
-                         "despues": c.get("despues", "")} for c in (r.get("cambios") or [])]}
+            "objeto": texto(r.get("objeto") or "") or (f"#{r['tarea_id']}" if r.get("tarea_id") else ""),
+            "objeto_crudo": r.get("objeto") or "", "resumen": resumen(r), "detalle": texto(r.get("detalle") or ""),
+            "cambios": [{"campo": campo(c.get("campo", "")), "antes": texto(c.get("antes", "")),
+                         "despues": texto(c.get("despues", ""))} for c in (r.get("cambios") or [])]}
 
 
 # ----------------------------------------------------------- exportar
@@ -180,10 +267,10 @@ def filas_exportar(filtro):
     for r in usuarios.obtener_auditoria(limite=100000, **filtro):
         base = [(r.get("fecha") or "").replace("T", " "), r.get("usuario_nombre") or "", r.get("origen") or "PC",
                 cats.get(r["categoria"], r["categoria"]), accs.get(r["accion"], r["accion"]),
-                r.get("objeto") or "", r.get("detalle") or ""]
+                texto(r.get("objeto") or ""), texto(r.get("detalle") or "")]
         if r.get("cambios"):
             for c in r["cambios"]:
-                yield base + [campo(c.get("campo", "")), c.get("antes", ""), c.get("despues", "")]
+                yield base + [campo(c.get("campo", "")), texto(c.get("antes", "")), texto(c.get("despues", ""))]
         else:
             yield base + ["", "", ""]
 
