@@ -735,6 +735,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     } else if (estado == AppLifecycleState.resumed) {
       _iniciarTemporizadores(enPantalla: true);
       latidoPC();
+      unawaited(_sincronizarPeriodico());
       mostrarAvisosCola();
       // Por si ha cambiado el día: el globo de la revisión pasa a la de hoy.
       if (mounted) setState(() {});

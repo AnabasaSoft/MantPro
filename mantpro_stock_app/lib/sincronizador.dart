@@ -22,6 +22,7 @@ import 'conexion_segura.dart';
 import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
+import 'package:flutter/foundation.dart' show visibleForTesting;
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'api.dart';
@@ -58,7 +59,7 @@ class StockSincronizador {
         req.files.add(await http.MultipartFile.fromPath('foto', fotoPath));
       }
       final streamed = await req.send().timeout(const Duration(seconds: 20));
-      final res = await http.Response.fromStream(streamed);
+      final res = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 20));
       await comprobar401(res.statusCode);
       if (res.statusCode == 200) {
         // Si se ha subido una foto desde este móvil, el PC devuelve el
@@ -318,9 +319,33 @@ class StockSincronizador {
   /// a la vez (antes cada guardado y el temporizador lanzaban la suya, y todas
   /// esperaban sus propios timeouts en paralelo).
   static Future<void> sincronizarTodo(String ip, {bool silencioso = false}) {
-    return _sincronizacionEnCurso ??=
-        _sincronizarTodo(ip, silencioso: silencioso).whenComplete(() => _sincronizacionEnCurso = null);
+    final existente = _sincronizacionEnCurso;
+    if (existente != null) return existente;
+    // Red de seguridad: si una ejecución se cuelga, pasado el tiempo máximo
+    // se libera la guarda para que el siguiente disparo vuelva a intentarlo.
+    // La ejecución colgada puede seguir viva: cada operación lleva su
+    // X-MantPro-Op (el PC la aplica una sola vez) y quitar de la cola relee
+    // lo guardado, así que dos ejecuciones solapadas no pierden elementos.
+    late final Future<void> actual;
+    actual = (ejecutorPrueba ?? _sincronizarTodo)(ip, silencioso: silencioso)
+        .timeout(tiempoMaximoSincronizacion, onTimeout: () {})
+        .whenComplete(() {
+      if (identical(_sincronizacionEnCurso, actual)) _sincronizacionEnCurso = null;
+    });
+    return _sincronizacionEnCurso = actual;
   }
+
+  /// Tiempo máximo que una sincronización puede retener la guarda.
+  @visibleForTesting
+  static Duration tiempoMaximoSincronizacion = const Duration(minutes: 2);
+
+  /// Sustituye a la sincronización real en las pruebas.
+  @visibleForTesting
+  static Future<void> Function(String ip, {bool silencioso})? ejecutorPrueba;
+
+  /// Solo para pruebas: libera la guarda.
+  @visibleForTesting
+  static void reiniciarGuarda() => _sincronizacionEnCurso = null;
 
   static Future<void> _sincronizarTodo(String ip, {bool silencioso = false}) async {
     empezarIntentoPC();
