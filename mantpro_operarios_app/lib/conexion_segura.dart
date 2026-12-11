@@ -38,6 +38,7 @@ import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'i18n/strings.dart';
 import 'rutas_servidor.dart';
 
 /// «https» si el PC vinculado tiene huella guardada; «http» si no (PC con
@@ -129,14 +130,21 @@ bool evaluarCertificado(List<int> der, String host) {
   }
 }
 
-/// Acepta el certificado del PC solo si su huella coincide con la guardada.
+/// Acepta el certificado del PC solo si su huella coincide con la guardada, y
+/// dice en el User-Agent el idioma de la app («MantPro idioma/eu») para que el PC
+/// y MantPro Cloud respondan sus mensajes en él. Va aquí porque todas las
+/// peticiones (también las del aislado de fondo) crean su HttpClient.
 class _FijacionCertificado extends HttpOverrides {
   @override
   HttpClient createHttpClient(SecurityContext? context) {
     return super.createHttpClient(context)
+      ..userAgent = agenteConIdioma(idiomaNotifier.value)
       ..badCertificateCallback = (X509Certificate cert, String host, int port) => evaluarCertificado(cert.der, host);
   }
 }
+
+/// User-Agent con el idioma de la app, que lee el servidor (ver idioma_de_peticion en servidor.py).
+String agenteConIdioma(String idioma) => 'MantPro idioma/$idioma';  // i18n: fijo (cabecera técnica)
 
 // ---- Alta previa del móvil por QR ------------------------------------------------------------------------
 

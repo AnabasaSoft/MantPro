@@ -105,6 +105,19 @@ RUTAS_OPERARIO = frozenset(("/api/logout", "/api/yo", "/api/desconectar", "/api/
                             "/api/especialidades", "/api/pendientes", "/api/agregar_pendiente",
                             "/api/anuncios", "/api/anuncios/visto", "/api/novedades"))
 
+
+_IDIOMA_EN_AGENTE = re.compile(r"\bidioma/([a-z]{2,3})\b")
+
+
+def idioma_de_peticion(cabeceras):
+    """Código de idioma que pide el móvil (cabecera X-MantPro-Idioma o «idioma/xx» en el
+    User-Agent), si es uno de los de la app; si no, None."""
+    codigo = (cabeceras.get("X-MantPro-Idioma") or "").strip().lower()
+    if not codigo:
+        m = _IDIOMA_EN_AGENTE.search(cabeceras.get("User-Agent") or "")
+        codigo = m.group(1) if m else ""
+    return codigo if codigo in idiomas.TRADUCCIONES else None
+
 class ServidorSincronizacion(QThread):
     registro_recibido = pyqtSignal(str, str, str, str, str)
     pendiente_actualizado = pyqtSignal()
@@ -138,13 +151,22 @@ class ServidorSincronizacion(QThread):
         # lo que pase de ahí se rechaza antes de leerlo entero.
         self.app.config['MAX_CONTENT_LENGTH'] = seguridad.TAMANO_MAXIMO_PETICION
 
+        # Idioma del móvil (cabecera X-MantPro-Idioma o «MantPro idioma/eu» en el User-Agent):
+        # sus mensajes salen en él, solo en el hilo de esta petición (el PC sigue en el suyo).
+        # Sin él (apps antiguas), el idioma del PC.
+        @self.app.before_request
+        def _idioma_del_movil():
+            codigo = idioma_de_peticion(request.headers)
+            if codigo:
+                idiomas.fijar_idioma_peticion(codigo)
+
         @self.app.before_request
         def _limitar_tamano():
             # Antes de leer el envío: así no lo captura el «except» de cada
             # ruta y el móvil recibe un 413 claro en vez de un error genérico.
             if (request.content_length or 0) > seguridad.TAMANO_MAXIMO_PETICION:
                 return jsonify({"status": "error", "error": "demasiado_grande",
-                                "message": "El envío es demasiado grande."}), 413
+                                "message": idiomas.t("api_envio_grande")}), 413
 
         # Qué pestañas del PC toca cada envío del móvil (para el aviso visual)
         def _pestanas_de(ruta, metodo):
@@ -177,6 +199,7 @@ class ServidorSincronizacion(QThread):
         @self.app.teardown_request
         def _olvidar_actor(_exc=None):
             usuarios.limpiar_actor_peticion()
+            idiomas.limpiar_idioma_peticion()
             pestanas = g.pop("pestanas_actividad", None) if g else None
             if pestanas:
                 self.actividad_movil.emit(pestanas, False)
@@ -198,7 +221,7 @@ class ServidorSincronizacion(QThread):
             if request.path.startswith('/subir/'):
                 return None
             return jsonify({"status": "error", "error": "https_obligatorio",
-                            "message": "El PC solo acepta conexiones cifradas: actualiza la app."}), 426
+                            "message": idiomas.t("api_solo_https")}), 426
 
         # Ids del móvil con su uuid (ver nucleo/ids_movil.py): se cambian por los de esta base
         # ANTES de la ruta y de sus comprobaciones de permisos, que leen request.form. Así un
@@ -317,13 +340,13 @@ class ServidorSincronizacion(QThread):
                     return jsonify({
                         "status": "error",
                         "error": "token_invalido",
-                        "message": "Sesión no válida. Vuelve a iniciar sesión."
+                        "message": idiomas.t("api_sesion_no_valida")
                     }), 401
                 g.usuario_mantpro = u
                 # Un operario solo avisa de pendientes y ve los suyos: lo demás de la API no es para él
                 if usuarios.es_operario(u) and request.path not in RUTAS_OPERARIO:
                     return jsonify({"status": "error", "error": "sin_permiso",
-                                    "message": "Tu usuario solo puede avisar de trabajos pendientes."}), 403
+                                    "message": idiomas.t("api_solo_avisar")}), 403
                 # Para el registro de cambios: lo que se haga en esta petición
                 # lo ha hecho este usuario desde este móvil.
                 usuarios.fijar_actor_peticion(u, usuarios.dispositivo_de_token(_token_peticion()))
@@ -347,7 +370,7 @@ class ServidorSincronizacion(QThread):
             if estado == operaciones_movil.EN_CURSO:
                 # La primera aún se está aplicando: el móvil la deja en su cola y la reintenta luego
                 return jsonify({"status": "error", "error": "en_curso",
-                                "message": "Esta operación ya se está aplicando."}), 409
+                                "message": idiomas.t("api_op_en_curso")}), 409
             try:
                 resp = make_response(func(*args, **kwargs))
             except BaseException:
@@ -373,7 +396,7 @@ class ServidorSincronizacion(QThread):
                 if not usuarios.puede_avisar_pendientes(g.usuario_mantpro):
                     return jsonify({
                         "status": "error", "error": "sin_permiso",
-                        "message": "Tu usuario no puede gestionar trabajos."
+                        "message": idiomas.t("api_sin_permiso_trabajos")
                     }), 403
                 return func(*args, **kwargs)
             return envoltorio
@@ -386,7 +409,7 @@ class ServidorSincronizacion(QThread):
                 if not usuarios.puede_hacer_trabajos(g.usuario_mantpro):
                     return jsonify({
                         "status": "error", "error": "sin_permiso",
-                        "message": "Tu usuario no puede gestionar trabajos."
+                        "message": idiomas.t("api_sin_permiso_trabajos")
                     }), 403
                 return func(*args, **kwargs)
             return envoltorio
@@ -408,7 +431,7 @@ class ServidorSincronizacion(QThread):
 
         def _sede_no_permitida():
             return jsonify({"status": "error", "error": "sede_no_permitida",
-                            "message": "Ese registro es de una sede que tu usuario no ve."}), 403
+                            "message": idiomas.t("api_sede_no_visible")}), 403
 
         def _almacenes_permitidos():
             return {a["id"] for a in almacenes.listar(sedes.permitidas(g.usuario_mantpro))}
@@ -476,7 +499,7 @@ class ServidorSincronizacion(QThread):
                             form.setlist('id', [str(fila[0])])
                             request.form = ImmutableMultiDict(form)
                         elif estricto:
-                            return jsonify({"status": "error", "message": "El pendiente aún no está aquí."}), 404
+                            return jsonify({"status": "error", "message": idiomas.t("api_pendiente_no_llegado")}), 404
                     return func(*args, **kwargs)
                 return envoltorio
             return decorador
@@ -549,14 +572,14 @@ class ServidorSincronizacion(QThread):
             password = datos.get('password') or ''
             dispositivo = (datos.get('dispositivo') or '')[:120]
             if not login_usuario or not password:
-                return jsonify({"status": "error", "message": "Faltan datos"}), 400
+                return jsonify({"status": "error", "message": idiomas.t("api_faltan_datos")}), 400
             # Límite de intentos: por usuario y por IP (ver nucleo/seguridad.py).
             clave_usuario, clave_ip = login_usuario.lower(), request.remote_addr or "?"
             espera = max(seguridad.LOGIN_RED_USUARIO.segundos_bloqueo(clave_usuario),
                          seguridad.LOGIN_RED_IP.segundos_bloqueo(clave_ip))
             if espera:
                 return jsonify({"status": "error", "error": "bloqueado", "minutos": (espera + 59) // 60,
-                                "message": "Demasiados intentos fallidos. Espera unos minutos."}), 429
+                                "message": idiomas.t("api_demasiados_intentos")}), 429
             usuario = usuarios.autenticar(login_usuario, password)
             if usuario is None:
                 bloquea_u = seguridad.LOGIN_RED_USUARIO.fallo(clave_usuario)
@@ -571,7 +594,7 @@ class ServidorSincronizacion(QThread):
                          if bloquea_ip else ""),
                         "seguridad", objeto=f"Inicio de sesión de «{login_usuario}»", origen=f"📱 {clave_ip}")
                 return jsonify({"status": "error", "error": "credenciales",
-                                "message": "Usuario o contraseña incorrectos."}), 401
+                                "message": idiomas.t("api_login_incorrecto")}), 401
             seguridad.LOGIN_RED_USUARIO.acierto(clave_usuario)
             seguridad.LOGIN_RED_IP.acierto(clave_ip)
             dispositivo_id = usuarios.limpiar_dispositivo_id(datos.get('dispositivo_id'))
@@ -581,11 +604,11 @@ class ServidorSincronizacion(QThread):
             permitido, adjudicado = usuarios.movil_permite_a(usuario, dispositivo_id)
             if not permitido and adjudicado is None:
                 return jsonify({"status": "error", "error": "movil_no_dado_de_alta",
-                                "message": "Este móvil no está dado de alta en la empresa.", **extra_alta}), 403
+                                "message": idiomas.t("api_movil_no_alta"), **extra_alta}), 403
             if not permitido:
                 return jsonify({"status": "error", "error": "movil_adjudicado",
                                 "tecnico": adjudicado["nombre"], "login": adjudicado["login"],
-                                "message": f"Este móvil está adjudicado a {adjudicado['nombre']}.", **extra_alta}), 403
+                                "message": idiomas.t("api_movil_adjudicado").format(nombre=adjudicado['nombre']), **extra_alta}), 403
             token = usuarios.crear_token(usuario['id'], dispositivo, dispositivo_id)
             return jsonify({"status": "ok", "token": token, "usuario": {
                 "id": usuario['id'], "login": usuario['login'],
@@ -653,7 +676,7 @@ class ServidorSincronizacion(QThread):
             # dice el puerto y la huella del certificado, que luego comprueba
             # en cada conexión. Un móvil vinculado con el QR nuevo ya la trae.
             if not self.huella:
-                return jsonify({"status": "error", "message": "HTTPS no disponible"}), 404
+                return jsonify({"status": "error", "message": idiomas.t("api_https_no_disponible")}), 404
             return jsonify({"status": "ok", "puerto": self.puerto_https, "huella": self.huella})
 
         @self.app.route('/api/ping', methods=['GET'])
@@ -1014,7 +1037,7 @@ class ServidorSincronizacion(QThread):
                     # El pendiente no existe (id inválido, ya completado o aún no sincronizado desde el móvil)
                     # o no es de una sede del técnico: no se crea nada en el historial, para no duplicar.
                     print(f"completar_pendiente rechazado: {e}")
-                    return jsonify({"status": "error", "message": "El pendiente ya no existe."}), 404
+                    return jsonify({"status": "error", "message": idiomas.t("api_pendiente_no_existe")}), 404
                 if materiales:
                     self.stock_actualizado.emit()
 
@@ -1111,7 +1134,7 @@ class ServidorSincronizacion(QThread):
         # contraseña para comprobarla SIN conexión, y manda cada aviso a nombre de quien lo puso.
         def _solo_admin():
             return jsonify({"status": "error", "error": "solo_admin",
-                            "message": "Solo un administrador puede usar la tablet de avisos."}), 403
+                            "message": idiomas.t("api_solo_admin_tablet")}), 403
 
         @self.app.route('/api/quiosco/usuarios', methods=['GET'])
         @requiere_token
@@ -1135,17 +1158,17 @@ class ServidorSincronizacion(QThread):
                 # Quien avisa aún no ha llegado a esta base (usuario nuevo en el PC que todavía no ha subido a la
                 # nube, o al revés): la tablet lo deja en su cola y lo reintenta, no lo descarta.
                 return jsonify({"status": "error", "error": "usuario_no_sincronizado",
-                                "message": "Ese usuario aún no ha llegado aquí; se reintentará."}), 409
+                                "message": idiomas.t("api_usuario_no_llegado")}), 409
             # Quien avisa tiene que seguir existiendo, activo y con permiso (pudo cambiar desde que la tablet
             # bajó la lista): si no, 403 y la tablet descarta el aviso, como las otras apps.
             trabajador = next((u for u in usuarios.listar_usuarios(incluir_inactivos=False) if u["id"] == usuario_id), None)
             if trabajador is None or not usuarios.puede_avisar_pendientes(trabajador):
                 return jsonify({"status": "error", "error": "sin_permiso",
-                                "message": "Este usuario no puede avisar de pendientes."}), 403
+                                "message": idiomas.t("api_usuario_no_avisa")}), 403
             titulo = (request.form.get('titulo') or '').strip()
             if not titulo:
                 return jsonify({"status": "error", "error": "titulo_obligatorio",
-                                "message": "Falta el título."}), 400
+                                "message": idiomas.t("api_falta_titulo")}), 400
             detalles = request.form.get('detalles') or ''
             prioridad = request.form.get('prioridad') or 'Media'
             try:
@@ -1566,7 +1589,7 @@ class ServidorSincronizacion(QThread):
                 try:
                     id_aviso = int(request.form.get('id') or "")
                 except ValueError:
-                    return jsonify({"status": "error", "message": "Falta ID"}), 400
+                    return jsonify({"status": "error", "message": idiomas.t("api_falta_id")}), 400
                 try:
                     materiales = json.loads(request.form.get('materiales') or "[]")
                 except (ValueError, TypeError):
@@ -1753,7 +1776,7 @@ class ServidorSincronizacion(QThread):
 
                 filename, ruta = self._procesar_foto(request, key, solo_imagen=(tipo != 'galeria'))
                 if not filename:
-                    return jsonify({"status": "error", "message": "No se recibió ningún archivo"}), 400
+                    return jsonify({"status": "error", "message": idiomas.t("api_sin_archivo")}), 400
 
                 conn = self._conn()
                 c = conn.cursor()
@@ -1761,7 +1784,7 @@ class ServidorSincronizacion(QThread):
                 row = c.fetchone()
                 if not row:
                     conn.close()
-                    return jsonify({"status": "error", "message": "Registro no encontrado"}), 404
+                    return jsonify({"status": "error", "message": idiomas.t("api_registro_no_encontrado")}), 404
                 desc = row[0]
 
                 if tipo == 'galeria':
@@ -1822,10 +1845,10 @@ class ServidorSincronizacion(QThread):
                     trabajos_nucleo.revertir(self._lector, usuario, int(id_t))
                 except (TypeError, ValueError) as e:
                     if str(e) == "solo_tus_trabajos":
-                        return jsonify({"status": "error", "message": "Solo puedes modificar tus propios trabajos."}), 403
+                        return jsonify({"status": "error", "message": idiomas.t("api_solo_tus_trabajos")}), 403
                     if str(e) == "no_guardado":
-                        return jsonify({"status": "error", "message": "No se ha podido revertir el trabajo a pendiente."}), 500
-                    return jsonify({"status": "error", "message": "Registro no encontrado"}), 404
+                        return jsonify({"status": "error", "message": idiomas.t("api_no_revertir")}), 500
+                    return jsonify({"status": "error", "message": idiomas.t("api_registro_no_encontrado")}), 404
 
                 self.pendiente_actualizado.emit()
                 return jsonify({"status": "ok"})
@@ -1843,7 +1866,7 @@ class ServidorSincronizacion(QThread):
                 if not usuarios.puede_gestionar_almacen(g.usuario_mantpro):
                     return jsonify({
                         "status": "error", "error": "sin_permiso",
-                        "message": "Tu usuario no puede gestionar el almacén."
+                        "message": idiomas.t("api_sin_permiso_almacen")
                     }), 403
                 return func(*args, **kwargs)
             return envoltorio
@@ -1922,7 +1945,7 @@ class ServidorSincronizacion(QThread):
         def api_stock_material(material_id):
             material = almacen.obtener_material(material_id)
             if material is None:
-                return jsonify({"status": "error", "message": "Material no encontrado"}), 404
+                return jsonify({"status": "error", "message": idiomas.t("api_material_no_encontrado")}), 404
             material["ubicacion"] = almacen.obtener_ubicacion_texto(material.get("seccion_id"))
             material["movimientos"] = almacen.obtener_movimientos(material_id, limite=20)
             # Proveedores, precios por proveedor y datos de pedido: solo para administradores
@@ -1942,7 +1965,7 @@ class ServidorSincronizacion(QThread):
             """Catálogo de proveedores, solo para administradores (se gestiona
             en el PC). Cada artículo trae su `proveedor_id`."""
             if not usuarios.es_admin(g.usuario_mantpro):
-                return jsonify({"status": "error", "message": "Solo un administrador puede ver los proveedores."}), 403
+                return jsonify({"status": "error", "message": idiomas.t("api_solo_admin_proveedores")}), 403
             return jsonify({"status": "ok", "proveedores": proveedores.listar_proveedores()})
 
         @self.app.route('/api/compras/tarifa', methods=['POST'])
@@ -1956,7 +1979,7 @@ class ServidorSincronizacion(QThread):
             import tempfile
             from ..nucleo import tarifas, importar as _importar
             if not usuarios.es_admin(g.usuario_mantpro):
-                return jsonify({"status": "error", "message": "Solo un administrador puede importar tarifas."}), 403
+                return jsonify({"status": "error", "message": idiomas.t("api_solo_admin_tarifas")}), 403
             fichero = request.files.get('fichero')
             try:
                 proveedor_id = int(request.form.get('proveedor_id') or 0)
@@ -2051,7 +2074,7 @@ class ServidorSincronizacion(QThread):
                         return _sede_no_permitida()
                 nombre = (datos.get('nombre') or '').strip()
                 if not nombre:
-                    return jsonify({"status": "error", "message": "El nombre del material es obligatorio."}), 400
+                    return jsonify({"status": "error", "message": idiomas.t("api_material_sin_nombre")}), 400
                 seccion_id = datos.get('seccion_id')
                 seccion_id = int(seccion_id) if seccion_id else None
                 if seccion_id is None:
@@ -2087,11 +2110,11 @@ class ServidorSincronizacion(QThread):
             try:
                 material = almacen.obtener_material(material_id)
                 if material is None:
-                    return jsonify({"status": "error", "message": "Material no encontrado"}), 404
+                    return jsonify({"status": "error", "message": idiomas.t("api_material_no_encontrado")}), 404
                 datos = request.form
                 nombre = (datos.get('nombre') or '').strip()
                 if not nombre:
-                    return jsonify({"status": "error", "message": "El nombre del material es obligatorio."}), 400
+                    return jsonify({"status": "error", "message": idiomas.t("api_material_sin_nombre")}), 400
                 seccion_id = datos.get('seccion_id')
                 seccion_id = int(seccion_id) if seccion_id else None
                 if seccion_id is None:
@@ -2118,7 +2141,7 @@ class ServidorSincronizacion(QThread):
                 if 'proveedor_id' in datos and usuarios.es_admin(usuario):
                     ok, error = proveedores.fijar_proveedor_habitual(material_id, datos.get('proveedor_id') or None)
                     if not ok:
-                        return jsonify({"status": "error", "error": error, "message": "Proveedor no válido."}), 400
+                        return jsonify({"status": "error", "error": error, "message": idiomas.t("api_proveedor_no_valido")}), 400
                 self.stock_actualizado.emit()
                 return jsonify({"status": "ok", "foto": foto_final})
             except Exception as e:
@@ -2132,7 +2155,7 @@ class ServidorSincronizacion(QThread):
             try:
                 material = almacen.obtener_material(material_id)
                 if material is None:
-                    return jsonify({"status": "error", "message": "Material no encontrado"}), 404
+                    return jsonify({"status": "error", "message": idiomas.t("api_material_no_encontrado")}), 404
                 almacen.borrar_material(material_id)
                 self.stock_actualizado.emit()
                 return jsonify({"status": "ok"})
@@ -2149,19 +2172,19 @@ class ServidorSincronizacion(QThread):
                 datos = request.form
                 tipo = datos.get('tipo')
                 if tipo not in ('entrada', 'salida'):
-                    return jsonify({"status": "error", "message": "Tipo de movimiento no válido."}), 400
+                    return jsonify({"status": "error", "message": idiomas.t("api_tipo_movimiento_no_valido")}), 400
                 try:
                     cantidad = float(datos.get('cantidad') or 0)
                 except ValueError:
                     cantidad = 0
                 if cantidad <= 0:
-                    return jsonify({"status": "error", "message": "La cantidad debe ser mayor que 0."}), 400
+                    return jsonify({"status": "error", "message": idiomas.t("api_cantidad_positiva")}), 400
                 ok, error = almacen.registrar_movimiento(
                     material_id, tipo, cantidad, usuario['id'], usuario['nombre'],
                     datos.get('motivo', ''))
                 if not ok:
-                    mensaje = ("No hay stock suficiente para esta salida."
-                               if error == "stock_insuficiente" else "Material no encontrado")
+                    mensaje = (idiomas.t("api_stock_insuficiente")
+                               if error == "stock_insuficiente" else idiomas.t("api_material_no_encontrado"))
                     return jsonify({"status": "error", "error": error, "message": mensaje}), 400
                 # Entrada con proveedor (y precio): queda en el historial de precios. Solo
                 # para administradores (un no admin que lo mande se ignora). El movimiento
@@ -2206,7 +2229,7 @@ class ServidorSincronizacion(QThread):
                 usuario = g.usuario_mantpro
                 datos = request.get_json(silent=True)
                 if not isinstance(datos, dict):
-                    return jsonify({"status": "error", "message": "Datos no válidos."}), 400
+                    return jsonify({"status": "error", "message": idiomas.t("api_datos_no_validos")}), 400
                 datos.setdefault("dispositivo", (usuario.get("dispositivo") or "") if isinstance(usuario, dict) else "")
                 # Solo de un almacén (y con artículos) de las sedes de quien la manda.
                 # Sin almacén (apps antiguas): el principal.
@@ -2223,7 +2246,7 @@ class ServidorSincronizacion(QThread):
                     fila_almacen = almacenes.obtener(alm)
                     if fila_almacen is None or not fila_almacen.get("activo"):
                         return jsonify({"status": "error", "error": "almacen_no_existe",
-                                        "message": "El almacén ya no existe."}), 410
+                                        "message": idiomas.t("api_almacen_no_existe")}), 410
                 permitidos = _almacenes_permitidos()
                 if almacenes.efectivo(alm) not in permitidos:
                     return _sede_no_permitida()
@@ -2235,7 +2258,7 @@ class ServidorSincronizacion(QThread):
                 ok, resultado = revisiones_almacen.guardar_revision(datos, usuario['id'], usuario['nombre'])
                 if not ok:
                     estado = 403 if resultado == "revision_de_otro_usuario" else 400
-                    return jsonify({"status": "error", "error": resultado, "message": "Revisión no válida."}), estado
+                    return jsonify({"status": "error", "error": resultado, "message": idiomas.t("api_revision_no_valida")}), estado
                 return jsonify({"status": "ok", "id": resultado})
             except Exception as e:
                 return jsonify({"status": "error", "message": str(e)}), 500
