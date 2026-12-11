@@ -323,4 +323,10 @@ const Map<String, String> traduccionesCa = {
     "firma_sin_firma_motivo": "Sense signatura: {motivo}",
     "firma_ver": "✍️ Veure signatura",
     "firma_sin_imagen": "No s'ha pogut carregar la imatge de la signatura (sense connexió).",
+    "panel_sin_ip": "Sense IP",
+    "panel_online": "En línia",
+    "panel_reconectar": "Reconnecta",
+    "notif_canal_avisos_nombre": "Avisos de manteniment",
+    "notif_canal_avisos_desc": "Recordatoris diaris a les 8:00",
+    "app_titulo": "MantPro Mòbil",
 };

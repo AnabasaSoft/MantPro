@@ -323,4 +323,10 @@ const Map<String, String> traduccionesGl = {
     "firma_sin_firma_motivo": "Sen sinatura: {motivo}",
     "firma_ver": "✍️ Ver sinatura",
     "firma_sin_imagen": "Non se puido cargar a imaxe da sinatura (sen conexión).",
+    "panel_sin_ip": "Sen IP",
+    "panel_online": "En liña",
+    "panel_reconectar": "Reconectar",
+    "notif_canal_avisos_nombre": "Avisos de mantemento",
+    "notif_canal_avisos_desc": "Lembranzas diarias ás 8:00",
+    "app_titulo": "MantPro Móbil",
 };

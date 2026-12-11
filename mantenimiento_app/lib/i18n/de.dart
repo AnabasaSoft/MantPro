@@ -336,4 +336,10 @@ const Map<String, String> traduccionesDe = {
   "firma_sin_firma_motivo": "Ohne Unterschrift: {motivo}",
   "firma_ver": "✍️ Unterschrift ansehen",
   "firma_sin_imagen": "Das Unterschriftsbild konnte nicht geladen werden (offline).",
+  "panel_sin_ip": "Keine IP",
+  "panel_online": "Online",
+  "panel_reconectar": "Neu verbinden",
+  "notif_canal_avisos_nombre": "Wartungserinnerungen",
+  "notif_canal_avisos_desc": "Tägliche Erinnerungen um 8:00 Uhr",
+  "app_titulo": "MantPro Mobil",
 };

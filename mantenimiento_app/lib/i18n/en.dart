@@ -324,4 +324,10 @@ const Map<String, String> traduccionesEn = {
     "firma_sin_firma_motivo": "Not signed: {motivo}",
     "firma_ver": "✍️ View signature",
     "firma_sin_imagen": "The signature image could not be loaded (offline).",
+        "panel_sin_ip": "No IP",
+        "panel_online": "Online",
+        "panel_reconectar": "Reconnect",
+        "notif_canal_avisos_nombre": "Maintenance reminders",
+        "notif_canal_avisos_desc": "Daily reminders at 8:00",
+        "app_titulo": "MantPro Mobile",
 };

@@ -322,4 +322,10 @@ const Map<String, String> traduccionesEu = {
     "firma_sin_firma_motivo": "Sinadurarik gabe: {motivo}",
     "firma_ver": "✍️ Sinadura ikusi",
     "firma_sin_imagen": "Ezin izan da sinaduraren irudia kargatu (konexiorik gabe).",
+    "panel_sin_ip": "IPrik ez",
+    "panel_online": "Linean",
+    "panel_reconectar": "Berriro konektatu",
+    "notif_canal_avisos_nombre": "Mantentze-lanen abisuak",
+    "notif_canal_avisos_desc": "Eguneroko oroigarriak 8:00etan",
+    "app_titulo": "MantPro Mugikorra",
 };

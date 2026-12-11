@@ -568,7 +568,7 @@ class StockApi {
           .timeout(const Duration(seconds: 4));
       final datos = json.decode(res.body);
       if (res.statusCode != 200 || datos['status'] != 'ok') {
-        throw ApiException(datos['message'] ?? 'Error al cargar la estructura del almacén');
+        throw ApiException(datos['message'] ?? t('msg_error_cargar_estructura'));
       }
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(kStockCacheEstructura, res.body);
@@ -599,7 +599,7 @@ class StockApi {
           .timeout(const Duration(seconds: 4));
       final datos = json.decode(res.body);
       if (res.statusCode != 200 || datos['status'] != 'ok') {
-        throw ApiException(datos['message'] ?? 'Error al cargar las zonas del almacén');
+        throw ApiException(datos['message'] ?? t('msg_error_cargar_zonas'));
       }
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(kStockCacheZonas, res.body);
@@ -742,7 +742,7 @@ class StockApi {
       final res = await httpGetAuth(uri).timeout(const Duration(seconds: 4));
       final datos = json.decode(res.body);
       if (res.statusCode != 200 || datos['status'] != 'ok') {
-        throw ApiException(datos['message'] ?? 'Error al cargar los materiales');
+        throw ApiException(datos['message'] ?? t('msg_error_cargar_materiales'));
       }
       final lista = (datos['materiales'] as List).map((m) => Articulo.fromJson(m)).toList();
       if (q == null || q.isEmpty) {
@@ -774,7 +774,7 @@ class StockApi {
           .timeout(const Duration(seconds: 4));
       final datos = json.decode(res.body);
       if (res.statusCode != 200 || datos['status'] != 'ok') {
-        throw ApiException(datos['message'] ?? 'Error al cargar el stock bajo mínimo');
+        throw ApiException(datos['message'] ?? t('msg_error_cargar_bajo_minimo'));
       }
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString(kStockCacheBajoMinimo, res.body);
@@ -800,7 +800,7 @@ class StockApi {
           .timeout(const Duration(seconds: 4));
       final datos = json.decode(res.body);
       if (res.statusCode != 200 || datos['status'] != 'ok') {
-        throw ApiException(datos['message'] ?? 'Artículo no encontrado');
+        throw ApiException(datos['message'] ?? t('msg_articulo_no_encontrado'));
       }
       final m = Articulo.fromJson(datos['material']);
       final movs = ((datos['material']['movimientos'] as List?) ?? [])

@@ -170,4 +170,8 @@ const Map<String, String> traduccionesFr = {
     "login_operario_sin_stock": "Votre utilisateur est opérateur : il peut seulement signaler des tâches en attente depuis l'application MantPro.",
     "title_nube_anuncio": "Annonce de MantPro Cloud",
     "btn_nube_entendido": "Compris",
+  "msg_error_cargar_estructura": "Erreur lors du chargement de la structure du magasin",
+  "msg_error_cargar_zonas": "Erreur lors du chargement des zones du magasin",
+  "msg_error_cargar_materiales": "Erreur lors du chargement des articles",
+  "msg_error_cargar_bajo_minimo": "Erreur lors du chargement du stock sous le minimum",
 };

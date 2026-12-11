@@ -186,4 +186,8 @@ const Map<String, String> traduccionesCa = {
     "login_operario_sin_stock": "El teu usuari és d'operari: només pot avisar de treballs pendents des de l'app MantPro.",
     "title_nube_anuncio": "Anunci de MantPro Cloud",
     "btn_nube_entendido": "Entès",
+    "msg_error_cargar_estructura": "Error en carregar l'estructura del magatzem",
+    "msg_error_cargar_zonas": "Error en carregar les zones del magatzem",
+    "msg_error_cargar_materiales": "Error en carregar els materials",
+    "msg_error_cargar_bajo_minimo": "Error en carregar l'estoc per sota del mínim",
 };

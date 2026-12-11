@@ -184,4 +184,8 @@ const Map<String, String> traduccionesEu = {
     "login_operario_sin_stock": "Zure erabiltzailea operadorea da: egiteko lanak MantPro aplikaziotik abisatu ditzake soilik.",
     "title_nube_anuncio": "MantPro Cloud-en iragarpena",
     "btn_nube_entendido": "Ulertuta",
+    "msg_error_cargar_estructura": "Errorea biltegiaren egitura kargatzean",
+    "msg_error_cargar_zonas": "Errorea biltegiaren eremuak kargatzean",
+    "msg_error_cargar_materiales": "Errorea materialak kargatzean",
+    "msg_error_cargar_bajo_minimo": "Errorea gutxienekotik beherako stocka kargatzean",
 };

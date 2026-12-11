@@ -170,4 +170,8 @@ const Map<String, String> traduccionesPt = {
     "login_operario_sin_stock": "Seu usuário é de operador: só pode avisar de trabalhos pendentes pelo aplicativo MantPro.",
     "title_nube_anuncio": "Aviso do MantPro Cloud",
     "btn_nube_entendido": "Entendi",
+  "msg_error_cargar_estructura": "Erro ao carregar a estrutura do almoxarifado",
+  "msg_error_cargar_zonas": "Erro ao carregar as zonas do almoxarifado",
+  "msg_error_cargar_materiales": "Erro ao carregar os materiais",
+  "msg_error_cargar_bajo_minimo": "Erro ao carregar o estoque abaixo do mínimo",
 };

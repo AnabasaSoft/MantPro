@@ -838,11 +838,11 @@ Future<void> evaluarNotificacionesAvisos() async {
   }
 
   if (hayPendientes) {
-    const AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
-      'canal_avisos', 'Avisos de Mantenimiento',
-      channelDescription: 'Recordatorios diarios a las 8:00 AM',
+    final AndroidNotificationDetails androidDetails = AndroidNotificationDetails(
+      'canal_avisos', t('notif_canal_avisos_nombre'),
+      channelDescription: t('notif_canal_avisos_desc'),
       importance: Importance.max, priority: Priority.high, icon: '@mipmap/ic_launcher');
-    const NotificationDetails platformDetails = NotificationDetails(android: androidDetails);
+    final NotificationDetails platformDetails = NotificationDetails(android: androidDetails);
 
 
     // Calcular cuándo son las próximas 8:00 AM
@@ -1070,7 +1070,7 @@ class MyApp extends StatelessWidget {
               navigatorKey: navigatorKeyApp,
               home: const AuthGate(),
               debugShowCheckedModeBanner: false,
-              title: "MantPro Móvil",
+              onGenerateTitle: (_) => t('app_titulo'),
               themeMode: mode,
               theme: ThemeData.light().copyWith(
                 scaffoldBackgroundColor: const Color(0xFFF5F5F5),
@@ -2135,7 +2135,7 @@ class _TabDashboardState extends State<TabDashboard> {
             Text(t("lbl_pc_no_vinculado")), TextButton(onPressed: _abrirQR, child: Text(t("btn_vincular_ahora")))
           ]));
         }
-        String txt = _cargando ? "..." : (_urlPC == null ? "Sin IP" : (_conexionActiva ? (RutasServidor.enNube.value ? "Online ☁" : "Online") : "Reconectar"));
+        String txt = _cargando ? "..." : (_urlPC == null ? t("panel_sin_ip") : (_conexionActiva ? (RutasServidor.enNube.value ? "${t("panel_online")} ☁" : t("panel_online")) : t("panel_reconectar")));
         Color col = _cargando ? Colors.orange : (_urlPC == null ? Colors.grey : (_conexionActiva ? Colors.green : Colors.red));
         return RefreshIndicator(
           onRefresh: _cargarStatsOnline,

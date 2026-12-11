@@ -339,4 +339,10 @@ const Map<String, String> traduccionesPt = {
   "firma_sin_firma_motivo": "Sem assinatura: {motivo}",
   "firma_ver": "✍️ Ver assinatura",
   "firma_sin_imagen": "Não foi possível carregar a imagem da assinatura (sem conexão).",
+  "panel_sin_ip": "Sem IP",
+  "panel_online": "Online",
+  "panel_reconectar": "Reconectar",
+  "notif_canal_avisos_nombre": "Avisos de manutenção",
+  "notif_canal_avisos_desc": "Lembretes diários às 8:00",
+  "app_titulo": "MantPro Celular",
 };

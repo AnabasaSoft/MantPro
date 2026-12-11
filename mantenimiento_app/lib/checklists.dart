@@ -618,7 +618,7 @@ int? leerDuracion(String texto) {
 String textoDuracion(int? minutos) {
   if (minutos == null || minutos <= 0) return '';
   final h = minutos ~/ 60, m = minutos % 60;
-  if (h > 0 && m > 0) return '$h h $m min';
+  if (h > 0 && m > 0) return '$h h $m min';  // i18n: fijo (unidades h/min, iguales en todos los idiomas)
   return h > 0 ? '$h h' : '$m min';
 }
 

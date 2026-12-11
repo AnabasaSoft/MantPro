@@ -169,4 +169,8 @@ const Map<String, String> traduccionesDe = {
   "login_operario_sin_stock": "Ihr Benutzer ist Bediener: Er kann nur offene Arbeiten über die App MantPro melden.",
     "title_nube_anuncio": "Ankündigung von MantPro Cloud",
     "btn_nube_entendido": "Verstanden",
+  "msg_error_cargar_estructura": "Fehler beim Laden der Lagerstruktur",
+  "msg_error_cargar_zonas": "Fehler beim Laden der Lagerzonen",
+  "msg_error_cargar_materiales": "Fehler beim Laden der Artikel",
+  "msg_error_cargar_bajo_minimo": "Fehler beim Laden des Bestands unter Minimum",
 };

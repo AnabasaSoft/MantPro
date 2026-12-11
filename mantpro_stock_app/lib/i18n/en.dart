@@ -184,4 +184,8 @@ const Map<String, String> traduccionesEn = {
     "login_operario_sin_stock": "Your user is an operator: it can only report pending jobs from the MantPro app.",
     "title_nube_anuncio": "MantPro Cloud announcement",
     "btn_nube_entendido": "Understood",
+    "msg_error_cargar_estructura": "Error loading the warehouse structure",
+    "msg_error_cargar_zonas": "Error loading the warehouse zones",
+    "msg_error_cargar_materiales": "Error loading the items",
+    "msg_error_cargar_bajo_minimo": "Error loading the low stock list",
 };
