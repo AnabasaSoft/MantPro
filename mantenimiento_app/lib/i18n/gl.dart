@@ -48,6 +48,12 @@ const Map<String, String> traduccionesGl = {
     "estado_pendiente_subir": "PENDENTE (Subir)",
     "notif_titulo": "⚠️ Mantemento Preventivo",
     "notif_cuerpo": "Tes traballos recorrentes pendentes de realizar.",
+    "notif_asignado_titulo": "Asignáronche: {titulo}",
+    "notif_urgente_titulo": "Pendente urxente: {titulo}",
+    "notif_tareas_nuevas_titulo": "{n} tarefas novas",
+    "notif_tareas_nuevas_cuerpo": "Abre MantPro para velas",
+    "notif_canal_tareas_nombre": "Tarefas asignadas e urxentes",
+    "notif_canal_tareas_desc": "Avisos das tarefas que che asignan e dos pendentes urxentes",
     "mes_01": "Xaneiro", "mes_02": "Febreiro", "mes_03": "Marzo", "mes_04": "Abril", "mes_05": "Maio", "mes_06": "Xuño", "mes_07": "Xullo", "mes_08": "Agosto", "mes_09": "Setembro", "mes_10": "Outubro", "mes_11": "Novembro", "mes_12": "Decembro",
     "mes_todo": "Todo o ano", "mes_01_corto": "Xan", "mes_02_corto": "Feb", "mes_03_corto": "Mar", "mes_04_corto": "Abr", "mes_05_corto": "Mai", "mes_06_corto": "Xuñ", "mes_07_corto": "Xul", "mes_08_corto": "Ago", "mes_09_corto": "Set", "mes_10_corto": "Out", "mes_11_corto": "Nov", "mes_12_corto": "Dec",
 

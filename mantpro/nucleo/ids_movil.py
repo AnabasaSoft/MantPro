@@ -201,6 +201,7 @@ def uuids(con, tabla, ids):
 # no tienen id propio que el móvil devuelva). Los campos de CAMPOS se completan en todas.
 LISTAS = {
     "/api/pendientes": ("mant", "pendientes"),
+    "/api/novedades": ("mant", "pendientes"),
     "/api/avisos": ("mant", "avisos_recurrentes"),
     "/api/historial": ("mant", "tareas"),
     "/api/historial_todo": ("mant", "tareas"),

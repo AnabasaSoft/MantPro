@@ -49,6 +49,12 @@ const Map<String, String> traduccionesEs = {
         "estado_pendiente_subir": "PENDIENTE (Subir)",
         "notif_titulo": "⚠️ Mantenimiento Preventivo",
         "notif_cuerpo": "Tienes trabajos recurrentes pendientes de realizar.",
+        "notif_asignado_titulo": "Te han asignado: {titulo}",
+        "notif_urgente_titulo": "Pendiente urgente: {titulo}",
+        "notif_tareas_nuevas_titulo": "{n} tareas nuevas",
+        "notif_tareas_nuevas_cuerpo": "Abre MantPro para verlas",
+        "notif_canal_tareas_nombre": "Tareas asignadas y urgentes",
+        "notif_canal_tareas_desc": "Avisos de tareas que te asignan y de pendientes urgentes",
         "mes_01": "Enero", "mes_02": "Febrero", "mes_03": "Marzo", "mes_04": "Abril", "mes_05": "Mayo", "mes_06": "Junio", "mes_07": "Julio", "mes_08": "Agosto", "mes_09": "Septiembre", "mes_10": "Octubre", "mes_11": "Noviembre", "mes_12": "Diciembre",
         "mes_todo": "Todo el año", "mes_01_corto": "Ene", "mes_02_corto": "Feb", "mes_03_corto": "Mar", "mes_04_corto": "Abr", "mes_05_corto": "May", "mes_06_corto": "Jun", "mes_07_corto": "Jul", "mes_08_corto": "Ago", "mes_09_corto": "Sep", "mes_10_corto": "Oct", "mes_11_corto": "Nov", "mes_12_corto": "Dic",
 

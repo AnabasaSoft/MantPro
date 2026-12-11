@@ -6,6 +6,9 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 
 ## Sin publicar
 
+### Novedades
+- **🔔 Avisos en segundo plano en la app MantPro.** Con la app cerrada, cada ~15 min y solo con red, consulta al PC (o a la nube) y avisa cuando te asignan un pendiente («Te han asignado: …», con máquina y prioridad) o aparece uno urgente que puedes ver («Pendiente urgente: …»). Si son más de 3 a la vez, una sola notificación «N tareas nuevas». No avisa de lo ya visto ni la primera vez tras instalar, y no marca el móvil como en línea. Canal propio «Tareas asignadas y urgentes». Sin servidor externo ni Firebase.
+
 ## 3.10.15 — 2026-12-11
 
 ### Novedades

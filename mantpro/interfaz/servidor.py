@@ -103,7 +103,7 @@ def _quitar_datos_de_compras(material):
 # especialidades (para el formulario), avisar de un pendiente y ver los que ha avisado él.
 RUTAS_OPERARIO = frozenset(("/api/logout", "/api/yo", "/api/desconectar", "/api/tls", "/api/ping", "/api/sedes",
                             "/api/especialidades", "/api/pendientes", "/api/agregar_pendiente",
-                            "/api/anuncios", "/api/anuncios/visto"))
+                            "/api/anuncios", "/api/anuncios/visto", "/api/novedades"))
 
 class ServidorSincronizacion(QThread):
     registro_recibido = pyqtSignal(str, str, str, str, str)
@@ -287,22 +287,32 @@ class ServidorSincronizacion(QThread):
                 return cabecera[7:].strip()
             return request.headers.get('X-MantPro-Token', '')
 
-        def _usuario_peticion():
+        def _usuario_peticion(contacto=True):
             """Devuelve el usuario del token, o None si no es válido. De paso
             anota el contacto, para ver en "Sesiones de dispositivos" qué
-            móviles están en línea."""
+            móviles están en línea (salvo con contacto=False: ni anota el
+            contacto ni renueva la caducidad de la sesión)."""
             token = _token_peticion()
             u = usuarios.usuario_por_token(token)
-            if u is not None:
+            if u is not None and contacto:
                 usuarios.registrar_contacto(token, cifrada=request.is_secure)
             return u
 
         def requiere_token(func):
+            return _proteger(func, True)
+
+        def requiere_token_sin_contacto(func):
+            """Igual que requiere_token, pero la petición no cuenta como contacto del móvil: la usa la consulta
+            periódica en segundo plano de los avisos (un móvil olvidado en un cajón no debe verse «en línea» ni
+            mantener viva su sesión). El token se valida igual (401 si caducó o no vale)."""
+            return _proteger(func, False)
+
+        def _proteger(func, contacto):
             from functools import wraps
 
             @wraps(func)
             def envoltorio(*args, **kwargs):
-                u = _usuario_peticion()
+                u = _usuario_peticion(contacto)
                 if u is None:
                     return jsonify({
                         "status": "error",
@@ -829,6 +839,29 @@ class ServidorSincronizacion(QThread):
             except Exception as e:
                 return jsonify({"status": "error", "message": str(e)}), 500
 
+        def _visibilidad_pendientes(u, solo_mios=False):
+            """(condición SQL, parámetros) con los pendientes que el usuario [u] puede ver, o ("", ()) si ve todos (condición vacía).
+            Lo comparten /api/pendientes y /api/novedades; la sede se filtra aparte (_filtro_sede)."""
+            if usuarios.es_operario(u):
+                # Un operario solo ve los que ha avisado él
+                return "creado_por = ?", (u['id'],)
+            if solo_mios:
+                return "asignado_a = ?", (u['id'],)
+            if usuarios.es_admin(u):
+                return "", ()
+            # Igual que en los avisos: cada técnico ve los suyos más los
+            # que no están asignados a nadie y coinciden con alguna de
+            # sus especialidades (o no tienen ninguna); no ve los
+            # asignados a otro técnico ni los restringidos a una
+            # especialidad que no tiene.
+            especialidades_u = u.get('especialidad_ids') or []
+            interrogantes = ", ".join("?" * len(especialidades_u))
+            condicion_especialidad = (
+                f"especialidad_id IS NULL OR especialidad_id IN ({interrogantes})"
+                if especialidades_u else "especialidad_id IS NULL")
+            return ("asignado_a = ? OR (asignado_a IS NULL AND "
+                    f"({condicion_especialidad}))", (u['id'], *especialidades_u))
+
         @self.app.route('/api/pendientes', methods=['GET'])
         @requiere_token
         def api_get_pendientes():
@@ -839,27 +872,8 @@ class ServidorSincronizacion(QThread):
                 solo_mios = request.args.get('solo_mios', '') in ('1', 'true', 'True')
                 columnas = ("SELECT id, titulo, detalles, asignado_a, COALESCE(asignado_nombre,''), "
                             "COALESCE(prioridad,'Media'), especialidad_id, maquina_id FROM pendientes")
-                if usuarios.es_operario(u):
-                    # Un operario solo ve los que ha avisado él
-                    c.execute(columnas + " WHERE creado_por = ? ORDER BY id DESC", (u['id'],))
-                elif solo_mios:
-                    c.execute(columnas + " WHERE asignado_a = ? ORDER BY id DESC", (u['id'],))
-                elif usuarios.es_admin(u):
-                    c.execute(columnas + " ORDER BY id DESC")
-                else:
-                    # Igual que en los avisos: cada técnico ve los suyos más los
-                    # que no están asignados a nadie y coinciden con alguna de
-                    # sus especialidades (o no tienen ninguna); no ve los
-                    # asignados a otro técnico ni los restringidos a una
-                    # especialidad que no tiene.
-                    especialidades_u = u.get('especialidad_ids') or []
-                    interrogantes = ", ".join("?" * len(especialidades_u))
-                    condicion_especialidad = (
-                        f"especialidad_id IS NULL OR especialidad_id IN ({interrogantes})"
-                        if especialidades_u else "especialidad_id IS NULL")
-                    c.execute(columnas + " WHERE asignado_a = ? OR (asignado_a IS NULL AND "
-                              f"({condicion_especialidad})) ORDER BY id DESC",
-                              (u['id'], *especialidades_u))
+                condicion, parametros = _visibilidad_pendientes(u, solo_mios)
+                c.execute(columnas + (f" WHERE {condicion}" if condicion else "") + " ORDER BY id DESC", parametros)
                 filas = c.fetchall()
                 # Solo los de las sedes del técnico; cada uno lleva su sede
                 sede_de_pendiente = dict(c.execute("SELECT id, sede_id FROM pendientes").fetchall())
@@ -877,6 +891,37 @@ class ServidorSincronizacion(QThread):
                           "sede_id": sedes.efectiva(sede_de_pendiente.get(r[0]))} for r in filas]
                 return jsonify(datos)
             except Exception as e: return jsonify({"error": str(e)}), 500
+
+        @self.app.route('/api/novedades', methods=['GET'])
+        @requiere_token_sin_contacto
+        def api_novedades():
+            # Para la consulta periódica en segundo plano de la app MantPro (avisos con la app cerrada): los
+            # pendientes abiertos asignados al usuario y los urgentes (Alta/Crítica) que puede ver, con las mismas
+            # reglas que /api/pendientes. Una consulta por lista. No cuenta como contacto del móvil.
+            try:
+                u = g.usuario_mantpro
+                condicion, parametros = _visibilidad_pendientes(u)
+                visible = f"({condicion})" if condicion else "1"
+                conn = self._conn()
+                try:
+                    consulta = ("SELECT id, titulo, COALESCE(prioridad,'Media'), sede_id, "
+                                "COALESCE((SELECT nombre FROM maquinas WHERE maquinas.id = pendientes.maquina_id), '') "
+                                f"FROM pendientes WHERE {visible} AND " + "{extra} ORDER BY id DESC")
+                    asignados = conn.execute(consulta.format(extra="asignado_a = ?"), (*parametros, u['id'])).fetchall()
+                    urgentes = conn.execute(consulta.format(extra="COALESCE(prioridad,'Media') IN ('Alta','Crítica')"),
+                                            parametros).fetchall()
+                finally:
+                    conn.close()
+                filtro = _filtro_sede()
+                ids = {f[0] for f in asignados} | {f[0] for f in urgentes}
+                borradores = pendientes_nucleo.borradores_de(ids)
+
+                def _lista(filas):
+                    return [{"id": f[0], "titulo": f[1], "prioridad": f[2], "maquina": f[4]} for f in filas
+                            if f[0] not in borradores and sedes.de_la_sede(f[3], filtro)]
+                return jsonify({"asignados": _lista(asignados), "urgentes": _lista(urgentes)})
+            except Exception as e:
+                return jsonify({"error": str(e)}), 500
 
         @self.app.route('/api/checklists', methods=['GET'])
         @requiere_token

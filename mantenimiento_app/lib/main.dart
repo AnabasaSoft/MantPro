@@ -50,6 +50,7 @@ import 'sedes.dart';
 import 'anuncios.dart';
 import 'aviso_certificado.dart';
 import 'colas_pendientes.dart';
+import 'avisos_fondo.dart';
 import 'firma_trabajo.dart';
 import 'documentos_maquina.dart';
 import 'fotos_comprimidas.dart';
@@ -254,6 +255,7 @@ class AuthService {
         await _guardarAdjudicado(prefs, datos['movil_adjudicado']);
         await RutasServidor.marcarInicioSesion();
         sesionNotifier.value = true;
+        await programarAvisosFondo();   // avisos con la app cerrada
         return null;
       }
       if (datos['error'] == 'bloqueado') {
@@ -304,6 +306,7 @@ class AuthService {
     await prefs.remove('auth_roles');
     await prefs.remove('auth_id');
     token = null; nombre = null; login = null; rol = null; roles = []; usuarioId = null;
+    await cancelarAvisosFondo();
     sesionNotifier.value = false;
   }
 }
@@ -1047,6 +1050,7 @@ void main() async {
   ServicioConexion.inicializar();
   await AuthService.cargar();
   sesionNotifier.value = AuthService.autenticado;
+  if (AuthService.autenticado) unawaited(programarAvisosFondo());
   permisoDenegadoNotifier.addListener(_alDenegarPermisoTrabajos);
   runApp(const MyApp());
 }
@@ -2497,6 +2501,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
           if (fs != null) { String? rl = await _descargarYCachearFoto(fs); if (rl != null) setState(() => _fotosLocales[p.id.toString()] = rl); }
         }
         setState(() => _listaPC = nuevos);
+        unawaited(marcarPendientesComoVistos(nuevos));   // lo que ya ha visto no se avisa en segundo plano
         _aplicarEdicionesVisuales();
         await _guardarCache();
       }

@@ -49,6 +49,12 @@ const Map<String, String> traduccionesEn = {
         "estado_pendiente_subir": "PENDING (Upload)",
         "notif_titulo": "⚠️ Preventive Maintenance",
         "notif_cuerpo": "You have pending recurring jobs to do.",
+        "notif_asignado_titulo": "Assigned to you: {titulo}",
+        "notif_urgente_titulo": "Urgent job: {titulo}",
+        "notif_tareas_nuevas_titulo": "{n} new tasks",
+        "notif_tareas_nuevas_cuerpo": "Open MantPro to see them",
+        "notif_canal_tareas_nombre": "Assigned and urgent tasks",
+        "notif_canal_tareas_desc": "Alerts for tasks assigned to you and urgent pending jobs",
         "mes_01": "January", "mes_02": "February", "mes_03": "March", "mes_04": "April", "mes_05": "May", "mes_06": "June", "mes_07": "July", "mes_08": "August", "mes_09": "September", "mes_10": "October", "mes_11": "November", "mes_12": "December",
         "mes_todo": "All year", "mes_01_corto": "Jan", "mes_02_corto": "Feb", "mes_03_corto": "Mar", "mes_04_corto": "Apr", "mes_05_corto": "May", "mes_06_corto": "Jun", "mes_07_corto": "Jul", "mes_08_corto": "Aug", "mes_09_corto": "Sep", "mes_10_corto": "Oct", "mes_11_corto": "Nov", "mes_12_corto": "Dec",
 

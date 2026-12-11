@@ -48,6 +48,12 @@ const Map<String, String> traduccionesCa = {
     "estado_pendiente_subir": "PENDENT (Pujar)",
     "notif_titulo": "⚠️ Manteniment Preventiu",
     "notif_cuerpo": "Tens treballs recurrents pendents de fer.",
+    "notif_asignado_titulo": "T'han assignat: {titulo}",
+    "notif_urgente_titulo": "Pendent urgent: {titulo}",
+    "notif_tareas_nuevas_titulo": "{n} tasques noves",
+    "notif_tareas_nuevas_cuerpo": "Obre MantPro per veure-les",
+    "notif_canal_tareas_nombre": "Tasques assignades i urgents",
+    "notif_canal_tareas_desc": "Avisos de tasques que t'assignen i de pendents urgents",
     "mes_01": "Gener", "mes_02": "Febrer", "mes_03": "Març", "mes_04": "Abril", "mes_05": "Maig", "mes_06": "Juny", "mes_07": "Juliol", "mes_08": "Agost", "mes_09": "Setembre", "mes_10": "Octubre", "mes_11": "Novembre", "mes_12": "Desembre",
     "mes_todo": "Tot l'any", "mes_01_corto": "Gen", "mes_02_corto": "Feb", "mes_03_corto": "Mar", "mes_04_corto": "Abr", "mes_05_corto": "Mai", "mes_06_corto": "Jun", "mes_07_corto": "Jul", "mes_08_corto": "Ago", "mes_09_corto": "Set", "mes_10_corto": "Oct", "mes_11_corto": "Nov", "mes_12_corto": "Des",
 
