@@ -68,7 +68,12 @@ from .seguridad import escribir_atomico
 # hilo coge dos mutex internos (el de la tabla de ficheros abiertos y el del
 # inodo) en orden contrario y la aplicación se congela. Se serializa solo la
 # apertura y el cierre; las consultas siguen ejecutándose en paralelo.
-_cerrojo_apertura = threading.RLock()
+# El cerrojo vive en el propio módulo de SQLite (sqlcipher3.dbapi2 o sqlite3) y
+# debe ser EL MISMO objeto que usa servidor/cifrado_bd.py de MantPro Cloud: el
+# trabajador de móviles carga los dos módulos en un mismo proceso sobre la misma
+# librería, y dos cerrojos distintos no protegerían el cruce entre ellos. Lo
+# comprueba MantPro-Cloud/pruebas/prueba_aperturas_concurrentes.py.
+_cerrojo_apertura = vars(sqlite3).setdefault("_mantpro_cerrojo_apertura", threading.RLock())
 
 
 class _Conexion(sqlite3.Connection):
@@ -337,11 +342,14 @@ def adjuntar(con, ruta, alias):
     if esta_cifrada(ruta):
         if _clave_hex is None:
             raise ClaveNoDisponible()
-        con.execute(f"ATTACH DATABASE ? AS {alias} KEY \"x'{_clave_hex}'\"", (ruta,))
+        with _cerrojo_apertura:
+            con.execute(f"ATTACH DATABASE ? AS {alias} KEY \"x'{_clave_hex}'\"", (ruta,))
     elif HAY_SQLCIPHER:
-        con.execute(f"ATTACH DATABASE ? AS {alias} KEY ''", (ruta,))
+        with _cerrojo_apertura:
+            con.execute(f"ATTACH DATABASE ? AS {alias} KEY ''", (ruta,))
     else:
-        con.execute(f"ATTACH DATABASE ? AS {alias}", (ruta,))
+        with _cerrojo_apertura:
+            con.execute(f"ATTACH DATABASE ? AS {alias}", (ruta,))
 
 
 def conectar_plano(ruta, **kwargs):
@@ -356,7 +364,8 @@ def _exportar(con, destino, clave_destino_hex):
     esa clave o sin cifrar (None). Copia también user_version."""
     clave = f"x'{clave_destino_hex}'" if clave_destino_hex else ""
     version = con.execute("PRAGMA user_version").fetchone()[0]
-    con.execute(f"ATTACH DATABASE ? AS destino KEY \"{clave}\"", (destino,))
+    with _cerrojo_apertura:
+        con.execute(f"ATTACH DATABASE ? AS destino KEY \"{clave}\"", (destino,))
     try:
         con.execute("BEGIN")   # lectura consistente mientras se exporta
         con.execute("SELECT sqlcipher_export('destino')")
@@ -367,7 +376,8 @@ def _exportar(con, destino, clave_destino_hex):
         except Exception: pass
         raise
     finally:
-        con.execute("DETACH DATABASE destino")
+        with _cerrojo_apertura:
+            con.execute("DETACH DATABASE destino")
 
 
 def copiar_sin_cifrar(origen, destino, timeout=20):

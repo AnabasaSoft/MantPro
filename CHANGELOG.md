@@ -9,6 +9,10 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 ### Novedades
 - **🔔 Avisos en segundo plano en la app MantPro.** Con la app cerrada, cada ~15 min y solo con red, consulta al PC (o a la nube) y avisa cuando te asignan un pendiente («Te han asignado: …», con máquina y prioridad) o aparece uno urgente que puedes ver («Pendiente urgente: …»). Si son más de 3 a la vez, una sola notificación «N tareas nuevas». No avisa de lo ya visto ni la primera vez tras instalar, y no marca el móvil como en línea. Canal propio «Tareas asignadas y urgentes». Sin servidor externo ni Firebase.
 - Las apps móviles (MantPro, MantPro Stock y MantPro Operarios) mandan su idioma y el PC y MantPro Cloud les responden los mensajes en él (usuario o contraseña incorrectos, material no encontrado, permisos, stock insuficiente…), traducidos a los 8 idiomas; una app antigua recibe los del idioma del PC.
+- MantPro Cloud se actualiza sin cortar el servicio: el servidor carga la versión nueva mientras termina de atender lo que tenía en curso (hasta 90 s), en vez de pararse unos segundos; si la versión nueva no arranca, vuelve sola a la anterior.
+
+### Correcciones
+- MantPro Cloud ya no puede quedarse colgado cuando varias peticiones abren y cierran a la vez la misma base de datos (un fallo de la librería SQLite que bloqueaba el servidor para siempre); el programa de PC ya estaba protegido.
 
 ## 3.10.15 — 2026-12-11
 
