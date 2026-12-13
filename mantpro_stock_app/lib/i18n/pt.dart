@@ -174,4 +174,7 @@ const Map<String, String> traduccionesPt = {
   "msg_error_cargar_zonas": "Erro ao carregar as zonas do almoxarifado",
   "msg_error_cargar_materiales": "Erro ao carregar os materiais",
   "msg_error_cargar_bajo_minimo": "Erro ao carregar o estoque abaixo do mínimo",
+    "elegir_idioma_titulo": "Escolha seu idioma",
+    "elegir_idioma_texto": "Você poderá alterá-lo quando quiser pelo menu.",
+    "elegir_idioma_continuar": "Continuar",
 };

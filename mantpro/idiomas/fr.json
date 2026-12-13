@@ -1975,5 +1975,8 @@
   "api_stock_insuficiente": "Stock insuffisant pour cette sortie.",
   "api_datos_no_validos": "Données non valides.",
   "api_almacen_no_existe": "Le magasin n'existe plus.",
-  "api_revision_no_valida": "Contrôle non valide."
+  "api_revision_no_valida": "Contrôle non valide.",
+  "elegir_idioma_titulo": "Choisissez votre langue",
+  "elegir_idioma_texto": "Vous pourrez la changer à tout moment depuis le menu.",
+  "elegir_idioma_continuar": "Continuer"
 }

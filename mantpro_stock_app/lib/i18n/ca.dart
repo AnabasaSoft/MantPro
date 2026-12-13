@@ -190,4 +190,7 @@ const Map<String, String> traduccionesCa = {
     "msg_error_cargar_zonas": "Error en carregar les zones del magatzem",
     "msg_error_cargar_materiales": "Error en carregar els materials",
     "msg_error_cargar_bajo_minimo": "Error en carregar l'estoc per sota del mínim",
+    "elegir_idioma_titulo": "Tria el teu idioma",
+    "elegir_idioma_texto": "Podràs canviar-lo quan vulguis des del menú.",
+    "elegir_idioma_continuar": "Continua",
 };

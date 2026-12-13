@@ -29,6 +29,7 @@ import 'actualizador.dart';
 import 'api.dart';
 import 'conexion_segura.dart';
 import 'i18n/strings.dart';
+import 'pantalla_elegir_idioma.dart';
 import 'pantalla_quiosco.dart';
 import 'pantalla_vincular.dart';
 import 'rutas_servidor.dart';
@@ -184,7 +185,10 @@ class MyApp extends StatelessWidget {
             GlobalWidgetsLocalizations.delegate,
             GlobalCupertinoLocalizations.delegate,
           ],
-          home: const PuertaEntrada(),
+          home: ValueListenableBuilder<bool>(
+                valueListenable: idiomaElegidoNotifier,
+                builder: (_, elegido, _) => elegido ? const PuertaEntrada() : const PantallaElegirIdioma(),
+              ),
         ),
       ),
     );

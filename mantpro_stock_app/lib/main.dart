@@ -29,6 +29,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'i18n/strings.dart';
+import 'pantalla_elegir_idioma.dart';
 import 'actualizador.dart';
 import 'servicio_conexion.dart';
 import 'conexion_segura.dart';
@@ -55,7 +56,9 @@ const String _payloadComprobarStock = 'comprobar_stock';
 final FlutterLocalNotificationsPlugin pluginNotificaciones = FlutterLocalNotificationsPlugin();
 
 void _alPulsarNotificacion(NotificationResponse respuesta) {
-  if (respuesta.payload == _payloadComprobarStock) {
+  // Sin idioma elegido aún, la pantalla de idioma va primero (y la comprobación
+  // saldría en el idioma provisional): no se abre encima.
+  if (respuesta.payload == _payloadComprobarStock && idiomaElegidoNotifier.value) {
     navigatorKeyStock.currentState?.push(
         MaterialPageRoute(builder: (_) => const PantallaComprobarStock()));
   }
@@ -340,6 +343,8 @@ void main() async {
   await cargarIdiomaGuardado();
   // Después de cargar el idioma: el nombre del canal de su notificación va traducido.
   ServicioConexion.inicializar();
+  // El nombre del canal sigue al idioma (el primero puede ser el provisional)
+  idiomaNotifier.addListener(ServicioConexion.retraducir);
   await AuthService.cargar();
   sesionNotifier.value = AuthService.autenticado;
   permisoDenegadoNotifier.addListener(_alDenegarPermiso);
@@ -366,7 +371,10 @@ class MyApp extends StatelessWidget {
           builder: (_, mode, __) {
             return MaterialApp(
               navigatorKey: navigatorKeyStock,
-              home: const AuthGate(),
+              home: ValueListenableBuilder<bool>(
+                valueListenable: idiomaElegidoNotifier,
+                builder: (_, elegido, __) => elegido ? const AuthGate() : const PantallaElegirIdioma(),
+              ),
               debugShowCheckedModeBanner: false,
               title: "MantPro Stock",
               themeMode: mode,

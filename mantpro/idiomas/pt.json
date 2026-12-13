@@ -1975,5 +1975,8 @@
   "api_stock_insuficiente": "Não há estoque suficiente para esta saída.",
   "api_datos_no_validos": "Dados inválidos.",
   "api_almacen_no_existe": "O almoxarifado não existe mais.",
-  "api_revision_no_valida": "Revisão inválida."
+  "api_revision_no_valida": "Revisão inválida.",
+  "elegir_idioma_titulo": "Escolha seu idioma",
+  "elegir_idioma_texto": "Você pode mudar quando quiser pelo menu.",
+  "elegir_idioma_continuar": "Continuar"
 }

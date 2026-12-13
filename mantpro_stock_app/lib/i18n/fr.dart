@@ -174,4 +174,7 @@ const Map<String, String> traduccionesFr = {
   "msg_error_cargar_zonas": "Erreur lors du chargement des zones du magasin",
   "msg_error_cargar_materiales": "Erreur lors du chargement des articles",
   "msg_error_cargar_bajo_minimo": "Erreur lors du chargement du stock sous le minimum",
+    "elegir_idioma_titulo": "Choisissez votre langue",
+    "elegir_idioma_texto": "Vous pourrez la modifier à tout moment depuis le menu.",
+    "elegir_idioma_continuar": "Continuer",
 };

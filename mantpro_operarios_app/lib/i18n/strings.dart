@@ -68,18 +68,27 @@ const Map<String, Map<String, String>> _traducciones = {
 /// los widgets se repinten solos al cambiar de idioma, sin reiniciar la app.
 final ValueNotifier<String> idiomaNotifier = ValueNotifier('es');
 
-/// Carga el idioma guardado (o 'es' por defecto). Llamar una vez en main().
+/// true cuando el usuario ya eligió idioma (hay 'idioma' guardado). Mientras
+/// sea false, main.dart enseña PantallaElegirIdioma antes que cualquier otra.
+final ValueNotifier<bool> idiomaElegidoNotifier = ValueNotifier(true);
+
+/// Carga el idioma guardado. Sin idioma guardado, el provisional es el del
+/// dispositivo (si la app lo tiene) o 'en', y hay que pedir la elección.
+/// Llamar una vez en main().
 Future<void> cargarIdiomaGuardado() async {
   final prefs = await SharedPreferences.getInstance();
-  final codigo = prefs.getString('idioma') ?? 'es';
-  idiomaNotifier.value = _traducciones.containsKey(codigo) ? codigo : 'es';
+  final guardado = prefs.getString('idioma');
+  idiomaElegidoNotifier.value = guardado != null;
+  final codigo = guardado ?? PlatformDispatcher.instance.locale.languageCode;
+  idiomaNotifier.value = _traducciones.containsKey(codigo) ? codigo : 'en';
 }
 
-/// Cambia el idioma activo y lo persiste.
+/// Cambia el idioma activo, lo persiste y da por hecha la elección.
 Future<void> cambiarIdioma(String codigo) async {
   final prefs = await SharedPreferences.getInstance();
   await prefs.setString('idioma', codigo);
-  idiomaNotifier.value = _traducciones.containsKey(codigo) ? codigo : 'es';
+  idiomaNotifier.value = _traducciones.containsKey(codigo) ? codigo : 'en';
+  idiomaElegidoNotifier.value = true;
 }
 
 /// Devuelve el texto traducido para [clave] en el idioma activo.

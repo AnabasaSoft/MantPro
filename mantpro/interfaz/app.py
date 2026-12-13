@@ -70,8 +70,8 @@ class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistra
         # Con sesión de MantPro Cloud: repara los disparadores que una migración haya borrado
         # y detecta una copia restaurada antes de que se anote ningún cambio (sin sesión, nada)
         sincro_nube.preparar_al_arrancar()
-        # Cargamos el idioma guardado (por defecto español) antes de construir nada de la UI
-        idiomas.set_idioma(self.db.get_config("idioma") or "es")
+        # Cargamos el idioma guardado (por defecto inglés) antes de construir nada de la UI
+        idiomas.set_idioma(self.db.get_config("idioma") or "en")
         # GestorFestivos ahora necesita la BD para saber qué región usar
         self.gestor_festivos = GestorFestivos(self.db)
 

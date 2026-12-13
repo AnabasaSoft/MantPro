@@ -39,6 +39,7 @@ import 'package:timezone/data/latest_all.dart' as tz;
 import 'package:timezone/timezone.dart' as tz;
 import 'package:flutter_timezone/flutter_timezone.dart';
 import 'i18n/strings.dart';
+import 'pantalla_elegir_idioma.dart';
 import 'actualizador.dart';
 import 'servicio_conexion.dart';
 import 'conexion_segura.dart';
@@ -1048,6 +1049,8 @@ void main() async {
   await cargarBorradoresChecklist();   // listas de comprobación a medias (marca 📝 en las tarjetas)
   // Después de cargar el idioma: el nombre del canal de su notificación va traducido.
   ServicioConexion.inicializar();
+  // El nombre del canal sigue al idioma (el primero puede ser el provisional)
+  idiomaNotifier.addListener(ServicioConexion.retraducir);
   await AuthService.cargar();
   sesionNotifier.value = AuthService.autenticado;
   if (AuthService.autenticado) unawaited(programarAvisosFondo());
@@ -1068,7 +1071,10 @@ class MyApp extends StatelessWidget {
           builder: (_, mode, __) {
             return MaterialApp(
               navigatorKey: navigatorKeyApp,
-              home: const AuthGate(),
+              home: ValueListenableBuilder<bool>(
+                valueListenable: idiomaElegidoNotifier,
+                builder: (_, elegido, __) => elegido ? const AuthGate() : const PantallaElegirIdioma(),
+              ),
               debugShowCheckedModeBanner: false,
               onGenerateTitle: (_) => t('app_titulo'),
               themeMode: mode,

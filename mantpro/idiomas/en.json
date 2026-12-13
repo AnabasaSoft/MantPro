@@ -1975,5 +1975,8 @@
   "api_stock_insuficiente": "There is not enough stock for this withdrawal.",
   "api_datos_no_validos": "Invalid data.",
   "api_almacen_no_existe": "The warehouse no longer exists.",
-  "api_revision_no_valida": "Invalid check."
+  "api_revision_no_valida": "Invalid check.",
+  "elegir_idioma_titulo": "Choose your language",
+  "elegir_idioma_texto": "You can change it at any time from the menu.",
+  "elegir_idioma_continuar": "Continue"
 }

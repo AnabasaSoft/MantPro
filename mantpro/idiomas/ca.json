@@ -1975,5 +1975,8 @@
   "api_stock_insuficiente": "No hi ha prou estoc per a aquesta sortida.",
   "api_datos_no_validos": "Dades no vàlides.",
   "api_almacen_no_existe": "El magatzem ja no existeix.",
-  "api_revision_no_valida": "Revisió no vàlida."
+  "api_revision_no_valida": "Revisió no vàlida.",
+  "elegir_idioma_titulo": "Tria el teu idioma",
+  "elegir_idioma_texto": "Podràs canviar-lo quan vulguis des del menú.",
+  "elegir_idioma_continuar": "Continua"
 }

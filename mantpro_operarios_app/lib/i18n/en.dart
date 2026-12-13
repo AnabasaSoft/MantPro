@@ -141,4 +141,7 @@ const Map<String, String> traduccionesEn = {
   "btn_borrar": "Delete",
   "title_nube_anuncio": "MantPro Cloud announcement",
   "btn_nube_entendido": "Understood",
+    "elegir_idioma_titulo": "Choose your language",
+    "elegir_idioma_texto": "You can change it whenever you want from the menu.",
+    "elegir_idioma_continuar": "Continue",
 };

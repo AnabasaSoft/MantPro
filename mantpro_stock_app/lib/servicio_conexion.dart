@@ -66,6 +66,18 @@ class ServicioConexion {
   static void inicializar() {
     if (!_soportado) return;
     FlutterForegroundTask.initCommunicationPort();
+    _configurar();
+  }
+
+  /// Vuelve a pasar los textos del canal en el idioma actual. Se llama cada vez
+  /// que cambia el idioma (al elegirlo la primera vez o desde el menú): el canal
+  /// se creó con el idioma provisional y Android actualiza su nombre al recrearlo.
+  static void retraducir() {
+    if (!_soportado) return;
+    _configurar();
+  }
+
+  static void _configurar() {
     FlutterForegroundTask.init(
       androidNotificationOptions: AndroidNotificationOptions(
         channelId: 'conexion_pc',

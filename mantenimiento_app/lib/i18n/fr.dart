@@ -345,4 +345,7 @@ const Map<String, String> traduccionesFr = {
   "notif_canal_avisos_nombre": "Rappels de maintenance",
   "notif_canal_avisos_desc": "Rappels quotidiens à 8 h 00",
   "app_titulo": "MantPro Mobile",
+    "elegir_idioma_titulo": "Choisissez votre langue",
+    "elegir_idioma_texto": "Vous pourrez la modifier à tout moment depuis le menu.",
+    "elegir_idioma_continuar": "Continuer",
 };

@@ -342,4 +342,7 @@ const Map<String, String> traduccionesDe = {
   "notif_canal_avisos_nombre": "Wartungserinnerungen",
   "notif_canal_avisos_desc": "Tägliche Erinnerungen um 8:00 Uhr",
   "app_titulo": "MantPro Mobil",
+    "elegir_idioma_titulo": "Sprache auswählen",
+    "elegir_idioma_texto": "Sie können sie jederzeit über das Menü ändern.",
+    "elegir_idioma_continuar": "Weiter",
 };

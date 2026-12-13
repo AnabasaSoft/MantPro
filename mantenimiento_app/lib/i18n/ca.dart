@@ -329,4 +329,7 @@ const Map<String, String> traduccionesCa = {
     "notif_canal_avisos_nombre": "Avisos de manteniment",
     "notif_canal_avisos_desc": "Recordatoris diaris a les 8:00",
     "app_titulo": "MantPro Mòbil",
+    "elegir_idioma_titulo": "Tria el teu idioma",
+    "elegir_idioma_texto": "Podràs canviar-lo quan vulguis des del menú.",
+    "elegir_idioma_continuar": "Continua",
 };

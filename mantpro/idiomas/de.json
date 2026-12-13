@@ -1975,5 +1975,8 @@
   "api_stock_insuficiente": "Nicht genug Bestand für diese Entnahme.",
   "api_datos_no_validos": "Ungültige Daten.",
   "api_almacen_no_existe": "Das Lager existiert nicht mehr.",
-  "api_revision_no_valida": "Ungültige Prüfung."
+  "api_revision_no_valida": "Ungültige Prüfung.",
+  "elegir_idioma_titulo": "Wählen Sie Ihre Sprache",
+  "elegir_idioma_texto": "Sie können sie jederzeit über das Menü ändern.",
+  "elegir_idioma_continuar": "Weiter"
 }

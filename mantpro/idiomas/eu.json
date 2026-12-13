@@ -1975,5 +1975,8 @@
   "api_stock_insuficiente": "Ez dago irteera honetarako stock nahikorik.",
   "api_datos_no_validos": "Datuek ez dute balio.",
   "api_almacen_no_existe": "Biltegia jada ez dago.",
-  "api_revision_no_valida": "Berrikuspenak ez du balio."
+  "api_revision_no_valida": "Berrikuspenak ez du balio.",
+  "elegir_idioma_titulo": "Aukeratu zure hizkuntza",
+  "elegir_idioma_texto": "Nahi duzunean aldatu ahal izango duzu menutik.",
+  "elegir_idioma_continuar": "Jarraitu"
 }

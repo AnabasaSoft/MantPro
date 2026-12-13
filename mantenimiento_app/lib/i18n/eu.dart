@@ -328,4 +328,7 @@ const Map<String, String> traduccionesEu = {
     "notif_canal_avisos_nombre": "Mantentze-lanen abisuak",
     "notif_canal_avisos_desc": "Eguneroko oroigarriak 8:00etan",
     "app_titulo": "MantPro Mugikorra",
+    "elegir_idioma_titulo": "Aukeratu zure hizkuntza",
+    "elegir_idioma_texto": "Menutik nahi duzunean alda dezakezu.",
+    "elegir_idioma_continuar": "Jarraitu",
 };

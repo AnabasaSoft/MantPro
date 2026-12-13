@@ -188,4 +188,7 @@ const Map<String, String> traduccionesEu = {
     "msg_error_cargar_zonas": "Errorea biltegiaren eremuak kargatzean",
     "msg_error_cargar_materiales": "Errorea materialak kargatzean",
     "msg_error_cargar_bajo_minimo": "Errorea gutxienekotik beherako stocka kargatzean",
+    "elegir_idioma_titulo": "Aukeratu zure hizkuntza",
+    "elegir_idioma_texto": "Menutik nahi duzunean alda dezakezu.",
+    "elegir_idioma_continuar": "Jarraitu",
 };

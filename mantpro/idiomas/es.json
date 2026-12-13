@@ -1975,5 +1975,8 @@
   "api_stock_insuficiente": "No hay stock suficiente para esta salida.",
   "api_datos_no_validos": "Datos no válidos.",
   "api_almacen_no_existe": "El almacén ya no existe.",
-  "api_revision_no_valida": "Revisión no válida."
+  "api_revision_no_valida": "Revisión no válida.",
+  "elegir_idioma_titulo": "Elige tu idioma",
+  "elegir_idioma_texto": "Podrás cambiarlo cuando quieras desde el menú.",
+  "elegir_idioma_continuar": "Continuar"
 }

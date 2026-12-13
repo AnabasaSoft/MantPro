@@ -173,4 +173,7 @@ const Map<String, String> traduccionesDe = {
   "msg_error_cargar_zonas": "Fehler beim Laden der Lagerzonen",
   "msg_error_cargar_materiales": "Fehler beim Laden der Artikel",
   "msg_error_cargar_bajo_minimo": "Fehler beim Laden des Bestands unter Minimum",
+    "elegir_idioma_titulo": "Sprache auswählen",
+    "elegir_idioma_texto": "Sie können sie jederzeit über das Menü ändern.",
+    "elegir_idioma_continuar": "Weiter",
 };

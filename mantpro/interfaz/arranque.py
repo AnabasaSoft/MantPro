@@ -106,7 +106,44 @@ def _idioma_del_sistema():
     de poder leer el idioma guardado en la base de datos)."""
     from PyQt6.QtCore import QLocale
     codigo = QLocale.system().name()[:2]
-    return codigo if codigo in {c for c, _ in idiomas.IDIOMAS_DISPONIBLES} else "es"
+    return codigo if codigo in {c for c, _ in idiomas.IDIOMAS_DISPONIBLES} else "en"
+
+
+def _idioma_sistema_o_ingles():
+    """Idioma preseleccionado en el selector de la primera vez: el del sistema si
+    MantPro lo tiene; si no, inglés."""
+    return _idioma_del_sistema()
+
+
+def _mostrar_selector_idioma():
+    """Abre el selector de idioma (antes que cualquier otra ventana) y devuelve el código elegido."""
+    from .dialogos.elegir_idioma import DialogoElegirIdioma
+    return DialogoElegirIdioma(_idioma_sistema_o_ingles()).mostrar()
+
+
+def resolver_idioma_guardado(ruta_db, eleccion_previa=None, mostrar_selector=_mostrar_selector_idioma):
+    """Idioma con el que arrancar. Si la base de datos tiene fila 'idioma', se usa y no se
+    pregunta nada. Si no la tiene, se usa la elección ya hecha (instalación nueva) o se
+    abre el selector, y la elección se guarda en config 'idioma' para no volver a preguntar."""
+    try:
+        conn = conexion_bd.conectar(ruta_db)
+        fila = conn.execute("SELECT valor FROM config WHERE clave = 'idioma'").fetchone()
+        conn.close()
+        if fila and fila[0]:
+            return fila[0]
+    except Exception:
+        pass
+    codigo = eleccion_previa or mostrar_selector()
+    try:
+        conn = conexion_bd.conectar(ruta_db)
+        # En una instalación nueva la tabla aún no existe (la crea GestorBaseDatos más tarde)
+        conn.execute("CREATE TABLE IF NOT EXISTS config (clave TEXT PRIMARY KEY, valor TEXT)")
+        conn.execute("INSERT OR REPLACE INTO config (clave, valor) VALUES ('idioma', ?)", (codigo,))
+        conn.commit()
+        conn.close()
+    except Exception as e:
+        print(f"❌ No se ha podido guardar el idioma elegido: {e}")
+    return codigo
 
 
 def preparar_bases_de_datos():
@@ -212,7 +249,13 @@ def main():
         app.setWindowIcon(app_icon)
 
     # --- 1b. BASES DE DATOS CIFRADAS (antes de abrir ninguna) ---
-    idiomas.set_idioma(_idioma_del_sistema())
+    # Instalación nueva (aún no hay base de datos principal): se pregunta el idioma
+    # AHORA, antes del splash, de los cuadros de cifrado, del login y de la ventana
+    # principal, para que el selector nunca quede detrás de otra ventana de MantPro.
+    eleccion_idioma = None
+    if not os.path.exists(os.path.join(DATA_DIR, "mantenimiento.db")):
+        eleccion_idioma = _mostrar_selector_idioma()
+    idiomas.set_idioma(eleccion_idioma or _idioma_del_sistema())
     if not preparar_bases_de_datos():
         sys.exit(1)
 
@@ -241,14 +284,7 @@ def main():
     # Se lee ya aquí (antes del login) para que el menú contextual de cortar/
     # copiar/pegar y los botones de los QMessageBox salgan en el idioma correcto
     # desde la primera pantalla, no solo tras abrir la ventana principal.
-    try:
-        conn_idioma = conexion_bd.conectar(ruta_db)
-        fila_idioma = conn_idioma.execute(
-            "SELECT valor FROM config WHERE clave = 'idioma'").fetchone()
-        conn_idioma.close()
-        idioma_guardado = fila_idioma[0] if fila_idioma else "es"
-    except Exception:
-        idioma_guardado = "es"
+    idioma_guardado = resolver_idioma_guardado(ruta_db, eleccion_idioma)
     idiomas.set_idioma(idioma_guardado)
     instalar_traductor_qt(app, idiomas.get_idioma())
 
