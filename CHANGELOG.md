@@ -11,6 +11,7 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 - Las apps móviles (MantPro, MantPro Stock y MantPro Operarios) mandan su idioma y el PC y MantPro Cloud les responden los mensajes en él (usuario o contraseña incorrectos, material no encontrado, permisos, stock insuficiente…), traducidos a los 8 idiomas; una app antigua recibe los del idioma del PC.
 - MantPro Cloud se actualiza sin cortar el servicio: el servidor carga la versión nueva mientras termina de atender lo que tenía en curso (hasta 90 s), en vez de pararse unos segundos; si la versión nueva no arranca, vuelve sola a la anterior.
 - **Selector de idioma la primera vez.** Al abrir por primera vez MantPro en el PC, MantPro Web o las apps MantPro, MantPro Stock y MantPro Operarios sale una ventana para elegir el idioma (viene marcado el del sistema o del navegador; si no es uno de los 8, el inglés). La elección se guarda y se usa siempre hasta que se cambie en el menú. Sin idioma guardado, el idioma por defecto pasa a ser el inglés.
+- Manual de ayuda (PC y MantPro Web): el apartado «📦 Stock de almacén» explica paso a paso cómo montar el almacén de repuestos desde cero y enlaza con la nueva guía web; además describe la revisión periódica configurable por almacén y los varios almacenes con traspasos.
 
 ### Correcciones
 - MantPro Cloud ya no puede quedarse colgado cuando varias peticiones abren y cierran a la vez la misma base de datos (un fallo de la librería SQLite que bloqueaba el servidor para siempre); el programa de PC ya estaba protegido.
