@@ -93,6 +93,8 @@ class PestanaHistorial:
             texto_firma = firmas.texto(de_firmas.get(id_t))
             if texto_firma:
                 desc_limpia += "\n\n✍️ " + texto_firma
+                if (de_firmas.get(id_t) or {}).get("firma"):      # firmado: se ve también sin pasar el ratón
+                    desc_visual = "✍️ " + desc_visual
             oscuro = self._tema_actual == "oscuro"
             color_bg = color_fg = None
             colores = COLORES_FILA.get(historial.clase(tags))      # el tipo de fila lo decide el núcleo (también la web)
