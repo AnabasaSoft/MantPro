@@ -67,8 +67,8 @@ def lista(db, sede=None, asignado=TODOS, carpeta_fotos=None):
     """Pendientes de [sede] (id, lista de ids o None = todas) ordenados por prioridad, como los enseña el PC.
     [asignado]: TODOS, None (sin asignar) o el id de un usuario. Cada uno es un dict con id, titulo, detalles
     (sin marcas), descripcion (con ellas), asignado_id, asignado_nombre, prioridad, especialidad_id, tiene_foto,
-    lista (nombre de su lista de comprobación o None), a_medias ((hechos, total) o None) y borrador (True si es un
-    trabajo empezado en el móvil; los borradores van primero)."""
+    lista (nombre de su lista de comprobación o None), a_medias ((hechos, total) o None), borrador (True si es un
+    trabajo empezado en el móvil; los borradores van primero), maquina_id y maquina (su ruta, «Padre > Hija», o "")."""
     filas = db.obtener_pendientes(sede=sede)
     if asignado != TODOS:
         filas = [f for f in filas if f[3] == asignado]
@@ -77,6 +77,12 @@ def lista(db, sede=None, asignado=TODOS, carpeta_fotos=None):
     con_lista = checklists.checklists_de("pendiente")
     a_medias = checklists.resumen_borradores("pendiente")
     plantillas = {pl["id"]: pl["nombre"] for pl in checklists.listar_plantillas()}
+    con = sedes._conn()
+    try:
+        con_maquina = dict(con.execute("SELECT id, maquina_id FROM pendientes WHERE maquina_id IS NOT NULL").fetchall())
+    finally:
+        con.close()
+    rutas = maquinas.mapa_rutas_completas() if con_maquina else {}
     resultado = []
     for pid, titulo, desc, asig_id, asig_nombre, prioridad, especialidad_id in filas:
         nombre_lista = plantillas.get(con_lista.get(pid))
@@ -84,7 +90,8 @@ def lista(db, sede=None, asignado=TODOS, carpeta_fotos=None):
                           "asignado_id": asig_id, "asignado_nombre": asig_nombre or "", "prioridad": prioridad,
                           "especialidad_id": especialidad_id, "tiene_foto": hay_foto(desc, carpeta_fotos),
                           "lista": nombre_lista, "a_medias": a_medias.get(pid) if nombre_lista else None,
-                          "borrador": pid in borradores})
+                          "borrador": pid in borradores, "maquina_id": con_maquina.get(pid),
+                          "maquina": rutas.get(con_maquina.get(pid), "")})
     return resultado
 
 
@@ -116,6 +123,8 @@ def texto(fila):
         linea += f"\n   ↳ {fila['detalles']}"
     if fila["tiene_foto"]:
         linea += "  (📸 Foto)"
+    if fila.get("maquina"):
+        linea += f"\n   🛠️ {fila['maquina']}"
     if fila["asignado_nombre"]:
         linea += f"\n   👤 {fila['asignado_nombre']}"
     if fila["lista"]:
