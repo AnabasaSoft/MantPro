@@ -118,6 +118,50 @@ def idioma_de_peticion(cabeceras):
         codigo = m.group(1) if m else ""
     return codigo if codigo in idiomas.TRADUCCIONES else None
 
+# Icono de MantPro (el mismo favicon de 32 px de la web) incrustado en las páginas que sirve el PC al móvil,
+# para no depender de que el empaquetado lleve un fichero más
+_FAVICON = ('<link rel="icon" type="image/png" sizes="32x32" href="data:image/png;base64,'
+            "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"
+            '">')
+
+
 class ServidorSincronizacion(QThread):
     registro_recibido = pyqtSignal(str, str, str, str, str)
     pendiente_actualizado = pyqtSignal()
@@ -2280,7 +2324,7 @@ class ServidorSincronizacion(QThread):
         t = idiomas.t
         return ("<!DOCTYPE html><html><head><meta charset=\"utf-8\">"
                 "<meta name=\"viewport\" content=\"width=device-width, initial-scale=1\">"
-                f"<title>MantPro</title></head><body style=\"font-family:sans-serif;padding:24px;text-align:center\">"
+                f"<title>MantPro</title>{_FAVICON}</head><body style=\"font-family:sans-serif;padding:24px;text-align:center\">"
                 f"<p style=\"font-size:1.2em\">{html.escape(t('quiosco_web_caducado'))}</p></body></html>")
 
     @staticmethod
@@ -2296,6 +2340,7 @@ class ServidorSincronizacion(QThread):
 <html><head><meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>__TITULO__</title>
+__FAVICON__
 <style>
 body{font-family:sans-serif;margin:0;padding:24px;text-align:center;background:#f4f6f8;color:#222}
 h1{font-size:1.4em;margin:8px 0 24px}
@@ -2330,7 +2375,7 @@ inp.onchange=async function(){
   est.textContent=f(T.enviadas,{n:ok})+(fallo?' '+fallo:'');
   est.className=fallo?'mal':'bien';
 };
-</script></body></html>""".replace("__TITULO__", html.escape(t("quiosco_web_titulo"))) \
+</script></body></html>""".replace("__TITULO__", html.escape(t("quiosco_web_titulo"))).replace("__FAVICON__", _FAVICON) \
             .replace("__ELEGIR__", html.escape(t("quiosco_web_elegir"))).replace("__TEXTOS__", textos_js)
 
     def _procesar_foto(self, req, key='foto', solo_imagen=True):
