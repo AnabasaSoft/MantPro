@@ -17,7 +17,7 @@ Las filas son las de GestorBaseDatos.obtener_todas_cronologico / buscar_tareas_a
 import os
 import re
 
-from . import checklists, consumos, mano_obra, usuarios
+from . import checklists, consumos, contratas, mano_obra, usuarios
 
 TODO = "TODO"            # árbol de fechas: todos los trabajos
 TODOS = "TODOS"          # técnico y tipo: sin filtrar
@@ -106,14 +106,26 @@ def hay_foto(descripcion, carpeta_fotos):
     return False
 
 
+def _contrata_visible(datos, admin):
+    """La contrata de un trabajo como se enseña: None si no tiene; sin importe ni factura si no es administrador."""
+    if not datos or datos.get("contrata_id") is None and not datos.get("contrata_nombre"):
+        return None
+    visible = {"id": datos["contrata_id"], "nombre": datos["contrata_nombre"]}
+    if admin:
+        visible.update(importe=datos["contrata_importe"], factura=datos["contrata_factura"])
+    return visible
+
+
 def extras(ids, usuario=None):
-    """{id: {"lista", "tiempo", "materiales", "coste"}} de esos trabajos: la lista de comprobación, el tiempo y los
-    repuestos. El coste (del material y de la mano de obra) solo para administradores: si [usuario] no lo es, va
-    a None."""
+    """{id: {"lista", "tiempo", "materiales", "coste", "contrata"}} de esos trabajos: la lista de comprobación, el
+    tiempo, los repuestos y la contrata externa que lo hizo ({id, nombre} para todos; el importe y la factura, solo
+    para administradores). El coste (del material y de la mano de obra) solo para administradores: si [usuario]
+    no lo es, va a None."""
     admin = usuarios.es_admin(usuario)
     listas = checklists.resultados_de(ids)
     usados = consumos.materiales_de_trabajos(ids)
     tiempos = mano_obra.tiempos_de(ids)
+    de_contratas = contratas.de_tareas(ids)
     resultado = {}
     for i in ids:
         mats = usados.get(i) or []
@@ -121,7 +133,8 @@ def extras(ids, usuario=None):
         tiempo = tiempos.get(i)
         if tiempo and not admin:
             tiempo = dict(tiempo, importe=None, coste_hora=None)
-        resultado[i] = {"lista": listas.get(i), "tiempo": tiempo, "materiales": mats, "coste": coste}
+        resultado[i] = {"lista": listas.get(i), "tiempo": tiempo, "materiales": mats, "coste": coste,
+                        "contrata": _contrata_visible(de_contratas.get(i), admin)}
     return resultado
 
 

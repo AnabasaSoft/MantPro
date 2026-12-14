@@ -228,19 +228,29 @@ def fotos_en_uso(carpeta=None):
 
 def documentos_en_uso(carpeta=None):
     """Nombres de fichero que usan los documentos de máquina de este PC (tabla `maquina_documentos`), solo de
-    máquinas que existen. None si no se ha podido leer la base de datos (clave no disponible, base bloqueada, falta la
+    máquinas que existen, más los de contratas (`contrata_documentos` de proveedores que existen y
+    `trabajo_adjuntos_contrata` de trabajos que existen; misma carpeta). None si no se ha podido leer la base de datos (clave no disponible, base bloqueada, falta la
     tabla…): quien lo use no debe borrar ni bajar nada en ese caso, un «nadie usa nada» falso borraría documentos."""
+    for base in ("mantenimiento.db", "almacen.db"):         # conectar() crearía una base que falta: no se toca nada
+        if not os.path.isfile(os.path.join(nube._carpeta(carpeta), base)):
+            return None
     try:
         con = conexion_bd.conectar(os.path.join(nube._carpeta(carpeta), "mantenimiento.db"), timeout=10)
     except Exception:      # noqa: BLE001
         return None
     try:
-        return {n for (n,) in con.execute(
+        usados = {n for (n,) in con.execute(
             "SELECT d.fichero FROM maquina_documentos d JOIN maquinas m ON m.id = d.maquina_id") if _es_documento(n)}
     except Exception:      # noqa: BLE001
         return None
     finally:
         con.close()
+    try:
+        from . import contratas
+        usados |= {n for n in contratas.ficheros_vivos_en(nube._carpeta(carpeta)) if _es_documento(n)}
+    except Exception:      # noqa: BLE001  (sin poder leer las contratas, no se sabe qué hay vivo: ni borrar ni bajar)
+        return None
+    return usados
 
 
 def _locales(carpeta=None, tipo=FOTOS):

@@ -111,6 +111,10 @@ _CAMPOS = {
     "Solo pueden entrar los móviles dados de alta": "aud_f_solo_moviles_alta",
     "Almacén": "aud_f_almacen", "Plazo de entrega (días)": "tar_campo_plazo",
     "Caducidad de las sesiones del móvil": "aud_f_caducidad_sesiones",
+    "Documento de contrata": "aud_f_documento_contrata", "Vencimiento del documento": "aud_f_vence_documento",
+    "Adjunto de contrata": "aud_f_adjunto_contrata", "Es contrata externa": "aud_f_es_contrata",
+    "Contrata": "aud_f_contrata", "Importe de la contrata (sin IVA)": "aud_f_importe_contrata",
+    "Factura de la contrata": "aud_f_factura_contrata", "Días de aviso": "aud_f_dias_aviso",
 }
 
 # Textos fijos que el código guarda en español en «Afecta a», «Detalle» y los
@@ -141,6 +145,7 @@ _FIJOS = {
     "Conexión sin cifrar (HTTP) permitida otra vez": "aud_t_http_permitida",
     "Conexión sin cifrar (HTTP) desactivada": "aud_t_http_desactivada",
     "nadie (sin adjudicar)": "aud_t_nadie",
+    "Aviso de vencimiento de documentos de contratas": "aud_t_aviso_vencimiento_contratas",
 }
 _PATRONES = [(re.compile(rf"^{p}$"), clave) for p, clave in (
     (r"Pedido (?P<n>\d+) a (?P<proveedor>.+)", "aud_t_pedido"),

@@ -281,7 +281,7 @@ def encolar_todo(con, base, solo=None):
 # Ajustes compartidos por toda la empresa (los demás de `config` son de cada PC:
 # idioma, puerto_servidor, dias_sesion, http_desactivado, ultimo_usuario…).
 CONFIG_COMPARTIDA = ("coste_hora", "moneda", "factor_objetivo",
-                     "country_iso", "region_iso", "parent_iso", "solo_moviles_alta")
+                     "country_iso", "region_iso", "parent_iso", "solo_moviles_alta", "contratas_dias_aviso")
 
 TABLAS = {
     "mant": {
@@ -309,8 +309,9 @@ TABLAS = {
                           "refs": {"usuario_id": "mant.usuarios", "sede_id": "mant.sedes"}},
         "maquinas": {"tipo": "entidad", "refs": {"padre_id": "mant.maquinas", "zona_id": "mant.zonas",
                                                  "sede_id": "mant.sedes"}},
+        # contrata_id apunta a un proveedor (marcado como contrata) de almacen.db; contrata_nombre guarda su nombre
         "tareas": {"tipo": "entidad", "refs": {"usuario_id": "mant.usuarios", "maquina_id": "mant.maquinas",
-                                               "sede_id": "mant.sedes"}},
+                                               "sede_id": "mant.sedes", "contrata_id": "alma.proveedores"}},
         "pendientes": {"tipo": "entidad", "refs": {"asignado_a": "mant.usuarios", "creado_por": "mant.usuarios",
                                                    "especialidad_id": "mant.especialidades",
                                                    "checklist_id": "mant.checklist_plantillas", "sede_id": "mant.sedes",
@@ -328,6 +329,9 @@ TABLAS = {
         "contadores": {"tipo": "entidad", "refs": {"maquina_id": "mant.maquinas"}},
         # Manuales y planos de una máquina: viajan los datos aquí y los FICHEROS por nucleo/sincro_fotos.py (tipo documentos)
         "maquina_documentos": {"tipo": "entidad", "refs": {"maquina_id": "mant.maquinas"}},
+        # Adjuntos de contrata de un trabajo (albaranes, facturas): los datos viajan aquí; sus FICHEROS van en la
+        # carpeta de documentos y viajan con el tipo «documentos» de nucleo/sincro_fotos.py (ver contratas.ficheros_vivos_en)
+        "trabajo_adjuntos_contrata": {"tipo": "entidad", "refs": {"tarea_id": "mant.tareas"}},
         "lecturas_contador": {"tipo": "inmutable", "uuid_desde": "uid", "refs": {"contador_id": "mant.contadores", "usuario_id": "mant.usuarios",
                                                             "aviso_id": "mant.avisos_recurrentes", "tarea_id": "mant.tareas"}},
         "auditoria": {"tipo": "inmutable", "refs": {"usuario_id": "mant.usuarios", "tarea_id": "mant.tareas"}},
@@ -343,6 +347,8 @@ TABLAS = {
         "baldas": {"tipo": "entidad", "refs": {"estanteria_id": "alma.estanterias"}},
         "secciones": {"tipo": "entidad", "refs": {"balda_id": "alma.baldas"}},
         "proveedores": {"tipo": "entidad", "refs": {}},
+        # Documentos de una contrata (seguros, certificados) con su vencimiento; sus FICHEROS viajan con el tipo «documentos» (ver arriba)
+        "contrata_documentos": {"tipo": "entidad", "refs": {"proveedor_id": "alma.proveedores"}},
         "materiales": {"tipo": "entidad", "derivadas": ("stock_actual",),
                        "refs": {"seccion_id": "alma.secciones", "proveedor_id": "alma.proveedores",
                                 "almacen_id": "alma.almacenes", "articulo_id": "alma.materiales"}},

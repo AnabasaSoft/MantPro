@@ -414,12 +414,15 @@ def visible_para(doc, sedes_permitidas):
 
 
 def en_uso(db):
-    """Nombres de fichero que usa algún documento de este PC (para la sincronización y la limpieza)."""
+    """Nombres de fichero que usa algún documento de este PC (para la sincronización y la limpieza): los de las
+    máquinas y los de las contratas (documentos de la contrata y adjuntos de trabajos), que comparten carpeta."""
     con = _conectar(db)
     try:
-        return {f[0] for f in con.execute("SELECT fichero FROM maquina_documentos")}
+        usados = {f[0] for f in con.execute("SELECT fichero FROM maquina_documentos")}
     finally:
         con.close()
+    from . import contratas
+    return usados | contratas.en_uso()
 
 
 def tamano_legible(n):

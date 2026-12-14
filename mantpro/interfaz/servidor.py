@@ -1868,8 +1868,13 @@ class ServidorSincronizacion(QThread):
                 try:
                     avisos_nucleo.descompletar(self._lector, g.usuario_mantpro, int(request.form.get('id') or ""),
                                                estricto=False)
-                except ValueError:
-                    pass                          # ya no existe: no hay nada que deshacer
+                except ValueError as e:
+                    # Con datos de contrata (importe, factura o adjuntos) solo lo deshace un administrador: 403, que
+                    # el móvil da por terminado (avisa y lo quita de su cola) en vez de creer que se ha deshecho
+                    if str(e) == "contrata_solo_admin":
+                        return jsonify({"status": "error",
+                                        "message": idiomas.t("contrata_err_solo_admin_datos")}), 403
+                    # cualquier otro: ya no existe, no hay nada que deshacer
                 self.pendiente_actualizado.emit()
                 return jsonify({"status": "ok"})
             except Exception as e:
@@ -1891,6 +1896,8 @@ class ServidorSincronizacion(QThread):
                 except (TypeError, ValueError) as e:
                     if str(e) == "solo_tus_trabajos":
                         return jsonify({"status": "error", "message": idiomas.t("api_solo_tus_trabajos")}), 403
+                    if str(e) == "contrata_solo_admin":       # 403: el móvil lo quita de su cola, no lo reintenta
+                        return jsonify({"status": "error", "message": idiomas.t("contrata_err_solo_admin_datos")}), 403
                     if str(e) == "no_guardado":
                         return jsonify({"status": "error", "message": idiomas.t("api_no_revertir")}), 500
                     return jsonify({"status": "error", "message": idiomas.t("api_registro_no_encontrado")}), 404

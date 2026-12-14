@@ -456,6 +456,9 @@ def descompletar(db, usuario, aviso_id, estricto=True):
     try:
         if ultima:
             ids = _ids_trabajos(con, ultima, desc)
+            from . import contratas
+            for tarea_id in ids:       # con datos de contrata (importe, factura, adjuntos) solo un administrador lo deshace
+                contratas.exigir_admin_si_tiene_datos(usuario, tarea_id)
             for tarea_id in ids:
                 consumos.olvidar_trabajo(tarea_id)
             con.executemany("DELETE FROM checklist_resultados WHERE tarea_id=?", [(i,) for i in ids])
@@ -464,6 +467,9 @@ def descompletar(db, usuario, aviso_id, estricto=True):
         anterior = con.execute("SELECT MAX(fecha) FROM tareas WHERE descripcion=?", (desc,)).fetchone()[0]
     finally:
         con.close()
+    if ultima and ids:
+        from . import contratas
+        contratas.borrar_de_trabajos(ids)      # sus adjuntos de contrata (filas y ficheros)
     db.marcar_aviso_completado(aviso_id, anterior, anterior is not None, deshacer=True,
                                detalle="Se borra del historial el preventivo apuntado")
     contadores.deshacer_completado(aviso_id)

@@ -35,7 +35,7 @@ import re
 from datetime import datetime
 
 from .. import idiomas
-from . import almacen, checklists, consumos, firmas as _firmas, fotos as _fotos, mano_obra, maquinas, sedes, usuarios
+from . import almacen, checklists, consumos, contratas, firmas as _firmas, fotos as _fotos, mano_obra, maquinas, sedes, usuarios
 
 PRIORIDADES = ("Baja", "Media", "Alta", "Crítica")          # en el orden de los desplegables
 _ORDEN = {"Crítica": 0, "Alta": 1, "Media": 2, "Baja": 3}
@@ -552,7 +552,8 @@ def _tolerante(fecha, minutos, personas, repuestos):
 
 def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=None, personas=1, lista=None,
               foto=None, fotos=MANTENER, foto_despues=None, texto=None, estricto=True, maquina_id=MANTENER,
-              firma=None, firma_nombre="", firma_motivo=""):
+              firma=None, firma_nombre="", firma_motivo="", contrata_id=MANTENER, contrata_importe=MANTENER,
+              contrata_factura=MANTENER):
     """Pasa un pendiente al historial (lo que hace «✅ Completar» en el PC, en MantPro Web y en la app MantPro)
     y devuelve el id del trabajo nuevo.
     [fecha]: AAAA-MM-DD. [repuestos]: [{material_id, cantidad}], que se descuentan del stock. [minutos] y
@@ -565,6 +566,9 @@ def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=N
     de la máquina, igual que al editar el pendiente.
     [firma], [firma_nombre], [firma_motivo]: la firma del cliente (nombre del PNG ya guardado) o el motivo de no
     haberla; si la sede la pide y es estricto, hace falta una de las dos cosas (ver firmas.py).
+    [contrata_id]: la contrata externa que hizo el trabajo (None o MANTENER = ninguna); [contrata_importe] y
+    [contrata_factura]: solo los guarda un administrador (ver contratas.preparar). Con [estricto]=False una contrata o
+    un importe que no valen se ignoran (la cola de un móvil no se rechaza).
     [estricto]=False: lo que llega de la cola de un móvil (ver
     _tolerante; la lista tampoco es obligatoria)."""
     fila = _accesibles(db, usuario, [pendiente_id])[0]
@@ -589,6 +593,20 @@ def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=N
             raise ValueError("lista_sin_rellenar")
     else:
         fecha, minutos, personas, items = _tolerante(fecha, minutos, personas, repuestos)
+    try:
+        de_contrata = contratas.preparar(usuario, {}, None if contrata_id is MANTENER else contrata_id,
+                                         None if contrata_importe is MANTENER else contrata_importe,
+                                         None if contrata_factura is MANTENER else contrata_factura, MANTENER)
+    except ValueError:
+        if estricto:
+            raise
+        # Desde la cola del móvil no se rechaza: si la contrata vale pero el importe o la factura no, se conserva la
+        # contrata y se ignoran esos dos
+        try:
+            de_contrata = contratas.preparar(usuario, {}, None if contrata_id is MANTENER else contrata_id,
+                                             MANTENER, MANTENER, MANTENER)
+        except ValueError:
+            de_contrata = None
     if texto is None:
         titulo, detalles = fila[1], fila[2] or ""
         if foto:            # la foto nueva sustituye a la anterior (con su salto de línea)
@@ -609,6 +627,7 @@ def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=N
         raise ValueError("no_guardado")
     consumos.registrar_consumo(tarea_id, items, usuario_id, usuario_nombre, titulo, fecha)
     mano_obra.fijar_tiempo(tarea_id, minutos, personas, registrar=False)
+    contratas.aplicar(tarea_id, de_contrata, registrar=False)
     detalle = ""
     if lista and lista[0]:
         checklists.guardar_resultado(tarea_id, lista[0], lista[1])

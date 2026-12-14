@@ -19,7 +19,7 @@ máquina, los artículos y la sede tienen que ser de los que ve el usuario."""
 import os
 import re
 
-from . import checklists, consumos, firmas as _firmas, fotos as _fotos, mano_obra, maquinas, sedes, usuarios
+from . import checklists, consumos, contratas, firmas as _firmas, fotos as _fotos, mano_obra, maquinas, sedes, usuarios
 from .pendientes import MAX_MINUTOS, MAX_PERSONAS, _fecha, _repuestos
 
 MAX_HORAS_PARO = 999            # como el campo de horas de parada del PC
@@ -46,8 +46,11 @@ def pide_firma(usuario, maquina_id=None, sede=None):
 
 def registrar(db, usuario, fecha, titulo, detalles="", tags="", maquina_id=None, horas_paro=None, sede=None,
               repuestos=(), minutos=None, personas=1, foto=None, foto_despues=None, fotos=(),
-              firma=None, firma_nombre="", firma_motivo=""):
-    """Guarda un trabajo hecho y devuelve su id. [horas_paro]: solo si es una avería (None = sin parada).
+              firma=None, firma_nombre="", firma_motivo="", contrata_id=None, contrata_importe=None,
+              contrata_factura=None):
+    """Guarda un trabajo hecho y devuelve su id. [contrata_id]: la contrata externa que lo hizo (un proveedor marcado
+    como contrata; una caducada se admite). [contrata_importe] (sin IVA) y [contrata_factura]: solo los guarda un
+    administrador; de otro usuario se ignoran (ver contratas.preparar). [horas_paro]: solo si es una avería (None = sin parada).
     [sede]: la elegida en el selector (id, lista o None), como al crear un pendiente; con máquina, el trabajo va a
     la sede de la máquina. [firma], [firma_nombre], [firma_motivo]: la firma del cliente o el motivo de no haberla
     (obligatorio uno de los dos si la sede del trabajo la pide; ver firmas.py). ValueError con un código si algo no vale."""
@@ -70,6 +73,7 @@ def registrar(db, usuario, fecha, titulo, detalles="", tags="", maquina_id=None,
         raise ValueError("sede_no_permitida")
     items = _repuestos(repuestos, usuario)
     firma, firma_nombre, firma_motivo = _firmas.comprobar(_sede_nuevo(usuario, maquina_id, sede, permitidas), firma, firma_nombre, firma_motivo)
+    de_contrata = contratas.preparar(usuario, {}, contrata_id, contrata_importe, contrata_factura, MANTENER)
     usuario_id = usuario["id"] if usuario else usuarios.id_actual()
     usuario_nombre = usuario["nombre"] if usuario else usuarios.nombre_actual()
     tarea_id = db.agregar_tarea(fecha, descripcion(titulo, (detalles or "").strip(), foto, foto_despues, fotos),
@@ -81,6 +85,7 @@ def registrar(db, usuario, fecha, titulo, detalles="", tags="", maquina_id=None,
     # Repuestos usados: salen del stock y quedan con el trabajo y su precio
     consumos.registrar_consumo(tarea_id, items, usuario_id, usuario_nombre, titulo, fecha)
     mano_obra.fijar_tiempo(tarea_id, minutos, personas, registrar=False)
+    contratas.aplicar(tarea_id, de_contrata, registrar=False)
     return tarea_id
 
 
@@ -130,11 +135,14 @@ def _descompletar_aviso(db, fecha, descripcion):
 
 
 def editar(db, usuario, tarea_id, fecha, texto, tags="", maquina_id=None, horas_paro=None, autor_id=MANTENER,
-           repuestos=MANTENER, minutos=MANTENER, personas=1, foto=MANTENER, foto_despues=MANTENER, fotos=MANTENER):
+           repuestos=MANTENER, minutos=MANTENER, personas=1, foto=MANTENER, foto_despues=MANTENER, fotos=MANTENER,
+           contrata_id=MANTENER, contrata_importe=MANTENER, contrata_factura=MANTENER, estricto=True):
     """Guarda los cambios de un trabajo del historial (el diálogo «Editar» del PC). [texto]: título y detalles
     (la referencia del móvil se conserva). [autor_id]: solo lo cambia un administrador (None = «Histórico»).
     [repuestos]: la lista nueva; el stock se ajusta por la diferencia (los que ya tenía valen aunque sean de un
-    almacén que el usuario no ve). Fotos: MANTENER, None (quitarla) o el nombre nuevo."""
+    almacén que el usuario no ve). Fotos: MANTENER, None (quitarla) o el nombre nuevo. Contrata: [contrata_id]
+    MANTENER = como estaba, None = quitarla (con su importe y factura); [contrata_importe] y [contrata_factura]
+    solo los cambia un administrador (de otro usuario se ignoran)."""
     fila = _visible(db, usuario, tarea_id)
     if not puede_modificar(usuario, fila):
         raise ValueError("solo_tus_trabajos")
@@ -166,6 +174,8 @@ def editar(db, usuario, tarea_id, fecha, texto, tags="", maquina_id=None, horas_
         ya = {m["material_id"] for m in consumos.materiales_de_trabajo(tarea_id)}
         items = _repuestos([r for r in repuestos if r.get("material_id") not in ya], usuario) + \
             [r for r in _cantidades([r for r in repuestos if r.get("material_id") in ya])]
+    contratas.preparar(usuario, contratas.de_tarea(tarea_id), contrata_id, contrata_importe, contrata_factura, MANTENER,
+                       tarea_id, estricto)
     original = fila[2] or ""
     m_ref = re.search(r"\[REF:\s*\d+\]", original)
     marcas = {}
@@ -176,16 +186,20 @@ def editar(db, usuario, tarea_id, fecha, texto, tags="", maquina_id=None, horas_
                                     marcas["FOTO"], marcas["FOTO_DESPUES"],
                                     _fotos.fotos_galeria(original) if fotos is MANTENER else fotos)
     guardar_editado(db, tarea_id, fecha, descripcion_nueva, tags, autor_id, autor_nombre, maquina_id, horas_paro,
-                    items, minutos, personas, usuario)
+                    items, minutos, personas, usuario, contrata_id, contrata_importe, contrata_factura, estricto)
     return True
 
 
 def guardar_editado(db, tarea_id, fecha, descripcion_nueva, tags, autor_id, autor_nombre, maquina_id, horas_paro,
-                    repuestos=None, minutos=MANTENER, personas=1, usuario=None):
+                    repuestos=None, minutos=MANTENER, personas=1, usuario=None, contrata_id=MANTENER,
+                    contrata_importe=MANTENER, contrata_factura=MANTENER, estricto=True):
     """Guarda un trabajo editado ya comprobado (lo usan editar() y el diálogo del PC, que comprueba con sus
     desplegables): los datos, el tiempo (MANTENER = no se toca) y los repuestos (None = no se tocan; si cambian,
-    el stock se ajusta por la diferencia)."""
+    el stock se ajusta por la diferencia). La contrata se resuelve como en `editar` (contratas.preparar)."""
+    de_contrata = contratas.preparar(usuario, contratas.de_tarea(tarea_id), contrata_id, contrata_importe,
+                                     contrata_factura, MANTENER, tarea_id, estricto)
     db.actualizar_tarea(tarea_id, fecha, descripcion_nueva, tags or "", autor_id, autor_nombre, maquina_id, horas_paro)
+    contratas.aplicar(tarea_id, de_contrata)
     if minutos is not MANTENER:
         mano_obra.fijar_tiempo(tarea_id, minutos, personas)
     if repuestos is not None:
@@ -209,7 +223,9 @@ def borrar(db, usuario, ids, carpeta_fotos=None):
     (borrados, saltados). Los que venían de un aviso lo dejan sin completar. Con [carpeta_fotos] (el PC) se borra
     también el fichero de la foto de antes; MantPro Cloud deja que las huérfanas se limpien solas."""
     filas = [_visible(db, usuario, i) for i in ids]
-    permitidas = [f for f in filas if puede_modificar(usuario, f)]
+    # los trabajos con datos de contrata (importe, factura, adjuntos) solo los borra un administrador: se saltan
+    permitidas = [f for f in filas if puede_modificar(usuario, f)
+                  and (usuarios.es_admin(usuario) or not contratas.tiene_datos(f[0]))]
     for fila in permitidas:
         _descompletar_aviso(db, fila[1], fila[2])
         if carpeta_fotos:
@@ -221,6 +237,7 @@ def borrar(db, usuario, ids, carpeta_fotos=None):
                 except OSError:
                     pass
         db.borrar_tarea(fila[0])
+    contratas.borrar_de_trabajos([f[0] for f in permitidas])     # sus adjuntos de contrata (filas y ficheros)
     return len(permitidas), len(filas) - len(permitidas)
 
 
@@ -230,6 +247,7 @@ def revertir(db, usuario, tarea_id):
     fila = _visible(db, usuario, tarea_id)
     if not puede_modificar(usuario, fila):
         raise ValueError("solo_tus_trabajos")
+    contratas.exigir_admin_si_tiene_datos(usuario, tarea_id)
     tid, fecha, desc = fila[0], fila[1], fila[2] or ""
     uid_original, nombre_original = fila[4], fila[5] or ""
     _descompletar_aviso(db, fecha, desc)
@@ -250,6 +268,7 @@ def revertir(db, usuario, tarea_id):
     finally:
         con.close()
     consumos.olvidar_trabajo(tid)
+    contratas.borrar_de_trabajos([tid])      # el trabajo ya no existe: tampoco sus adjuntos de contrata
     if lista_previa:
         plantilla = next((p for p in checklists.listar_plantillas() if p["nombre"] == lista_previa["plantilla"]), None)
         if plantilla:

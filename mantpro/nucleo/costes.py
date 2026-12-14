@@ -26,13 +26,14 @@ funciones, y la API de MantPro Cloud podrá ofrecerlas tal cual."""
 
 from datetime import date
 
-from . import consumos, mano_obra, maquinas
+from . import consumos, contratas, mano_obra, maquinas
 
 
 def _trabajos_con_coste(fecha_inicio=None, fecha_fin=None, sede=None):
-    """[{id, fecha, maquina_id, importe, sin_precio}] de los trabajos que
-    tienen repuestos o tiempo trabajado, dentro del rango si se indica
-    ('YYYY-MM-DD'). `importe` suma repuestos y mano de obra con precio;
+    """[{id, fecha, maquina_id, importe, contratas, sin_precio}] de los trabajos que
+    tienen repuestos, tiempo trabajado o importe de contrata, dentro del rango si se
+    indica ('YYYY-MM-DD'). `importe` suma repuestos, mano de obra con precio y el
+    importe de la contrata (`contratas`, sin IVA);
     `sin_precio` avisa de que a algún concepto le falta el precio."""
     from . import sedes   # [sede]: solo los de esa sede (None = todas)
     sql = "SELECT id, fecha, maquina_id FROM tareas WHERE fecha IS NOT NULL AND fecha != '' AND " + sedes.condicion(sede)
@@ -46,11 +47,13 @@ def _trabajos_con_coste(fecha_inicio=None, fecha_fin=None, sede=None):
     ids = [f[0] for f in filas]
     materiales = consumos.materiales_de_trabajos(ids)
     tiempos = mano_obra.tiempos_de(ids)
+    de_contratas = contratas.importes_de(ids)
     resultado = []
     for tid, fecha, mid in filas:
         mats = materiales.get(tid)
         tm = tiempos.get(tid)
-        if not mats and not tm:
+        contrata = de_contratas.get(tid)
+        if not mats and not tm and contrata is None:
             continue
         importe, sin_precio = (0.0, False)
         if mats:
@@ -60,8 +63,9 @@ def _trabajos_con_coste(fecha_inicio=None, fecha_fin=None, sede=None):
                 sin_precio = True
             else:
                 importe += tm["importe"]
+        importe += contrata or 0.0
         resultado.append({"id": tid, "fecha": fecha, "maquina_id": mid,
-                          "importe": importe, "sin_precio": sin_precio})
+                          "importe": importe, "contratas": contrata or 0.0, "sin_precio": sin_precio})
     return resultado
 
 
@@ -123,7 +127,8 @@ def resumen(n_meses=12, top_n=8, hoy=None, sede=None):
 def por_maquina(db, sede=None, anio=None):
     """El coste de cada máquina de [sede] en [anio] ('AAAA' o None = todos), sumando el de sus submáquinas (lo que
     enseña el diálogo «Costes por máquina» del PC y MantPro Web). Devuelve {"filas", "total"}: cada fila {id, ruta,
-    trabajos (con algún coste), horas, mano_obra, mano_sin_precio, repuestos, sin_precio, total, articulos:
+    trabajos (con algún coste), horas, mano_obra, mano_sin_precio, repuestos, contratas (importe de las contratas,
+    sin IVA), sin_precio, total (mano de obra + repuestos + contratas), articulos:
     [{codigo, nombre, unidad, cantidad, importe, sin_precio}] de más a menos}, de la que más cuesta a la que menos;
     «total», lo de todo el periodo (sin contar dos veces las submáquinas)."""
     from . import sedes
@@ -145,14 +150,19 @@ def por_maquina(db, sede=None, anio=None):
         else:
             m["importe"] += tm["importe"]
     con_materiales = consumos.materiales_de_trabajos([f[0] for f in filas])
+    de_contratas = contratas.importes_de([f[0] for f in filas])
+    contrata_de_maquina = {}
+    for tid, _fecha, mid in filas:
+        if tid in de_contratas:
+            contrata_de_maquina[mid] = contrata_de_maquina.get(mid, 0.0) + de_contratas[tid]
     trabajos_con_coste = {}
     for tid, _fecha, mid in filas:
-        if tid in tiempos or tid in con_materiales:
+        if tid in tiempos or tid in con_materiales or tid in de_contratas:
             trabajos_con_coste.setdefault(mid, set()).add(tid)
     rutas = maquinas.mapa_rutas_completas()
     resultado = []
     for maq in {m["id"] for m in maquinas.listar_maquinas() if sedes.de_la_sede(m.get("sede_id"), sede)}:
-        acum = {"repuestos": 0.0, "sin_precio": False, "articulos": {}, "horas": 0.0, "mano_obra": 0.0, "mano_sin_precio": False}
+        acum = {"repuestos": 0.0, "contratas": 0.0, "sin_precio": False, "articulos": {}, "horas": 0.0, "mano_obra": 0.0, "mano_sin_precio": False}
         ids_trab = set()
         for sub in maquinas.descendientes_ids(maq):
             p = propios.get(sub)
@@ -164,6 +174,7 @@ def por_maquina(db, sede=None, anio=None):
                     d["cantidad"] += a["cantidad"]
                     d["importe"] += a["importe"]
                     d["sin_precio"] |= a["sin_precio"]
+            acum["contratas"] += contrata_de_maquina.get(sub, 0.0)
             mo = mano.get(sub)
             if mo:
                 acum["horas"] += mo["horas"]
@@ -175,10 +186,11 @@ def por_maquina(db, sede=None, anio=None):
         articulos = sorted(({"codigo": c, "nombre": n, "unidad": u, **a} for (c, n, u), a in acum["articulos"].items()),
                            key=lambda x: -x["importe"])
         resultado.append(dict(acum, id=maq, ruta=rutas.get(maq, str(maq)), trabajos=len(ids_trab), articulos=articulos,
-                              total=acum["repuestos"] + acum["mano_obra"]))
+                              total=acum["repuestos"] + acum["mano_obra"] + acum["contratas"]))
     resultado.sort(key=lambda f: -f["total"])
-    total = sum(p["importe"] for p in propios.values()) + sum(m["importe"] for m in mano.values())
-    return {"filas": resultado, "total": total}
+    total_contratas = sum(contrata_de_maquina.values())
+    total = sum(p["importe"] for p in propios.values()) + sum(m["importe"] for m in mano.values()) + total_contratas
+    return {"filas": resultado, "total": total, "contratas": total_contratas}
 
 
 def nombre_fichero_maquinas(anio):
@@ -199,7 +211,7 @@ def excel_por_maquina(destino, datos, anio):
     dinero = libro.add_format({"num_format": "#,##0.00"})
     h1 = libro.add_worksheet(t("hoja_coste_maquinas")[:31])
     cab = [t("hdr_maquina"), t("hdr_trabajos"), t("lbl_horas"), f"{t('lbl_mano_obra')} ({mon})",
-           f"{t('lbl_repuestos_corto')} ({mon})", f"{t('lbl_total')} ({mon})"]
+           f"{t('lbl_repuestos_corto')} ({mon})", f"{t('lbl_contratas_corto')} ({mon})", f"{t('lbl_total')} ({mon})"]
     for c, txt in enumerate(cab):
         h1.write(0, c, txt, negrita)
     for f, d in enumerate(datos["filas"], start=1):
@@ -208,9 +220,10 @@ def excel_por_maquina(destino, datos, anio):
         h1.write(f, 2, round(d["horas"], 2))
         h1.write(f, 3, d["mano_obra"], dinero)
         h1.write(f, 4, d["repuestos"], dinero)
-        h1.write(f, 5, d["total"], dinero)
+        h1.write(f, 5, d.get("contratas", 0.0), dinero)
+        h1.write(f, 6, d["total"], dinero)
     h1.set_column(0, 0, 45)
-    h1.set_column(1, 5, 16)
+    h1.set_column(1, 6, 16)
     h2 = libro.add_worksheet(t("hoja_coste_articulos")[:31])
     cab2 = [t("hdr_maquina"), t("aud_f_codigo"), t("lbl_material"), t("lbl_cantidad"), t("lbl_unidad"), f"{t('lbl_importe')} ({mon})"]
     for c, txt in enumerate(cab2):
