@@ -1846,7 +1846,7 @@
   "contrata_lbl_adjuntos": "Anexos do traballo (albarás, facturas dixitalizadas)",
   "contrata_adj_nuevo": "(novo)",
   "contrata_ninguna": "Ningunha",
-  "contrata_borrada": "{nombre} (contrata borrada)",
+  "contrata_borrada": "{nombre} (xa non dispoñible)",
   "contrata_estado_ayer": "Caducou onte",
   "contrata_estado_caducado_n": "Caducado hai {n} días",
   "contrata_estado_hoy": "Vence hoxe",

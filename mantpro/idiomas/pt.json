@@ -1846,7 +1846,7 @@
   "contrata_lbl_adjuntos": "Anexos do trabalho (comprovantes de entrega, notas fiscais digitalizadas)",
   "contrata_adj_nuevo": "(novo)",
   "contrata_ninguna": "Nenhuma",
-  "contrata_borrada": "{nombre} (terceirizada excluída)",
+  "contrata_borrada": "{nombre} (não está mais disponível)",
   "contrata_estado_ayer": "Venceu ontem",
   "contrata_estado_caducado_n": "Vencido há {n} dias",
   "contrata_estado_hoy": "Vence hoje",

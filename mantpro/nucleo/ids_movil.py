@@ -62,6 +62,7 @@ RUTAS = {
 # Campo del formulario -> tabla a la que apunta
 CAMPOS = {
     "maquina_id": ("mant", "maquinas"),
+    "contrata_id": ("alma", "proveedores"),       # la contrata que hizo el trabajo (un proveedor marcado como contrata)
     "sede_id": ("mant", "sedes"),
     "especialidad_id": ("mant", "especialidades"),
     "asignado_a": ("mant", "usuarios"),
@@ -208,6 +209,7 @@ LISTAS = {
     "/api/maquinas": ("mant", "maquinas"),
     "/api/sedes": ("mant", "sedes"),
     "/api/especialidades": ("mant", "especialidades"),
+    "/api/contratas": ("alma", "proveedores"),
     "/api/quiosco/usuarios": ("mant", "usuarios"),
     "/api/stock/materiales": ("alma", "materiales"),
     "/api/stock/bajo_minimo": ("alma", "materiales"),

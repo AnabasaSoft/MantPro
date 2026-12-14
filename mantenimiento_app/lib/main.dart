@@ -441,6 +441,8 @@ Map<String, dynamic> borradorDeRegistro(Registro r) => {
       'minutos_trabajo': r.minutosTrabajo,
       'personas': r.personas,
       'tags': r.tags,
+      // La contrata elegida (solo su id, uuid y nombre) también se guarda a medias, como los materiales y el tiempo.
+      ...camposContrataCola(r.contrataId, r.contrataUuid, r.contrataNombre),
     };
 
 /// Los borradores primero (manteniendo el orden relativo del resto).
@@ -1149,6 +1151,15 @@ Future<String?> uuidDeEspecialidad(int? id) async {
   return null;
 }
 
+/// uuid de la contrata [id] en la lista guardada en el móvil.
+Future<String?> uuidDeContrata(int? id) async {
+  if (id == null) return null;
+  for (final c in await ContratasCache.obtener()) {
+    if (c['id'] == id) return c['uuid'] as String?;
+  }
+  return null;
+}
+
 /// uuid de la máquina [id] en la lista guardada en el móvil (la misma de la que se eligió).
 Future<String?> uuidDeMaquina(int? id) async {
   if (id == null) return null;
@@ -1293,6 +1304,49 @@ class EspecialidadesCache {
   }
 }
 
+/// Caché local de las contratas externas (igual que EspecialidadesCache), para poder marcar quién hizo un
+/// trabajo aunque no haya conexión. Solo id, uuid, nombre, especialidad y si tienen documentos caducados.
+class ContratasCache {
+  static const _clave = 'contratas_cache';
+
+  static Future<List<Map<String, dynamic>>> obtener() async {
+    final prefs = await SharedPreferences.getInstance();
+    final datos = prefs.getString(_clave);
+    if (datos == null) return [];
+    try {
+      return List<Map<String, dynamic>>.from(
+          (json.decode(datos) as List).map((e) => Map<String, dynamic>.from(e)));
+    } catch (_) {
+      return [];
+    }
+  }
+
+  static Future<void> sincronizar(String ip) async {
+    try {
+      final res = await httpGetAuth(Uri.parse("$esquemaPC://$ip/api/contratas")).timeout(const Duration(seconds: 5));
+      if (res.statusCode == 200 && json.decode(res.body) is List) {
+        final prefs = await SharedPreferences.getInstance();
+        await prefs.setString(_clave, res.body);
+      }
+    } catch (_) {}
+  }
+}
+
+/// Pone (o quita) la contrata de [r] en el JSON de un Registro guardado (`Registro.toJson`).
+void _ponerContrataEnJson(Map<String, dynamic> json, Registro r) {
+  for (final k in const ['contrataId', 'contrataNombre', 'contrataUuid']) { json.remove(k); }
+  if (r.contrataId != null) json['contrataId'] = r.contrataId;
+  if (r.contrataNombre != null) json['contrataNombre'] = r.contrataNombre;
+  if (r.contrataUuid != null) json['contrataUuid'] = r.contrataUuid;
+}
+
+/// «Contrata: X» de un trabajo hecho por una contrata externa, o null si no la tiene (también cuando la contrata
+/// se borró del PC: el trabajo conserva su nombre).
+String? textoContrata(Registro r) {
+  final nombre = (r.contrataNombre ?? '').trim();
+  return nombre.isEmpty ? null : t("contrata_ver").replaceAll('{nombre}', nombre);
+}
+
 /// Convierte un valor JSON (lista o null) en lista de textos no vacíos.
 List<String> listaTextos(dynamic v) =>
     v is List ? v.where((e) => e != null && e.toString().isNotEmpty).map((e) => e.toString()).toList() : <String>[];
@@ -1332,6 +1386,11 @@ class Registro {
   /// uuid del trabajo y de su máquina: el id es de cada base (PC o nube) y el uuid es el mismo
   /// en todas. Se guardan al crear el cambio y se mandan con él (ver camposUuid).
   String? uuid, maquinaUuid;
+  /// Contrata externa que hizo el trabajo: su id y uuid (las de la lista guardada en el móvil) y el nombre que
+  /// tiene copiado el trabajo (una contrata borrada del PC no tiene id pero sí nombre). Importe, factura y
+  /// adjuntos de la contrata no existen en el móvil.
+  int? contrataId;
+  String? contrataNombre, contrataUuid;
   /// Firma del cliente (si la sede la pide): PNG local aún sin enviar, nombre del PNG ya en el
   /// servidor, nombre de quien firma y, si no firmó nadie, el motivo.
   String? firmaPath, serverFirma, firmaNombre, firmaMotivo;
@@ -1360,6 +1419,9 @@ class Registro {
     this.sedeId,
     this.uuid,
     this.maquinaUuid,
+    this.contrataId,
+    this.contrataNombre,
+    this.contrataUuid,
     this.firmaPath,
     this.serverFirma,
     this.firmaNombre,
@@ -1392,6 +1454,9 @@ class Registro {
     'sedeId': sedeId,
     if (uuid != null) 'uuid': uuid,
     if (maquinaUuid != null) 'maquinaUuid': maquinaUuid,
+    if (contrataId != null) 'contrataId': contrataId,
+    if (contrataNombre != null) 'contrataNombre': contrataNombre,
+    if (contrataUuid != null) 'contrataUuid': contrataUuid,
     if (firmaPath != null) 'firmaPath': firmaPath,
     if (serverFirma != null) 'serverFirma': serverFirma,
     if (firmaNombre != null) 'firmaNombre': firmaNombre,
@@ -1425,6 +1490,9 @@ class Registro {
     sedeId: json['sedeId'],
     uuid: json['uuid'] as String?,
     maquinaUuid: json['maquinaUuid'] as String?,
+    contrataId: json['contrataId'] as int?,
+    contrataNombre: json['contrataNombre'] as String?,
+    contrataUuid: json['contrataUuid'] as String?,
     firmaPath: json['firmaPath'] as String?,
     serverFirma: json['serverFirma'] as String?,
     firmaNombre: json['firmaNombre'] as String?,
@@ -2246,6 +2314,7 @@ class _TabMisRegistrosState extends State<TabMisRegistros> {
         if (item.materiales.isNotEmpty) req.fields['materiales'] = json.encode(item.materiales);
         if (item.maquinaId != null) req.fields['maquina_id'] = item.maquinaId.toString();
         if (item.maquinaId != null && item.maquinaUuid != null) req.fields['maquina_id_uuid'] = item.maquinaUuid!;
+        req.fields.addAll(camposContrataEnvio(camposContrataCola(item.contrataId, item.contrataUuid)));
         if (item.maquinaId == null && item.sedeId != null) req.fields['sede_id'] = item.sedeId.toString();
 
         if (item.imagePath != null && File(item.imagePath!).existsSync()) {
@@ -2276,7 +2345,7 @@ class _TabMisRegistrosState extends State<TabMisRegistros> {
             final List<dynamic> dH = body is Map ? (body['items'] ?? []) : body;
             List<Map<String, dynamic>> nuevosH = dH.map((i) => {
               'id': i['id'], 'titulo': "${i['fecha']}", 'detalles': i['descripcion'],
-              'tags': i['tags'], 'serverImageName': i['foto'], 'serverImageNameDespues': i['foto_d'], 'serverFotosExtra': listaTextos(i['fotos']), 'imagePath': i['raw_desc'], 'maquinaId': i['maquina_id'], 'maquinaNombre': i['maquina_nombre'], 'checklist': i['checklist'], 'materiales': i['materiales'] ?? [], 'minutosTrabajo': i['minutos_trabajo'], 'personas': i['personas'] ?? 1, 'sedeId': i['sede_id'], 'uuid': i['uuid'], 'maquinaUuid': i['maquina_id_uuid'], 'serverFirma': i['firma'], 'firmaNombre': i['firma_nombre'], 'firmaMotivo': i['firma_motivo']
+              'tags': i['tags'], 'serverImageName': i['foto'], 'serverImageNameDespues': i['foto_d'], 'serverFotosExtra': listaTextos(i['fotos']), 'imagePath': i['raw_desc'], 'maquinaId': i['maquina_id'], 'maquinaNombre': i['maquina_nombre'], 'checklist': i['checklist'], 'materiales': i['materiales'] ?? [], 'minutosTrabajo': i['minutos_trabajo'], 'personas': i['personas'] ?? 1, 'sedeId': i['sede_id'], 'uuid': i['uuid'], 'maquinaUuid': i['maquina_id_uuid'], 'contrataId': i['contrata_id'], 'contrataNombre': i['contrata_nombre'], 'contrataUuid': i['contrata_id_uuid'], 'serverFirma': i['firma'], 'firmaNombre': i['firma_nombre'], 'firmaMotivo': i['firma_motivo']
             }).toList();
             await cachearFotosHistorial(urlUsar, nuevosH);
             final prefs = await SharedPreferences.getInstance();
@@ -2508,7 +2577,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
           final List<dynamic> dH = body is Map ? (body['items'] ?? []) : body;
           List<Map<String, dynamic>> nuevosH = dH.map((i) => {
             'id': i['id'], 'titulo': "${i['fecha']}", 'detalles': i['descripcion'],
-            'tags': i['tags'], 'serverImageName': i['foto'], 'serverImageNameDespues': i['foto_d'], 'serverFotosExtra': listaTextos(i['fotos']), 'imagePath': i['raw_desc'], 'maquinaId': i['maquina_id'], 'maquinaNombre': i['maquina_nombre'], 'checklist': i['checklist'], 'materiales': i['materiales'] ?? [], 'minutosTrabajo': i['minutos_trabajo'], 'personas': i['personas'] ?? 1, 'sedeId': i['sede_id'], 'uuid': i['uuid'], 'maquinaUuid': i['maquina_id_uuid'], 'serverFirma': i['firma'], 'firmaNombre': i['firma_nombre'], 'firmaMotivo': i['firma_motivo']
+            'tags': i['tags'], 'serverImageName': i['foto'], 'serverImageNameDespues': i['foto_d'], 'serverFotosExtra': listaTextos(i['fotos']), 'imagePath': i['raw_desc'], 'maquinaId': i['maquina_id'], 'maquinaNombre': i['maquina_nombre'], 'checklist': i['checklist'], 'materiales': i['materiales'] ?? [], 'minutosTrabajo': i['minutos_trabajo'], 'personas': i['personas'] ?? 1, 'sedeId': i['sede_id'], 'uuid': i['uuid'], 'maquinaUuid': i['maquina_id_uuid'], 'contrataId': i['contrata_id'], 'contrataNombre': i['contrata_nombre'], 'contrataUuid': i['contrata_id_uuid'], 'serverFirma': i['firma'], 'firmaNombre': i['firma_nombre'], 'firmaMotivo': i['firma_motivo']
           }).toList();
           await cachearFotosHistorial(_urlPC!, nuevosH);
           List<Map<String, dynamic>> cacheH = [];
@@ -2571,6 +2640,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
       if (d['sede_id'] != null) r.fields['sede_id'] = d['sede_id'].toString();
       // En una edición la clave va también a null: campo vacío = «Sin máquina» (el servidor la quita).
       if (d.containsKey('maquina_id')) r.fields['maquina_id'] = d['maquina_id']?.toString() ?? '';
+      r.fields.addAll(camposContrataEnvio(d));   // contrata: solo si se eligió o cambió (vacío = quitarla); nunca importe ni factura
       if (d['borrador'] != null) r.fields['borrador'] = json.encode(d['borrador']);
 
       // --- ENVÍO DE FECHA ---
@@ -2623,6 +2693,13 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
     if (_tagsLocales.containsKey(p.id.toString())) return _tagsLocales[p.id.toString()];
     return null;
   }
+  /// Contrata del trabajo original cuando [p] es una reversión de historial aún sin enviar (null si no lo es).
+  Map<String, dynamic>? _contrataDeReversion(PendientePC p) {
+    final i = _colaRevertir.indexWhere((t) => t['idTemp'] == p.id);
+    if (i == -1 || _colaRevertir[i]['registro'] is! Map) return null;
+    final reg = _colaRevertir[i]['registro'] as Map;
+    return {'id': reg['contrataId'], 'nombre': reg['contrataNombre'], 'uuid': reg['contrataUuid']};
+  }
   void _editarColaSalida(int index) {
     var item = _colaSalida[index];
     final int? maquinaInicial = (item['maquina_id'] as int?) ?? (item['maquinaIdPendiente'] as int?);
@@ -2644,6 +2721,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
       minutosTrabajo: item['minutos_trabajo'] as int?,
       personas: (item['personas'] as int?) ?? 1,
       checklist: item['checklist'] is Map ? Map<String, dynamic>.from(item['checklist'] as Map) : null,
+      contrataId: item['contrata_id'] as int?, contrataNombre: item['contrata_nombre'] as String?, contrataUuid: item['contrata_id_uuid'] as String?,
     );
     Navigator.push(context, MaterialPageRoute(builder: (_) => FormScreen(
       registroExistente: reg,
@@ -2679,6 +2757,9 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
             editada.remove('maquina_id_uuid');
             editada.addAll(camposMaquinaCola(r.maquinaId, maquinaUuid));
           }
+          // La contrata se sustituye entera por la que deja el formulario (sin ella, ninguna clave).
+          editada.remove('contrata_id'); editada.remove('contrata_id_uuid'); editada.remove('contrata_nombre');
+          editada.addAll(camposContrataCola(r.contrataId, r.contrataUuid, r.contrataNombre));
           _colaSalida[index] = editada;
         });
         _guardarCache();
@@ -2725,6 +2806,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
     Navigator.push(context, MaterialPageRoute(builder: (_) => FormScreen(
       // Si es una edición del historial aún sin enviar (id temporal en _colaRevertir) no se pide firma.
       pedirFirma: !_colaRevertir.any((t) => t['idTemp'] == p.id),
+      contrataInicial: _contrataDeReversion(p),
       pendientePC: p, fotoInicialPath: fl, fotoDespuesInicialPath: fd, serverImageName: fs, serverImageNameDespues: fsd, urlPC: _urlPC, tagsIniciales: tagsPrevias ?? p.borrador?['tags'] as String?,
       onBorrador: _colaRevertir.any((t) => t['idTemp'] == p.id) ? null : (r) => _dejarPendienteEnBorrador(p, r),
       fotosExtraIniciales: _galeriaLocales[refGaleria] ?? _galeriaLocales[p.id.toString()],
@@ -2754,7 +2836,9 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
           if (ce != null) { try { edicionesHist = List<Map<String, dynamic>>.from(json.decode(ce)); } catch (_) {} }
           edicionesHist.removeWhere((e) => e['id'] == idOriginal);
           edicionesHist.add({'id': idOriginal, 'op': nuevaOperacion(), 'detalles': descFinal, 'tags': r.tags, 'fotoPath': r.imagePath, 'fotoPathDespues': r.imagePathDespues,
-              'fotosExtra': r.fotosExtra, 'fotosExtraMantener': r.serverFotosExtra});
+              'fotosExtra': r.fotosExtra, 'fotosExtraMantener': r.serverFotosExtra,
+              // contrata: solo si se cambió respecto a la del trabajo original de la reversión
+              ...camposContrataEdicionDeRegistro(entry['registro'] is Map ? Map<String, dynamic>.from(entry['registro'] as Map) : null, r.contrataId, r.contrataNombre, r.contrataUuid)});
           await prefs.setString('historial_cola_ediciones', json.encode(edicionesHist));
 
           final regOriginal = entry['registro'] != null ? Map<String, dynamic>.from(entry['registro']) : null;
@@ -2765,6 +2849,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
             if (r.imagePathDespues != null) regOriginal['imagePathDespues'] = r.imagePathDespues;
             regOriginal['serverFotosExtra'] = r.serverFotosExtra;
             regOriginal['fotosExtra'] = r.fotosExtra;
+            _ponerContrataEnJson(regOriginal, r);
             List<Map<String, dynamic>> cacheHist = [];
             final ch = prefs.getString('historial_cache');
             if (ch != null) { try { cacheHist = List<Map<String, dynamic>>.from(json.decode(ch)); } catch (_) {} }
@@ -2816,6 +2901,8 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
           if ((r.firmaNombre ?? '').isNotEmpty) 'firma_nombre': r.firmaNombre,
           if ((r.firmaMotivo ?? '').isNotEmpty) 'firma_motivo': r.firmaMotivo,
           ...camposMaquinaCola(r.maquinaId, maquinaUuidCompletar),
+          // Contrata que hizo el trabajo (solo su id y su nombre; importe, factura y adjuntos se ponen en el PC).
+          ...camposContrataCola(r.contrataId, r.contrataUuid, r.contrataNombre),
         };
         // ---------------------
 
@@ -2848,14 +2935,16 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
           if (ce != null) { try { edicionesHist = List<Map<String, dynamic>>.from(json.decode(ce)); } catch (_) {} }
           edicionesHist.removeWhere((e) => e['id'] == idOriginal);
           edicionesHist.add({'id': idOriginal, 'op': nuevaOperacion(), 'detalles': descFinal, 'tags': r.tags, 'fotoPath': r.imagePath, 'fotoPathDespues': r.imagePathDespues,
-              'fotosExtra': r.fotosExtra, 'fotosExtraMantener': r.serverFotosExtra});
+              'fotosExtra': r.fotosExtra, 'fotosExtraMantener': r.serverFotosExtra,
+              // contrata: solo si se cambió respecto a la del trabajo original de la reversión
+              ...camposContrataEdicionDeRegistro(entry['registro'] is Map ? Map<String, dynamic>.from(entry['registro'] as Map) : null, r.contrataId, r.contrataNombre, r.contrataUuid)});
           await prefs.setString('historial_cola_ediciones', json.encode(edicionesHist));
           if (entry['registro'] is Map) {
             final reg = Map<String, dynamic>.from(entry['registro']);
             reg['detalles'] = descFinal; reg['tags'] = r.tags;
             if (r.imagePath != null) reg['imagePath'] = r.imagePath;
             if (r.imagePathDespues != null) reg['imagePathDespues'] = r.imagePathDespues;
-            reg['serverFotosExtra'] = r.serverFotosExtra; reg['fotosExtra'] = r.fotosExtra;
+            reg['serverFotosExtra'] = r.serverFotosExtra; reg['fotosExtra'] = r.fotosExtra; _ponerContrataEnJson(reg, r);
             _colaRevertir[idxRev] = {...entry, 'registro': reg};
           }
           final k0 = p.id.toString();
@@ -3244,7 +3333,7 @@ class _TabAvisosState extends State<TabAvisos> {
           final List<dynamic> dH = body is Map ? (body['items'] ?? []) : body;
           List<Map<String, dynamic>> nuevosH = dH.map((i) => {
             'id': i['id'], 'titulo': "${i['fecha']}", 'detalles': i['descripcion'],
-            'tags': i['tags'], 'serverImageName': i['foto'], 'serverImageNameDespues': i['foto_d'], 'serverFotosExtra': listaTextos(i['fotos']), 'imagePath': i['raw_desc'], 'maquinaId': i['maquina_id'], 'maquinaNombre': i['maquina_nombre'], 'checklist': i['checklist'], 'materiales': i['materiales'] ?? [], 'minutosTrabajo': i['minutos_trabajo'], 'personas': i['personas'] ?? 1, 'sedeId': i['sede_id'], 'uuid': i['uuid'], 'maquinaUuid': i['maquina_id_uuid'], 'serverFirma': i['firma'], 'firmaNombre': i['firma_nombre'], 'firmaMotivo': i['firma_motivo']
+            'tags': i['tags'], 'serverImageName': i['foto'], 'serverImageNameDespues': i['foto_d'], 'serverFotosExtra': listaTextos(i['fotos']), 'imagePath': i['raw_desc'], 'maquinaId': i['maquina_id'], 'maquinaNombre': i['maquina_nombre'], 'checklist': i['checklist'], 'materiales': i['materiales'] ?? [], 'minutosTrabajo': i['minutos_trabajo'], 'personas': i['personas'] ?? 1, 'sedeId': i['sede_id'], 'uuid': i['uuid'], 'maquinaUuid': i['maquina_id_uuid'], 'contrataId': i['contrata_id'], 'contrataNombre': i['contrata_nombre'], 'contrataUuid': i['contrata_id_uuid'], 'serverFirma': i['firma'], 'firmaNombre': i['firma_nombre'], 'firmaMotivo': i['firma_motivo']
           }).toList();
           await cachearFotosHistorial(_urlPC!, nuevosH);
           List<Map<String, dynamic>> cacheH = [];
@@ -3427,6 +3516,9 @@ class _TabHistorialState extends State<TabHistorial> {
   Future<void> _guardarCola() async { final p = await SharedPreferences.getInstance(); await p.setString('historial_cola_ediciones', json.encode(_colaEdiciones)); }
   void _aplicarCambiosVisuales() {
     for (var e in _colaEdiciones) { int i = _registros.indexWhere((r) => r.id.toString() == e['id']); if (i != -1) { _registros[i] = Registro(id: _registros[i].id, titulo: _registros[i].titulo, detalles: e['detalles'], tags: e['tags'], serverImageName: _registros[i].serverImageName, serverImageNameDespues: _registros[i].serverImageNameDespues, imagePath: e['fotoPath'] ?? _registros[i].imagePath, imagePathDespues: e['fotoPathDespues'] ?? _registros[i].imagePathDespues, maquinaId: e.containsKey('maquinaId') ? e['maquinaId'] : _registros[i].maquinaId,
+        contrataId: e.containsKey('contrata_id') ? e['contrata_id'] as int? : _registros[i].contrataId,
+        contrataNombre: e.containsKey('contrata_id') ? e['contrata_nombre'] as String? : _registros[i].contrataNombre,
+        contrataUuid: e.containsKey('contrata_id') ? e['contrata_id_uuid'] as String? : _registros[i].contrataUuid,
         serverFotosExtra: e.containsKey('fotosExtraMantener') ? listaTextos(e['fotosExtraMantener']) : _registros[i].serverFotosExtra, fotosExtra: listaTextos(e['fotosExtra']),
         checklist: _registros[i].checklist,
         materiales: e.containsKey('materiales') ? List<Map<String, dynamic>>.from((e['materiales'] as List).map((x) => Map<String, dynamic>.from(x))) : _registros[i].materiales,
@@ -3443,6 +3535,7 @@ class _TabHistorialState extends State<TabHistorial> {
         req.headers.addAll(cabeceraOperacion(e['op']));
         req.fields['id'] = e['id']; req.fields['detalles'] = e['detalles']; req.fields['tags'] = e['tags'];
         if (e.containsKey('maquinaId')) req.fields['maquina_id'] = (e['maquinaId'] ?? '').toString();
+        req.fields.addAll(camposContrataEnvio(e));   // contrata: solo si el usuario la cambió (vacío = quitarla)
         req.fields.addAll(camposUuid(e));
         if (e['fotoPath'] != null && File(e['fotoPath']).existsSync()) req.files.add(await http.MultipartFile.fromPath('foto', e['fotoPath']));
         if (e['fotoPathDespues'] != null && File(e['fotoPathDespues']).existsSync()) req.files.add(await http.MultipartFile.fromPath('foto_despues', e['fotoPathDespues']));
@@ -3499,7 +3592,7 @@ class _TabHistorialState extends State<TabHistorial> {
     final body = json.decode(res.body);
     final List<dynamic> d = body is Map ? (body['items'] ?? []) : body; // compat por si el servidor es antiguo
     _hayMas = body is Map ? (body['has_more'] ?? false) : false;
-    List<Registro> nuevos = d.map((i) => Registro(id: i['id'], titulo: "${i['fecha']}", detalles: i['descripcion'], tags: i['tags'], serverImageName: i['foto'], serverImageNameDespues: i['foto_d'], serverFotosExtra: listaTextos(i['fotos']), imagePath: i['raw_desc'], maquinaId: i['maquina_id'], maquinaNombre: i['maquina_nombre'], sedeId: i['sede_id'], uuid: i['uuid'] as String?, maquinaUuid: i['maquina_id_uuid'] as String?, serverFirma: i['firma'] as String?, firmaNombre: i['firma_nombre'] as String?, firmaMotivo: i['firma_motivo'] as String?, checklist: i['checklist'] is Map ? Map<String, dynamic>.from(i['checklist']) : null,
+    List<Registro> nuevos = d.map((i) => Registro(id: i['id'], titulo: "${i['fecha']}", detalles: i['descripcion'], tags: i['tags'], serverImageName: i['foto'], serverImageNameDespues: i['foto_d'], serverFotosExtra: listaTextos(i['fotos']), imagePath: i['raw_desc'], maquinaId: i['maquina_id'], maquinaNombre: i['maquina_nombre'], sedeId: i['sede_id'], uuid: i['uuid'] as String?, maquinaUuid: i['maquina_id_uuid'] as String?, contrataId: i['contrata_id'] as int?, contrataNombre: i['contrata_nombre'] as String?, contrataUuid: i['contrata_id_uuid'] as String?, serverFirma: i['firma'] as String?, firmaNombre: i['firma_nombre'] as String?, firmaMotivo: i['firma_motivo'] as String?, checklist: i['checklist'] is Map ? Map<String, dynamic>.from(i['checklist']) : null,
         materiales: (i['materiales'] as List? ?? []).map((e) => Map<String, dynamic>.from(e)).toList(),
         minutosTrabajo: i['minutos_trabajo'], personas: i['personas'] ?? 1)).toList();
     final dir = await getApplicationDocumentsDirectory();
@@ -3637,7 +3730,7 @@ class _TabHistorialState extends State<TabHistorial> {
     if (ep.isNotEmpty && ep['fotoPath'] != null) lp = ep['fotoPath']; else if (r.serverImageName != null) { final fp = await _localPath(r.serverImageName!); if (File(fp).existsSync()) lp = fp; }
     if (ep.isNotEmpty && ep['fotoPathDespues'] != null) lpD = ep['fotoPathDespues']; else if (r.serverImageNameDespues != null) { final fpD = await _localPath(r.serverImageNameDespues!); if (File(fpD).existsSync()) lpD = fpD; }
     int? maquinaIdInicial = (ep.isNotEmpty && ep.containsKey('maquinaId')) ? ep['maquinaId'] : r.maquinaId;
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => FormScreen(urlPC: _urlPC, serverImageName: r.serverImageName, serverImageNameDespues: r.serverImageNameDespues, registroExistente: Registro(id: r.id, titulo: "", detalles: r.imagePath??r.detalles, tags: r.tags, imagePath: lp, imagePathDespues: lpD, maquinaId: maquinaIdInicial,
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => FormScreen(urlPC: _urlPC, serverImageName: r.serverImageName, serverImageNameDespues: r.serverImageNameDespues, registroExistente: Registro(id: r.id, titulo: "", detalles: r.imagePath??r.detalles, tags: r.tags, imagePath: lp, imagePathDespues: lpD, maquinaId: maquinaIdInicial, contrataId: r.contrataId, contrataNombre: r.contrataNombre, contrataUuid: r.contrataUuid,
         // Si ya había una edición sin enviar, su colección es la vigente.
         serverFotosExtra: ep.containsKey('fotosExtraMantener') ? listaTextos(ep['fotosExtraMantener']) : r.serverFotosExtra,
         fotosExtra: listaTextos(ep['fotosExtra']),
@@ -3650,7 +3743,10 @@ class _TabHistorialState extends State<TabHistorial> {
           'fotosExtra': re.fotosExtra, 'fotosExtraMantener': re.serverFotosExtra,
           // Repuestos usados: el PC ajusta el stock por la diferencia
           'materiales': re.materiales,
-          'minutos_trabajo': re.minutosTrabajo, 'personas': re.personas};
+          'minutos_trabajo': re.minutosTrabajo, 'personas': re.personas,
+          // Contrata: solo si el usuario la ha cambiado respecto a lo que hay en el PC (si no, el servidor conserva la suya)
+          ...camposContrataEdicion(previa: ep, idActual: r.contrataId, nombreActual: r.contrataNombre,
+              idNuevo: re.contrataId, nombreNuevo: re.contrataNombre, uuidNuevo: re.contrataUuid)};
       int i = _colaEdiciones.indexWhere((e) => e['id'] == r.id.toString()); if (i != -1) _colaEdiciones[i] = ne; else _colaEdiciones.add(ne);
       await _guardarCola(); setState(() => _aplicarCambiosVisuales()); _sincronizarEdiciones(); ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t("msg_guardado"))));
     })));
@@ -3767,6 +3863,12 @@ class _TabHistorialState extends State<TabHistorial> {
                   const Icon(Icons.precision_manufacturing, size: 14, color: Colors.blueGrey),
                   const SizedBox(width: 4),
                   Flexible(child: Text(r.maquinaNombre!, style: const TextStyle(fontSize: 12, color: Colors.blueGrey))),
+                ])),
+              if (textoContrata(r) != null)
+                Padding(padding: const EdgeInsets.only(top: 2), child: Row(children: [
+                  const Icon(Icons.engineering, size: 14, color: Colors.blueGrey),
+                  const SizedBox(width: 4),
+                  Flexible(child: Text(textoContrata(r)!, style: const TextStyle(fontSize: 12, color: Colors.blueGrey))),
                 ])),
               filaChecklistHistorial(context, r.checklist, r.detalles.split('\n').first),
               if ((r.minutosTrabajo ?? 0) > 0) Padding(padding: const EdgeInsets.only(top: 3), child: Row(children: [
@@ -4084,7 +4186,8 @@ class GaleriaFotosTrabajo extends StatelessWidget {
 }
 
 class FormScreen extends StatefulWidget { final Function(Registro) onSave; final Function(Registro)? onUpdate; final PendientePC? pendientePC; final Registro? registroExistente; final bool esCrearPendiente, esHistorial; /// false = al terminar no se pide la firma del cliente.
-  final bool pedirFirma; final String? fotoInicialPath, serverImageName, urlPC, serverImageNameDespues, tagsIniciales; const FormScreen({super.key, required this.onSave, this.onUpdate, this.pendientePC, this.registroExistente, this.esCrearPendiente=false, this.esHistorial=false, this.pedirFirma=true, this.fotoInicialPath, this.serverImageName, this.urlPC, this.serverImageNameDespues, this.tagsIniciales, this.fotosExtraIniciales, this.maquinaInicialId, this.onBorrador, this.fotoDespuesInicialPath}); final List<String>? fotosExtraIniciales;
+  final bool pedirFirma; /// Contrata con la que se abre al completar un pendiente que viene de revertir un trabajo ({id, nombre, uuid}); manda sobre la del borrador.
+  final Map<String, dynamic>? contrataInicial; final String? fotoInicialPath, serverImageName, urlPC, serverImageNameDespues, tagsIniciales; const FormScreen({super.key, required this.onSave, this.onUpdate, this.pendientePC, this.registroExistente, this.esCrearPendiente=false, this.esHistorial=false, this.pedirFirma=true, this.contrataInicial, this.fotoInicialPath, this.serverImageName, this.urlPC, this.serverImageNameDespues, this.tagsIniciales, this.fotosExtraIniciales, this.maquinaInicialId, this.onBorrador, this.fotoDespuesInicialPath}); final List<String>? fotosExtraIniciales;
   /// «Dejar en borrador»: guarda el trabajo a medias como pendiente (ver PendientePC.borrador). Si es null, el botón no sale.
   final Function(Registro)? onBorrador;
   /// Foto «después» guardada en el móvil de un borrador (se muestra al reabrirlo).
@@ -4099,6 +4202,13 @@ class _FormScreenState extends State<FormScreen> {
   int _personas = 1;
   int? _maquinaId;
   int? _especialidadId;
+  /// Contratas externas de la lista guardada en el móvil y la elegida: null = ninguna; [kContrataBorrada] = la que
+  /// tenía el trabajo y ya no existe en el PC (solo hay nombre); si no, su id. Lo que tenía al abrir se guarda
+  /// para devolverlo tal cual si el usuario no lo toca (nunca se manda una contrata vacía sin querer).
+  List<Map<String, dynamic>> _contratas = [];
+  int? _contrataSel;
+  int? _contrataIdInicial;
+  String? _contrataNombreInicial, _contrataUuidInicial;
   List<MapEntry<String, int?>> _arbolMaquinas = MaquinasCache.arbol([]);
   List<Map<String, dynamic>> _especialidades = [];
   /// Colección de fotos extra del trabajo (ver GaleriaFotosTrabajo).
@@ -4121,11 +4231,22 @@ class _FormScreenState extends State<FormScreen> {
         _materiales = (bor['materiales'] is List ? bor['materiales'] as List : const []).map((e) => Map<String, dynamic>.from(e as Map)).toList();
         _tiempoCtrl.text = textoEntradaDuracion(bor['minutos_trabajo'] as int?);
         _personas = (bor['personas'] as int?) ?? 1;
+        // La contrata que se eligió al dejarlo en borrador (el servidor ya descartó la que dejó de ser contrata)
+        _contrataIdInicial = bor['contrata_id'] as int?; _contrataNombreInicial = bor['contrata_nombre'] as String?;
+        _contrataUuidInicial = bor['contrata_id_uuid'] as String?;
+        _contrataSel = _contrataIdInicial ?? ((_contrataNombreInicial ?? '').isNotEmpty ? kContrataBorrada : null);
       }
       _maquinaId = widget.pendientePC!.maquinaId;
       if (widget.tagsIniciales != null) { final tgs = widget.tagsIniciales!; _u=tgs.contains("Urgente"); _e=tgs.contains("Eléctrico"); _m=tgs.contains("Mecánico"); _p=tgs.contains("Preventivo"); _tag.text = tgs.split(', ').where((x) => x.isNotEmpty && !['Urgente','Eléctrico','Mecánico','Preventivo'].contains(x)).join(', '); }
     }
-    if (widget.registroExistente != null) { final r = widget.registroExistente!; if (r.titulo.isNotEmpty) _t.text = r.titulo; _d.text = r.detalles.replaceAll(RegExp(r"\[FOTO.*?:.*?\]"), "").replaceAll(RegExp(r"\[REF:.*?\]"), "").trim(); if (r.imagePath != null && File(r.imagePath!).existsSync()) _img = r.imagePath; if (r.imagePathDespues != null && File(r.imagePathDespues!).existsSync()) _imgDespues = r.imagePathDespues; _u=r.tags.contains("Urgente"); _e=r.tags.contains("Eléctrico"); _m=r.tags.contains("Mecánico"); _p=r.tags.contains("Preventivo"); _tag.text = r.tags.split(', ').where((t) => !['Urgente','Eléctrico','Mecánico','Preventivo'].contains(t)).join(', '); _materiales = r.materiales.map((e) => Map<String, dynamic>.from(e)).toList(); _tiempoCtrl.text = textoEntradaDuracion(r.minutosTrabajo); _personas = r.personas; _maquinaId = r.maquinaId; _prioridad = r.prioridad; }
+    if (widget.contrataInicial != null) {
+      final ci = widget.contrataInicial!;
+      _contrataIdInicial = ci['id'] as int?; _contrataNombreInicial = ci['nombre'] as String?; _contrataUuidInicial = ci['uuid'] as String?;
+      _contrataSel = _contrataIdInicial ?? ((_contrataNombreInicial ?? '').isNotEmpty ? kContrataBorrada : null);
+    }
+    if (widget.registroExistente != null) { final r = widget.registroExistente!; if (r.titulo.isNotEmpty) _t.text = r.titulo; _d.text = r.detalles.replaceAll(RegExp(r"\[FOTO.*?:.*?\]"), "").replaceAll(RegExp(r"\[REF:.*?\]"), "").trim(); if (r.imagePath != null && File(r.imagePath!).existsSync()) _img = r.imagePath; if (r.imagePathDespues != null && File(r.imagePathDespues!).existsSync()) _imgDespues = r.imagePathDespues; _u=r.tags.contains("Urgente"); _e=r.tags.contains("Eléctrico"); _m=r.tags.contains("Mecánico"); _p=r.tags.contains("Preventivo"); _tag.text = r.tags.split(', ').where((t) => !['Urgente','Eléctrico','Mecánico','Preventivo'].contains(t)).join(', '); _materiales = r.materiales.map((e) => Map<String, dynamic>.from(e)).toList(); _tiempoCtrl.text = textoEntradaDuracion(r.minutosTrabajo); _personas = r.personas; _maquinaId = r.maquinaId; _prioridad = r.prioridad;
+      _contrataIdInicial = r.contrataId; _contrataNombreInicial = r.contrataNombre; _contrataUuidInicial = r.contrataUuid;
+      _contrataSel = r.contrataId ?? ((r.contrataNombre ?? '').isNotEmpty ? kContrataBorrada : null); }
     if (widget.pendientePC != null) {
       // Un pendiente puede traer colección si viene de revertir un trabajo.
       _d.text = _d.text.replaceAll(RegExp(r"\[FOTOS:.*?\]"), "").trim();
@@ -4144,6 +4265,7 @@ class _FormScreenState extends State<FormScreen> {
     getApplicationDocumentsDirectory().then((d) { if (mounted) setState(() => _dirDocs = d.path); });
     _cargarMaquinas();
     _cargarEspecialidades();
+    if (_muestraContrata) _cargarContratas();
   }
   Future<void> _galeriaCamara() async {
     final f = await ImagePicker().pickImage(source: ImageSource.camera, imageQuality: kFotoCalidad, maxWidth: kFotoLadoMax, maxHeight: kFotoLadoMax);
@@ -4203,6 +4325,32 @@ class _FormScreenState extends State<FormScreen> {
     final planas = await MaquinasCache.obtener();
     if (!mounted) return;
     setState(() => _arbolMaquinas = MaquinasCache.arbol(planas));
+  }
+  /// El selector «Hecho por contrata» solo sale al completar, registrar o editar un trabajo hecho (no al crear
+  /// un pendiente) y no a los operarios, que solo avisan.
+  bool get _muestraContrata => !widget.esCrearPendiente && !AuthService.esOperario;
+  Future<void> _cargarContratas() async {
+    // Primero la lista guardada (funciona sin conexión); después, si hay PC, se refresca.
+    final guardada = await ContratasCache.obtener();
+    if (mounted) setState(() => _contratas = guardada);
+    if (widget.urlPC == null) return;
+    await ContratasCache.sincronizar(widget.urlPC!);
+    final lista = await ContratasCache.obtener();
+    if (!mounted) return;
+    // La elegida que ya no viene en la lista nueva se conserva como «ya no disponible» (no puede quedar fuera de las opciones).
+    setState(() => _contratas = fusionarContratas(_contratas, lista, _contrataSel));
+  }
+  /// Opciones del selector de contrata (ver opcionesContrata).
+  List<DropdownMenuItem<int?>> _opcionesContrata() => [
+    for (final o in opcionesContrata(lista: _contratas, inicialId: _contrataIdInicial, inicialNombre: _contrataNombreInicial,
+        ninguna: t("contrata_ninguna"), plantillaNoDisponible: t("contrata_borrada")))
+      DropdownMenuItem<int?>(value: o.valor, child: Text(o.texto, overflow: TextOverflow.ellipsis)),
+  ];
+  void _alElegirContrata(int? v) {
+    setState(() => _contrataSel = v);
+    final c = _contratas.where((x) => x['id'] == v).firstOrNull;
+    // Aviso no bloqueante: una contrata con documentos caducados se puede elegir igualmente.
+    if (c != null && c['caducada'] == true) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t("contrata_aviso_caducada"))));
   }
   Future<void> _cargarEspecialidades() async {
     if (widget.urlPC != null) await EspecialidadesCache.sincronizar(widget.urlPC!);
@@ -4290,6 +4438,10 @@ class _FormScreenState extends State<FormScreen> {
         checklist: (lista != null && lista.isNotEmpty) ? lista : null,
         minutosTrabajo: leerDuracion(_tiempoCtrl.text), personas: _personas,
         firmaPath: firma.ruta, firmaNombre: firma.nombre.isEmpty ? null : firma.nombre, firmaMotivo: firma.motivo.isEmpty ? null : firma.motivo);
+    // Contrata: sin tocarla, lo mismo que traía el trabajo; si se elige otra, con su uuid de la lista.
+    final ce = contrataDelFormulario(sel: _contrataSel, inicialId: _contrataIdInicial, inicialNombre: _contrataNombreInicial,
+        inicialUuid: _contrataUuidInicial, lista: _contratas);
+    r.contrataId = ce.id; r.contrataNombre = ce.nombre; r.contrataUuid = ce.uuid;
     if (end && widget.pendientePC != null) {
       borrarBorradorChecklist(claveBorradorChecklist('pendiente', widget.pendientePC!.uuid, widget.pendientePC!.id));
     }
@@ -4369,6 +4521,16 @@ class _FormScreenState extends State<FormScreen> {
           items: _arbolMaquinas.map((e) => DropdownMenuItem<int?>(value: e.value, child: Text(e.key))).toList(),
           onChanged: (v) => setState(() => _maquinaId = v),
         ),
+        if (_muestraContrata) ...[
+          const SizedBox(height: 15),
+          DropdownButtonFormField<int?>(
+            value: _contrataSel,
+            decoration: InputDecoration(labelText: t("contrata_lbl_hecho_por")),
+            isExpanded: true,
+            items: _opcionesContrata(),
+            onChanged: _alElegirContrata,
+          ),
+        ],
         if (!widget.esCrearPendiente) ...[
           const SizedBox(height: 10),
           CampoTiempoTrabajo(controlador: _tiempoCtrl, personas: _personas, alCambiarPersonas: (v) => setState(() => _personas = v)),
@@ -4716,6 +4878,7 @@ class SincronizadorGlobal {
           if (item.minutosTrabajo != null) { req.fields['minutos_trabajo'] = '${item.minutosTrabajo}'; req.fields['personas'] = '${item.personas}'; }
         if (item.maquinaId != null) req.fields['maquina_id'] = item.maquinaId.toString();
         if (item.maquinaId != null && item.maquinaUuid != null) req.fields['maquina_id_uuid'] = item.maquinaUuid!;
+        req.fields.addAll(camposContrataEnvio(camposContrataCola(item.contrataId, item.contrataUuid)));
         if (item.maquinaId == null && item.sedeId != null) req.fields['sede_id'] = item.sedeId.toString();
           if (item.imagePath != null && File(item.imagePath!).existsSync()) {
             req.files.add(await http.MultipartFile.fromPath('foto', item.imagePath!));
@@ -4768,6 +4931,7 @@ class SincronizadorGlobal {
         if (d['sede_id'] != null) r.fields['sede_id'] = d['sede_id'].toString();
         // Campo vacío = «Sin máquina» en una edición (ver _apiMultipart).
         if (d.containsKey('maquina_id')) r.fields['maquina_id'] = d['maquina_id']?.toString() ?? '';
+        r.fields.addAll(camposContrataEnvio(d));   // contrata: solo si se eligió o cambió (vacío = quitarla); nunca importe ni factura
         if (d['borrador'] != null) r.fields['borrador'] = json.encode(d['borrador']);
         if (d.containsKey('fecha') && d['fecha'] != null) r.fields['fecha'] = d['fecha'];
         if (d['materiales'] != null && (d['materiales'] as List).isNotEmpty) r.fields['materiales'] = json.encode(d['materiales']);
@@ -4832,6 +4996,7 @@ class SincronizadorGlobal {
         req.headers.addAll(cabeceraOperacion(e['op']));
         req.fields['id'] = e['id']; req.fields['detalles'] = e['detalles']; req.fields['tags'] = e['tags'];
         if (e.containsKey('maquinaId')) req.fields['maquina_id'] = (e['maquinaId'] ?? '').toString();
+        req.fields.addAll(camposContrataEnvio(e));   // contrata: solo si el usuario la cambió (vacío = quitarla)
         req.fields.addAll(camposUuid(e));
         if (e['fotoPath'] != null && File(e['fotoPath']).existsSync()) req.files.add(await http.MultipartFile.fromPath('foto', e['fotoPath']));
         if (e['fotoPathDespues'] != null && File(e['fotoPathDespues']).existsSync()) req.files.add(await http.MultipartFile.fromPath('foto_despues', e['fotoPathDespues']));
@@ -4862,7 +5027,7 @@ class SincronizadorGlobal {
         final List<dynamic> dH = body is Map ? (body['items'] ?? []) : body;
         nuevosH = dH.map((i) => <String, dynamic>{
           'id': i['id'], 'titulo': "${i['fecha']}", 'detalles': i['descripcion'],
-          'tags': i['tags'], 'serverImageName': i['foto'], 'serverImageNameDespues': i['foto_d'], 'serverFotosExtra': listaTextos(i['fotos']), 'imagePath': i['raw_desc'], 'maquinaId': i['maquina_id'], 'maquinaNombre': i['maquina_nombre'], 'checklist': i['checklist'], 'materiales': i['materiales'] ?? [], 'minutosTrabajo': i['minutos_trabajo'], 'personas': i['personas'] ?? 1, 'sedeId': i['sede_id'], 'uuid': i['uuid'], 'maquinaUuid': i['maquina_id_uuid'], 'serverFirma': i['firma'], 'firmaNombre': i['firma_nombre'], 'firmaMotivo': i['firma_motivo']
+          'tags': i['tags'], 'serverImageName': i['foto'], 'serverImageNameDespues': i['foto_d'], 'serverFotosExtra': listaTextos(i['fotos']), 'imagePath': i['raw_desc'], 'maquinaId': i['maquina_id'], 'maquinaNombre': i['maquina_nombre'], 'checklist': i['checklist'], 'materiales': i['materiales'] ?? [], 'minutosTrabajo': i['minutos_trabajo'], 'personas': i['personas'] ?? 1, 'sedeId': i['sede_id'], 'uuid': i['uuid'], 'maquinaUuid': i['maquina_id_uuid'], 'contrataId': i['contrata_id'], 'contrataNombre': i['contrata_nombre'], 'contrataUuid': i['contrata_id_uuid'], 'serverFirma': i['firma'], 'firmaNombre': i['firma_nombre'], 'firmaMotivo': i['firma_motivo']
         }).toList();
         List<Map<String, dynamic>> cacheH = [];
         final actual = prefs.getString('historial_cache');
@@ -4882,6 +5047,7 @@ class SincronizadorGlobal {
     await Future.wait([
       descargarSedes(),
       MaquinasCache.sincronizar(ip),
+      if (!AuthService.esOperario) ContratasCache.sincronizar(ip),
       RepuestosCache.sincronizar(ip),
       DocumentosCache.sincronizar(ip),
       descargar('pendientes', 'trabajos_pc'),
@@ -4978,6 +5144,12 @@ class _PantallaVerTrabajoState extends State<PantallaVerTrabajo> {
             const Icon(Icons.precision_manufacturing, size: 16, color: Colors.blueGrey),
             const SizedBox(width: 4),
             Flexible(child: Text(r.maquinaNombre!, style: gris)),
+          ])),
+        if (textoContrata(r) != null)
+          Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: [
+            const Icon(Icons.engineering, size: 16, color: Colors.blueGrey),
+            const SizedBox(width: 4),
+            Flexible(child: Text(textoContrata(r)!, style: gris)),
           ])),
         const SizedBox(height: 16),
         Text(t('lbl_detalles'), style: Theme.of(context).textTheme.titleMedium),

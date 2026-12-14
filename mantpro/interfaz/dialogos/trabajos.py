@@ -471,7 +471,9 @@ class CompleteDialog(QDialog):
         l.addWidget(self.repuestos)
         # Contrata externa que lo hizo (el importe, la factura y los adjuntos, solo para administradores)
         from ..widgets.contrata import CampoContrata
+        # (si el trabajo empezado en el móvil ya traía contrata, sale elegida; solo si sigue siendo una contrata válida)
         self.contrata = CampoContrata(self, getattr(parent, "db", None))
+        self.contrata.preseleccionar(borrador.get("contrata_id"))
         l.addWidget(self.contrata)
         b = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel); b.button(QDialogButtonBox.StandardButton.Ok).setText(t("btn_aceptar")); b.button(QDialogButtonBox.StandardButton.Cancel).setText(t("btn_cancelar")); b.accepted.connect(self.accept); b.rejected.connect(self.reject); _montar_con_desplazamiento(self, l, b)
     def accept(self):

@@ -1846,7 +1846,7 @@
   "contrata_lbl_adjuntos": "Pièces jointes de l'intervention (bons de livraison, factures numérisées)",
   "contrata_adj_nuevo": "(nouveau)",
   "contrata_ninguna": "Aucun",
-  "contrata_borrada": "{nombre} (sous-traitant supprimé)",
+  "contrata_borrada": "{nombre} (plus disponible)",
   "contrata_estado_ayer": "Périmé depuis hier",
   "contrata_estado_caducado_n": "Périmé depuis {n} jours",
   "contrata_estado_hoy": "Expire aujourd'hui",

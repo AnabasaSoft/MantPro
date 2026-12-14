@@ -49,6 +49,7 @@ from ..nucleo import subidas_temporales
 from ..nucleo import nube
 from ..nucleo import cifrado_ficheros
 from ..nucleo import trabajos as trabajos_nucleo
+from ..nucleo import contratas
 
 PUERTO_POR_DEFECTO = 5000
 # Cada cuánto, como mucho, pide el PC los anuncios a MantPro Cloud cuando un móvil sincroniza (GET /api/anuncios)
@@ -827,6 +828,7 @@ class ServidorSincronizacion(QThread):
                     conn.commit()
                 self._descontar_materiales_trabajo(request, usuario, titulo, nueva_tarea, fecha_final)
                 self._tiempo_trabajo(request, nueva_tarea)
+                _aplicar_contrata_movil(nueva_tarea, _contrata_pedida(), registrar=False)
 
                 # Emitimos la señal pasando el título correcto para la notificación
                 self.registro_recibido.emit(titulo, detalles, tags, raw_desc if raw_desc else "", filename if filename else "")
@@ -1008,6 +1010,51 @@ class ServidorSincronizacion(QThread):
             except Exception as e:
                 return jsonify({"error": str(e)}), 500
 
+        @self.app.route('/api/contratas', methods=['GET'])
+        @requiere_token
+        @requiere_tecnico
+        def api_get_contratas():
+            """Las contratas para el desplegable «Hecho por contrata» del móvil: solo id, uuid, nombre, especialidad y
+            si tiene documentos caducados. Nunca contacto, notas, documentos ni importes."""
+            try:
+                return jsonify(proveedores.contratas_para_elegir())
+            except Exception as e:
+                return jsonify({"error": str(e)}), 500
+
+        def _contrata_pedida():
+            """La contrata que manda el móvil en el formulario (ya traducida por uuid): MANTENER si no viene (o no se
+            entiende), None si viene vacía («quitarla») y el id si viene uno. Un uuid que aquí no existe (la contrata se
+            borró) deja el id vacío tras la traducción: eso NO es «quitarla», se mantiene lo que había."""
+            if 'contrata_id' not in request.form:
+                return pendientes_nucleo.MANTENER
+            crudo = (request.form.get('contrata_id') or '').strip()
+            if not crudo:
+                if (request.form.get('contrata_id_uuid') or '').strip():
+                    return pendientes_nucleo.MANTENER
+                return None
+            try:
+                return int(crudo)
+            except ValueError:
+                return pendientes_nucleo.MANTENER
+
+        def _aplicar_contrata_movil(tarea_id, contrata_id, registrar):
+            """Fija la contrata de un trabajo que viene del móvil (solo la contrata: el importe, la factura y los
+            adjuntos no se tocan desde aquí NUNCA, sea quien sea el usuario). Si el trabajo ya tiene datos de contrata
+            (importe, factura o adjuntos), no se cambia ni se quita la contrata desde el móvil, ni siquiera un
+            administrador (sin confirmación se perderían esos datos): eso solo se hace desde el PC o la web. Una contrata
+            que no vale se ignora sin error (la cola no se atasca)."""
+            if contrata_id is pendientes_nucleo.MANTENER:
+                return
+            if contratas.tiene_datos(tarea_id):
+                return
+            try:
+                valores = contratas.preparar(g.usuario_mantpro, contratas.de_tarea(tarea_id), contrata_id,
+                                             pendientes_nucleo.MANTENER, pendientes_nucleo.MANTENER,
+                                             pendientes_nucleo.MANTENER, tarea_id=tarea_id, estricto=False)
+            except ValueError:
+                return
+            contratas.aplicar(tarea_id, valores, registrar=registrar)
+
         @self.app.route('/api/completar_pendiente', methods=['POST'])
         @requiere_token
         @resuelve_ref_pendiente()
@@ -1066,6 +1113,8 @@ class ServidorSincronizacion(QThread):
                     con_maq.close()
                 if _maquina_de_otra_sede(maquina_completar):
                     maquina_completar = None          # tolerante: se conserva la del pendiente (la cola no se atasca)
+                # Contrata externa que hizo el trabajo (solo su id: importe, factura y adjuntos no vienen del móvil)
+                contrata_completar = _contrata_pedida()
                 # Lo hace el núcleo, igual que el PC y MantPro Web (en modo tolerante: lo que llega de la cola
                 # del móvil no se puede quedar atascado). Se queda en la sede del pendiente.
                 try:
@@ -1077,6 +1126,7 @@ class ServidorSincronizacion(QThread):
                         foto=filename or None, foto_despues=filename_d or None, fotos=galeria,
                         texto=(titulo, detalles), estricto=False,
                         maquina_id=maquina_completar or pendientes_nucleo.MANTENER,
+                        contrata_id=contrata_completar,
                         firma=firma_f or None, firma_nombre=firma_n, firma_motivo=firma_m)
                 except (ValueError, TypeError) as e:
                     # El pendiente no existe (id inválido, ya completado o aún no sincronizado desde el móvil)
@@ -1429,6 +1479,7 @@ class ServidorSincronizacion(QThread):
                 usados = consumos.materiales_de_trabajos([r[0] for r in filas])
                 tiempos = mano_obra.tiempos_de([r[0] for r in filas])
                 de_firmas = firmas.de_trabajos(self._lector, [r[0] for r in filas])
+                de_contrata = contratas.de_tareas([r[0] for r in filas])
                 # Procesamos para extraer nombre de foto si existe
                 resultados = []
                 for r in filas:
@@ -1446,6 +1497,7 @@ class ServidorSincronizacion(QThread):
                     desc_limpia = re.sub(r"\[REF:.*?\]", "", desc_limpia).strip()
 
                     maquina_id = r[5] if len(r) > 5 else None
+                    sin_datos_contrata = contratas.quitar_datos_de_contrata(de_contrata.get(r[0]) or {})
                     resultados.append({
                         "sede_id": sedes.efectiva(r[6]),
                         "id": r[0],
@@ -1459,6 +1511,9 @@ class ServidorSincronizacion(QThread):
                         "usuario": r[4] if len(r) > 4 else "",
                         "maquina_id": maquina_id,
                         "maquina_nombre": nombres_maquinas.get(maquina_id, "") if maquina_id else "",
+                        # Solo la contrata (id y nombre): el importe y la factura nunca salen hacia el móvil
+                        "contrata_id": sin_datos_contrata.get("contrata_id"),
+                        "contrata_nombre": sin_datos_contrata.get("contrata_nombre") or "",
                         "checklist": listas.get(r[0]),
                         "materiales": [{"material_id": m["material_id"], "codigo": m["codigo"], "nombre": m["nombre"],
                                         "unidad": m["unidad"], "cantidad": m["cantidad"]} for m in usados.get(r[0], [])],
@@ -1799,6 +1854,7 @@ class ServidorSincronizacion(QThread):
                             (desc_final or "").split("\n")[0]):
                         self.stock_actualizado.emit()
                 self._tiempo_trabajo(request, int(id_t), registrar=True)
+                _aplicar_contrata_movil(int(id_t), _contrata_pedida(), registrar=True)
                 despues = foto_tarea(self._lector, id_t)
                 usuarios.auditar("trabajos", "editar", (despues.get("descripcion") or "").split("\n")[0],
                                  cambios=usuarios.diferencias(antes_auditoria, despues, ETIQ_TAREA), objeto_id=int(id_t))

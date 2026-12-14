@@ -1846,7 +1846,7 @@
   "contrata_lbl_adjuntos": "Anhänge des Auftrags (Lieferscheine, eingescannte Rechnungen)",
   "contrata_adj_nuevo": "(neu)",
   "contrata_ninguna": "Keine",
-  "contrata_borrada": "{nombre} (gelöschte Fremdfirma)",
+  "contrata_borrada": "{nombre} (nicht mehr verfügbar)",
   "contrata_estado_ayer": "Gestern abgelaufen",
   "contrata_estado_caducado_n": "Vor {n} Tagen abgelaufen",
   "contrata_estado_hoy": "Läuft heute ab",

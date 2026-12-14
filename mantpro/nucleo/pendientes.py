@@ -192,7 +192,8 @@ def _entero(valor):
 
 def normalizar_borrador(datos):
     """Los datos de un trabajo a medias, limpios: {"materiales": [{material_id, nombre, cantidad, unidad, material_uuid}],
-    "minutos_trabajo": int|None, "personas": int>=1, "tags": str}. Tolerante: lo que llega de la cola de un móvil
+    "minutos_trabajo": int|None, "personas": int>=1, "tags": str}, más, solo si el móvil la marcó, la contrata que
+    hizo el trabajo ("contrata_id": int|None, "contrata_uuid": str, "contrata_nombre": str). Tolerante: lo que llega de la cola de un móvil
     nunca se rechaza (se quedaría reintentándose para siempre); la basura se descarta. [datos]: dict o texto JSON.
     Devuelve None si no hay nada que guardar."""
     if isinstance(datos, (str, bytes)):
@@ -226,7 +227,16 @@ def normalizar_borrador(datos):
         unidad = unidad.strip()[:20] if isinstance(unidad, str) else ""
         materiales.append({"material_id": material_id, "nombre": nombre, "cantidad": cantidad,
                            "unidad": unidad, "material_uuid": uuid_m})
-    return {"materiales": materiales, "minutos_trabajo": minutos, "personas": personas, "tags": tags}
+    resultado = {"materiales": materiales, "minutos_trabajo": minutos, "personas": personas, "tags": tags}
+    contrata_id = datos.get("contrata_id")
+    contrata_id = contrata_id if _entero(contrata_id) is not None else None
+    uuid_c = datos.get("contrata_uuid") or datos.get("contrata_id_uuid")
+    uuid_c = uuid_c.strip().lower() if isinstance(uuid_c, str) else ""
+    if contrata_id is not None or uuid_c:
+        nombre_c = datos.get("contrata_nombre")
+        resultado.update({"contrata_id": contrata_id, "contrata_uuid": uuid_c,
+                          "contrata_nombre": nombre_c.strip()[:200] if isinstance(nombre_c, str) else ""})
+    return resultado
 
 
 def guardar_borrador(pendiente_id, datos):
@@ -244,6 +254,10 @@ def guardar_borrador(pendiente_id, datos):
             if not m["material_uuid"] and m["material_id"] is not None and con_uuid:
                 f = con_alma.execute("SELECT uuid FROM materiales WHERE id = ?", (m["material_id"],)).fetchone()
                 m["material_uuid"] = (f[0] or "").lower() if f else ""
+        if "contrata_id" in limpio and not limpio["contrata_uuid"] and limpio["contrata_id"] is not None \
+                and _tiene_uuid(con_alma, "proveedores"):
+            f = con_alma.execute("SELECT uuid FROM proveedores WHERE id = ?", (limpio["contrata_id"],)).fetchone()
+            limpio["contrata_uuid"] = (f[0] or "").lower() if f else ""
     finally:
         con_alma.close()
     con = sedes._conn()
@@ -280,6 +294,20 @@ def resolver_borrador(texto):
             if local is not None and not m["nombre"]:
                 f = con_alma.execute("SELECT nombre FROM materiales WHERE id = ?", (local,)).fetchone()
                 m["nombre"] = f[0] if f else ""
+        if "contrata_id" in limpio:
+            # la contrata se busca por uuid (o por id si no hay uuid) y debe seguir siendo una contrata: si no, se
+            # descarta sin error (el trabajo se completa sin ella)
+            uuid_c, local = limpio.pop("contrata_uuid"), None
+            if uuid_c and _tiene_uuid(con_alma, "proveedores"):
+                f = con_alma.execute("SELECT id, nombre, es_contrata FROM proveedores WHERE lower(uuid) = ?", (uuid_c,)).fetchone()
+            elif not uuid_c and limpio["contrata_id"] is not None:
+                f = con_alma.execute("SELECT id, nombre, es_contrata FROM proveedores WHERE id = ?", (limpio["contrata_id"],)).fetchone()
+            else:
+                f = None
+            if f and f[2]:
+                limpio["contrata_id"], limpio["contrata_nombre"] = f[0], f[1]
+            else:
+                limpio.pop("contrata_id"); limpio.pop("contrata_nombre")
     finally:
         con_alma.close()
     return limpio

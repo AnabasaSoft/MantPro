@@ -1846,7 +1846,7 @@
   "contrata_lbl_adjuntos": "Adjuntos del trabajo (albaranes, facturas escaneadas)",
   "contrata_adj_nuevo": "(nuevo)",
   "contrata_ninguna": "Ninguna",
-  "contrata_borrada": "{nombre} (contrata borrada)",
+  "contrata_borrada": "{nombre} (ya no disponible)",
   "contrata_estado_ayer": "Caducó ayer",
   "contrata_estado_caducado_n": "Caducado hace {n} días",
   "contrata_estado_hoy": "Vence hoy",

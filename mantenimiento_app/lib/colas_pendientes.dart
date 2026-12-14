@@ -90,6 +90,133 @@ Map<String, dynamic> camposMaquinaEdicion(int? maquinaId, String? maquinaUuid) =
 Map<String, dynamic> camposMaquinaSiCambia(int? anterior, int? nueva, String? maquinaUuid) =>
     anterior == nueva ? <String, dynamic>{} : camposMaquinaEdicion(nueva, maquinaUuid);
 
+/// Contrata externa del trabajo como campos de cola: `contrata_id`, su uuid y su nombre (este solo para
+/// mostrarlo, no se envía). Vacío si no hay contrata (un trabajo nuevo sin contrata no manda nada).
+Map<String, dynamic> camposContrataCola(int? contrataId, String? contrataUuid, [String? contrataNombre]) => {
+      if (contrataId != null) 'contrata_id': contrataId,
+      if (contrataId != null && contrataUuid != null && contrataUuid.isNotEmpty) 'contrata_id_uuid': contrataUuid,
+      if (contrataId != null && contrataNombre != null && contrataNombre.isNotEmpty) 'contrata_nombre': contrataNombre,
+    };
+
+/// ¿Ha cambiado la contrata de un trabajo? Una contrata ya borrada del PC no tiene id pero sí nombre (el que
+/// se copió en el trabajo): «sin id y con nombre» es distinto de «sin id y sin nombre» (la quitaron).
+bool contrataCambiada(int? idAntes, String? nombreAntes, int? idAhora, String? nombreAhora) =>
+    idAntes != idAhora || (idAhora == null && (nombreAntes ?? '').isNotEmpty != (nombreAhora ?? '').isNotEmpty);
+
+/// Contrata de una EDICIÓN de un trabajo ya enviado, solo si el usuario la ha cambiado: «ausente = no tocar,
+/// vacío = quitar». Sin cambio, ninguna clave (el servidor conserva la que tenga, también una ya borrada). Con
+/// cambio, `contrata_id` va siempre (a null = quitarla) y `contrata_origen` apunta lo que había en el servidor
+/// ANTES de la primera edición sin enviar: así, volver a editar compara con el servidor y no con la edición
+/// pendiente, y devolver la contrata a su valor original retira el cambio de la cola. [previa] es la entrada
+/// de la cola que se sustituye (si la hay).
+Map<String, dynamic> camposContrataEdicion({
+  Map<String, dynamic>? previa,
+  int? idActual,
+  String? nombreActual,
+  int? idNuevo,
+  String? nombreNuevo,
+  String? uuidNuevo,
+}) {
+  final origenPrevio = previa?['contrata_origen'];
+  final origenId = origenPrevio is Map ? origenPrevio['id'] as int? : idActual;
+  final origenNombre = origenPrevio is Map ? origenPrevio['nombre'] as String? : nombreActual;
+  if (!contrataCambiada(origenId, origenNombre, idNuevo, nombreNuevo)) return <String, dynamic>{};
+  return {
+    'contrata_id': idNuevo,
+    ...camposContrataCola(idNuevo, uuidNuevo, nombreNuevo),
+    'contrata_origen': {'id': origenId, 'nombre': origenNombre},
+  };
+}
+
+/// Valor del selector de contrata para «la que tenía el trabajo y ya no existe en el PC» (solo hay nombre).
+const int kContrataBorrada = -1;
+
+/// Una opción del selector de contrata: [valor] (null = ninguna, [kContrataBorrada], o el id), el texto y si
+/// tiene documentos caducados.
+class OpcionContrata {
+  final int? valor;
+  final String texto;
+  final bool caducada;
+  const OpcionContrata(this.valor, this.texto, {this.caducada = false});
+}
+
+/// Opciones del selector «Hecho por contrata»: «Ninguna», las de [lista] (con «⚠» y su especialidad) y, si el
+/// trabajo tenía una que ya no está en la lista, su nombre con [plantillaNoDisponible] («{nombre} (ya no
+/// disponible)»). Las entradas de [lista] marcadas `_perdida` (la elegida cuando se refrescó la lista y ya no
+/// estaba) salen igual, con esa plantilla: nunca quedan fuera de las opciones.
+List<OpcionContrata> opcionesContrata({
+  required List<Map<String, dynamic>> lista,
+  required int? inicialId,
+  required String? inicialNombre,
+  required String ninguna,
+  required String plantillaNoDisponible,
+}) {
+  String noDisponible(String? n) => plantillaNoDisponible.replaceAll('{nombre}', n ?? '');
+  return [
+    OpcionContrata(null, ninguna),
+    for (final c in lista)
+      if (c['_perdida'] == true)
+        OpcionContrata(c['id'] as int?, noDisponible(c['nombre']?.toString()))
+      else
+        OpcionContrata(
+          c['id'] as int?,
+          '${c['caducada'] == true ? '⚠ ' : ''}${c['nombre'] ?? ''}${(c['especialidad'] ?? '').toString().isNotEmpty ? ' · ${c['especialidad']}' : ''}',
+          caducada: c['caducada'] == true,
+        ),
+    if (inicialId != null && !lista.any((c) => c['id'] == inicialId)) OpcionContrata(inicialId, noDisponible(inicialNombre)),
+    if (inicialId == null && (inicialNombre ?? '').isNotEmpty) OpcionContrata(kContrataBorrada, noDisponible(inicialNombre)),
+  ];
+}
+
+/// La lista de contratas tras refrescarla con el formulario abierto: si la contrata elegida ([sel]) ya no está en
+/// la [nueva], se conserva su entrada de la [anterior] marcada `_perdida` (se enseña como «ya no disponible» y
+/// no se rompe el desplegable). La del propio trabajo (que cubre `opcionesContrata`) también se conserva.
+List<Map<String, dynamic>> fusionarContratas(List<Map<String, dynamic>> anterior, List<Map<String, dynamic>> nueva, int? sel) {
+  final resultado = [...nueva];
+  if (sel != null && sel != kContrataBorrada && !nueva.any((c) => c['id'] == sel)) {
+    final vieja = anterior.where((c) => c['id'] == sel).firstOrNull;
+    if (vieja != null) resultado.add({...vieja, '_perdida': true});
+  }
+  return resultado;
+}
+
+/// Contrata que deja un formulario: id, nombre y uuid. Lo que el usuario no toca vuelve TAL CUAL (id, nombre y
+/// uuid del trabajo, sin buscar en la lista: el uuid de la lista podría ser de otra ruta); una borrada (sin
+/// id) conserva solo su nombre; si elige otra, se toma de [lista] con su uuid (que puede ser null sin MantPro
+/// Cloud). Una que ya no está en [lista] queda con el nombre que tenía.
+({int? id, String? nombre, String? uuid}) contrataDelFormulario({
+  required int? sel,
+  required int? inicialId,
+  required String? inicialNombre,
+  required String? inicialUuid,
+  required List<Map<String, dynamic>> lista,
+}) {
+  if (sel == null) return (id: null, nombre: null, uuid: null);
+  if (sel == kContrataBorrada) return (id: null, nombre: inicialNombre, uuid: null);
+  if (sel == inicialId) return (id: inicialId, nombre: inicialNombre, uuid: inicialUuid);
+  final c = lista.where((x) => x['id'] == sel).firstOrNull;
+  return (id: sel, nombre: c?['nombre']?.toString(), uuid: c?['uuid'] as String?);
+}
+
+/// Contrata de la edición de historial que sustituye a la reversión aún sin enviar de un trabajo: se compara con
+/// la contrata del registro original de la reversión ([registro], un Registro.toJson: `contrataId`,
+/// `contrataNombre`). Sin cambio, nada (ausente = no tocar).
+Map<String, dynamic> camposContrataEdicionDeRegistro(Map<String, dynamic>? registro, int? idNuevo, String? nombreNuevo, String? uuidNuevo) =>
+    camposContrataEdicion(
+        idActual: registro?['contrataId'] as int?, nombreActual: registro?['contrataNombre'] as String?,
+        idNuevo: idNuevo, nombreNuevo: nombreNuevo, uuidNuevo: uuidNuevo);
+
+/// Campos del formulario de envío para la contrata de una entrada de cola: nada si no trae `contrata_id`
+/// (ausente = no tocar); con la clave a null, campo vacío (quitar); con un id, el id y su uuid. Importe,
+/// factura y adjuntos de la contrata NUNCA viajan desde el móvil.
+Map<String, String> camposContrataEnvio(Map<String, dynamic> d) {
+  if (!d.containsKey('contrata_id')) return <String, String>{};
+  final id = d['contrata_id'];
+  if (id == null || '$id'.isEmpty) return {'contrata_id': ''};
+  final uuid = d['contrata_id_uuid'];
+  return {'contrata_id': '$id', if (uuid != null && '$uuid'.isNotEmpty) 'contrata_id_uuid': '$uuid'};
+}
+
 /// Máquina de un pendiente tras aplicarle una edición de la cola: la de la edición si trae la
 /// clave `maquina_id` (null = quitada); si no la trae (colas antiguas), la que ya tenía.
 int? maquinaTrasEdicion(Map<String, dynamic> edicion, int? actual) =>

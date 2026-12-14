@@ -1846,7 +1846,7 @@
   "contrata_lbl_adjuntos": "Adjunts del treball (albarans, factures escanejades)",
   "contrata_adj_nuevo": "(nou)",
   "contrata_ninguna": "Cap",
-  "contrata_borrada": "{nombre} (contracta esborrada)",
+  "contrata_borrada": "{nombre} (ja no disponible)",
   "contrata_estado_ayer": "Va caducar ahir",
   "contrata_estado_caducado_n": "Caducat fa {n} dies",
   "contrata_estado_hoy": "Venç avui",

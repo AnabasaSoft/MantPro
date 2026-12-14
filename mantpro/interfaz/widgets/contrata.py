@@ -158,15 +158,14 @@ class CampoContrata(QWidget):
         if self._clave_inicial is not None and self.combo.findData(self._clave_inicial) < 0:
             # la que ya tenía el trabajo no sale en la lista (borrada o ya no es contrata): se muestra y se conserva
             nombre = self._ini_nombre or str(self._ini_id)
-            self.combo.addItem(tt("contrata_borrada", "{nombre} (contrata borrada)").format(nombre=nombre)
-                               if self._ini_id is None else nombre, self._clave_inicial)
+            self.combo.addItem(tt("contrata_borrada", "{nombre} (ya no disponible)").format(nombre=nombre), self._clave_inicial)
             self.combo.setItemData(self.combo.count() - 1, False, _ROL_CADUCADA)
         self._huerfanas = set()
         if actual is not None and self.combo.findData(actual) < 0:
             # la elegida ya no es contrata (la quitaron o la borraron mientras tanto): no se pasa a «Ninguna» en silencio
             # (se perderían su importe y sus adjuntos); se conserva a la vista como una contrata borrada y no se manda
             nombre = texto_actual.replace("⚠ ", "").split(" — ")[0] or str(actual)
-            self.combo.addItem(tt("contrata_borrada", "{nombre} (contrata borrada)").format(nombre=nombre), actual)
+            self.combo.addItem(tt("contrata_borrada", "{nombre} (ya no disponible)").format(nombre=nombre), actual)
             self.combo.setItemData(self.combo.count() - 1, False, _ROL_CADUCADA)
             self._huerfanas.add(actual)
         idx = self.combo.findData(actual)
@@ -174,6 +173,18 @@ class CampoContrata(QWidget):
         self.combo.blockSignals(False)
         if hasattr(self, "lbl_aviso"):
             self._al_cambiar()
+
+    def preseleccionar(self, contrata_id):
+        """Deja elegida [contrata_id] en un trabajo NUEVO (la del borrador de un pendiente empezado en el móvil). Si ya
+        no está en la lista no hace nada. Se manda al núcleo como una elección normal (no es la «inicial»)."""
+        idx = self.combo.findData(contrata_id) if contrata_id is not None else -1
+        if idx < 0:
+            return
+        self.combo.blockSignals(True)
+        self.combo.setCurrentIndex(idx)
+        self.combo.blockSignals(False)
+        self._actual = contrata_id
+        self._al_cambiar()
 
     def showEvent(self, evento):
         super().showEvent(evento)

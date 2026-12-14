@@ -1846,7 +1846,7 @@
   "contrata_lbl_adjuntos": "Job attachments (delivery notes, scanned invoices)",
   "contrata_adj_nuevo": "(new)",
   "contrata_ninguna": "None",
-  "contrata_borrada": "{nombre} (deleted contractor)",
+  "contrata_borrada": "{nombre} (no longer available)",
   "contrata_estado_ayer": "Expired yesterday",
   "contrata_estado_caducado_n": "Expired {n} days ago",
   "contrata_estado_hoy": "Expires today",

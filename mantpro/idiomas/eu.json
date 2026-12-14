@@ -1846,7 +1846,7 @@
   "contrata_lbl_adjuntos": "Lanaren eranskinak (albaranak, eskaneatutako fakturak)",
   "contrata_adj_nuevo": "(berria)",
   "contrata_ninguna": "Bat ere ez",
-  "contrata_borrada": "{nombre} (ezabatutako kontratista)",
+  "contrata_borrada": "{nombre} (jada ez dago erabilgarri)",
   "contrata_estado_ayer": "Atzo iraungi zen",
   "contrata_estado_caducado_n": "{n} egun daramatza iraungita",
   "contrata_estado_hoy": "Gaur iraungitzen da",
