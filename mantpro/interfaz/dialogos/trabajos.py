@@ -400,9 +400,10 @@ class DialogoEditarPendiente(QDialog):
 
 
 class CompleteDialog(QDialog):
-    def __init__(self, parent=None, titulo="", detalles="", borrador=None):
+    def __init__(self, parent=None, titulo="", detalles="", borrador=None, maquina_id=None, sede_id=None):
         """[borrador]: datos de un trabajo empezado en el móvil (nucleo.pendientes.datos_borrador); precargan
-        etiquetas, tiempo, personas y repuestos, que se pueden cambiar antes de aceptar."""
+        etiquetas, tiempo, personas y repuestos, que se pueden cambiar antes de aceptar. [maquina_id]: la del
+        pendiente, que se puede cambiar o quitar; se eligen las de [sede_id], la sede del pendiente."""
         super().__init__(parent)
         self.carpeta_fotos = parent.carpeta_fotos if parent else ""
         self.foto_filename = None
@@ -413,6 +414,15 @@ class CompleteDialog(QDialog):
                                 else "background-color: #eee; padding: 10px; border-radius: 5px; color: #333;")
         l.addWidget(lbl_info)
         l.addWidget(QLabel(t("lbl_fecha_finalizacion"))); self.de = QDateEdit(); self.de.setDate(QDate.currentDate()); self.de.setCalendarPopup(True); self.de.setDisplayFormat("yyyy-MM-dd"); l.addWidget(self.de)
+        fila_maquina = QHBoxLayout()
+        fila_maquina.addWidget(QLabel(tt("lbl_maquina", "Máquina") + ":"))
+        self.combo_maquina = QComboBox()
+        _poblar_combo_maquinas(self.combo_maquina, maquina_id, sedes.efectiva(sede_id))
+        if maquina_id and self.combo_maquina.findData(maquina_id) < 0:       # la actual no sale en la lista filtrada: no se pierde al aceptar
+            self.combo_maquina.addItem((maquinas.obtener_maquina(maquina_id) or {}).get("nombre", str(maquina_id)), maquina_id)
+            self.combo_maquina.setCurrentIndex(self.combo_maquina.count() - 1)
+        fila_maquina.addWidget(self.combo_maquina, 1)
+        l.addLayout(fila_maquina)
         self.lbl_foto = LabelArrastrable(); self.lbl_foto.setFixedHeight(180); self.lbl_foto.setCursor(Qt.CursorShape.PointingHandCursor)
         self.lbl_foto.mousePressEvent = self.click_foto; self.lbl_foto.archivo_soltado.connect(self.procesar_foto); l.addWidget(self.lbl_foto)
         btn = QPushButton(t("btn_buscar_foto_manual")); btn.clicked.connect(self.buscar_foto); l.addWidget(btn)
@@ -442,6 +452,8 @@ class CompleteDialog(QDialog):
             iniciales.append({"material_id": m["material_id"], "codigo": ficha.get("codigo"), "nombre": ficha.get("nombre") or m.get("nombre") or "",
                               "unidad": ficha.get("unidad"), "cantidad": m["cantidad"], "precio": ficha.get("precio")})
         self.repuestos = RepuestosUsadosWidget(self, iniciales=iniciales)
+        self.repuestos.set_maquina(self.combo_maquina.currentData())
+        self.combo_maquina.currentIndexChanged.connect(lambda _i: self.repuestos.set_maquina(self.combo_maquina.currentData()))
         if perdidos:
             aviso = QLabel("<br>".join(t("msg_borrador_material_no_existe").format(
                 nombre=m.get("nombre") or "?", cantidad=f"{m['cantidad']:g} {m.get('unidad') or ''}".strip()) for m in perdidos))
@@ -469,6 +481,10 @@ class CompleteDialog(QDialog):
         from ...nucleo import pendientes as pendientes_nucleo
         tags = pendientes_nucleo.etiquetas(_tags_desde_checks(self, incluir_averia=False), self.tag.text())
         return (self.de.date().toString("yyyy-MM-dd"), tags, self.foto_filename, self.galeria.nombres())
+
+    def maquina(self):
+        """La máquina elegida (None = sin máquina)."""
+        return self.combo_maquina.currentData()
 
 
 class AvisoEditDialog(QDialog):

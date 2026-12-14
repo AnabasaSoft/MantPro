@@ -542,7 +542,7 @@ def _tolerante(fecha, minutos, personas, repuestos):
 
 
 def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=None, personas=1, lista=None,
-              foto=None, fotos=MANTENER, foto_despues=None, texto=None, estricto=True, maquina_id=None,
+              foto=None, fotos=MANTENER, foto_despues=None, texto=None, estricto=True, maquina_id=MANTENER,
               firma=None, firma_nombre="", firma_motivo=""):
     """Pasa un pendiente al historial (lo que hace «✅ Completar» en el PC, en MantPro Web y en la app MantPro)
     y devuelve el id del trabajo nuevo.
@@ -551,13 +551,23 @@ def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=N
     comprobación rellenada; obligatoria si el pendiente tiene una. [foto] y [foto_despues]: nombres de fotos nuevas,
     que sustituyen a las que tenía (None = las de siempre). [fotos]: la colección (MANTENER = la que traía).
     [texto]: (título, detalles) escritos al completar (la app deja cambiarlos; los detalles ya traen la referencia
-    y la colección); None = los del pendiente. [maquina_id]: la del trabajo (None = la guardada en el pendiente).
+    y la colección); None = los del pendiente. [maquina_id]: la del trabajo (MANTENER = la guardada en el pendiente;
+    None = sin máquina). Si cambia, tiene que poder elegirla el usuario (si es estricto) y el trabajo pasa a la sede
+    de la máquina, igual que al editar el pendiente.
     [firma], [firma_nombre], [firma_motivo]: la firma del cliente (nombre del PNG ya guardado) o el motivo de no
     haberla; si la sede la pide y es estricto, hace falta una de las dos cosas (ver firmas.py).
     [estricto]=False: lo que llega de la cola de un móvil (ver
     _tolerante; la lista tampoco es obligatoria)."""
     fila = _accesibles(db, usuario, [pendiente_id])[0]
-    firma, firma_nombre, firma_motivo = _firmas.comprobar(sedes.sede_de("pendientes", pendiente_id), firma,
+    sede_trabajo = sedes.sede_de("pendientes", pendiente_id)
+    actual = maquina_de(pendiente_id)
+    if maquina_id is MANTENER:
+        maquina_id = actual
+    elif maquina_id is not None and maquina_id != actual:
+        if estricto and maquina_id not in {m for m, _, _ in maquinas.para_elegir(sedes.permitidas(usuario))}:
+            raise ValueError("maquina_no_existe")
+        sede_trabajo = sedes.sede_de_maquina(maquina_id) or sede_trabajo
+    firma, firma_nombre, firma_motivo = _firmas.comprobar(sede_trabajo, firma,
                                                           firma_nombre, firma_motivo, estricto=estricto)
     if estricto:
         fecha = _fecha(fecha)
@@ -584,7 +594,7 @@ def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=N
     usuario_id = usuario["id"] if usuario else usuarios.id_actual()
     usuario_nombre = usuario["nombre"] if usuario else usuarios.nombre_actual()
     tarea_id = db.agregar_tarea(fecha, descripcion, tags or "", usuario_id, usuario_nombre,
-                                sede_id=sedes.sede_de("pendientes", pendiente_id), maquina_id=maquina_id if maquina_id else maquina_de(pendiente_id),
+                                sede_id=sede_trabajo, maquina_id=maquina_id,
                                 firma=firma, firma_nombre=firma_nombre, firma_motivo=firma_motivo)
     if not tarea_id:
         raise ValueError("no_guardado")

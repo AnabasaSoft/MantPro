@@ -358,7 +358,9 @@ class PestanaPendientes:
         detalles_originales = item.data(Qt.ItemDataRole.UserRole + 2)
 
         # Usamos la nueva clase de diálogo
-        dialogo = CompleteDialog(self, titulo, detalles_originales, borrador=pendientes_nucleo.datos_borrador(id_pendiente))
+        dialogo = CompleteDialog(self, titulo, detalles_originales, borrador=pendientes_nucleo.datos_borrador(id_pendiente),
+                                 maquina_id=pendientes_nucleo.maquina_de(id_pendiente),
+                                 sede_id=sedes.sede_de("pendientes", id_pendiente))
 
         if dialogo.exec():
             fecha, tags, foto_nueva, fotos_coleccion = dialogo.get_data()
@@ -370,7 +372,12 @@ class PestanaPendientes:
                 self.refresh_todos()       # la marca 📝 de la lista a medias
                 return
             # Si la sede del pendiente pide firma del cliente, se recoge antes de pasarlo al historial
-            firma_kw = firma_para_cierre(self, sedes.sede_de("pendientes", id_pendiente), titulo, self.carpeta_fotos)
+            # (la sede del trabajo: la de la máquina si se ha cambiado, como hace el núcleo)
+            maquina_elegida = dialogo.maquina()
+            sede_cierre = sedes.sede_de("pendientes", id_pendiente)
+            if maquina_elegida is not None and maquina_elegida != pendientes_nucleo.maquina_de(id_pendiente):
+                sede_cierre = sedes.sede_de_maquina(maquina_elegida) or sede_cierre
+            firma_kw = firma_para_cierre(self, sede_cierre, titulo, self.carpeta_fotos)
             if firma_kw is None:
                 self.refresh_todos()
                 return
@@ -381,7 +388,8 @@ class PestanaPendientes:
                 tarea_id = pendientes_nucleo.completar(
                     self.db, usuarios.SESION_ACTUAL, id_pendiente, fecha, tags, repuestos=dialogo.repuestos.items(),
                     minutos=dialogo.tiempo.minutos(), personas=dialogo.tiempo.personas(), lista=lista,
-                    foto=os.path.basename(foto_nueva) if foto_nueva else None, fotos=fotos_coleccion, **firma_kw)
+                    foto=os.path.basename(foto_nueva) if foto_nueva else None, fotos=fotos_coleccion,
+                    maquina_id=maquina_elegida, **firma_kw)
             except ValueError:
                 tarea_id = None
             if tarea_id:

@@ -1075,7 +1075,8 @@ class ServidorSincronizacion(QThread):
                         minutos=mano_obra.leer_duracion(minutos_txt + " min") if minutos_txt else None,
                         personas=personas, lista=(lista, request.form.get('checklist_plantilla', '')) if lista else None,
                         foto=filename or None, foto_despues=filename_d or None, fotos=galeria,
-                        texto=(titulo, detalles), estricto=False, maquina_id=maquina_completar,
+                        texto=(titulo, detalles), estricto=False,
+                        maquina_id=maquina_completar or pendientes_nucleo.MANTENER,
                         firma=firma_f or None, firma_nombre=firma_n, firma_motivo=firma_m)
                 except (ValueError, TypeError) as e:
                     # El pendiente no existe (id inválido, ya completado o aún no sincronizado desde el móvil)
