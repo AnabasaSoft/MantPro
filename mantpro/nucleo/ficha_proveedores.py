@@ -50,7 +50,7 @@ def lista():
 
 def guardar(usuario, proveedor_id, datos):
     """Alta (proveedor_id None) o edición: nombre (obligatorio y sin repetir), contacto, telefono, correo, nota y
-    plazo_entrega (días, 0 o vacío = sin plazo). Devuelve el id."""
+    plazo_entrega (días, 0 o vacío = sin plazo) y, si vienen, es_contrata y especialidad (contratas). Devuelve el id."""
     _solo_admin(usuario)
     d = {k: (datos.get(k) or "").strip() if isinstance(datos.get(k), str) else datos.get(k)
          for k in ("nombre", "contacto", "telefono", "correo", "nota")}
@@ -63,6 +63,10 @@ def guardar(usuario, proveedor_id, datos):
         if not 0 <= plazo <= proveedores.PLAZO_MAX:
             raise ValueError("plazo_no_valido")
     d["plazo_entrega"] = plazo or None
+    if "es_contrata" in datos:          # contratas externas: la casilla y la especialidad (ausentes = se dejan como estaban)
+        d["es_contrata"] = bool(datos.get("es_contrata"))
+    if "especialidad" in datos:
+        d["especialidad"] = (datos.get("especialidad") or "").strip()
     if not d["nombre"]:
         raise ValueError("nombre_obligatorio")
     if proveedor_id is None:

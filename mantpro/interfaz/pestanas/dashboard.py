@@ -20,15 +20,18 @@
 
 """Pestaña «Dashboard»: indicadores y gráficos."""
 
+import html
+
 from PyQt6.QtWidgets import QVBoxLayout, QHBoxLayout, QLabel, QGroupBox, QProgressBar, QPushButton
 from PyQt6.QtCore import Qt
 
 from ... import idiomas
 from ...idiomas import t
 from ..comun import tt
+from ..dialogos.contratas import color_vencimiento, texto_vencimiento
 from ..dialogos.estadisticas import DialogoEstadisticasTecnicos
 from ..widgets.graficos import GraficoBarrasMensual, GraficoBarrasRanking
-from ...nucleo import consumos, dashboard, usuarios
+from ...nucleo import consumos, contratas, dashboard, usuarios
 
 def _importe_corto(valor):
     """Importe abreviado para las barras del gráfico mensual: «850», «1,2k»."""
@@ -71,6 +74,14 @@ class PestanaDashboard:
         l_c7 = QVBoxLayout(); self.lbl_coste_anio = QLabel("--"); self.lbl_coste_anio.setAlignment(Qt.AlignmentFlag.AlignCenter)
         l_c7.addWidget(self.lbl_coste_anio); self.card_coste_anio.setLayout(l_c7); h_cards.addWidget(self.card_coste_anio)
         l.addLayout(h_cards)
+        # Documentación de contratas que vence pronto o ya ha caducado (solo administradores; oculta si no hay nada)
+        self.card_contratas = QGroupBox(tt("contrata_card_title", "Documentación de contratas"))
+        self.card_contratas.setStyleSheet("QGroupBox { border-radius: 8px; margin-top: 10px; font-weight: bold; } QGroupBox::title { subcontrol-origin: margin; left: 10px; padding: 0 5px; } QLabel { font-size: 12px; font-weight: normal; }")
+        l_contratas = QVBoxLayout(); self.lbl_contratas = QLabel(); self.lbl_contratas.setWordWrap(True)
+        self.lbl_contratas.setTextFormat(Qt.TextFormat.RichText)
+        l_contratas.addWidget(self.lbl_contratas); self.card_contratas.setLayout(l_contratas)
+        self.card_contratas.setVisible(False)
+        l.addWidget(self.card_contratas)
         h_split = QHBoxLayout()
         v_list = QVBoxLayout()
         fila_ranking = QHBoxLayout()
@@ -128,6 +139,25 @@ class PestanaDashboard:
         self.grafico_ranking_coste.establecer_datos(resumen["ranking"])
         self.grafico_coste_mes.establecer_datos(resumen["por_mes"])
 
+    def _refrescar_contratas(self, maximo=6):
+        """La tarjeta «Documentación de contratas»: lo que vence en los próximos días de aviso y lo ya caducado. Solo la ve
+        un administrador (los datos de contratas no se piden a quien no lo es) y se oculta si no hay nada."""
+        vencimientos = contratas.vencimientos() if usuarios.es_admin() else []
+        self.card_contratas.setVisible(bool(vencimientos))
+        if not vencimientos:
+            self.lbl_contratas.setText("")
+            return
+        aviso = contratas.dias_aviso()
+        lineas = []
+        for v in vencimientos[:maximo]:
+            texto = html.escape(f"{v['contrata']} — {v['titulo']}: {idiomas.formato_fecha_localizada(v['vence'])} "
+                                f"({texto_vencimiento(v['dias_restantes'], aviso)})")
+            color = color_vencimiento(v["dias_restantes"], aviso)
+            lineas.append(f'<span style="color:{color}">{texto}</span>' if color else texto)
+        if len(vencimientos) > maximo:
+            lineas.append(html.escape(tt("contrata_card_mas", "…y {n} más").format(n=len(vencimientos) - maximo)))
+        self.lbl_contratas.setText("<br>".join(lineas))
+
     def refresh_dashboard(self):
         # Los cálculos son los del núcleo (los mismos que usa MantPro Web); aquí solo se pintan
         d = dashboard.datos(self.db, usuarios.SESION_ACTUAL, sede=self.sede_filtro())
@@ -139,6 +169,7 @@ class PestanaDashboard:
         self.grafico_ranking_averias.establecer_datos(d["ranking_trabajos"])
         self.grafico_averias_mes.establecer_datos(d["averias_por_mes"])
         self._refrescar_costes(d["costes"])
+        self._refrescar_contratas()
         mtbf = d["mtbf_dias"]
         self.lbl_mtbf_global.setText(f"{mtbf:.0f} {tt('lbl_dias_abrev', 'días')}" if mtbf is not None else "--")
         mttr = d["mttr_horas"]

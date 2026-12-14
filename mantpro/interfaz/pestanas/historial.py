@@ -32,7 +32,7 @@ from ...idiomas import t
 from ..comun import _estilo_check_etiqueta, traducir_tags_bd, tt
 from ..dialogos.firma import mostrar_firma
 from ..dialogos.trabajos import EditDialog
-from ...nucleo import usuarios, checklists, consumos, firmas, mano_obra, historial, trabajos
+from ...nucleo import usuarios, checklists, consumos, contratas, firmas, mano_obra, historial, trabajos
 from ..dialogos.checklists import DialogoRellenarChecklist, resumen_texto, texto_tiempo_export
 
 # Colores de las filas por tipo (historial.clase): ((fondo, letra) en tema oscuro, (fondo, letra) en claro)
@@ -58,6 +58,8 @@ class PestanaHistorial:
         usados = consumos.materiales_de_trabajos([f[0] for f in data])
         tiempos = mano_obra.tiempos_de([f[0] for f in data])
         de_firmas = firmas.de_trabajos(self.db, [f[0] for f in data])
+        de_contratas = contratas.de_tareas([f[0] for f in data])
+        es_admin = usuarios.es_admin()
         moneda = consumos.moneda()
         pm_foto = QPixmap(16, 16); pm_foto.fill(QColor("#3daee9")); icon_foto = QIcon(pm_foto)
         pm_vacio = QPixmap(16, 16); pm_vacio.fill(Qt.GlobalColor.transparent); icon_vacio = QIcon(pm_vacio)
@@ -89,6 +91,17 @@ class PestanaHistorial:
                 if usuarios.es_admin():
                     desc_limpia += f"\n{tt('lbl_coste_material', 'Coste de material')}: {consumos.formato_importe(importe, moneda)}" + \
                     (" *" if sin_precio else "")
+
+            contrata = de_contratas.get(id_t)
+            if contrata and contrata.get("contrata_nombre"):
+                desc_visual = "🔧 " + desc_visual
+                desc_limpia += "\n\n" + tt("contrata_det_contrata", "🔧 Contrata: {nombre}").format(nombre=contrata["contrata_nombre"])
+                if es_admin:       # el importe y la factura, solo para administradores
+                    if contrata.get("contrata_importe") is not None:
+                        desc_limpia += "\n" + tt("contrata_det_importe", "Importe de la contrata (sin IVA): {importe}").format(
+                            importe=consumos.formato_importe(contrata["contrata_importe"], moneda))
+                    if contrata.get("contrata_factura"):
+                        desc_limpia += "\n" + tt("contrata_det_factura", "Factura de la contrata: {factura}").format(factura=contrata["contrata_factura"])
 
             texto_firma = firmas.texto(de_firmas.get(id_t))
             if texto_firma:
@@ -328,15 +341,22 @@ class PestanaHistorial:
             dlg = EditDialog(self, d[1], d[2], d[3], usuario_id=uid, usuario_nombre=unombre, maquina_id=maquina_id, horas_paro=horas_paro,
                              repuestos=consumos.materiales_de_trabajo(i), tiempo=mano_obra.tiempo_de(i),
                              ver_lista=(lambda: self.ver_checklist(i)) if checklists.resultado_de(i) else None,
-                             ver_firma=(lambda: self.ver_firma(i)) if firmas.texto(firmas.de_trabajos(self.db, [i]).get(i)) else None)
+                             ver_firma=(lambda: self.ver_firma(i)) if firmas.texto(firmas.de_trabajos(self.db, [i]).get(i)) else None,
+                             tarea_id=i,
+                             contrata=contratas.de_tarea(i) if usuarios.es_admin() else contratas.quitar_datos_de_contrata(contratas.de_tarea(i)))
             if dlg.exec():
                 fecha, desc, tags, nuevo_uid, nuevo_nombre, nueva_maquina_id, nuevas_horas_paro = dlg.get_data()
-                # Lo guarda el núcleo, igual que MantPro Web: tiempo y repuestos (el stock se ajusta por la diferencia)
+                # Lo guarda el núcleo, igual que MantPro Web: tiempo y repuestos (el stock se ajusta por la diferencia);
+                # la contrata solo cambia si se ha tocado (lo demás va como MANTENER)
                 try:
                     trabajos.guardar_editado(self.db, i, fecha, desc, tags, nuevo_uid, nuevo_nombre, nueva_maquina_id,
-                                             nuevas_horas_paro, dlg.repuestos.items(), dlg.tiempo.minutos(), dlg.tiempo.personas())
-                except ValueError:
+                                             nuevas_horas_paro, dlg.repuestos.items(), dlg.tiempo.minutos(), dlg.tiempo.personas(),
+                                             usuario=usuarios.SESION_ACTUAL, **dlg.contrata.kw())
+                except ValueError as e:
+                    if str(e) in ("contrata_solo_admin", "contrata_no_valida", "importe_no_valido"):
+                        QMessageBox.warning(self, t("aviso"), contratas.texto_error(str(e)))
                     return
+                dlg.contrata.aplicar_adjuntos(i)          # altas y bajas de adjuntos de contrata
                 self.refresh_all()
                 if hasattr(self, 'arbol_maquinas'):
                     self.refrescar_arbol_maquinas()
@@ -371,8 +391,12 @@ class PestanaHistorial:
             return
 
         # Lo hace el núcleo, igual que MantPro Web: el aviso del que venía queda sin completar y la foto se borra
-        trabajos.borrar(self.db, usuarios.SESION_ACTUAL, permitidos, carpeta_fotos=self.carpeta_fotos)
+        _borrados, saltados = trabajos.borrar(self.db, usuarios.SESION_ACTUAL, permitidos, carpeta_fotos=self.carpeta_fotos)
         self.refresh_all()
+        if saltados:      # los que tienen datos de contrata (importe, factura o adjuntos) solo los borra un administrador
+            QMessageBox.information(self, t("aviso"), tt(
+                "contrata_msg_borrados_saltados",
+                "Trabajos no borrados por tener datos de contrata (solo un administrador puede borrarlos): {n}").format(n=saltados))
 
     def revertir_a_pendiente(self, tabla_widget):
         """Deshace la finalización de un trabajo: lo saca del historial y lo
@@ -388,6 +412,11 @@ class PestanaHistorial:
         d = self.db.obtener_tarea_por_id(i)
         if not d: return
         maquina_id = d[6] if len(d) > 6 else None
+        try:       # un trabajo con datos de contrata solo lo revierte un administrador: se avisa antes de preguntar
+            contratas.exigir_admin_si_tiene_datos(usuarios.SESION_ACTUAL, i)
+        except ValueError as e:
+            QMessageBox.warning(self, t("aviso"), contratas.texto_error(str(e)))
+            return
 
         texto_aviso = tt("msg_confirmar_revertir_pendiente",
             "El trabajo volverá a la pestaña Pendientes y desaparecerá del historial. ¿Continuar?")
@@ -408,8 +437,9 @@ class PestanaHistorial:
         # pendiente vuelve con su técnico, su sede y su lista de comprobación
         try:
             trabajos.revertir(self.db, usuarios.SESION_ACTUAL, i)
-        except ValueError:
-            QMessageBox.critical(self, t("aviso"), tt("msg_error_revertir", "No se ha podido revertir el trabajo a pendiente."))
+        except ValueError as e:
+            QMessageBox.critical(self, t("aviso"), contratas.texto_error("contrata_solo_admin") if str(e) == "contrata_solo_admin"
+                                 else tt("msg_error_revertir", "No se ha podido revertir el trabajo a pendiente."))
             return
         self.refresh_todos()
         self.refresh_all()

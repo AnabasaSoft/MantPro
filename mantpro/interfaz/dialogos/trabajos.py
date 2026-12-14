@@ -76,7 +76,8 @@ def _montar_con_desplazamiento(dialogo, contenido, botones):
 
 class EditDialog(QDialog):
     def __init__(self, parent=None, fecha="", desc="", tags="", usuario_id=None, usuario_nombre="", maquina_id=None, horas_paro=None,
-                 repuestos=None, tiempo=None, ver_lista=None, ver_firma=None):
+                 repuestos=None, tiempo=None, ver_lista=None, ver_firma=None, tarea_id=None, contrata=None):
+        """[tarea_id] y [contrata] (contratas.de_tarea): el trabajo que se edita y la contrata que ya tiene."""
         super().__init__(parent)
         self._ver_lista = ver_lista       # si el trabajo lleva lista de comprobación: abrirla (ver, corregir, imprimir)
         self.carpeta_fotos = parent.carpeta_fotos if parent else ""
@@ -191,6 +192,10 @@ class EditDialog(QDialog):
         self.repuestos.set_maquina(self.combo_maquina.currentData())
         self.combo_maquina.currentIndexChanged.connect(lambda _i: self.repuestos.set_maquina(self.combo_maquina.currentData()))
         l.addWidget(self.repuestos)
+        # Contrata externa que lo hizo (el importe, la factura y los adjuntos, solo para administradores)
+        from ..widgets.contrata import CampoContrata
+        self.contrata = CampoContrata(self, getattr(parent, "db", None), tarea_id, contrata)
+        l.addWidget(self.contrata)
 
         if ver_lista:
             btn_lista = QPushButton(tt("btn_ver_checklist_trabajo", "☑️ Ver lista de comprobación (imprimir / exportar)"))
@@ -207,6 +212,10 @@ class EditDialog(QDialog):
         b.button(QDialogButtonBox.StandardButton.Ok).setText(t("btn_aceptar")); b.button(QDialogButtonBox.StandardButton.Cancel).setText(t("btn_cancelar"))
         b.accepted.connect(self.accept); b.rejected.connect(self.reject)
         _montar_con_desplazamiento(self, l, b)
+
+    def accept(self):
+        if self.contrata.validar(self):          # un importe de contrata que no vale no deja cerrar
+            super().accept()
 
     def separar_datos(self, texto):
         self.fotos_galeria_iniciales = fotos_galeria(texto)
@@ -460,7 +469,14 @@ class CompleteDialog(QDialog):
             aviso.setWordWrap(True); aviso.setStyleSheet("color: #e67e22;")
             l.addWidget(aviso)
         l.addWidget(self.repuestos)
+        # Contrata externa que lo hizo (el importe, la factura y los adjuntos, solo para administradores)
+        from ..widgets.contrata import CampoContrata
+        self.contrata = CampoContrata(self, getattr(parent, "db", None))
+        l.addWidget(self.contrata)
         b = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel); b.button(QDialogButtonBox.StandardButton.Ok).setText(t("btn_aceptar")); b.button(QDialogButtonBox.StandardButton.Cancel).setText(t("btn_cancelar")); b.accepted.connect(self.accept); b.rejected.connect(self.reject); _montar_con_desplazamiento(self, l, b)
+    def accept(self):
+        if self.contrata.validar(self):          # un importe de contrata que no vale no deja cerrar
+            super().accept()
     def click_foto(self, e):
         if self.foto_filename:
             ruta = os.path.join(self.carpeta_fotos, self.foto_filename)

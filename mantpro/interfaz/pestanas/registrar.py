@@ -38,6 +38,8 @@ from ...nucleo import pendientes as pendientes_nucleo
 from ..widgets.repuestos import RepuestosUsadosWidget
 from ..dialogos.firma import firma_para_cierre
 from ..widgets.tiempo import CampoTiempoTrabajo
+from ..widgets.contrata import CampoContrata
+from ...nucleo import contratas
 
 class PestanaRegistrar:
     """Pestaña «Registrar»: alta directa de trabajos.
@@ -103,7 +105,10 @@ class PestanaRegistrar:
         self.combo_maquina_entry.currentIndexChanged.connect(
             lambda _i: self.repuestos_entry.set_maquina(self.combo_maquina_entry.currentData()))
         l.addWidget(self.repuestos_entry)
-        b_save = QPushButton(t("btn_guardar_registro")); b_save.setMinimumHeight(45); b_save.setStyleSheet("font-weight: bold; font-size: 14px; background-color: #2980b9; color: white;"); b_save.clicked.connect(self.save_entry); l.addWidget(b_save); l.addStretch()
+        # Contrata externa que lo hizo (el importe, la factura y los adjuntos, solo para administradores)
+        self.contrata_entry = CampoContrata(self, self.db)
+        l.addWidget(self.contrata_entry)
+        b_save =QPushButton(t("btn_guardar_registro")); b_save.setMinimumHeight(45); b_save.setStyleSheet("font-weight: bold; font-size: 14px; background-color: #2980b9; color: white;"); b_save.clicked.connect(self.save_entry); l.addWidget(b_save); l.addStretch()
         # Dentro de una zona con desplazamiento: en pantallas bajas (o al sacar
         # la ventana de maximizada) el formulario no cabe y, sin ella, Qt lo
         # aprieta por debajo de su tamaño mínimo y los recuadros de las fotos
@@ -157,6 +162,8 @@ class PestanaRegistrar:
     def save_entry(self):
         d, r = self.ide.date().toString("yyyy-MM-dd"), self.ire.text().strip()
         if not r: QMessageBox.warning(self, t("title_atencion"), t("msg_falta_resumen")); return
+        if not self.contrata_entry.validar(self):           # un importe de contrata que no vale: sin guardar (ni pedir la firma)
+            return
         # Si la sede del trabajo (la de la máquina o la elegida) pide firma del cliente, se recoge antes de guardar
         firma_kw = firma_para_cierre(self, None, r, self.carpeta_fotos, requerida=trabajos.pide_firma(
             usuarios.SESION_ACTUAL, self.combo_maquina_entry.currentData(), self.sede_filtro()))
@@ -172,10 +179,14 @@ class PestanaRegistrar:
                 sede=self.sede_filtro(), repuestos=self.repuestos_entry.items(),
                 minutos=self.tiempo_entry.minutos(), personas=self.tiempo_entry.personas(),
                 foto=self.entry_foto_filename, foto_despues=self.entry_foto_despues_filename,
-                fotos=self.galeria_entry.nombres(), **firma_kw)
-        except ValueError:
+                fotos=self.galeria_entry.nombres(), **self.contrata_entry.kw(), **firma_kw)
+        except ValueError as e:
             tarea_id = None
+            if str(e) in ("contrata_no_valida", "importe_no_valido"):
+                QMessageBox.warning(self, t("aviso"), contratas.texto_error(str(e)))
         if tarea_id:
+            self.contrata_entry.aplicar_adjuntos(tarea_id)     # los adjuntos, ya con el trabajo creado
+            self.contrata_entry.vaciar()
             self.repuestos_entry.vaciar(); self.tiempo_entry.vaciar()
             self.statusBar().showMessage(t("msg_registro_guardado"), 4000)
             self.ire.clear(); self.idet.clear(); self.itag.clear()

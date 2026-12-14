@@ -23,12 +23,12 @@ máquina (con sus submáquinas), en mano de obra (horas × coste de la hora) y e
 repuestos (qué artículos y cuántos), por año."""
 
 from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QPushButton, QTableWidget, QLineEdit,
-                             QTableWidgetItem, QHeaderView, QAbstractItemView, QSplitter, QFileDialog, QMessageBox)
+                             QTableWidgetItem, QHeaderView, QAbstractItemView, QSplitter, QFileDialog, QMessageBox, QSpinBox)
 from PyQt6.QtCore import Qt
 
 from ...idiomas import t
 from ..comun import tt
-from ...nucleo import consumos, costes, maquinas, mano_obra, usuarios
+from ...nucleo import consumos, contratas, costes, maquinas, mano_obra, usuarios
 
 
 class _ItemNumero(QTableWidgetItem):
@@ -73,15 +73,24 @@ class DialogoCosteRepuestos(QDialog):
                                                        "los ya apuntados conservan su tarifa. Solo lo cambia un administrador."))
         self.campo_hora.editingFinished.connect(lambda: mano_obra.fijar_coste_hora(consumos.numero(self.campo_hora.text())))
         f.addWidget(self.campo_hora)
+        # Días de antelación con que avisa un documento de contrata que vence (solo administradores)
+        f.addSpacing(20)
+        f.addWidget(QLabel(tt("contrata_lbl_dias_aviso", "Aviso de vencimiento de contratas (días)") + ":"))
+        self.spin_dias_aviso = QSpinBox(); self.spin_dias_aviso.setRange(1, contratas.DIAS_AVISO_MAX)
+        self.spin_dias_aviso.setValue(contratas.dias_aviso())
+        self.spin_dias_aviso.setEnabled(usuarios.es_admin())
+        self.spin_dias_aviso.setToolTip(tt("contrata_tt_dias_aviso", "Con cuántos días de antelación avisa un documento de una contrata que vence (de 1 a 365). Solo lo cambia un administrador."))
+        self.spin_dias_aviso.editingFinished.connect(self._guardar_dias_aviso)
+        f.addWidget(self.spin_dias_aviso)
         f.addStretch()
         self.lbl_total = QLabel(); f.addWidget(self.lbl_total)
         l.addLayout(f)
 
         split = QSplitter(Qt.Orientation.Horizontal)
-        self.tabla_maq = QTableWidget(0, 6)
+        self.tabla_maq = QTableWidget(0, 7)
         self.tabla_maq.setHorizontalHeaderLabels([tt("hdr_maquina", "Máquina"), tt("hdr_trabajos", "Trabajos"),
                                                   tt("lbl_horas", "Horas"), tt("lbl_mano_obra", "Mano de obra"),
-                                                  tt("lbl_repuestos_corto", "Repuestos"), tt("lbl_total", "Total")])
+                                                  tt("lbl_repuestos_corto", "Repuestos"), tt("lbl_contratas_corto", "Contratas"), tt("lbl_total", "Total")])
         self._configurar(self.tabla_maq, estirar=0)
         self.tabla_maq.currentCellChanged.connect(lambda *_: self._mostrar_detalle())
         split.addWidget(self.tabla_maq)
@@ -103,6 +112,13 @@ class DialogoCosteRepuestos(QDialog):
         l.addLayout(b)
         self._maquina_inicial = maquina_inicial
         self.recargar()
+
+    def _guardar_dias_aviso(self):
+        try:
+            contratas.fijar_dias_aviso(usuarios.SESION_ACTUAL, self.spin_dias_aviso.value())
+        except ValueError as e:
+            QMessageBox.warning(self, t("aviso"), contratas.texto_error(str(e)))
+            self.spin_dias_aviso.setValue(contratas.dias_aviso())
 
     @staticmethod
     def _configurar(tabla, estirar):
@@ -131,9 +147,10 @@ class DialogoCosteRepuestos(QDialog):
             self.tabla_maq.setItem(fila, 2, _ItemNumero(f"{d['horas']:.1f}".replace(".", ",") if d["horas"] else "", d["horas"]))
             self.tabla_maq.setItem(fila, 3, _ItemNumero(self._importe(d["mano_obra"], d["mano_sin_precio"]) if d["horas"] else "", d["mano_obra"]))
             self.tabla_maq.setItem(fila, 4, _ItemNumero(self._importe(d["repuestos"], d["sin_precio"]) if d["articulos"] else "", d["repuestos"]))
-            self.tabla_maq.setItem(fila, 5, _ItemNumero(self._importe(d["total"], d["sin_precio"] or d["mano_sin_precio"]), d["total"]))
+            self.tabla_maq.setItem(fila, 5, _ItemNumero(self._importe(d["contratas"], False) if d.get("contratas") else "", d.get("contratas", 0.0)))
+            self.tabla_maq.setItem(fila, 6, _ItemNumero(self._importe(d["total"], d["sin_precio"] or d["mano_sin_precio"]), d["total"]))
         self.tabla_maq.setSortingEnabled(True)
-        self.tabla_maq.sortItems(5, Qt.SortOrder.DescendingOrder)   # las que más cuestan, arriba
+        self.tabla_maq.sortItems(6, Qt.SortOrder.DescendingOrder)   # las que más cuestan, arriba
         self.lbl_total.setText(tt("lbl_total_periodo", "Total del periodo") + f": <b>{consumos.formato_importe(self._resultado['total'], self.moneda)}</b>")
         fila = next((f for f in range(self.tabla_maq.rowCount())
                      if self.tabla_maq.item(f, 0).data(Qt.ItemDataRole.UserRole) == self._maquina_inicial), 0)

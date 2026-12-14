@@ -767,7 +767,9 @@ def preparar(usuario, actual, contrata_id, importe, factura, mantener, tarea_id=
 
 def aplicar(tarea_id, valores, registrar=True, con=None):
     """Guarda en el trabajo lo que devolvió `preparar` (None = nada). Con [registrar], apunta el cambio en el registro
-    de cambios (al crear el trabajo no se apunta: ya se ve en el propio trabajo)."""
+    de cambios (al crear el trabajo no se apunta: ya se ve en el propio trabajo). Si quitar o cambiar la contrata implica
+    borrar los adjuntos, `borrar_de_trabajos` abre OTRA conexión: con una [con] ajena abierta y con escrituras sin
+    confirmar daría «database is locked», así que quien pase [con] debe haber confirmado antes (hoy nadie la pasa)."""
     if valores is None:
         return
     propia = con is None
@@ -784,11 +786,42 @@ def aplicar(tarea_id, valores, registrar=True, con=None):
     finally:
         if propia:
             con.close()
+    # Quitar la contrata o cambiarla a OTRA borra también los adjuntos del trabajo (filas y ficheros), igual que el importe
+    # y la factura: eran de la contrata anterior. Va en el núcleo para que valga también para la API, el móvil y la web.
+    quitados = []
+    if (antes["contrata_id"] is not None or antes["contrata_nombre"]) and (
+            (antes["contrata_id"], antes["contrata_nombre"]) != (valores["contrata_id"], valores["contrata_nombre"])):
+        con2 = _con_mant()
+        try:
+            quitados = [f[0] for f in con2.execute("SELECT titulo FROM trabajo_adjuntos_contrata WHERE tarea_id = ? ORDER BY id",
+                                                   (tarea_id,))]
+        finally:
+            con2.close()
+        borrar_de_trabajos([tarea_id])
     if registrar and desc is not None:
         etiquetas = {"contrata_nombre": "Contrata", "contrata_importe": "Importe de la contrata (sin IVA)",
                      "contrata_factura": "Factura de la contrata"}
         cambios = _usuarios.diferencias(antes, valores, etiquetas)
+        cambios += [{"campo": "Adjunto de contrata", "antes": titulo, "despues": ""} for titulo in quitados]
         _usuarios.auditar("trabajos", "editar", (desc[0] or "").split("\n")[0], objeto_id=tarea_id, cambios=cambios)
+
+
+def trabajos_de(usuario, proveedor_id):
+    """Los trabajos hechos por la contrata [proveedor_id] (solo administradores), del más reciente al más antiguo:
+    [{id, fecha, titulo, maquina_id, importe}] (`importe` sin IVA, None si no lo tiene). Códigos: solo_admin."""
+    _admin(usuario)
+    con = _con_mant()
+    try:
+        filas = con.execute("SELECT id, fecha, descripcion, maquina_id, contrata_importe FROM tareas WHERE contrata_id = ? "
+                            "ORDER BY fecha DESC, id DESC", (proveedor_id,)).fetchall()
+    finally:
+        con.close()
+    resultado = []
+    for tid, fecha, desc, maquina_id, importe in filas:
+        titulo = re.sub(r"\[[A-Z_]+:.*?\]", "", (desc or "").split("\n")[0]).strip()
+        resultado.append({"id": tid, "fecha": fecha or "", "titulo": titulo, "maquina_id": maquina_id,
+                          "importe": None if importe is None else float(importe)})
+    return resultado
 
 
 def quitar_datos_de_contrata(fila):

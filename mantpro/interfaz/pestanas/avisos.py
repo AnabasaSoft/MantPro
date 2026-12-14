@@ -209,7 +209,13 @@ class PestanaAvisos:
                 avisos_nucleo.descompletar(self.db, usuarios.SESION_ACTUAL, id_aviso)
                 self.statusBar().showMessage(t("msg_eliminado_historial").format(titulo=titulo), 3000)
             except ValueError as e:
-                print(f"No se ha podido deshacer el aviso: {e}")
+                if str(e) == "contrata_solo_admin":      # el trabajo tiene datos de contrata: solo un administrador lo deshace
+                    from PyQt6.QtWidgets import QApplication
+                    from ...nucleo import contratas
+                    QMessageBox.warning(QApplication.activeModalWidget() or QApplication.activeWindow() or self, t("aviso"),
+                                        contratas.texto_error(str(e)))
+                else:
+                    print(f"No se ha podido deshacer el aviso: {e}")
 
         self.refresh_avisos()
         self.update_calendar_list()

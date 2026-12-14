@@ -22,7 +22,7 @@ import re
 from xml.sax.saxutils import escape
 
 from .. import idiomas
-from . import checklists as _checklists, consumos, firmas as _firmas, graficos_pdf, mano_obra, usuarios
+from . import checklists as _checklists, consumos, contratas as _contratas, firmas as _firmas, graficos_pdf, mano_obra, usuarios
 from . import cifrado_ficheros
 from .fotos import _RE_GALERIA, fotos_galeria
 from .seguridad import es_video
@@ -124,6 +124,18 @@ def texto_tiempo_export(t, moneda, admin=None):
     return texto
 
 
+def texto_contrata_export(contrata, moneda, admin=None):
+    """La contrata que hizo el trabajo («Fontaner S.L.» o, si exporta un administrador, «Fontaner S.L. — 120,50 €»), o
+    «-» si no hubo contrata. [contrata]: lo de `contratas.de_tareas` para ese trabajo. El importe de la contrata (sin
+    IVA) solo sale si [admin] (None = el usuario del PC es administrador), igual que el coste del material."""
+    if not contrata or not contrata.get("contrata_nombre"):
+        return "-"
+    texto = contrata["contrata_nombre"]
+    if contrata.get("contrata_importe") is not None and (usuarios.es_admin() if admin is None else admin):
+        texto += f" — {consumos.formato_importe(contrata['contrata_importe'], moneda)}"
+    return texto
+
+
 # ---------------------------------------------------------------- historial: datos de cada trabajo
 
 def _texto_limpio(desc):
@@ -141,7 +153,7 @@ def cabeceras_csv():
             _tt("hdr_realizado_por", "Realizado por"), _tt("hdr_foto_antes", "Foto Antes"), _tt("hdr_foto_despues", "Foto Después"),
             _tt("lbl_coleccion_fotos", "Colección de fotos"), _tt("lbl_checklist", "Lista de comprobación"),
             _tt("lbl_repuestos_usados", "🔩 Materiales usados").replace("🔩", "").strip(),
-            _tt("lbl_tiempo_trabajado", "⏱️ Tiempo trabajado").replace("⏱️", "").strip()]
+            _tt("lbl_tiempo_trabajado", "⏱️ Tiempo trabajado").replace("⏱️", "").strip(), _tt("hdr_contrata", "Contrata")]
 
 
 def generar_csv(datos, salida, mapa_maquinas, admin=None):
@@ -149,6 +161,7 @@ def generar_csv(datos, salida, mapa_maquinas, admin=None):
     (con newline=""); [mapa_maquinas]: maquinas.mapa_rutas_completas()."""
     ids = [tarea[0] for tarea in datos]
     listas, usados, tiempos = _checklists.resultados_de(ids), consumos.materiales_de_trabajos(ids), mano_obra.tiempos_de(ids)
+    de_contratas = _contratas.de_tareas(ids)
     moneda = consumos.moneda()
     writer = csv.writer(salida, delimiter=";")
     writer.writerow(cabeceras_csv())
@@ -160,7 +173,8 @@ def generar_csv(datos, salida, mapa_maquinas, admin=None):
                          ", ".join(fotos_galeria(tarea[2])) or "-",
                          texto_export(listas.get(tarea[0])),
                          texto_repuestos_export(usados.get(tarea[0]), moneda, admin),
-                         texto_tiempo_export(tiempos.get(tarea[0]), moneda, admin)])
+                         texto_tiempo_export(tiempos.get(tarea[0]), moneda, admin),
+                         texto_contrata_export(de_contratas.get(tarea[0]), moneda, admin)])
 
 
 def _abrir_foto(ruta):
@@ -226,13 +240,15 @@ def generar_excel(datos, ruta, carpeta_fotos, mapa_maquinas, lineas_sede=None, a
 
     ids = [tarea[0] for tarea in datos]
     listas, usados, tiempos = _checklists.resultados_de(ids), consumos.materiales_de_trabajos(ids), mano_obra.tiempos_de(ids)
+    de_contratas = _contratas.de_tareas(ids)
     moneda = consumos.moneda()
     # Columnas opcionales a partir de la H: lista de comprobación, repuestos y tiempo (si algún trabajo los tiene);
     # luego la colección de fotos, una columna por foto («Colección 1», «Colección 2»…)
-    col_coleccion, col_lista, col_repuestos, col_tiempo = 7, None, None, None
+    col_coleccion, col_lista, col_repuestos, col_tiempo, col_contrata = 7, None, None, None, None
     for existe, clave, defecto, ancho, nombre in ((listas, "lbl_checklist", "Lista de comprobación", 45, "lista"),
                                                   (usados, "lbl_repuestos_usados", "🔩 Materiales usados", 40, "repuestos"),
-                                                  (tiempos, "lbl_tiempo_trabajado", "⏱️ Tiempo trabajado", 26, "tiempo")):
+                                                  (tiempos, "lbl_tiempo_trabajado", "⏱️ Tiempo trabajado", 26, "tiempo"),
+                                                  (de_contratas, "hdr_contrata", "Contrata", 26, "contrata")):
         if existe:
             worksheet.write(0, col_coleccion, _tt(clave, defecto).replace("🔩", "").replace("⏱️", "").strip(), bold)
             worksheet.set_column(col_coleccion, col_coleccion, ancho)
@@ -240,6 +256,8 @@ def generar_excel(datos, ruta, carpeta_fotos, mapa_maquinas, lineas_sede=None, a
                 col_lista = col_coleccion
             elif nombre == "repuestos":
                 col_repuestos = col_coleccion
+            elif nombre == "contrata":
+                col_contrata = col_coleccion
             else:
                 col_tiempo = col_coleccion
             col_coleccion += 1
@@ -275,6 +293,8 @@ def generar_excel(datos, ruta, carpeta_fotos, mapa_maquinas, lineas_sede=None, a
             worksheet.write(row, col_repuestos, texto_repuestos_export(usados.get(tarea[0]), moneda, admin), wrap)
         if col_tiempo is not None:
             worksheet.write(row, col_tiempo, texto_tiempo_export(tiempos.get(tarea[0]), moneda, admin), wrap)
+        if col_contrata is not None:
+            worksheet.write(row, col_contrata, texto_contrata_export(de_contratas.get(tarea[0]), moneda, admin), wrap)
         for k, nombre_g in enumerate(fotos_galeria(tarea[2])):
             if es_video(nombre_g):          # un vídeo no tiene miniatura en Excel: se pone su nombre
                 worksheet.write(row, col_coleccion + k, f"{_tt('lbl_video', 'Vídeo')}: {nombre_g}", wrap)
@@ -390,6 +410,7 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
         usados = consumos.materiales_de_trabajos([f[5] for f in trabajo["datos"] if len(f) > 5])
         tiempos = mano_obra.tiempos_de([f[5] for f in trabajo["datos"] if len(f) > 5])
         de_firmas = _firmas.de_trabajos(None, [f[5] for f in trabajo["datos"] if len(f) > 5])
+        de_contratas = _contratas.de_tareas([f[5] for f in trabajo["datos"] if len(f) > 5])
         moneda = consumos.moneda()
         data_tabla = [[cab(_t("hdr_fecha")), cab(_t("hdr_descripcion")), cab(_tt("hdr_maquina", "Máquina")),
                        cab(_tt("hdr_realizado_por", "Realizado por")),
@@ -442,8 +463,12 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
             # Repuestos usados: otra fila a todo el ancho, con su coste
             mats = usados.get(fila_pdf[5]) if len(fila_pdf) > 5 else None
             tiempo = tiempos.get(fila_pdf[5]) if len(fila_pdf) > 5 else None
-            if mats or tiempo:
+            de_contrata = de_contratas.get(fila_pdf[5]) if len(fila_pdf) > 5 else None
+            if mats or tiempo or de_contrata:
                 partes = []
+                if de_contrata:
+                    partes.append(f"<b>{escape(_tt('hdr_contrata', 'Contrata'))}:</b> "
+                                  + escape(texto_contrata_export(de_contrata, moneda, admin)))
                 if tiempo:
                     partes.append(f"<b>{escape(_tt('lbl_tiempo_trabajado', '⏱️ Tiempo trabajado').replace('⏱️', '').strip())}:</b> "
                                   + escape(texto_tiempo_export(tiempo, moneda, admin)))

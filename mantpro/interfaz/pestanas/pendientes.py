@@ -34,7 +34,7 @@ from ..comun import tt, _poblar_combo_maquinas
 from ..dialogos.trabajos import CompleteDialog, DialogoEditarPendiente
 from ..dialogos.firma import firma_para_cierre
 from ..widgets.fotos import GaleriaFotosWidget
-from ...nucleo import cifrado_ficheros, usuarios, checklists, sedes
+from ...nucleo import cifrado_ficheros, usuarios, checklists, sedes, contratas
 from ...nucleo import pendientes as pendientes_nucleo
 from ..dialogos.checklists import llenar_combo_plantillas, rellenar_para
 from ...nucleo.fotos import fotos_galeria
@@ -389,10 +389,13 @@ class PestanaPendientes:
                     self.db, usuarios.SESION_ACTUAL, id_pendiente, fecha, tags, repuestos=dialogo.repuestos.items(),
                     minutos=dialogo.tiempo.minutos(), personas=dialogo.tiempo.personas(), lista=lista,
                     foto=os.path.basename(foto_nueva) if foto_nueva else None, fotos=fotos_coleccion,
-                    maquina_id=maquina_elegida, **firma_kw)
-            except ValueError:
+                    maquina_id=maquina_elegida, **dialogo.contrata.kw(pendientes_nucleo.MANTENER), **firma_kw)
+            except ValueError as e:
                 tarea_id = None
+                if str(e) in ("contrata_no_valida", "importe_no_valido", "contrata_solo_admin"):
+                    QMessageBox.warning(self, t("aviso"), contratas.texto_error(str(e)))
             if tarea_id:
+                dialogo.contrata.aplicar_adjuntos(tarea_id)     # los adjuntos, ya con el trabajo creado
                 self.refresh_todos()
                 self.refresh_all()
                 self.statusBar().showMessage(t("msg_tarea_completada").format(titulo=titulo), 5000)
