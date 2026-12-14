@@ -245,6 +245,7 @@ As mudanças de cada versão estão em [CHANGELOG.md](CHANGELOG.md).
 - **🔄 Conectado em segundo plano**: enquanto o aplicativo está aberto, mesmo em segundo plano, ele continua sincronizando com o PC e mostra uma notificação («Conectado ao PC» / «Sem conexão com o PC») com um botão «Fechar». Ao fechá-lo totalmente, ele para de gastar bateria
 - **📶 Primeira sincronização com progresso**: barra de progresso ao baixar os dados e as fotos, com download em paralelo para ser mais rápido
 - **🏷️ Escanear a máquina**: o botão de escanear lê a etiqueta QR de uma máquina e abre sua ficha, sem conexão: onde ela está, seus últimos serviços, suas **peças de reposição** com o estoque do almoxarifado, e um botão para registrar um serviço já vinculado a ela
+- **📡 Etiquetas NFC**: a etiqueta NFC leva o mesmo conteúdo que o QR e é usada da mesma forma (o botão de escanear aceita QR ou NFC); aproximar o celular abre a ficha da máquina, mesmo com o aplicativo fechado e sem conexão. Um administrador as grava pelo aplicativo, na ficha da máquina
 - **📟 Contadores da máquina**: na ficha da máquina anotam-se as leituras dos contadores (horas, ciclos, km) sem conexão e veem-se as preventivas por contador com o que falta; ao concluir uma, a leitura é anotada no mesmo passo
 - **⬆️ Atualizar pelo aplicativo**: quando há uma versão nova, o aviso tem os botões «Depois» e «Atualizar»; «Atualizar» baixa o APK com uma barra de progresso e abre o instalador do Android, sem passar pelo GitHub
 

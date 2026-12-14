@@ -246,6 +246,7 @@ estables. Els canvis de cada versió són a [CHANGELOG.md](CHANGELOG.md).
 - **🔄 Connectada en segon pla**: mentre l'app és oberta, encara que sigui en segon pla, continua sincronitzant amb el PC i mostra una notificació («Connectat al PC» / «Sense connexió amb el PC») amb un botó «Tancar». En tancar-la del tot deixa de gastar bateria
 - **📶 Primera sincronització amb progrés**: barra de progrés en baixar les dades i les fotos, amb baixada en paral·lel perquè sigui més ràpida
 - **🏷️ Escanejar la màquina**: el botó d'escanejar llegeix l'etiqueta QR d'una màquina i n'obre la fitxa, sense connexió: on és, els seus últims treballs, els seus **recanvis** amb l'estoc del magatzem, i un botó per registrar un treball ja vinculat a ella
+- **📡 Etiquetes NFC**: l'etiqueta NFC porta el mateix contingut que el QR i es fa servir igual (el botó d'escanejar accepta QR o NFC); en apropar el mòbil s'obre la fitxa de la màquina, també amb l'app tancada i sense connexió. Un administrador les grava des de la fitxa de la màquina, a l'app
 - **📟 Comptadors de la màquina**: a la fitxa de la màquina s'apunten les lectures dels seus comptadors (hores, cicles, km) sense connexió i es veuen els seus preventius per comptador amb el que falta; en completar-ne un, la lectura s'apunta en el mateix pas
 - **⬆️ Actualitzar des de l'app**: quan hi ha una versió nova, l'avís té els botons «Després» i «Actualitzar»; «Actualitzar» baixa l'APK amb una barra de progrés i obre l'instal·lador d'Android, sense passar per GitHub
 

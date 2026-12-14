@@ -55,6 +55,7 @@ import 'avisos_fondo.dart';
 import 'firma_trabajo.dart';
 import 'documentos_maquina.dart';
 import 'fotos_comprimidas.dart';
+import 'nfc.dart';
 
 
 // ==========================================================================
@@ -1013,6 +1014,7 @@ void _alDenegarPermisoTrabajos() {
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
+  unawaited(Nfc.iniciar());   // etiquetas NFC de máquina (sin NFC no hace nada)
   // Conexión cifrada con el PC (ver conexion_segura.dart): antes de
   // cualquier petición. Si este móvil se vinculó por HTTP con un PC que ya
   // tiene HTTPS, pasa aquí a HTTPS, antes de que ninguna pantalla lea la
@@ -1660,8 +1662,13 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   /// Máquinas > Etiquetas QR) y abre su ficha. Funciona sin conexión: la
   /// lista de máquinas está guardada en el móvil.
   Future<void> _escanearMaquina() async {
-    final leido = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const QRScanScreen()));
+    final leido = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const QRScanScreen(aceptaNfc: true)));
     if (leido == null || !mounted) return;
+    await _abrirMaquinaLeida(leido);
+  }
+
+  /// Abre la ficha de la máquina de un texto leído (QR o etiqueta NFC).
+  Future<void> _abrirMaquinaLeida(String leido) async {
     if (!esQrDeMaquina(leido)) {
       ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tt('msg_qr_no_maquina', 'Este QR no es de una máquina de MantPro'))));
       return;
@@ -1680,6 +1687,20 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
       return;
     }
     Navigator.push(context, MaterialPageRoute(builder: (_) => PantallaMaquina(maquinaId: id)));
+  }
+
+  /// Etiqueta NFC leída con la app abierta (o que la abrió): abre la ficha de la máquina.
+  void _alLeerEtiquetaNfc() {
+    final texto = Nfc.etiquetaPendiente.value;
+    if (texto == null || !mounted) return;
+    Nfc.etiquetaPendiente.value = null;
+    if (AuthService.esOperario) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tt('msg_maquina_sin_permiso', 'Tu usuario no puede abrir fichas de máquina'))));
+    } else if (!esQrDeMaquina(texto)) {
+      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tt('msg_nfc_no_maquina', 'Esta etiqueta NFC no es de una máquina de MantPro'))));
+    } else {
+      _abrirMaquinaLeida(texto);
+    }
   }
   late final List<Widget> _pantallas;
 
@@ -1704,6 +1725,8 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     // sin esperar a que el usuario entre manualmente en cada una.
     _programarComprobacion(enPantalla: true);
     WidgetsBinding.instance.addObserver(this);
+    Nfc.etiquetaPendiente.addListener(_alLeerEtiquetaNfc);
+    WidgetsBinding.instance.addPostFrameCallback((_) => _alLeerEtiquetaNfc());
     // En segundo plano la app sigue sincronizando (y el PC la ve "En línea")
     // gracias al servicio en primer plano, con su notificación permanente.
     ServicioConexion.iniciar(conectado: _conectadoPC);
@@ -1736,6 +1759,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    Nfc.etiquetaPendiente.removeListener(_alLeerEtiquetaNfc);
     _timerConexion?.cancel();
     // Al cerrar sesión desaparece esta pantalla: sin sesión no hay nada que
     // mantener vivo en segundo plano.
@@ -1862,7 +1886,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
                 scrollDirection: Axis.horizontal,
                 child: Row(mainAxisSize: MainAxisSize.min, children: [
               const BotonSede(),   // solo con más de una sede
-              if (!operario) IconButton(icon: const Icon(Icons.qr_code_scanner), tooltip: tt('tooltip_escanear_maquina', 'Escanear el QR de una máquina'), onPressed: _escanearMaquina),
+              if (!operario) IconButton(icon: const Icon(Icons.qr_code_scanner), tooltip: tt('tooltip_escanear_maquina', 'Escanear el QR o la etiqueta NFC de una máquina'), onPressed: _escanearMaquina),
               if (!operario) IconButton(icon: const Icon(Icons.menu_book_outlined), tooltip: t('tooltip_documentacion'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PantallaDocumentacion()))),
               IconButton(icon: const Icon(Icons.language), onPressed: _mostrarSelectorIdioma),
               IconButton(icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode), onPressed: _toggleTheme),
@@ -4595,10 +4619,50 @@ class _DialogoSeleccionarMaterialState extends State<_DialogoSeleccionarMaterial
   }
 }
 
-class QRScanScreen extends StatefulWidget { const QRScanScreen({super.key}); @override State<QRScanScreen> createState() => _QRScanScreenState(); }
+class QRScanScreen extends StatefulWidget {
+  /// Si es true, también acepta una etiqueta NFC acercada al móvil (solo al escanear máquinas).
+  final bool aceptaNfc;
+  const QRScanScreen({super.key, this.aceptaNfc = false});
+  @override State<QRScanScreen> createState() => _QRScanScreenState();
+}
 class _QRScanScreenState extends State<QRScanScreen> {
   bool _s = false;
-  @override Widget build(BuildContext context) { return Scaffold(appBar: AppBar(title: Text(t("title_qr"))), body: MobileScanner(onDetect: (c) { if (!_s && c.barcodes.isNotEmpty && c.barcodes.first.rawValue!=null) { setState(()=>_s=true); Navigator.pop(context, c.barcodes.first.rawValue!); } })); }
+  bool _hayNfc = false;
+  bool Function(String)? _miCapturador;
+  bool Function(String)? _capturadorAnterior;
+  @override void initState() {
+    super.initState();
+    if (widget.aceptaNfc) {
+      _miCapturador = (texto) {
+        if (!_s && mounted) { _s = true; Navigator.pop(context, texto); }
+        return true;
+      };
+      _capturadorAnterior = Nfc.capturador;
+      Nfc.capturador = _miCapturador;
+      Nfc.estado().then((e) { if (mounted && e == 'si') setState(() => _hayNfc = true); });
+    }
+  }
+  @override void dispose() {
+    if (_miCapturador != null && identical(Nfc.capturador, _miCapturador)) Nfc.capturador = _capturadorAnterior;
+    super.dispose();
+  }
+  @override Widget build(BuildContext context) {
+    final camara = MobileScanner(onDetect: (c) { if (!_s && c.barcodes.isNotEmpty && c.barcodes.first.rawValue!=null) { setState(()=>_s=true); Navigator.pop(context, c.barcodes.first.rawValue!); } });
+    return Scaffold(appBar: AppBar(title: Text(t("title_qr"))), body: _hayNfc
+        ? Stack(children: [
+            Positioned.fill(child: camara),
+            Positioned(left: 0, right: 0, bottom: 0, child: Container(
+              color: Colors.black54,
+              padding: const EdgeInsets.all(12),
+              child: SafeArea(top: false, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
+                const Icon(Icons.nfc, color: Colors.white),
+                const SizedBox(width: 8),
+                Flexible(child: Text(tt('msg_qr_o_nfc', 'También puedes acercar el móvil a la etiqueta NFC'), style: const TextStyle(color: Colors.white))),
+              ])),
+            )),
+          ])
+        : camara);
+  }
 }
 class ImageEditorScreen extends StatefulWidget { final File imageFile; const ImageEditorScreen({super.key, required this.imageFile}); @override State<ImageEditorScreen> createState() => _ImageEditorScreenState(); }
 class _ImageEditorScreenState extends State<ImageEditorScreen> {
@@ -4983,12 +5047,97 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
   Map<int, Map<String, dynamic>> _lecturasLocales = {};
   List<AvisoPC> _preventivos = [];
   List<Map<String, dynamic>> _planas = [];   // todas las máquinas (con sus lecturas de las listas)
+  String _estadoNfc = 'sin';   // «sin» / «apagado» / «si» (solo se usa para grabar etiquetas)
 
   @override
   void initState() {
     super.initState();
     datosSincronizadosNotifier.addListener(_cargar);
     _cargar();
+    Nfc.estado().then((e) { if (mounted) setState(() => _estadoNfc = e); });
+  }
+
+  /// Graba en una etiqueta NFC el mismo texto que el QR de esta máquina (solo administradores).
+  Future<void> _grabarNfc() async {
+    final uuid = (_maquina?['uuid'] ?? '').toString();
+    if (uuid.isEmpty) return;
+    final estado = await Nfc.estado();
+    if (!mounted) return;
+    if (estado == 'apagado') {
+      final abrir = await showDialog<bool>(context: context, builder: (ctx) => AlertDialog(
+        content: Text(t('msg_nfc_apagado')),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('btn_cancelar'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('btn_abrir_ajustes'))),
+        ],
+      ));
+      if (abrir == true) await Nfc.abrirAjustes();
+      return;
+    }
+    if (estado != 'si') return;
+    var bloquear = false;
+    var grabando = false;
+    final anterior = Nfc.capturador;
+    // Una pegatina acercada antes de pulsar «Grabar» no debe abrir otra ficha.
+    Nfc.capturador = (_) => true;
+    String? resultado;
+    try {
+      resultado = await showDialog<String>(context: context, barrierDismissible: false, builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setD) => AlertDialog(
+          title: Text(t('title_grabar_nfc')),
+          content: grabando
+              ? Column(mainAxisSize: MainAxisSize.min, children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 16),
+                  Text(t('msg_nfc_acerca')),
+                ])
+              : Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+                  Text(_maquina?['nombre']?.toString() ?? '', style: const TextStyle(fontWeight: FontWeight.bold)),
+                  CheckboxListTile(
+                    contentPadding: EdgeInsets.zero,
+                    value: bloquear,
+                    title: Text(t('chk_nfc_bloquear')),
+                    onChanged: (v) => setD(() => bloquear = v ?? false),
+                  ),
+                  if (bloquear) Text(t('msg_nfc_bloquear_aviso'), style: const TextStyle(color: Colors.red)),
+                ]),
+          actions: [
+            TextButton(
+              onPressed: () {
+                if (grabando) { Nfc.cancelar(); } else { Navigator.pop(ctx, 'cancelado'); }
+              },
+              child: Text(t('btn_cancelar')),
+            ),
+            if (!grabando) TextButton(
+              onPressed: () {
+                setD(() => grabando = true);
+                Nfc.grabar(Nfc.contenido(uuid), bloquear: bloquear).then((r) {
+                  if (ctx.mounted) Navigator.pop(ctx, r);
+                });
+              },
+              child: Text(t('btn_grabar')),
+            ),
+          ],
+        ),
+      ));
+    } finally {
+      Nfc.capturador = anterior;
+      // Si el diálogo se cerró con Atrás mientras grababa, el modo de grabación seguiría
+      // activo y reescribiría la siguiente pegatina que se acercase: se cancela siempre.
+      await Nfc.cancelar();
+    }
+    if (!mounted) return;
+    const claves = {
+      'ok': 'msg_nfc_grabada',
+      'bloqueada': 'msg_nfc_grabada_bloqueada',
+      'bloqueo_fallido': 'msg_nfc_bloqueo_fallido',
+      'solo_lectura': 'msg_nfc_solo_lectura',
+      'sin_espacio': 'msg_nfc_sin_espacio',
+      'no_compatible': 'msg_nfc_no_compatible',
+      'error': 'msg_nfc_error',
+    };
+    final clave = claves[resultado];
+    if (clave != null) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t(clave))));
   }
 
   @override
@@ -5149,7 +5298,13 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
   Widget build(BuildContext context) {
     final m = _maquina;
     return Scaffold(
-      appBar: AppBar(title: Text(m?['nombre']?.toString() ?? t('lbl_maquina'))),
+      appBar: AppBar(
+        title: Text(m?['nombre']?.toString() ?? t('lbl_maquina')),
+        actions: [
+          if (AuthService.esAdmin && (m?['uuid'] ?? '').toString().isNotEmpty && _estadoNfc != 'sin')
+            IconButton(icon: const Icon(Icons.nfc), tooltip: t('btn_grabar_nfc'), onPressed: _grabarNfc),
+        ],
+      ),
       body: m == null
           ? const Center(child: CircularProgressIndicator())
           : ListView(padding: const EdgeInsets.all(16), children: [

@@ -243,6 +243,7 @@ The changes in each version are listed in [CHANGELOG.md](CHANGELOG.md).
 - **🔄 Connected in the Background**: while the app is open, even in the background, it keeps syncing with the PC and shows a notification (“Connected to the PC” / “No connection to the PC”) with a “Close” button. Once fully closed it stops using battery
 - **📶 First Sync with Progress**: progress bar while downloading the data and photos, downloaded in parallel so it is faster
 - **🏷️ Scan the Machine**: the scan button reads a machine's QR label and opens its page, offline: where it is, its latest jobs, its **spare parts** with the warehouse stock, and a button to register a job already linked to it
+- **📡 NFC labels**: the NFC sticker carries the same content as the QR and is used the same way (the scan button accepts QR or NFC); bringing the phone close opens the machine's page, even with the app closed and offline. An administrator writes them from the machine's page in the app
 - **📟 Machine Counters**: the machine's page lets you enter its counter readings (hours, cycles, km) offline and shows its counter-based preventive tasks with what is left; when completing one, the reading is entered in the same step
 - **⬆️ Update from the App**: when there is a new version, the notice has “Later” and “Update” buttons; “Update” downloads the APK with a progress bar and opens the Android installer, without going to GitHub
 

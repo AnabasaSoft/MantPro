@@ -248,6 +248,7 @@ abisuak bakarrik jasotzen dituzte. Bertsio bakoitzaren aldaketak
 - **🔄 Atzeko planoan konektatuta**: aplikazioa irekita dagoen bitartean, atzeko planoan egon arren, ordenagailuarekin sinkronizatzen jarraitzen du eta jakinarazpen bat erakusten du («Ordenagailura konektatuta» / «Ordenagailuarekin konexiorik gabe») «Itxi» botoiarekin. Guztiz ixtean bateria gastatzeari uzten dio
 - **📶 Lehen sinkronizazioa aurrerapenarekin**: aurrerapen-barra datuak eta argazkiak deskargatzean, paraleloan deskargatuta azkarrago izan dadin
 - **🏷️ Makina eskaneatu**: eskaneatzeko botoiak makina baten QR etiketa irakurri eta haren fitxa irekitzen du, konexiorik gabe: non dagoen, azken lanak, bere **ordezko piezak** biltegiko stockarekin, eta hari lotutako lan bat erregistratzeko botoia
+- **📡 NFC etiketak**: NFC pegatinak QR kodeak duen eduki bera dauka eta berdin erabiltzen da (eskaneatzeko botoiak QR edo NFC onartzen ditu); telefonoa hurbilduta makinaren fitxa irekitzen du, aplikazioa itxita eta konexiorik gabe ere. Administratzaile batek grabatzen ditu aplikazioan, makinaren fitxatik
 - **📟 Makinaren kontagailuak**: makinaren fitxan bere kontagailuen irakurketak (orduak, zikloak, km) idazten dira konexiorik gabe, eta kontagailuaren araberako prebentiboak falta denarekin ikusten dira; bat osatzean, irakurketa urrats berean idazten da
 - **⬆️ Aplikaziotik eguneratu**: bertsio berri bat dagoenean, abisuak «Geroago» eta «Eguneratu» botoiak ditu; «Eguneratu» botoiak APKa deskargatzen du aurrerapen-barrarekin eta Androiden instalatzailea irekitzen du, GitHubetik pasatu gabe
 
