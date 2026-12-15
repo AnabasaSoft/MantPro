@@ -213,6 +213,7 @@ As mudanças de cada versão estão em [CHANGELOG.md](CHANGELOG.md).
 - **🔩 Peças de reposição por máquina**: quais itens do almoxarifado cada máquina leva e quantos, com seu estoque e localização, e em quais máquinas cada item é usado (veja [Máquinas](#-máquinas))
 - **💶 Peças usadas e seu custo**: ao registrar, concluir ou editar um serviço, anotam-se as peças usadas (as da máquina aparecem primeiro); elas saem do estoque e ficam salvas com o serviço e o preço daquele momento, então o custo não muda mesmo que o preço mude depois. Ao corrigi-las, o estoque é ajustado. Cada item pode ter preço unitário (moeda configurável). `Máquinas > 💶 Custo de peças` mostra o custo por máquina, incluindo as submáquinas, por ano e exportável para Excel; o histórico, o PDF, o Excel e o CSV as incluem Os custos só são vistos pelos administradores.
 - **⏱️ Tempo trabalhado**: quanto durou cada serviço e quantas pessoas, **anotado depois** (sem cronômetro: numa avaria primeiro se conserta), no PC ou no celular, também ao concluir avisos e pendentes, e corrigível no histórico. Com um custo da hora interno (somente administradores; cada serviço guarda a tarifa do momento), `Máquinas > 💶 Custos` mostra horas, mão de obra, peças e total por máquina, e as estatísticas por técnico incluem suas horas
+- **🔧 Terceirizadas**: um fornecedor pode ser marcado como terceirizada (com sua especialidade) e guardar sua documentação (seguros, certificados…) com data de validade; o painel avisa o que está para vencer ou já venceu, sem nunca impedir de atribuí-la. Ao registrar, concluir ou editar um trabalho, escolhe-se a terceirizada que o fez; os administradores anotam também o valor, o número da nota fiscal e anexos (nota fiscal, romaneio), que somam nos custos por máquina e saem nas exportações. Os técnicos veem qual terceirizada fez cada trabalho, mas não os valores. Documentação e valores, só administradores
 - **🏷️ Etiquetas QR por máquina**: PDF de etiquetas para colar nas máquinas; ao escaneá-las com o aplicativo MantPro abre-se a ficha da máquina
 - **🔍 Aviso de duplicados**: ao criar ou renomear uma máquina, ou ao criar ou editar um item, avisa se já existe outro com o mesmo código ou um nome igual ou muito parecido (por exemplo «Extrator de finos» / «Extração de finos»), sem avisar quando só muda o número («Lora 1» / «Lora 2»)
 - **📲 Instalar os aplicativos com um QR**: `Ferramentas > 📱 Instalar MantPro no celular`, `📦 Instalar MantPro Stock no celular` e `📲 Instalar MantPro Operarios no tablet` mostram um QR que, ao ser escaneado com a câmera do celular, baixa a última versão estável do aplicativo
@@ -246,6 +247,7 @@ As mudanças de cada versão estão em [CHANGELOG.md](CHANGELOG.md).
 - **📶 Primeira sincronização com progresso**: barra de progresso ao baixar os dados e as fotos, com download em paralelo para ser mais rápido
 - **🏷️ Escanear a máquina**: o botão de escanear lê a etiqueta QR de uma máquina e abre sua ficha, sem conexão: onde ela está, seus últimos serviços, suas **peças de reposição** com o estoque do almoxarifado, e um botão para registrar um serviço já vinculado a ela
 - **📡 Etiquetas NFC**: a etiqueta NFC leva o mesmo conteúdo que o QR e é usada da mesma forma (o botão de escanear aceita QR ou NFC); aproximar o celular abre a ficha da máquina, mesmo com o aplicativo fechado e sem conexão. Um administrador as grava pelo aplicativo, na ficha da máquina
+- **🔧 Feito por terceirizada**: ao concluir, registrar ou editar um trabalho, dá para escolher a terceirizada que o fez, também sem conexão (fica salvo no rascunho da pendência), e o histórico mostra «Terceirizada: X». O celular nunca recebe valores nem notas fiscais
 - **📟 Contadores da máquina**: na ficha da máquina anotam-se as leituras dos contadores (horas, ciclos, km) sem conexão e veem-se as preventivas por contador com o que falta; ao concluir uma, a leitura é anotada no mesmo passo
 - **⬆️ Atualizar pelo aplicativo**: quando há uma versão nova, o aviso tem os botões «Depois» e «Atualizar»; «Atualizar» baixa o APK com uma barra de progresso e abre o instalador do Android, sem passar pelo GitHub
 
@@ -289,6 +291,7 @@ O MantPro pelo navegador, sem instalar nada, em [app.mantpro-cloud.com](https://
 - **🌍 8 idiomas** e tema escuro ou claro
 - **🛡️ Seguro**: só por HTTPS, sessões «🌐 Web» que expiram por inatividade e podem ser encerradas em «Sessões de dispositivos»; com a licença expirada é possível consultar e exportar, mas não modificar
 - **📲 Sincronizar App (QR)** também no MantPro Web: vincula os aplicativos ao MantPro Cloud sem precisar de PC.
+- **🔧 Terceirizadas**: igual ao PC: terceirizadas e sua documentação com validade, «Feito por terceirizada» ao registrar, concluir e editar, o cartão do painel, custos por máquina e exportações
 
 ---
 

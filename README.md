@@ -211,6 +211,7 @@ The changes in each version are listed in [CHANGELOG.md](CHANGELOG.md).
 - **🔩 Spare Parts per Machine**: which warehouse items each machine has fitted and how many, with their stock and location, and which machines use each item (see [Machinery](#-machinery))
 - **💶 Spare Parts Used and Cost**: when logging, completing or editing a job you note the spare parts used (the machine's own parts are offered first); they come out of stock and are saved with the job and the price at that moment, so the cost does not change if the price changes later. Correcting them adjusts the stock. Each item can have a unit price (configurable currency). `Machines > 💶 Spare parts cost` shows the cost per machine, including sub-machines, by year, exportable to Excel; the history, PDF, Excel and CSV include them Costs are only visible to administrators.
 - **⏱️ Time Worked**: how long each job took and how many people, **noted afterwards** (no stopwatch: in a breakdown you go and fix it first), on the PC or the phone, also when completing reminders and pending jobs, and it can be corrected in the history. With an internal cost per hour (administrators only; each job keeps the rate in force), `Machines > 💶 Costs` shows hours, labour, spare parts and total per machine, and the statistics by technician include their hours
+- **🔧 External contractors**: a supplier can be marked as a contractor (with its trade) and keep its documentation (insurance, certificates…) with an expiry date; the dashboard warns about what is about to expire or has expired, without ever stopping you from assigning it. When logging, completing or editing a job you choose the contractor that did it; administrators also note the amount, the invoice number and attachments (invoice, delivery note), which add up in the costs per machine and appear in the exports. Technicians see which contractor did each job, but not the amounts. Administrators only for documentation and amounts
 - **🏷️ QR Labels per Machine**: PDF of labels to stick on the machines; scanning them with the MantPro app opens the machine's page
 - **🔍 Duplicate Warning**: when creating or renaming a machine, or creating or editing an item, it warns if there is already another one with the same code or the same or a very similar name (e.g. “Fines extractor” / “Fines extraction”), without warning when only the number changes (“Lora 1” / “Lora 2”)
 - **📲 Install the Apps with a QR Code**: `Tools > 📱 Install MantPro on phone`, `📦 Install MantPro Stock on phone` and `📲 Install MantPro Operarios on tablet` show a QR code that, when scanned with the phone's camera, downloads the latest stable version of the app
@@ -244,6 +245,7 @@ The changes in each version are listed in [CHANGELOG.md](CHANGELOG.md).
 - **📶 First Sync with Progress**: progress bar while downloading the data and photos, downloaded in parallel so it is faster
 - **🏷️ Scan the Machine**: the scan button reads a machine's QR label and opens its page, offline: where it is, its latest jobs, its **spare parts** with the warehouse stock, and a button to register a job already linked to it
 - **📡 NFC labels**: the NFC sticker carries the same content as the QR and is used the same way (the scan button accepts QR or NFC); bringing the phone close opens the machine's page, even with the app closed and offline. An administrator writes them from the machine's page in the app
+- **🔧 Done by a contractor**: when completing, logging or editing a job you can choose the contractor that did it, also offline (it is kept in the pending job's draft), and the history shows "Contractor: X". The phone never receives amounts or invoices
 - **📟 Machine Counters**: the machine's page lets you enter its counter readings (hours, cycles, km) offline and shows its counter-based preventive tasks with what is left; when completing one, the reading is entered in the same step
 - **⬆️ Update from the App**: when there is a new version, the notice has “Later” and “Update” buttons; “Update” downloads the APK with a progress bar and opens the Android installer, without going to GitHub
 
@@ -286,6 +288,7 @@ MantPro from the browser, nothing to install, at [app.mantpro-cloud.com](https:/
 - **🌍 8 languages** and dark or light theme
 - **🛡️ Secure**: HTTPS only, «🌐 Web» sessions that expire after inactivity and can be closed from «Device sessions»; with an expired licence you can view and export, but not modify
 - **📲 Sync App (QR)** also in MantPro Web: links the apps with MantPro Cloud without needing a PC.
+- **🔧 External contractors**: the same as on the PC: contractors and their documentation with expiry dates, "Done by contractor" when logging, completing and editing, the dashboard card, costs per machine and exports
 
 ---
 

@@ -213,6 +213,7 @@ Os cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 - **🔩 Recambios por máquina**: que artigos do almacén leva cada máquina e cantos, co seu stock e localización, e en que máquinas se usa cada artigo (ver [Maquinaria](#-maquinaria))
 - **💶 Recambios usados e o seu custo**: ao rexistrar, completar ou editar un traballo apúntanse os recambios usados (propóñense primeiro os da máquina); saen do stock e quedan gardados co traballo e o prezo dese momento, así que o custo non cambia aínda que despois cambie o prezo. Ao corrixilos axústase o stock. Cada artigo pode ter prezo unitario (moeda configurable). `Máquinas > 💶 Custo de recambios` mostra o custo por máquina, coas súas submáquinas, por ano e exportable a Excel; o historial, o PDF, o Excel e o CSV inclúenos Os custos só os ven os administradores.
 - **⏱️ Tempo traballado**: canto durou cada traballo e cantas persoas, **apuntado despois** (sen cronómetro: nunha avaría primeiro arránxase), no PC ou no móbil, tamén ao completar avisos e pendentes, e corrixible no historial. Cun custo da hora interno (só administradores; cada traballo garda a tarifa do momento), `Máquinas > 💶 Custos` mostra horas, man de obra, recambios e total por máquina, e as estatísticas por técnico inclúen as súas horas
+- **🔧 Contratas externas**: un provedor pódese marcar como contrata (coa súa especialidade) e gardar a súa documentación (seguros, certificados…) con data de vencemento; o panel avisa do que vai caducar ou xa caducou, sen impedir nunca asignala. Ao rexistrar, completar ou editar un traballo escóllese a contrata que o fixo; os administradores anotan ademais o importe, o número de factura e anexos (factura, albará), que suman nos custos por máquina e saen nas exportacións. Os técnicos ven que contrata fixo cada traballo, pero non os importes. Documentación e importes, só administradores
 - **🏷️ Etiquetas QR por máquina**: PDF de etiquetas para pegar nas máquinas; ao escanealas coa app MantPro ábrese a ficha da máquina
 - **🔍 Aviso de repetidos**: ao crear ou renomear unha máquina, ou ao crear ou editar un artigo, avisa se xa hai outro co mesmo código ou un nome igual ou moi parecido (por exemplo «Extractor de finos» / «Extracción de finos»), sen avisar cando só cambia o número («Lora 1» / «Lora 2»)
 - **📲 Instalar as apps cun QR**: `Ferramentas > 📱 Instalar MantPro no móbil`, `📦 Instalar MantPro Stock no móbil` e `📲 Instalar MantPro Operarios na tableta` mostran un QR que, ao escanealo coa cámara do móbil, descarga a última versión estable da app
@@ -246,6 +247,7 @@ Os cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 - **📶 Primeira sincronización con progreso**: barra de progreso ao descargar os datos e as fotos, con descarga en paralelo para que sexa máis rápida
 - **🏷️ Escanear a máquina**: o botón de escanear le a etiqueta QR dunha máquina e abre a súa ficha, sen conexión: onde está, os seus últimos traballos, os seus **recambios** co stock do almacén, e un botón para rexistrar un traballo xa vinculado a ela
 - **📡 Etiquetas NFC**: a etiqueta NFC leva o mesmo contido que o QR e úsase igual (o botón de escanear acepta QR ou NFC); achegar o móbil abre a ficha da máquina, tamén coa app pechada e sen conexión. Un administrador grábaas desde a ficha da máquina, na app
+- **🔧 Feito por contrata**: ao completar, rexistrar ou editar un traballo pódese escoller a contrata que o fixo, tamén sen conexión (gárdase no borrador do pendente), e o historial mostra «Contrata: X». O móbil nunca recibe importes nin facturas
 - **📟 Contadores da máquina**: na ficha da máquina apúntanse as lecturas dos seus contadores (horas, ciclos, km) sen conexión e vense os seus preventivos por contador co que falta; ao completar un, a lectura apúntase no mesmo paso
 - **⬆️ Actualizar dende a app**: cando hai unha versión nova, o aviso ten os botóns «Despois» e «Actualizar»; «Actualizar» descarga o APK cunha barra de progreso e abre o instalador de Android, sen pasar por GitHub
 
@@ -288,6 +290,7 @@ MantPro dende o navegador, sen instalar nada, en [app.mantpro-cloud.com](https:/
 - **🌍 8 idiomas** e tema escuro ou claro
 - **🛡️ Segura**: só por HTTPS, sesións «🌐 Web» que caducan por inactividade e que se poden pechar dende «Sesións de dispositivos»; coa licenza caducada pódese consultar e exportar, pero non modificar
 - **📲 Sincronizar App (QR)** tamén en MantPro Web: vincula as apps con MantPro Cloud sen necesidade de PC.
+- **🔧 Contratas externas**: igual ca no PC: contratas e a súa documentación con vencemento, «Feito por contrata» ao rexistrar, completar e editar, a tarxeta do panel, custos por máquina e exportacións
 
 ---
 
