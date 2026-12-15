@@ -104,3 +104,6 @@ MantPro-Cloud/
 /.vscode
 /.zprofile
 /.zshrc
+
+# Correos de usuarios y su seguimiento (privado, no se sube al repo)
+correos/
