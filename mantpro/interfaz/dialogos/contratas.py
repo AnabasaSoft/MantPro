@@ -18,9 +18,10 @@
 # Deberías haber recibido una copia de la Licencia Pública General Affero de
 # GNU junto con este programa. Si no, consulta <https://www.gnu.org/licenses/>.
 
-"""Almacén → Proveedores → una contrata: sus documentos (seguros, certificados…) con la fecha de vencimiento y los
-trabajos que ha hecho (con el total por año). Solo administradores: los proveedores ya lo son y el núcleo lo vuelve a
-comprobar en cada llamada."""
+"""Herramientas → Contratas: la lista de contratas externas (aparte de los proveedores del almacén), su alta, edición y
+baja, los días de aviso de vencimiento y, por cada una, sus documentos (seguros, certificados…) con la fecha de
+vencimiento y los trabajos que ha hecho (con el total por año). Solo administradores: el menú ya lo es y el núcleo lo
+vuelve a comprobar en cada llamada."""
 
 import os
 from datetime import date
@@ -28,13 +29,13 @@ from datetime import date
 from PyQt6.QtCore import QDate, Qt
 from PyQt6.QtGui import QColor
 from PyQt6.QtWidgets import (QAbstractItemView, QApplication, QCheckBox, QDateEdit, QDialog, QDialogButtonBox, QFileDialog,
-                             QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QPushButton, QTableWidget,
-                             QTableWidgetItem, QTabWidget, QVBoxLayout, QWidget)
+                             QHBoxLayout, QHeaderView, QLabel, QLineEdit, QMessageBox, QPushButton, QSpinBox,
+                             QTableWidget, QTableWidgetItem, QTabWidget, QTextEdit, QVBoxLayout, QWidget)
 
 from ... import idiomas
 from ...idiomas import t
 from ..comun import abrir_fichero_local, tt
-from ...nucleo import consumos, contratas, documentos, maquinas, proveedores, seguridad, usuarios
+from ...nucleo import consumos, contratas, documentos, ficha_proveedores, maquinas, proveedores, seguridad, usuarios
 from ...nucleo.documentos import titulo_de_fichero
 
 COLOR_CADUCADO, COLOR_POR_VENCER = "#c0392b", "#e67e22"
@@ -354,3 +355,211 @@ class DialogoContrata(QDialog):
         if not trabajos:
             self.lbl_totales.setText(tt("contrata_trabajos_vacio", "Esta contrata aún no tiene trabajos."))
             self.lbl_totales.setVisible(True)
+
+
+# ------------------------------------------------------------------ la ventana de contratas (Herramientas → Contratas)
+
+def texto_error_contrata(codigo):
+    """Mensaje traducido de un código de error del núcleo al guardar o borrar una contrata."""
+    if codigo == "nombre_obligatorio":
+        return tt("contratas_msg_nombre_obligatorio", "El nombre de la contrata es obligatorio.")
+    if codigo == "repetido":
+        return tt("contratas_msg_repetido", "Ya existe una contrata con ese nombre.")
+    if codigo in ("solo_admin", "contrata_no_valida"):
+        return contratas.texto_error(codigo)
+    return tt("contratas_msg_no_existe", "La contrata ya no existe.")
+
+
+class DialogoEditarContrata(QDialog):
+    """Alta o edición de una contrata: nombre, especialidad (oficio), contacto, teléfono, correo y nota."""
+    def __init__(self, parent=None, contrata=None):
+        super().__init__(parent)
+        self.setWindowTitle(tt("contratas_title_editar", "Editar contrata") if contrata
+                            else tt("contratas_title_nueva", "Nueva contrata"))
+        self.resize(420, 500)
+        contrata = contrata or {}
+        l = QVBoxLayout(self)
+
+        def campo(clave_texto, texto, valor):
+            l.addWidget(QLabel(tt(clave_texto, texto)))
+            c = QLineEdit(valor or "")
+            l.addWidget(c)
+            return c
+
+        self.campo_nombre = campo("contratas_lbl_nombre", "Nombre de la contrata", contrata.get("nombre"))
+        self.campo_especialidad = campo("prov_lbl_especialidad", "Especialidad (oficio)", contrata.get("especialidad"))
+        self.campo_especialidad.setPlaceholderText(tt("prov_ph_especialidad", "p. ej. Electricidad, Fontanería"))
+        self.campo_contacto = campo("prov_lbl_contacto", "Persona de contacto", contrata.get("contacto"))
+        self.campo_telefono = campo("prov_lbl_telefono", "Teléfono", contrata.get("telefono"))
+        self.campo_correo = campo("prov_lbl_correo", "Correo electrónico", contrata.get("correo"))
+        l.addWidget(QLabel(tt("prov_lbl_nota", "Notas")))
+        self.campo_nota = QTextEdit(contrata.get("nota") or "")
+        self.campo_nota.setAcceptRichText(False)
+        l.addWidget(self.campo_nota)
+        b = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        b.button(QDialogButtonBox.StandardButton.Ok).setText(t("btn_aceptar"))
+        b.button(QDialogButtonBox.StandardButton.Cancel).setText(t("btn_cancelar"))
+        b.accepted.connect(self._validar); b.rejected.connect(self.reject)
+        l.addWidget(b)
+
+    def _validar(self):
+        if not self.campo_nombre.text().strip():
+            QMessageBox.warning(self, t("aviso"), texto_error_contrata("nombre_obligatorio"))
+            return
+        self.accept()
+
+    def get_data(self):
+        return {"nombre": self.campo_nombre.text().strip(), "especialidad": self.campo_especialidad.text().strip(),
+                "contacto": self.campo_contacto.text().strip(), "telefono": self.campo_telefono.text().strip(),
+                "correo": self.campo_correo.text().strip(), "nota": self.campo_nota.toPlainText().strip()}
+
+
+class DialogoContratas(QDialog):
+    """La lista de contratas con sus botones de alta, edición, baja y «Documentos y trabajos», y el ajuste de los días
+    de aviso de vencimiento. Solo para administradores."""
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setWindowTitle(tt("contratas_title", "Contratas"))
+        self.resize(900, 460)
+        l = QVBoxLayout(self)
+
+        # Días de antelación con que avisa un documento de contrata que vence
+        f = QHBoxLayout()
+        f.addWidget(QLabel(tt("contrata_lbl_dias_aviso", "Aviso de vencimiento de contratas (días)") + ":"))
+        self.spin_dias_aviso = QSpinBox(); self.spin_dias_aviso.setRange(1, contratas.DIAS_AVISO_MAX)
+        self.spin_dias_aviso.setValue(contratas.dias_aviso())
+        self.spin_dias_aviso.setEnabled(usuarios.es_admin())
+        self.spin_dias_aviso.setToolTip(tt("contrata_tt_dias_aviso", "Con cuántos días de antelación avisa un documento de una contrata que vence (de 1 a 365). Solo lo cambia un administrador."))
+        self.spin_dias_aviso.editingFinished.connect(self._guardar_dias_aviso)
+        f.addWidget(self.spin_dias_aviso)
+        f.addStretch()
+        l.addLayout(f)
+
+        self.tabla = QTableWidget(0, 6)
+        self.tabla.setHorizontalHeaderLabels([
+            tt("prov_hdr_contrata", "CONTRATA"), tt("contratas_hdr_especialidad", "ESPECIALIDAD"),
+            tt("prov_hdr_contacto", "CONTACTO"), tt("prov_hdr_telefono", "TELÉFONO"),
+            tt("prov_hdr_correo", "CORREO"), tt("contratas_hdr_documentacion", "DOCUMENTACIÓN")])
+        cab = self.tabla.horizontalHeader()
+        for col in (0, 1, 4):
+            cab.setSectionResizeMode(col, QHeaderView.ResizeMode.Stretch)
+        cab.setSectionResizeMode(5, QHeaderView.ResizeMode.ResizeToContents)
+        self.tabla.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.tabla.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.tabla.setAlternatingRowColors(True)
+        self.tabla.itemDoubleClicked.connect(lambda _: self.editar())
+        l.addWidget(self.tabla)
+
+        self.lbl_vacio = QLabel(tt("contratas_vacio", "Aún no hay contratas. Pulsa «Nueva contrata» para añadir la primera."))
+        self.lbl_vacio.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_vacio.setWordWrap(True)
+        l.addWidget(self.lbl_vacio)
+
+        h = QHBoxLayout()
+        self.btn_nueva = QPushButton(tt("contratas_btn_nueva", "➕ Nueva contrata")); self.btn_nueva.clicked.connect(self.nueva)
+        self.btn_editar = QPushButton(tt("prov_btn_editar", "✏️ Editar")); self.btn_editar.clicked.connect(self.editar)
+        self.btn_eliminar = QPushButton(tt("contratas_btn_eliminar", "🗑️ Eliminar")); self.btn_eliminar.clicked.connect(self.eliminar)
+        self.btn_docs = QPushButton(tt("prov_btn_contrata", "📑 Documentos y trabajos…")); self.btn_docs.clicked.connect(self.abrir_documentos)
+        for b in (self.btn_nueva, self.btn_editar, self.btn_eliminar, self.btn_docs):
+            h.addWidget(b)
+        h.addStretch()
+        btn_cerrar = QPushButton(t("btn_cerrar")); btn_cerrar.clicked.connect(self.accept)
+        h.addWidget(btn_cerrar)
+        l.addLayout(h)
+        self.refrescar()
+
+    def _guardar_dias_aviso(self):
+        try:
+            contratas.fijar_dias_aviso(usuarios.SESION_ACTUAL, self.spin_dias_aviso.value())
+        except ValueError as e:
+            QMessageBox.warning(self, t("aviso"), contratas.texto_error(str(e)))
+            self.spin_dias_aviso.setValue(contratas.dias_aviso())
+        self.refrescar(self._seleccionada())      # el aviso cambia qué documentos están «por vencer»
+
+    def refrescar(self, seleccionar_id=None):
+        try:
+            lista = ficha_proveedores.lista_contratas(usuarios.SESION_ACTUAL)
+        except ValueError:
+            lista = []
+        self.tabla.setRowCount(len(lista))
+        for fila, c in enumerate(lista):
+            aviso, color = "", None
+            if c["caducada"]:
+                aviso, color = tt("prov_tt_doc_caducada", "⚠ Tiene documentación caducada"), COLOR_CADUCADO
+            elif c["por_vencer"]:
+                aviso, color = tt("prov_tt_doc_por_vencer", "⚠ Tiene documentación a punto de vencer"), COLOR_POR_VENCER
+            for col, valor in enumerate((c["nombre"], c["especialidad"], c["contacto"], c["telefono"], c["correo"], aviso)):
+                item = QTableWidgetItem(valor)
+                if col == 0:
+                    item.setData(Qt.ItemDataRole.UserRole, c["id"])
+                if col == 5 and color:
+                    item.setForeground(QColor(color))
+                self.tabla.setItem(fila, col, item)
+            if c["id"] == seleccionar_id:
+                self.tabla.selectRow(fila)
+        self.tabla.setVisible(bool(lista))
+        self.lbl_vacio.setVisible(not lista)
+
+    def _seleccionada(self):
+        fila = self.tabla.currentRow()
+        item = self.tabla.item(fila, 0) if fila >= 0 else None
+        return item.data(Qt.ItemDataRole.UserRole) if item else None
+
+    def _con_seleccion(self):
+        contrata_id = self._seleccionada()
+        if contrata_id is None:
+            QMessageBox.information(self, t("aviso"), tt("contratas_msg_sin_seleccion", "Selecciona una contrata de la lista."))
+        return contrata_id
+
+    def nueva(self):
+        dlg = DialogoEditarContrata(self)
+        if not dlg.exec():
+            return
+        try:
+            contrata_id = ficha_proveedores.guardar_contrata(usuarios.SESION_ACTUAL, None, dlg.get_data())
+        except ValueError as e:
+            QMessageBox.warning(self, t("aviso"), texto_error_contrata(str(e)))
+            return
+        self.refrescar(contrata_id)
+
+    def editar(self):
+        contrata_id = self._con_seleccion()
+        if contrata_id is None:
+            return
+        contrata = proveedores.obtener_contrata(contrata_id)
+        if contrata is None:            # ya no existe (o ya no es una contrata): se refresca la lista
+            self.refrescar(); return
+        dlg = DialogoEditarContrata(self, contrata)
+        if not dlg.exec():
+            return
+        try:
+            ficha_proveedores.guardar_contrata(usuarios.SESION_ACTUAL, contrata_id, dlg.get_data())
+        except ValueError as e:
+            QMessageBox.warning(self, t("aviso"), texto_error_contrata(str(e)))
+        self.refrescar(contrata_id)
+
+    def eliminar(self):
+        contrata_id = self._con_seleccion()
+        if contrata_id is None:
+            return
+        c = proveedores.obtener_contrata(contrata_id)
+        if c is None:
+            self.refrescar(); return
+        texto = tt("contratas_msg_confirmar_borrar", "¿Eliminar la contrata «{nombre}»? Se borrarán sus documentos; los trabajos que hizo conservarán su nombre en el historial.").format(nombre=c["nombre"])
+        if QMessageBox.question(self, t("aviso"), texto) != QMessageBox.StandardButton.Yes:
+            return
+        try:
+            ficha_proveedores.borrar_contrata(usuarios.SESION_ACTUAL, contrata_id)
+        except ValueError as e:
+            QMessageBox.warning(self, t("aviso"), texto_error_contrata(str(e)))
+        self.refrescar()
+
+    def abrir_documentos(self):
+        contrata_id = self._con_seleccion()
+        if contrata_id is None or not usuarios.es_admin():
+            return
+        if proveedores.obtener_contrata(contrata_id) is None:
+            self.refrescar(); return
+        DialogoContrata(_padre(self), contrata_id).exec()
+        self.refrescar(contrata_id)

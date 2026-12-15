@@ -2093,7 +2093,7 @@ class ServidorSincronizacion(QThread):
                 proveedor_id = int(request.form.get('proveedor_id') or 0)
             except ValueError:
                 proveedor_id = 0
-            if proveedores.obtener_proveedor(proveedor_id) is None:
+            if proveedores.obtener_proveedor_de_compras(proveedor_id) is None:
                 return jsonify({"status": "error", "message": "no_existe"}), 404
             if fichero is None or not fichero.filename:
                 return jsonify({"status": "error", "message": "fichero"}), 400
@@ -2138,7 +2138,7 @@ class ServidorSincronizacion(QThread):
                     return jsonify({"status": "ok", "resultado": resultado})
                 return jsonify({"status": "ok", "cabeceras": cabeceras, "fila_cabecera": fila_cab, "mapeo": mapeo,
                                 "analisis": tarifas.analizar(proveedor_id, filas, mapeo, enlaces)})
-            except _importar.ErrorLectura as e:
+            except (_importar.ErrorLectura, ValueError) as e:
                 return jsonify({"status": "error", "message": str(e)}), 400
             finally:
                 try:

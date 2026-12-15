@@ -24,9 +24,8 @@ artículo se elige en la ficha del artículo."""
 
 from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QPushButton, QTableWidget,
                              QTableWidgetItem, QHeaderView, QAbstractItemView, QDialogButtonBox, QMessageBox,
-                             QTextEdit, QSpinBox, QCheckBox)
+                             QTextEdit, QSpinBox)
 from PyQt6.QtCore import Qt
-from PyQt6.QtGui import QColor
 
 from ...idiomas import t
 from ..comun import tt
@@ -39,6 +38,8 @@ def texto_error(codigo):
         return tt("prov_msg_nombre_obligatorio", "El nombre del proveedor es obligatorio.")
     if codigo == "repetido":
         return tt("prov_msg_repetido", "Ya existe un proveedor con ese nombre.")
+    if codigo == "proveedor_es_contrata":
+        return tt("prov_msg_es_contrata", "Es una contrata: gestiónala en Herramientas → Contratas.")
     return tt("prov_msg_no_existe", "El proveedor ya no existe.")
 
 
@@ -70,14 +71,6 @@ class DialogoEditarProveedor(QDialog):
         self.campo_plazo.setValue(proveedor.get("plazo_entrega") or 0)
         self.campo_plazo.setToolTip(tt("prov_tip_plazo", "Si un pedido enviado no ha llegado entero pasados estos días, MantPro avisa de que va con retraso."))
         l.addWidget(self.campo_plazo)
-        # Contrata externa: se podrá marcar como la que hizo un trabajo
-        self.chk_contrata = QCheckBox(tt("prov_lbl_es_contrata", "Hace trabajos (contrata)"))
-        self.chk_contrata.setChecked(bool(proveedor.get("es_contrata")))
-        l.addWidget(self.chk_contrata)
-        self.campo_especialidad = campo("prov_lbl_especialidad", "Especialidad (oficio)", proveedor.get("especialidad"))
-        self.campo_especialidad.setPlaceholderText(tt("prov_ph_especialidad", "p. ej. Electricidad, Fontanería"))
-        self.campo_especialidad.setEnabled(self.chk_contrata.isChecked())
-        self.chk_contrata.toggled.connect(self.campo_especialidad.setEnabled)
         l.addWidget(QLabel(tt("prov_lbl_nota", "Notas")))
         self.campo_nota = QTextEdit(proveedor.get("nota") or "")
         self.campo_nota.setAcceptRichText(False)
@@ -99,9 +92,7 @@ class DialogoEditarProveedor(QDialog):
     def get_data(self):
         return {"nombre": self.campo_nombre.text().strip(), "contacto": self.campo_contacto.text().strip(),
                 "telefono": self.campo_telefono.text().strip(), "correo": self.campo_correo.text().strip(),
-                "nota": self.campo_nota.toPlainText().strip(), "plazo_entrega": self.campo_plazo.value() or None,
-                "es_contrata": self.chk_contrata.isChecked(),
-                "especialidad": self.campo_especialidad.text().strip() if self.chk_contrata.isChecked() else ""}
+                "nota": self.campo_nota.toPlainText().strip(), "plazo_entrega": self.campo_plazo.value() or None}
 
 
 class DialogoProveedores(QDialog):
@@ -112,11 +103,11 @@ class DialogoProveedores(QDialog):
         self.resize(760, 460)
         l = QVBoxLayout()
 
-        self.tabla = QTableWidget(0, 6)
+        self.tabla = QTableWidget(0, 5)
         self.tabla.setHorizontalHeaderLabels([
             tt("prov_hdr_nombre", "PROVEEDOR"), tt("prov_hdr_contacto", "CONTACTO"),
             tt("prov_hdr_telefono", "TELÉFONO"), tt("prov_hdr_correo", "CORREO"),
-            tt("prov_hdr_articulos", "ARTÍCULOS"), tt("prov_hdr_contrata", "CONTRATA")])
+            tt("prov_hdr_articulos", "ARTÍCULOS")])
         cab = self.tabla.horizontalHeader()
         cab.setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         cab.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
@@ -139,10 +130,7 @@ class DialogoProveedores(QDialog):
         btn_borrar = QPushButton(tt("prov_btn_borrar", "🗑️ Borrar")); btn_borrar.clicked.connect(self.borrar)
         btn_tarifa = QPushButton(tt("tar_btn_importar", "📥 Importar tarifa…")); btn_tarifa.clicked.connect(self.importar_tarifa)
         btn_tarifa.setToolTip(tt("tar_tt_importar", "Cargar la tarifa de precios del proveedor seleccionado desde un Excel o CSV."))
-        self.btn_contrata = QPushButton(tt("prov_btn_contrata", "📑 Documentos y trabajos…")); self.btn_contrata.clicked.connect(self.abrir_contrata)
-        self.btn_contrata.setEnabled(False)
-        self.tabla.itemSelectionChanged.connect(self._botones)
-        for b in (btn_nuevo, btn_editar, btn_borrar, btn_tarifa, self.btn_contrata):
+        for b in (btn_nuevo, btn_editar, btn_borrar, btn_tarifa):
             h.addWidget(b)
         h.addStretch()
         btn_cerrar = QPushButton(t("btn_cerrar")); btn_cerrar.clicked.connect(self.accept)
@@ -152,50 +140,20 @@ class DialogoProveedores(QDialog):
         self.refrescar()
 
     def refrescar(self, seleccionar_id=None):
-        lista = ficha_proveedores.lista()          # lo mismo que la web
-        estado = {c["id"]: c for c in proveedores.listar_contratas()}      # con «caducada» y «por_vencer»
+        lista = ficha_proveedores.lista()          # lo mismo que la web; sin las contratas (tienen su ventana)
         self.tabla.setRowCount(len(lista))
         for fila, p in enumerate(lista):
-            c = estado.get(p["id"])
-            texto_contrata, aviso = "", ""
-            if p.get("es_contrata"):
-                texto_contrata = p.get("especialidad") or tt("prov_txt_es_contrata", "Sí")
-                if c and c["caducada"]:
-                    texto_contrata, aviso = "⚠ " + texto_contrata, tt("prov_tt_doc_caducada", "⚠ Tiene documentación caducada")
-                elif c and c["por_vencer"]:
-                    texto_contrata, aviso = "⚠ " + texto_contrata, tt("prov_tt_doc_por_vencer", "⚠ Tiene documentación a punto de vencer")
-            for col, valor in enumerate((p["nombre"], p["contacto"], p["telefono"], p["correo"], str(p["articulos"]), texto_contrata)):
+            for col, valor in enumerate((p["nombre"], p["contacto"], p["telefono"], p["correo"], str(p["articulos"]))):
                 item = QTableWidgetItem(valor)
                 if col == 0:
                     item.setData(Qt.ItemDataRole.UserRole, p["id"])
-                    item.setData(Qt.ItemDataRole.UserRole + 1, bool(p.get("es_contrata")))
                 if col == 4:
                     item.setTextAlignment(Qt.AlignmentFlag.AlignCenter)
-                if col == 5 and aviso:
-                    item.setToolTip(aviso)
-                    item.setForeground(QColor("#c0392b" if c["caducada"] else "#e67e22"))
                 self.tabla.setItem(fila, col, item)
             if p["id"] == seleccionar_id:
                 self.tabla.selectRow(fila)
         self.tabla.setVisible(bool(lista))
         self.lbl_vacio.setVisible(not lista)
-        self._botones()
-
-    def _botones(self):
-        """«Documentos y trabajos» solo para una contrata."""
-        fila = self.tabla.currentRow()
-        item = self.tabla.item(fila, 0) if fila >= 0 else None
-        self.btn_contrata.setEnabled(bool(item is not None and item.data(Qt.ItemDataRole.UserRole + 1)))
-
-    def abrir_contrata(self):
-        proveedor_id = self._seleccionado()
-        if proveedor_id is None:
-            self._avisar_seleccion(); return
-        if not usuarios.es_admin() or not (proveedores.obtener_proveedor(proveedor_id) or {}).get("es_contrata"):
-            return
-        from .contratas import DialogoContrata, _padre
-        DialogoContrata(_padre(self), proveedor_id).exec()
-        self.refrescar(proveedor_id)
 
     def _seleccionado(self):
         fila = self.tabla.currentRow()

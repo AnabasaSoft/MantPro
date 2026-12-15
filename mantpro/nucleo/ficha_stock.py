@@ -301,7 +301,9 @@ def guardar_material(usuario, material_id, datos, almacen_id=None, confirmar_par
     if admin:
         precio = _numero(datos.get("precio"), "precio_no_valido", 0, 1e9, vacio=None)
         proveedor = datos.get("proveedor_id")
-        if proveedor is not None and proveedor not in {pr["id"] for pr in proveedores.listar_proveedores()}:
+        # Las contratas no son proveedores de compras; el habitual que ya tiene el artículo (dato antiguo) se admite tal cual
+        if proveedor is not None and proveedor not in {pr["id"] for pr in proveedores.listar_proveedores()} \
+                and not (actual is not None and proveedor == actual.get("proveedor_id")):
             raise ValueError("proveedor_no_existe")
         for clave in ("stock_objetivo", "multiplo_pedido"):
             _numero(datos.get(clave), f"{clave}_no_valido", 0, CANTIDAD_MAX, vacio=None)

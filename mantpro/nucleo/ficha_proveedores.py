@@ -44,13 +44,15 @@ def _resultado(par):
 # ---------------------------------------------------------------- 🏭 Proveedores
 
 def lista():
-    """[{id, nombre, contacto, telefono, correo, nota, plazo_entrega, articulos}] por nombre."""
+    """[{id, nombre, contacto, telefono, correo, nota, plazo_entrega, articulos}] por nombre. Sin las contratas
+    (tienen su propia lista: `lista_contratas`)."""
     return proveedores.listar_proveedores()
 
 
 def guardar(usuario, proveedor_id, datos):
     """Alta (proveedor_id None) o edición: nombre (obligatorio y sin repetir), contacto, telefono, correo, nota y
-    plazo_entrega (días, 0 o vacío = sin plazo) y, si vienen, es_contrata y especialidad (contratas). Devuelve el id."""
+    plazo_entrega (días, 0 o vacío = sin plazo). Una contrata no se edita aquí («proveedor_es_contrata»; usa
+    `guardar_contrata`). Devuelve el id."""
     _solo_admin(usuario)
     d = {k: (datos.get(k) or "").strip() if isinstance(datos.get(k), str) else datos.get(k)
          for k in ("nombre", "contacto", "telefono", "correo", "nota")}
@@ -63,10 +65,6 @@ def guardar(usuario, proveedor_id, datos):
         if not 0 <= plazo <= proveedores.PLAZO_MAX:
             raise ValueError("plazo_no_valido")
     d["plazo_entrega"] = plazo or None
-    if "es_contrata" in datos:          # contratas externas: la casilla y la especialidad (ausentes = se dejan como estaban)
-        d["es_contrata"] = bool(datos.get("es_contrata"))
-    if "especialidad" in datos:
-        d["especialidad"] = (datos.get("especialidad") or "").strip()
     if not d["nombre"]:
         raise ValueError("nombre_obligatorio")
     if proveedor_id is None:
@@ -83,6 +81,38 @@ def guardar(usuario, proveedor_id, datos):
 def borrar(usuario, proveedor_id):
     _solo_admin(usuario)
     return _resultado(proveedores.borrar_proveedor(proveedor_id))
+
+
+# ---------------------------------------------------------------- 🔧 Contratas (aparte de los proveedores)
+
+def lista_contratas(usuario):
+    """SOLO ADMIN. [{id, nombre, especialidad, contacto, telefono, correo, nota, caducada, por_vencer}] por nombre."""
+    _solo_admin(usuario)
+    return proveedores.listar_contratas()
+
+
+def guardar_contrata(usuario, contrata_id, datos):
+    """Alta (contrata_id None) o edición de una contrata: nombre (obligatorio y sin repetir entre contratas),
+    especialidad, contacto, telefono, correo y nota. Errores: solo_admin, nombre_obligatorio, repetido, no_existe,
+    contrata_no_valida (el id es de un proveedor de artículos). Devuelve el id."""
+    _solo_admin(usuario)
+    d = {k: (datos.get(k) or "").strip() if isinstance(datos.get(k), str) else (datos.get(k) or "")
+         for k in ("nombre", "especialidad", "contacto", "telefono", "correo", "nota")}
+    if not d["nombre"]:
+        raise ValueError("nombre_obligatorio")
+    if contrata_id is None:
+        nuevo, error = proveedores.crear_contrata(**d)
+        if error:
+            raise ValueError(error)
+        return nuevo
+    _resultado(proveedores.editar_contrata(contrata_id, **d))
+    return contrata_id
+
+
+def borrar_contrata(usuario, contrata_id):
+    """Borra la contrata: fuera sus documentos; los trabajos que hizo conservan su nombre en el historial."""
+    _solo_admin(usuario)
+    return _resultado(proveedores.borrar_contrata(contrata_id))
 
 
 # ---------------------------------------------------------------- 💶 Precios por proveedor
@@ -139,6 +169,8 @@ def apuntar_precio(usuario, material_id, proveedor_id, precio, fecha=None, refer
     _material(material_id)
     if proveedores.obtener_proveedor(proveedor_id) is None:
         raise ValueError("no_existe")
+    if proveedores.es_contrata(proveedor_id):
+        raise ValueError("proveedor_es_contrata")
     n = consumos.numero(precio)
     if n is None or n < 0:
         raise ValueError("precio_obligatorio")
@@ -187,6 +219,8 @@ def preparar_tarifa(usuario, proveedor_id, cabeceras, mapeo, fila_cabecera, desc
     _solo_admin(usuario)
     if proveedores.obtener_proveedor(proveedor_id) is None:
         raise ValueError("no_existe")
+    if proveedores.es_contrata(proveedor_id):
+        raise ValueError("proveedor_es_contrata")
     if tarifas.faltan_columnas(mapeo):
         raise ValueError("faltan_columnas")
     if tarifas.columna_repetida(mapeo):

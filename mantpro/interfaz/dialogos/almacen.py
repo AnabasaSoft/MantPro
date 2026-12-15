@@ -618,6 +618,12 @@ class DialogoEditarMaterial(QDialog):
         self.combo_proveedor.addItem(tt("prov_sin_proveedor", "— Sin proveedor —"), None)
         for prov in proveedores.listar_proveedores():
             self.combo_proveedor.addItem(prov["nombre"], prov["id"])
+        if material and material.get("proveedor_id") is not None \
+                and self.combo_proveedor.findData(material["proveedor_id"]) < 0:
+            # Dato antiguo: el habitual es una contrata. Se muestra aparte para que guardar sin tocarlo no lo borre.
+            vieja = proveedores.obtener_proveedor(material["proveedor_id"])
+            if vieja is not None:
+                self.combo_proveedor.addItem(tt("prov_txt_nombre_contrata", "{nombre} (contrata)").format(nombre=vieja["nombre"]), vieja["id"])
         if material and material.get("proveedor_id") is not None:
             idx = self.combo_proveedor.findData(material["proveedor_id"])
             if idx >= 0:

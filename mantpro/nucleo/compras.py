@@ -189,8 +189,8 @@ def lineas_sugeridas(almacen_ids=None):
         if cantidad <= 0:
             continue
         prov = m.get("proveedor_id")
-        if prov is not None and proveedores.obtener_proveedor(prov) is None:
-            prov = None
+        if prov is not None and proveedores.obtener_proveedor_de_compras(prov) is None:
+            prov = None          # un proveedor borrado, o una contrata: el pedido sugerido no la usa
         precio, referencia = _ultimo_precio_y_referencia(m, prov)
         lineas.append({"material_id": m["id"], "codigo": m.get("codigo") or "", "nombre": m["nombre"],
                        "unidad": m.get("unidad") or "", "stock": m["stock_actual"], "minimo": m["stock_minimo"],
@@ -209,7 +209,7 @@ def crear_pedidos(lineas, usuario_nombre="", fecha=None, nota="", agrupar=False)
     proveedor_id, y opcionalmente precio y referencia}). Devuelve (ids, errores):
     la lista de ids de los pedidos creados y, por cada línea que no se ha podido
     guardar, un código («sin_proveedor», «proveedor_no_existe»,
-    «material_no_existe», «cantidad_no_valida»). Si una línea falla, el resto se guarda."""
+    «proveedor_es_contrata», «material_no_existe», «cantidad_no_valida»). Si una línea falla, el resto se guarda."""
     from . import almacenes
     fecha = fecha if _fecha_valida(fecha) else _hoy()
     grupos, errores = {}, []
@@ -226,6 +226,8 @@ def crear_pedidos(lineas, usuario_nombre="", fecha=None, nota="", agrupar=False)
         proveedor = proveedores.obtener_proveedor(int(prov_id))
         if proveedor is None:
             errores.append((l["material_id"], "proveedor_no_existe")); continue
+        if proveedor.get("es_contrata"):
+            errores.append((l["material_id"], "proveedor_es_contrata")); continue
         precio, referencia = _ultimo_precio_y_referencia(material, proveedor["id"])
         if _num(l.get("precio")) is not None:
             precio = _num(l.get("precio"))

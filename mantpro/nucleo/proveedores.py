@@ -19,12 +19,19 @@
 # GNU junto con este programa. Si no, consulta <https://www.gnu.org/licenses/>.
 
 """
-proveedores.py — Proveedores del almacén y proveedor habitual de cada artículo.
+proveedores.py — Proveedores del almacén y proveedor habitual de cada artículo, y (aparte) las contratas externas.
 
 Pasos 1 y 2 de «Proveedores y punto de pedido»: un catálogo de proveedores
 (nombre, contacto, teléfono, correo y notas), el proveedor habitual de cada
 artículo y el historial de precios por proveedor. Más adelante colgarán de aquí
 los pedidos y el pedido sugerido.
+
+Las CONTRATAS (empresas que hacen trabajos, no que venden artículos) viven en la misma tabla `proveedores` con
+`es_contrata = 1` (así no cambian la sincronización ni los identificadores de los móviles), pero son cosa
+APARTE: `listar_proveedores` y todo lo de compras (proveedor habitual, precios, tarifas, pedidos, entradas de
+stock) las ignoran y las rechazan («proveedor_es_contrata»), y se gestionan con `crear_contrata`, `editar_contrata`,
+`borrar_contrata` y `listar_contratas`. Un registro es una cosa o la otra, nunca las dos; los nombres no se pueden
+repetir DENTRO de cada tipo (puede haber un proveedor «Otis» y una contrata «Otis»).
 
 Vive en almacen.db, junto al resto del almacén. Python puro, sin Qt: lo usan
 la API del servidor y la ventana del PC. Los errores se devuelven como códigos
@@ -39,7 +46,9 @@ _MAX_NOTA = 2000
 
 _ETIQUETAS = {"nombre": "Nombre", "contacto": "Contacto", "telefono": "Teléfono",
               "correo": "Correo", "nota": "Notas", "plazo_entrega": "Plazo de entrega (días)",
-              "es_contrata": "Es contrata externa", "especialidad": "Especialidad"}
+              "especialidad": "Especialidad"}
+_ETIQUETAS_CONTRATA = {"nombre": "Nombre", "especialidad": "Especialidad", "contacto": "Contacto",
+                       "telefono": "Teléfono", "correo": "Correo", "nota": "Notas"}
 PLAZO_MAX = 365      # días de plazo de entrega como mucho
 
 
@@ -65,7 +74,7 @@ def inicializar():
     # llegado entero pasado ese plazo sale como «con retraso» (compras.dias_retraso).
     if "plazo_entrega" not in almacen._columnas(con, "proveedores"):
         con.execute("ALTER TABLE proveedores ADD COLUMN plazo_entrega INTEGER")
-    # Contratas externas: un proveedor con la casilla marcada (no hay lista aparte) y su especialidad libre
+    # Contratas externas: filas de esta tabla con es_contrata = 1 (aparte de los proveedores de artículos) y su especialidad libre
     if "es_contrata" not in almacen._columnas(con, "proveedores"):
         con.execute("ALTER TABLE proveedores ADD COLUMN es_contrata INTEGER NOT NULL DEFAULT 0")
     if "especialidad" not in almacen._columnas(con, "proveedores"):
@@ -90,48 +99,54 @@ def _plazo(valor):
 
 
 def _limpiar(nombre, contacto, telefono, correo, nota, plazo_entrega=None, es_contrata=False, especialidad=""):
+    """Datos limpios de un proveedor (con plazo de entrega, sin especialidad) o de una contrata (sin plazo de
+    entrega, con especialidad)."""
     return {"nombre": _texto(nombre), "contacto": _texto(contacto), "telefono": _texto(telefono),
-            "correo": _texto(correo), "nota": _texto(nota, _MAX_NOTA), "plazo_entrega": _plazo(plazo_entrega),
-            "es_contrata": 1 if es_contrata else 0, "especialidad": _texto(especialidad)}
+            "correo": _texto(correo), "nota": _texto(nota, _MAX_NOTA),
+            "plazo_entrega": None if es_contrata else _plazo(plazo_entrega),
+            "es_contrata": 1 if es_contrata else 0, "especialidad": _texto(especialidad) if es_contrata else ""}
 
 
-def _para_auditoria(datos):
-    """Los datos con la casilla de contrata escrita como «Sí»/«No» (lo que se lee en el registro de cambios)."""
-    return dict(datos, es_contrata="Sí" if datos.get("es_contrata") else "No")
-
-
-def _existe_nombre(con, nombre, excluir_id=None):
-    for fila in con.execute("SELECT id, nombre FROM proveedores"):
+def _existe_nombre(con, nombre, excluir_id=None, es_contrata=False):
+    """¿Hay otro registro del MISMO TIPO (proveedor o contrata) con ese nombre? Los de otro tipo no cuentan."""
+    for fila in con.execute("SELECT id, nombre FROM proveedores WHERE COALESCE(es_contrata, 0) = ?", (1 if es_contrata else 0,)):
         if fila["id"] != excluir_id and fila["nombre"].casefold() == nombre.casefold():
             return True
     return False
 
 
-def _foto(proveedor_id):
+def _foto(proveedor_id, es_contrata=False):
     p = obtener_proveedor(proveedor_id)
-    return _para_auditoria({k: (p or {}).get(k, "") for k in _ETIQUETAS})
+    return {k: (p or {}).get(k, "") for k in (_ETIQUETAS_CONTRATA if es_contrata else _ETIQUETAS)}
 
 
-def listar_proveedores():
-    """Todos los proveedores por nombre, con `articulos`: cuántos artículos los
-    tienen como proveedor habitual."""
+def _listar(es_contrata):
     con = almacen._conn()
     filas = con.execute("""
         SELECT p.*, (SELECT COUNT(*) FROM materiales m WHERE m.proveedor_id = p.id) AS articulos
-        FROM proveedores p
-    """).fetchall()
+        FROM proveedores p WHERE COALESCE(p.es_contrata, 0) = ?
+    """, (1 if es_contrata else 0,)).fetchall()
     con.close()
     return sorted((dict(f) for f in filas), key=lambda p: p["nombre"].casefold())
 
 
+def listar_proveedores(incluir_contratas=False):
+    """Los proveedores de artículos del almacén por nombre, con `articulos`: cuántos artículos los tienen como
+    proveedor habitual. Las contratas NO salen (ver `listar_contratas`), salvo con [incluir_contratas]."""
+    lista = _listar(False)
+    if incluir_contratas:
+        lista = sorted(lista + _listar(True), key=lambda p: p["nombre"].casefold())
+    return lista
+
+
 def listar_contratas(hoy=None):
-    """SOLO ADMIN (la API debe filtrar; a un técnico se le da `contratas_para_elegir`). Los proveedores marcados
-    como contrata, por nombre, con `caducada` (algún documento ya vencido) y
+    """SOLO ADMIN (la API debe filtrar; a un técnico se le da `contratas_para_elegir`). Las contratas
+    por nombre, con `caducada` (algún documento ya vencido) y
     `por_vencer` (algún documento vence dentro de los días de aviso, aún sin vencer)."""
     from . import contratas
     estado = contratas.estado_documentos(hoy)
     return [dict(p, caducada=estado.get(p["id"], (False, False))[0], por_vencer=estado.get(p["id"], (False, False))[1])
-            for p in listar_proveedores() if p.get("es_contrata")]
+            for p in _listar(True)]
 
 
 def contratas_para_elegir(hoy=None):
@@ -151,16 +166,41 @@ def obtener_proveedor(proveedor_id):
     return dict(fila) if fila else None
 
 
-def crear_proveedor(nombre, contacto="", telefono="", correo="", nota="", plazo_entrega=None,
-                    es_contrata=False, especialidad=""):
-    """Da de alta un proveedor. [plazo_entrega]: días que suele tardar (None: sin plazo). [es_contrata]: es una
-    contrata externa (se puede marcar en los trabajos); [especialidad]: su oficio, texto libre.
+def obtener_contrata(contrata_id):
+    """La contrata con ese id (con `articulos` = 0) o None si no existe o es un proveedor de artículos."""
+    p = obtener_proveedor(contrata_id)
+    return p if p is not None and p.get("es_contrata") else None
+
+
+def es_contrata(proveedor_id):
+    """¿Ese id es una contrata? (False si no existe o es un proveedor de artículos)."""
+    return obtener_contrata(proveedor_id) is not None
+
+
+def obtener_proveedor_de_compras(proveedor_id):
+    """Como `obtener_proveedor`, pero None si es una contrata: lo que compras puede usar como proveedor."""
+    p = obtener_proveedor(proveedor_id)
+    return None if p is None or p.get("es_contrata") else p
+
+
+def crear_proveedor(nombre, contacto="", telefono="", correo="", nota="", plazo_entrega=None):
+    """Da de alta un proveedor de artículos. [plazo_entrega]: días que suele tardar (None: sin plazo).
+    Devuelve (id, None) o (None, código_de_error). Las contratas se dan de alta con `crear_contrata`."""
+    return _crear(False, nombre, contacto, telefono, correo, nota, plazo_entrega, "")
+
+
+def crear_contrata(nombre, especialidad="", contacto="", telefono="", correo="", nota=""):
+    """Da de alta una contrata externa (se puede marcar en los trabajos); [especialidad]: su oficio, texto libre.
     Devuelve (id, None) o (None, código_de_error)."""
-    datos = _limpiar(nombre, contacto, telefono, correo, nota, plazo_entrega, es_contrata, especialidad)
+    return _crear(True, nombre, contacto, telefono, correo, nota, None, especialidad)
+
+
+def _crear(contrata, nombre, contacto, telefono, correo, nota, plazo_entrega, especialidad):
+    datos = _limpiar(nombre, contacto, telefono, correo, nota, plazo_entrega, contrata, especialidad)
     if not datos["nombre"]:
         return None, "nombre_obligatorio"
     con = almacen._conn()
-    if _existe_nombre(con, datos["nombre"]):
+    if _existe_nombre(con, datos["nombre"], es_contrata=contrata):
         con.close()
         return None, "repetido"
     proveedor_id = con.execute(
@@ -170,28 +210,36 @@ def crear_proveedor(nombre, contacto="", telefono="", correo="", nota="", plazo_
          datos["plazo_entrega"], datos["es_contrata"], datos["especialidad"])).lastrowid
     con.commit()
     con.close()
-    _usuarios.auditar("almacen", "crear", f"Proveedor «{datos['nombre']}»",
-                      cambios=_usuarios.diferencias({}, _para_auditoria(datos), _ETIQUETAS))
+    etiquetas = _ETIQUETAS_CONTRATA if contrata else _ETIQUETAS
+    _usuarios.auditar("almacen", "crear", f"{'Contrata' if contrata else 'Proveedor'} «{datos['nombre']}»",
+                      cambios=_usuarios.diferencias({}, datos, etiquetas))
     return proveedor_id, None
 
 
-def editar_proveedor(proveedor_id, nombre, contacto="", telefono="", correo="", nota="", plazo_entrega=None,
-                     es_contrata=None, especialidad=None):
-    """Cambia los datos de un proveedor. [es_contrata] y [especialidad]: None = se dejan como estaban (así las
-    llamadas anteriores no los borran). Devuelve (True, None) o (False, código)."""
-    antes = _foto(proveedor_id)
+def editar_proveedor(proveedor_id, nombre, contacto="", telefono="", correo="", nota="", plazo_entrega=None):
+    """Cambia los datos de un proveedor de artículos. Devuelve (True, None) o (False, código); una contrata da
+    «proveedor_es_contrata» (se edita con `editar_contrata`)."""
+    return _editar(False, proveedor_id, nombre, contacto, telefono, correo, nota, plazo_entrega, "")
+
+
+def editar_contrata(contrata_id, nombre, especialidad="", contacto="", telefono="", correo="", nota=""):
+    """Cambia los datos de una contrata. Devuelve (True, None) o (False, código); un proveedor de artículos da
+    «contrata_no_valida»."""
+    return _editar(True, contrata_id, nombre, contacto, telefono, correo, nota, None, especialidad)
+
+
+def _editar(contrata, proveedor_id, nombre, contacto, telefono, correo, nota, plazo_entrega, especialidad):
     actual = obtener_proveedor(proveedor_id)
     if actual is None:
         return False, "no_existe"
-    if es_contrata is None:
-        es_contrata = actual.get("es_contrata", 0)
-    if especialidad is None:
-        especialidad = actual.get("especialidad", "")
-    datos = _limpiar(nombre, contacto, telefono, correo, nota, plazo_entrega, es_contrata, especialidad)
+    if bool(actual.get("es_contrata")) != contrata:
+        return False, "contrata_no_valida" if contrata else "proveedor_es_contrata"
+    antes = _foto(proveedor_id, contrata)
+    datos = _limpiar(nombre, contacto, telefono, correo, nota, plazo_entrega, contrata, especialidad)
     if not datos["nombre"]:
         return False, "nombre_obligatorio"
     con = almacen._conn()
-    if _existe_nombre(con, datos["nombre"], excluir_id=proveedor_id):
+    if _existe_nombre(con, datos["nombre"], excluir_id=proveedor_id, es_contrata=contrata):
         con.close()
         return False, "repetido"
     con.execute("UPDATE proveedores SET nombre=?, contacto=?, telefono=?, correo=?, nota=?, plazo_entrega=?, "
@@ -200,17 +248,31 @@ def editar_proveedor(proveedor_id, nombre, contacto="", telefono="", correo="", 
                  datos["plazo_entrega"], datos["es_contrata"], datos["especialidad"], proveedor_id))
     con.commit()
     con.close()
-    _usuarios.auditar("almacen", "editar", f"Proveedor «{datos['nombre']}»",
-                      cambios=_usuarios.diferencias(antes, _para_auditoria(datos), _ETIQUETAS))
+    etiquetas = _ETIQUETAS_CONTRATA if contrata else _ETIQUETAS
+    _usuarios.auditar("almacen", "editar", f"{'Contrata' if contrata else 'Proveedor'} «{datos['nombre']}»",
+                      cambios=_usuarios.diferencias(antes, datos, etiquetas))
     return True, None
 
 
 def borrar_proveedor(proveedor_id):
-    """Borra un proveedor y deja sin proveedor habitual a los artículos que lo
-    tenían. Devuelve (True, None) o (False, "no_existe")."""
+    """Borra un proveedor de artículos y deja sin proveedor habitual a los artículos que lo
+    tenían. Devuelve (True, None) o (False, código): «no_existe», o «proveedor_es_contrata» si es una contrata
+    (se borra con `borrar_contrata`)."""
+    return _borrar(False, proveedor_id)
+
+
+def borrar_contrata(contrata_id):
+    """Borra una contrata: sus documentos (filas y ficheros) desaparecen y los trabajos que hizo conservan su
+    NOMBRE (`contrata_nombre`) en el historial. Devuelve (True, None) o (False, «no_existe» / «contrata_no_valida»)."""
+    return _borrar(True, contrata_id)
+
+
+def _borrar(contrata, proveedor_id):
     proveedor = obtener_proveedor(proveedor_id)
     if proveedor is None:
         return False, "no_existe"
+    if bool(proveedor.get("es_contrata")) != contrata:
+        return False, "contrata_no_valida" if contrata else "proveedor_es_contrata"
     con = almacen._conn()
     con.execute("UPDATE materiales SET proveedor_id = NULL WHERE proveedor_id = ?", (proveedor_id,))
     con.execute("UPDATE precios_proveedor SET proveedor_id = NULL WHERE proveedor_id = ?", (proveedor_id,))
@@ -224,8 +286,11 @@ def borrar_proveedor(proveedor_id):
     # Contratas: fuera sus documentos (filas y ficheros) y los trabajos conservan el NOMBRE (contrata_nombre)
     from . import contratas
     contratas.al_borrar_proveedor(proveedor_id)
-    _usuarios.auditar("almacen", "borrar", f"Proveedor «{proveedor['nombre']}»",
-                      detalle=f"Artículos que lo tenían como proveedor habitual: {proveedor['articulos']}")
+    if contrata:
+        _usuarios.auditar("almacen", "borrar", f"Contrata «{proveedor['nombre']}»")
+    else:
+        _usuarios.auditar("almacen", "borrar", f"Proveedor «{proveedor['nombre']}»",
+                          detalle=f"Artículos que lo tenían como proveedor habitual: {proveedor['articulos']}")
     return True, None
 
 
@@ -262,6 +327,8 @@ def fijar_proveedor_habitual(material_id, proveedor_id):
     id_nuevo = nuevo["id"] if nuevo else None
     if id_anterior == id_nuevo:
         return True, None
+    if nuevo is not None and nuevo.get("es_contrata"):      # una contrata no vende artículos
+        return False, "proveedor_es_contrata"
     con = almacen._conn()
     con.execute("UPDATE materiales SET proveedor_id = ? WHERE id = ?", (id_nuevo, material_id))
     con.commit()
@@ -337,6 +404,8 @@ def registrar_precio(material_id, proveedor_id, precio=None, cantidad=None, fech
         proveedor = None
     if proveedor is None:
         return None, "no_existe"
+    if proveedor.get("es_contrata"):
+        return None, "proveedor_es_contrata"
     precio, cantidad = _numero(precio), _numero(cantidad)
     if (precio is not None and precio < 0) or (cantidad is not None and cantidad < 0):
         return None, "negativo"

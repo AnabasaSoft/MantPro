@@ -191,9 +191,11 @@ def fijar_referencia(material_id, proveedor_id, referencia):
         raiz = _raiz(con, material_id)
         if raiz is None:
             return False, "material_no_existe"
-        prov = con.execute("SELECT nombre FROM proveedores WHERE id = ?", (proveedor_id,)).fetchone()
+        prov = con.execute("SELECT nombre, es_contrata FROM proveedores WHERE id = ?", (proveedor_id,)).fetchone()
         if prov is None:
             return False, "no_existe"
+        if prov["es_contrata"]:          # una contrata no es proveedor de artículos
+            return False, "proveedor_es_contrata"
         otra = _buscar_por_referencia(con, proveedor_id).get(_ref(referencia)) if referencia else None
         if otra is not None and otra != raiz:
             return False, "referencia_repetida"
@@ -239,9 +241,11 @@ def guardar_ajustes(proveedor_id, descuento, mapeo_guardado):
     descuento = descuento_general(descuento)
     con = almacen._conn()
     try:
-        antes = con.execute("SELECT nombre, descuento FROM proveedores WHERE id = ?", (proveedor_id,)).fetchone()
+        antes = con.execute("SELECT nombre, descuento, es_contrata FROM proveedores WHERE id = ?", (proveedor_id,)).fetchone()
         if antes is None:
             return False, "no_existe"
+        if antes["es_contrata"]:
+            return False, "proveedor_es_contrata"
         con.execute("UPDATE proveedores SET descuento = ?, tarifa_mapeo = ? WHERE id = ?",
                     (descuento, json.dumps(mapeo_guardado or {}, ensure_ascii=False), proveedor_id))
         con.commit()
@@ -439,9 +443,11 @@ def analizar(proveedor_id, filas, mapeo, enlaces=None):
     enlaces = {_ref(k): int(v) for k, v in (enlaces or {}).items() if v}
     con = almacen._conn()
     try:
-        prov = con.execute("SELECT id, descuento FROM proveedores WHERE id = ?", (proveedor_id,)).fetchone()
+        prov = con.execute("SELECT id, descuento, es_contrata FROM proveedores WHERE id = ?", (proveedor_id,)).fetchone()
         if prov is None:
             raise ValueError("no_existe")
+        if prov["es_contrata"]:
+            raise ValueError("proveedor_es_contrata")
         por_ref = _buscar_por_referencia(con, proveedor_id)
         relacion = {f["material_id"]: f for f in con.execute(
             "SELECT material_id, precio FROM articulo_proveedor WHERE proveedor_id = ?", (proveedor_id,))}

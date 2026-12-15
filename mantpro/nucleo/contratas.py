@@ -21,7 +21,8 @@
 """Contratas externas (sin Qt): documentos de cada contrata con vencimiento, adjuntos de un trabajo y los datos de la
 contrata de cada trabajo (importe, factura).
 
-Las contratas son PROVEEDORES con la casilla `es_contrata` (no hay lista aparte; ver proveedores.py). Aquí viven:
+Las contratas son filas de la tabla `proveedores` con `es_contrata = 1`, pero una cosa APARTE de los proveedores de
+artículos (ver proveedores.py: `listar_contratas`, `crear_contrata`…). Aquí viven:
   * `contrata_documentos` (almacen.db, junto a `proveedores`): seguros, certificados, etc., con un vencimiento opcional.
   * `trabajo_adjuntos_contrata` (mantenimiento.db, junto a `tareas`): albaranes, facturas escaneadas de un trabajo.
   * las columnas `contrata_id`, `contrata_nombre`, `contrata_importe` y `contrata_factura` de `tareas`.
@@ -251,8 +252,11 @@ def _anadir_documento_sin_registro(ficheros, usuario, proveedor_id, ruta_origen,
     vence = validar_vence(vence)
     con = _almacen._conn()
     try:
-        if con.execute("SELECT 1 FROM proveedores WHERE id = ?", (proveedor_id,)).fetchone() is None:
+        fila = con.execute("SELECT es_contrata FROM proveedores WHERE id = ?", (proveedor_id,)).fetchone()
+        if fila is None:
             raise ValueError("proveedor_no_existe")
+        if not fila[0]:                 # los documentos son de las contratas, no de los proveedores de artículos
+            raise ValueError("contrata_no_valida")
         datos = _guardar_fichero(ficheros, ruta_origen, nombre_original)
         try:
             titulo = _titulo(titulo, titulo_de_fichero(datos["original"]))

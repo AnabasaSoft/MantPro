@@ -23,12 +23,12 @@ máquina (con sus submáquinas), en mano de obra (horas × coste de la hora) y e
 repuestos (qué artículos y cuántos), por año."""
 
 from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QComboBox, QPushButton, QTableWidget, QLineEdit,
-                             QTableWidgetItem, QHeaderView, QAbstractItemView, QSplitter, QFileDialog, QMessageBox, QSpinBox)
+                             QTableWidgetItem, QHeaderView, QAbstractItemView, QSplitter, QFileDialog, QMessageBox)
 from PyQt6.QtCore import Qt
 
 from ...idiomas import t
 from ..comun import tt
-from ...nucleo import consumos, contratas, costes, maquinas, mano_obra, usuarios
+from ...nucleo import consumos, costes, maquinas, mano_obra, usuarios
 
 
 class _ItemNumero(QTableWidgetItem):
@@ -73,15 +73,6 @@ class DialogoCosteRepuestos(QDialog):
                                                        "los ya apuntados conservan su tarifa. Solo lo cambia un administrador."))
         self.campo_hora.editingFinished.connect(lambda: mano_obra.fijar_coste_hora(consumos.numero(self.campo_hora.text())))
         f.addWidget(self.campo_hora)
-        # Días de antelación con que avisa un documento de contrata que vence (solo administradores)
-        f.addSpacing(20)
-        f.addWidget(QLabel(tt("contrata_lbl_dias_aviso", "Aviso de vencimiento de contratas (días)") + ":"))
-        self.spin_dias_aviso = QSpinBox(); self.spin_dias_aviso.setRange(1, contratas.DIAS_AVISO_MAX)
-        self.spin_dias_aviso.setValue(contratas.dias_aviso())
-        self.spin_dias_aviso.setEnabled(usuarios.es_admin())
-        self.spin_dias_aviso.setToolTip(tt("contrata_tt_dias_aviso", "Con cuántos días de antelación avisa un documento de una contrata que vence (de 1 a 365). Solo lo cambia un administrador."))
-        self.spin_dias_aviso.editingFinished.connect(self._guardar_dias_aviso)
-        f.addWidget(self.spin_dias_aviso)
         f.addStretch()
         self.lbl_total = QLabel(); f.addWidget(self.lbl_total)
         l.addLayout(f)
@@ -112,13 +103,6 @@ class DialogoCosteRepuestos(QDialog):
         l.addLayout(b)
         self._maquina_inicial = maquina_inicial
         self.recargar()
-
-    def _guardar_dias_aviso(self):
-        try:
-            contratas.fijar_dias_aviso(usuarios.SESION_ACTUAL, self.spin_dias_aviso.value())
-        except ValueError as e:
-            QMessageBox.warning(self, t("aviso"), contratas.texto_error(str(e)))
-            self.spin_dias_aviso.setValue(contratas.dias_aviso())
 
     @staticmethod
     def _configurar(tabla, estirar):

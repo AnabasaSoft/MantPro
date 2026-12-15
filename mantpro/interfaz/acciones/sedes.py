@@ -126,6 +126,13 @@ class AccionesSedes:
         if d.cambiado:
             self.refrescar_por_sede()
 
+    def gestionar_contratas(self):
+        """Herramientas → Contratas (solo administradores): las contratas externas, aparte de los proveedores."""
+        if not usuarios.es_admin():
+            return
+        from ..dialogos.contratas import DialogoContratas
+        DialogoContratas(self).exec()
+
     def gestionar_sedes(self):
         """Herramientas → Sedes (solo administradores)."""
         if not usuarios.es_admin():
