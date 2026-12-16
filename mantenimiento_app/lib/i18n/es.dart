@@ -303,7 +303,7 @@ const Map<String, String> traduccionesEs = {
     "lbl_ahora": "ahora",
     "lbl_cada_corto": "Cada",
     "lbl_contadores_maquina": "Contadores",
-    "lbl_preventivos_contador": "Preventivos por contador",
+    "lbl_avisos_maquina": "Avisos preventivos",
     "lbl_lectura_actual": "Lectura actual",
     "lbl_opcional": "opcional",
     "lbl_sin_lecturas": "sin lecturas",

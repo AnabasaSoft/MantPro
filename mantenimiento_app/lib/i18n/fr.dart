@@ -318,7 +318,7 @@ const Map<String, String> traduccionesFr = {
     "lbl_ahora": "actuel",
     "lbl_cada_corto": "Tous les",
     "lbl_contadores_maquina": "Compteurs",
-    "lbl_preventivos_contador": "Préventifs par compteur",
+    "lbl_avisos_maquina": "Rappels préventifs",
     "lbl_lectura_actual": "Relevé actuel",
     "lbl_opcional": "facultatif",
     "lbl_sin_lecturas": "aucun relevé",

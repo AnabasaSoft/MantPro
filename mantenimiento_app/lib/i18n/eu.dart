@@ -301,7 +301,7 @@ const Map<String, String> traduccionesEu = {
     "lbl_ahora": "orain",
     "lbl_cada_corto": "Behin",
     "lbl_contadores_maquina": "Kontagailuak",
-    "lbl_preventivos_contador": "Kontagailuaren araberako prebentiboak",
+    "lbl_avisos_maquina": "Abisu prebentiboak",
     "lbl_lectura_actual": "Uneko irakurketa",
     "lbl_opcional": "aukerakoa",
     "lbl_sin_lecturas": "irakurketarik ez",
