@@ -2065,5 +2065,7 @@
   "aud_t_contrata": "Contracta «{nombre}»",
   "menu_proveedores": "🏭 Proveïdors…",
   "prov_txt_nombre_contrata": "{nombre} (contracta)",
-  "prov_msg_es_contrata": "És una contracta: gestioneu-la a Eines → Contractes."
+  "prov_msg_es_contrata": "És una contracta: gestioneu-la a Eines → Contractes.",
+  "msg_aviso_maquina_distinta_contador": "Un avís per comptador és sempre de la màquina del seu comptador: no se'n pot triar una altra.",
+  "imp_aviso_titulo_repetido": "Hi ha {n} avisos amb aquest títol (per exemple, un per màquina): no s'actualitza cap; edita'ls des d'Avisos."
 }

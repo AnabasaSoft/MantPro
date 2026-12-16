@@ -30,7 +30,8 @@ Cada aviso es una fila de GestorBaseDatos.obtener_avisos:
 from datetime import date, timedelta
 
 from .. import idiomas
-from . import checklists, consumos, contadores, firmas as _firmas, frecuencias, mano_obra, pendientes, sedes, usuarios
+from . import (checklists, consumos, contadores, firmas as _firmas, frecuencias, mano_obra, maquinas, pendientes, sedes,
+               usuarios)
 
 
 def visibles(avisos, usuario):
@@ -158,16 +159,57 @@ def filas(avisos, por_contador, hoy=None):
 
 def lista(db, usuario, sede=None, hoy=None):
     """Los avisos que ve [usuario] en [sede] (id, lista o None = todas), como filas() más la lista de comprobación:
-    lista_id, lista (nombre de la plantilla) y a_medias ((hechos, total) si está empezada, o None)."""
+    lista_id, lista (nombre de la plantilla), a_medias ((hechos, total) si está empezada, o None), maquina_id (o None)
+    y maquina (su ruta, «Padre > Hija», o "")."""
     con_lista = checklists.checklists_de("aviso")
     a_medias = checklists.resumen_borradores("aviso")
     plantillas = {pl["id"]: pl["nombre"] for pl in checklists.listar_plantillas()}
     res = filas(visibles(db.obtener_avisos(sede=sede), usuario), contadores.estados_avisos(), hoy)
+    de_maquina_ = _maquinas_de_avisos()
+    rutas = maquinas.mapa_rutas_completas() if de_maquina_ else {}
     for f in res:
+        f["maquina_id"] = de_maquina_.get(f["id"])
+        f["maquina"] = rutas.get(f["maquina_id"], "")
         f["lista_id"] = con_lista.get(f["id"])
         f["lista"] = plantillas.get(f["lista_id"], "") if f["lista_id"] else ""
         f["a_medias"] = tuple(a_medias[f["id"]][:2]) if f["lista_id"] and f["id"] in a_medias else None
     return res
+
+
+def _maquinas_de_avisos():
+    """{id del aviso: id de su máquina} de los avisos que tienen máquina."""
+    con = sedes._conn()
+    try:
+        return dict(con.execute("SELECT id, maquina_id FROM avisos_recurrentes WHERE maquina_id IS NOT NULL").fetchall())
+    finally:
+        con.close()
+
+
+def maquina_de(aviso_id):
+    """El id de la máquina de un aviso, o None (sin máquina, o el aviso no existe)."""
+    con = sedes._conn()
+    try:
+        fila = con.execute("SELECT maquina_id FROM avisos_recurrentes WHERE id=?", (aviso_id,)).fetchone()
+    finally:
+        con.close()
+    return fila[0] if fila else None
+
+
+def de_maquina(db, maquina_id, usuario, sede=None, hoy=None):
+    """Los avisos preventivos de UNA máquina (solo los suyos, sin sus submáquinas; incluye los de contador, que son
+    de la máquina de su contador): lo que enseña la pestaña de la máquina. Son las filas de lista() (las que ve
+    [usuario]; [sede] = id, lista o None = las que ve el usuario) con «proxima» (date: la fecha de la próxima vez
+    por fecha o, si va solo por contador, la estimada o hoy si ya toca), ordenadas como la tabla de Avisos. La
+    máquina tiene que existir y ser de una sede que el usuario ve, si no ValueError("maquina_no_existe")."""
+    permitidas = sedes.permitidas(usuario)
+    if isinstance(maquina_id, bool) or not isinstance(maquina_id, int) \
+            or maquina_id not in {m for m, _, _ in maquinas.para_elegir(permitidas)}:
+        raise ValueError("maquina_no_existe")
+    resultado = [f for f in lista(db, usuario, sede=sede if sede is not None else permitidas, hoy=hoy)
+                 if f["maquina_id"] == maquina_id]
+    for f in resultado:
+        f["proxima"] = f["orden"]
+    return resultado
 
 
 def titulo_en_tabla(fila):
@@ -176,6 +218,11 @@ def titulo_en_tabla(fila):
     if fila["a_medias"]:
         texto += f"  📝 {fila['a_medias'][0]}/{fila['a_medias'][1]}"
     return texto
+
+
+def texto_maquina(fila):
+    """«🛠️ Padre > Hija» (la máquina del aviso, para una línea o columna aparte de la tabla), o "" si no tiene."""
+    return f"🛠️ {fila['maquina']}" if fila.get("maquina") else ""
 
 
 # ---------------------------------------------------------------- comprobaciones
@@ -236,6 +283,36 @@ def _contador(config):
     return config
 
 
+def _maquina_valida(usuario, maquina_id, validas=None):
+    """La máquina elegida: None (sin máquina) o una que existe y es de una sede que [usuario] ve, si no
+    ValueError("maquina_no_existe") (como en pendientes). [validas]: el conjunto de ids ya calculado."""
+    if maquina_id is None:
+        return None
+    if validas is None:
+        validas = {m for m, _, _ in maquinas.para_elegir(sedes.permitidas(usuario))}
+    if isinstance(maquina_id, bool) or not isinstance(maquina_id, int) or maquina_id not in validas:
+        raise ValueError("maquina_no_existe")
+    return maquina_id
+
+
+def _maquina_del_contador(contador):
+    """La máquina del contador de una configuración (ver contador_config), o None si no hay contador."""
+    if not contador:
+        return None
+    return next((c["maquina_id"] for c in contadores.listar_contadores() if c["id"] == contador["contador_id"]), None)
+
+
+def _maquina_con_contador(maquina_id, maquina_contador):
+    """Con contador, el aviso es SIEMPRE de la máquina de su contador: sin máquina (o la misma) se toma la del
+    contador; otra distinta es un error, ValueError("maquina_distinta_contador"), para no ocultar un formulario mal
+    montado (el PC y la web bloquean ese campo)."""
+    if maquina_contador is None:
+        return maquina_id
+    if maquina_id is not None and maquina_id != maquina_contador:
+        raise ValueError("maquina_distinta_contador")
+    return maquina_contador
+
+
 def _accesibles(db, usuario, ids):
     """Las filas de [ids] si [usuario] puede verlas todas (las de las sedes que ve y, si es técnico, las suyas o sin
     asignar de sus especialidades); si no, ValueError("no_encontrado")."""
@@ -247,11 +324,10 @@ def _accesibles(db, usuario, ids):
 
 # ---------------------------------------------------------------- escribir (solo administradores)
 
-def crear(db, usuario, titulo, inicio, frecuencia, margen, asignado_id=None, especialidad_id=None, checklist_id=None,
-          contador=None, sede=None):
-    """Da de alta un aviso recurrente y devuelve su id. [contador]: configuración del preventivo por contador (ver
-    contador_config) o None. [sede]: la elegida en el selector (id, lista o None); con varias, la principal si se
-    ve (como en el PC)."""
+def _preparar_alta(usuario, titulo, inicio, frecuencia, margen, asignado_id, especialidad_id, checklist_id, contador,
+                   sede, maquinas_):
+    """Comprueba todo lo de un alta y devuelve (datos comunes, [(maquina_id, sede_id)] uno por aviso). Nada se
+    escribe: así crear_varios puede fallar entero antes de tocar la base de datos."""
     _solo_admin(usuario)
     titulo = (titulo or "").strip()
     if not titulo:
@@ -264,20 +340,81 @@ def crear(db, usuario, titulo, inicio, frecuencia, margen, asignado_id=None, esp
     permitidas = sedes.permitidas(usuario)
     if isinstance(sede, int) and permitidas is not None and sede not in permitidas:
         raise ValueError("sede_no_permitida")
-    nuevo = db.agregar_aviso(titulo, inicio, frecuencia, margen, asignado_id, asignado_nombre, especialidad_id,
-                             contador=contador,
-                             sede_id=sedes.para_nuevo(sede if sede is not None else permitidas, usuario))
+    maquina_contador = _maquina_del_contador(contador)
+    destinos, vistas = [], set()
+    validas = {m for m, _, _ in maquinas.para_elegir(permitidas)}      # una sola vez para toda la lista
+    for m in (list(maquinas_) or [None]):
+        m = _maquina_con_contador(_maquina_valida(usuario, m, validas), maquina_contador)
+        if m in vistas:
+            continue                                   # la misma máquina dos veces: un solo aviso
+        vistas.add(m)
+        # con máquina, la sede es la de la máquina (como los trabajos y pendientes); sin ella, la elegida
+        destinos.append((m, sedes.sede_de_maquina(m) if m is not None
+                         else sedes.para_nuevo(sede if sede is not None else permitidas, usuario)))
+    datos = {"titulo": titulo, "inicio": inicio, "frecuencia": frecuencia, "margen": margen,
+             "asignado": (asignado_id, asignado_nombre), "especialidad_id": especialidad_id,
+             "checklist_id": checklist_id, "contador": contador}
+    return datos, destinos
+
+
+def _alta(db, datos, maquina_id, sede_id):
+    nuevo = db.agregar_aviso(datos["titulo"], datos["inicio"], datos["frecuencia"], datos["margen"], *datos["asignado"],
+                             datos["especialidad_id"], contador=datos["contador"], sede_id=sede_id,
+                             maquina_id=maquina_id)
     if not nuevo:
         raise ValueError("no_guardado")
-    if checklist_id:
-        checklists.asignar("aviso", nuevo, checklist_id)
+    if datos["checklist_id"]:
+        checklists.asignar("aviso", nuevo, datos["checklist_id"])
     return nuevo
 
 
+def crear(db, usuario, titulo, inicio, frecuencia, margen, asignado_id=None, especialidad_id=None, checklist_id=None,
+          contador=None, sede=None, maquina_id=None):
+    """Da de alta un aviso recurrente y devuelve su id. [contador]: configuración del preventivo por contador (ver
+    contador_config) o None. [sede]: la elegida en el selector (id, lista o None); con varias, la principal si se
+    ve (como en el PC). [maquina_id]: su máquina (opcional; tiene que existir y ser de una sede que el usuario ve,
+    si no «maquina_no_existe»); el aviso pasa a la sede de la máquina. Con contador la máquina es la de este: si se
+    pasa otra, «maquina_distinta_contador»."""
+    datos, destinos = _preparar_alta(usuario, titulo, inicio, frecuencia, margen, asignado_id, especialidad_id,
+                                     checklist_id, contador, sede, [maquina_id])
+    return _alta(db, datos, *destinos[0])
+
+
+def crear_varios(db, usuario, maquinas_, titulo, inicio, frecuencia, margen, asignado_id=None, especialidad_id=None,
+                 checklist_id=None, contador=None, sede=None):
+    """Da de alta un aviso INDEPENDIENTE por cada máquina de [maquinas_] (los mismos datos; cada uno se edita y se
+    completa por su cuenta) y devuelve la lista de ids, en el orden de las máquinas (sin repetidas). Con la lista
+    vacía o [None], un solo aviso sin máquina. Todos o ninguno: se comprueba todo antes de escribir y, si aun así
+    falla un alta, se deshacen las ya hechas (ValueError con el código; el mismo que crear). Cada alta se apunta en
+    el registro de cambios como una normal. Con contador, las máquinas solo pueden ser la del contador (o None)."""
+    datos, destinos = _preparar_alta(usuario, titulo, inicio, frecuencia, margen, asignado_id, especialidad_id,
+                                     checklist_id, contador, sede, maquinas_ or [])
+    hechos = []
+    try:
+        for maquina_id, sede_id in destinos:
+            hechos.append(_alta(db, datos, maquina_id, sede_id))
+    except Exception:
+        _deshacer_altas(db, hechos)
+        raise
+    return hechos
+
+
+def _deshacer_altas(db, ids):
+    """Quita los avisos de un alta múltiple que ha fallado a medias. Se borran con db.borrar_aviso, así el registro
+    de cambios conserva el rastro honesto (un «crear» y su «borrar») en vez de dejar altas que ya no existen."""
+    for i in ids:
+        checklists._asignar_sin_registro("aviso", i, None)
+        db.borrar_aviso(i)
+
+
 def editar(db, usuario, aviso_id, titulo, inicio, frecuencia, margen, asignado_id=None, especialidad_id=None,
-           checklist_id=MANTENER, contador=MANTENER, sede_id=None):
+           checklist_id=MANTENER, contador=MANTENER, sede_id=None, maquina_id=MANTENER):
     """Guarda los cambios de un aviso (el diálogo «Editar» del PC). [contador]: MANTENER, None (solo por fecha) o
-    la configuración nueva. [sede_id]: la sede nueva (None = no cambia)."""
+    la configuración nueva. [sede_id]: la sede nueva (None = no cambia). [maquina_id]: MANTENER, None (sin máquina)
+    o la nueva (existente y de una sede que el usuario ve, si no «maquina_no_existe»); el aviso pasa a la sede de
+    la máquina. Si el aviso queda con contador, su máquina es la del contador: None o la misma valen, otra distinta
+    es «maquina_distinta_contador» (quitar el contador no quita la máquina). Si se cambia a una sede que no es la
+    de su máquina y no se cambia la máquina, el aviso pierde la máquina (como los pendientes), salvo con contador."""
     _solo_admin(usuario)
     _accesibles(db, usuario, [aviso_id])
     titulo = (titulo or "").strip()
@@ -291,8 +428,33 @@ def editar(db, usuario, aviso_id, titulo, inicio, frecuencia, margen, asignado_i
     contador = False if contador is MANTENER else _contador(contador)
     if sede_id is not None and sede_id not in {s["id"] for s in sedes.visibles(usuario)}:
         raise ValueError("sede_no_permitida")
+    actual = maquina_de(aviso_id)
+    if contador is False:                     # sigue con el contador que tenía (si tenía)
+        actual_contador = contadores.estados_avisos().get(aviso_id)
+        maquina_contador = actual_contador["maquina_id"] if actual_contador else None
+    else:
+        maquina_contador = _maquina_del_contador(contador)
+    cambia = maquina_id is not MANTENER and maquina_id != actual
+    if cambia:
+        _maquina_valida(usuario, maquina_id)
+    if maquina_contador is not None:          # con contador, la máquina es la suya
+        maquina_id = maquina_contador if maquina_id is MANTENER else _maquina_con_contador(maquina_id, maquina_contador)
+        cambia = maquina_id != actual
+        if cambia or sede_id is not None:
+            sede_id = sedes.sede_de_maquina(maquina_id)
+    elif cambia and maquina_id is not None:
+        sede_id = sedes.sede_de_maquina(maquina_id)     # como al registrar un trabajo: la sede de la máquina
+    elif not cambia and actual is not None and sede_id is not None:
+        # Si la sede pedida es la que ya tiene el aviso, no se toca la máquina (y se recoloca la sede a la de la
+        # máquina si había incoherencia). Si se va a otra sede que no es la de su máquina, ya no le corresponde.
+        if sede_id == sedes.efectiva(sedes.sede_de("avisos_recurrentes", aviso_id)):
+            sede_id = sedes.sede_de_maquina(actual)
+        elif sede_id != sedes.sede_de_maquina(actual):
+            maquina_id = None
+            cambia = True
+    extra = {"maquina_id": maquina_id} if cambia else {}
     if not db.actualizar_aviso(aviso_id, titulo, inicio, frecuencia, margen, asignado_id, asignado_nombre,
-                               especialidad_id, contador=contador):
+                               especialidad_id, contador=contador, **extra):
         raise ValueError("no_guardado")
     if checklist_id is not MANTENER:
         checklists.asignar("aviso", aviso_id, checklist_id)
@@ -361,8 +523,27 @@ def _del_usuario(db, usuario, aviso_id, estricto):
     return next((a for a in db.obtener_avisos() if a[0] == aviso_id), None)
 
 
-def _ids_trabajos(con, fecha, desc):
-    return [f[0] for f in con.execute("SELECT id FROM tareas WHERE fecha=? AND descripcion=?", (fecha, desc)).fetchall()]
+def _ids_trabajos(con, aviso_id, fecha, desc, maquina_id):
+    """Los trabajos del preventivo [aviso_id] de ese día: los enlazados a él (tareas.aviso_id). Solo si no hay
+    ninguno, y para los trabajos antiguos (sin enlace), los que tienen la misma fecha y descripción y son de su
+    máquina o no tienen (nunca uno enlazado a otro aviso ni de otra máquina: varios avisos pueden compartir título)."""
+    if aviso_id is not None:
+        ids = [f[0] for f in con.execute("SELECT id FROM tareas WHERE aviso_id=? AND fecha=?", (aviso_id, fecha))]
+        if ids:
+            return ids
+    return [f[0] for f in con.execute(
+        "SELECT id FROM tareas WHERE aviso_id IS NULL AND fecha=? AND descripcion=? "
+        "AND (maquina_id IS NULL OR maquina_id IS ?)", (fecha, desc, maquina_id))]
+
+
+def _ultima_vez(con, aviso_id, desc, maquina_id):
+    """La fecha del último trabajo apuntado de un aviso (el suyo enlazado o, si no hay, uno antiguo igual), o None."""
+    if aviso_id is not None:
+        fecha = con.execute("SELECT MAX(fecha) FROM tareas WHERE aviso_id=?", (aviso_id,)).fetchone()[0]
+        if fecha:
+            return fecha
+    return con.execute("SELECT MAX(fecha) FROM tareas WHERE aviso_id IS NULL AND descripcion=? "
+                       "AND (maquina_id IS NULL OR maquina_id IS ?)", (desc, maquina_id)).fetchone()[0]
 
 
 def completar(db, usuario, aviso_id, fecha=None, lista=None, valor_lectura=None, repuestos=(), minutos=None, personas=1,
@@ -410,17 +591,28 @@ def completar(db, usuario, aviso_id, fecha=None, lista=None, valor_lectura=None,
             f"{v} {k}" for k, v in checklists.recuento(checklists.normalizar_items(lista[0])).items() if v)
     if fila:
         db.marcar_aviso_completado(aviso_id, fecha, True, detalle=detalle)
+    maquina_id = maquina_de(aviso_id) if fila else None      # el trabajo sale con la máquina del aviso
     con = db.conectar()
     try:
-        ya = _ids_trabajos(con, fecha, desc)
+        ya = _ids_trabajos(con, aviso_id if fila else None, fecha, desc, maquina_id)
     finally:
         con.close()
     usuario_id = usuario["id"] if usuario else None
     usuario_nombre = usuario["nombre"] if usuario else None
     if ya:
         tarea_id = ya[0]                       # reintento: ni otro trabajo ni otro descuento de repuestos
+        if fila:                               # un trabajo antiguo reutilizado queda enlazado; sin máquina, la recibe
+            con = db.conectar()
+            try:
+                con.execute("UPDATE tareas SET aviso_id=? WHERE id=? AND aviso_id IS NULL", (aviso_id, tarea_id))
+                if maquina_id is not None:
+                    con.execute("UPDATE tareas SET maquina_id=? WHERE id=? AND maquina_id IS NULL", (maquina_id, tarea_id))
+                con.commit()
+            finally:
+                con.close()
     else:
-        tarea_id = db.agregar_tarea(fecha, desc, ETIQUETAS, usuario_id, usuario_nombre,
+        tarea_id = db.agregar_tarea(fecha, desc, ETIQUETAS, usuario_id, usuario_nombre, maquina_id=maquina_id,
+                                    aviso_id=aviso_id if fila else None,
                                     sede_id=sedes.sede_de("avisos_recurrentes", aviso_id) if fila else None,
                                     firma=firma, firma_nombre=firma_nombre, firma_motivo=firma_motivo)
         if not tarea_id:
@@ -452,10 +644,11 @@ def descompletar(db, usuario, aviso_id, estricto=True):
         raise ValueError("aviso_no_hecho_hoy")
     titulo, ultima = fila[1], fila[5]
     desc = descripcion(titulo)
+    maquina_id = maquina_de(aviso_id)
     con = db.conectar()
     try:
         if ultima:
-            ids = _ids_trabajos(con, ultima, desc)
+            ids = _ids_trabajos(con, aviso_id, ultima, desc, maquina_id)
             from . import contratas
             for tarea_id in ids:       # con datos de contrata (importe, factura, adjuntos) solo un administrador lo deshace
                 contratas.exigir_admin_si_tiene_datos(usuario, tarea_id)
@@ -464,7 +657,7 @@ def descompletar(db, usuario, aviso_id, estricto=True):
             con.executemany("DELETE FROM checklist_resultados WHERE tarea_id=?", [(i,) for i in ids])
             con.executemany("DELETE FROM tareas WHERE id=?", [(i,) for i in ids])
             con.commit()
-        anterior = con.execute("SELECT MAX(fecha) FROM tareas WHERE descripcion=?", (desc,)).fetchone()[0]
+        anterior = _ultima_vez(con, aviso_id, desc, maquina_id)
     finally:
         con.close()
     if ultima and ids:

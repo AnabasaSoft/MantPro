@@ -2065,5 +2065,7 @@
   "aud_t_contrata": "Fremdfirma „{nombre}“",
   "menu_proveedores": "🏭 Lieferanten…",
   "prov_txt_nombre_contrata": "{nombre} (Fremdfirma)",
-  "prov_msg_es_contrata": "Das ist eine Fremdfirma: Verwaltung unter Werkzeuge → Fremdfirmen."
+  "prov_msg_es_contrata": "Das ist eine Fremdfirma: Verwaltung unter Werkzeuge → Fremdfirmen.",
+  "msg_aviso_maquina_distinta_contador": "Eine zählerbasierte Wartung gehört immer zur Maschine ihres Zählers: Eine andere kann nicht gewählt werden.",
+  "imp_aviso_titulo_repetido": "Es gibt {n} Einträge mit diesem Titel (z. B. einen pro Maschine): keiner wird aktualisiert; bearbeite sie im Wartungsplan."
 }

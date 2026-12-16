@@ -1559,10 +1559,13 @@ class ServidorSincronizacion(QThread):
                     raw_avisos = c.fetchall()
                 # Solo los de las sedes del técnico; cada uno lleva su sede
                 sede_de_aviso = dict(c.execute("SELECT id, sede_id FROM avisos_recurrentes").fetchall())
+                maquina_de_aviso = dict(c.execute("SELECT id, maquina_id FROM avisos_recurrentes "
+                                                  "WHERE maquina_id IS NOT NULL").fetchall())
                 filtro = _filtro_sede()
                 raw_avisos = [a for a in raw_avisos if sedes.de_la_sede(sede_de_aviso.get(a[0]), filtro)]
                 conn.close()
 
+                rutas_maquinas = maquinas.mapa_rutas_completas() if maquina_de_aviso else {}
                 lista_procesada = []
                 con_lista = checklists.checklists_de("aviso")
                 por_contador = contadores.estados_avisos()
@@ -1658,6 +1661,9 @@ class ServidorSincronizacion(QThread):
                         # con la fecha del propio teléfono, aunque lleve meses sin sincronizar.
                         "fecha_inicio_raw": inicio_movil,
                         "sede_id": sedes.efectiva(sede_de_aviso.get(aid)),
+                        # Máquina del aviso (campos nuevos: las apps antiguas los ignoran) y su ruta «Padre > Hija»
+                        "maquina_id": maquina_de_aviso.get(aid),
+                        "maquina": rutas_maquinas.get(maquina_de_aviso.get(aid), ""),
                         "duracion_dias": dur,
                         "ultima_completada": ult_movil,
                         "asignado_a": asignado_a,

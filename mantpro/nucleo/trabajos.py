@@ -114,10 +114,27 @@ def _visible(db, usuario, tarea_id):
     return fila
 
 
-def _descompletar_aviso(db, fecha, descripcion):
-    """Si el trabajo venía de completar un aviso recurrente, el aviso vuelve a estar sin completar ese día."""
+def _descompletar_aviso(db, fecha, descripcion, tarea_id=None):
+    """Si el trabajo venía de completar un aviso recurrente, el aviso vuelve a estar sin completar ese día.
+    Con [tarea_id], el aviso es el que el trabajo tiene enlazado (varios avisos pueden compartir título); los
+    trabajos antiguos, sin enlace, se buscan por título y fecha."""
     if not (descripcion or "").startswith(PREFIJO_PREVENTIVO):
         return
+    if tarea_id is not None:
+        try:
+            con = db.conectar()
+            try:
+                fila = con.execute("SELECT aviso_id FROM tareas WHERE id=?", (tarea_id,)).fetchone()
+                if fila and fila[0] is not None:
+                    con.execute("UPDATE avisos_recurrentes SET ultima_completada=NULL WHERE id=? AND ultima_completada=?",
+                                (fila[0], fecha))
+                    con.commit()
+                    return
+            finally:
+                con.close()
+        except Exception as e:                # noqa: BLE001
+            print(f"Error intentando restaurar aviso: {e}")
+            return
     # Solo la primera línea: detrás pueden ir los detalles y las marcas de las fotos
     titulo_aviso = descripcion.split("\n")[0].replace(PREFIJO_PREVENTIVO, "", 1).strip()
     try:
@@ -227,7 +244,7 @@ def borrar(db, usuario, ids, carpeta_fotos=None):
     permitidas = [f for f in filas if puede_modificar(usuario, f)
                   and (usuarios.es_admin(usuario) or not contratas.tiene_datos(f[0]))]
     for fila in permitidas:
-        _descompletar_aviso(db, fila[1], fila[2])
+        _descompletar_aviso(db, fila[1], fila[2], fila[0])
         if carpeta_fotos:
             m = re.search(r"\[FOTO:\s*(.*?)\]", fila[2] or "")
             ruta = _fotos.ruta_en(carpeta_fotos, m.group(1).split("]")[0].strip()) if m else None
@@ -250,7 +267,7 @@ def revertir(db, usuario, tarea_id):
     contratas.exigir_admin_si_tiene_datos(usuario, tarea_id)
     tid, fecha, desc = fila[0], fila[1], fila[2] or ""
     uid_original, nombre_original = fila[4], fila[5] or ""
-    _descompletar_aviso(db, fecha, desc)
+    _descompletar_aviso(db, fecha, desc, tid)
     lineas = desc.split("\n")
     titulo, detalles = lineas[0].strip(), "\n".join(lineas[1:]).strip()
     lista_previa = checklists.resultado_de(tid)

@@ -2065,5 +2065,7 @@
   "aud_t_contrata": "Contractor “{nombre}”",
   "menu_proveedores": "🏭 Suppliers…",
   "prov_txt_nombre_contrata": "{nombre} (contractor)",
-  "prov_msg_es_contrata": "This is a contractor: manage it under Tools → Contractors."
+  "prov_msg_es_contrata": "This is a contractor: manage it under Tools → Contractors.",
+  "msg_aviso_maquina_distinta_contador": "A meter-based preventive task always belongs to its meter's machine: you cannot pick a different one.",
+  "imp_aviso_titulo_repetido": "There are {n} tasks with that title (for example, one per machine): none is updated; edit them from Alerts."
 }

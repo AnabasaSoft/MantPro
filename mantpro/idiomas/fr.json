@@ -2065,5 +2065,7 @@
   "aud_t_contrata": "Sous-traitant « {nombre} »",
   "menu_proveedores": "🏭 Fournisseurs…",
   "prov_txt_nombre_contrata": "{nombre} (sous-traitant)",
-  "prov_msg_es_contrata": "C'est un sous-traitant : gérez-le dans Outils → Sous-traitants."
+  "prov_msg_es_contrata": "C'est un sous-traitant : gérez-le dans Outils → Sous-traitants.",
+  "msg_aviso_maquina_distinta_contador": "Un avis par compteur appartient toujours à la machine de son compteur : on ne peut pas en choisir une autre.",
+  "imp_aviso_titulo_repetido": "Il y a {n} rappels portant ce titre (par exemple, un par machine) : aucun n'est mis à jour ; modifiez-les depuis Rappels."
 }

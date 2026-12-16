@@ -286,12 +286,16 @@ def descendientes_ids(id_maquina):
 
 def _borrar_maquina_sin_registro(id_maquina):
     """Borra la máquina y sus submáquinas. Los trabajos ya registrados en ellas
-    y los pendientes no se eliminan: simplemente quedan sin máquina asignada."""
+    y los pendientes no se eliminan: simplemente quedan sin máquina asignada (igual que los avisos preventivos)."""
     con = _conn()
     ids = _descendientes(con, id_maquina)
     marcas = ",".join("?" * len(ids))
     con.execute(f"UPDATE tareas SET maquina_id=NULL WHERE maquina_id IN ({marcas})", ids)
     con.execute(f"UPDATE pendientes SET maquina_id=NULL WHERE maquina_id IN ({marcas})", ids)   # los pendientes quedan sin máquina
+    try:        # los avisos preventivos de esas máquinas se conservan, sin máquina
+        con.execute(f"UPDATE avisos_recurrentes SET maquina_id=NULL WHERE maquina_id IN ({marcas})", ids)
+    except sqlite3.OperationalError:
+        pass         # base antigua sin la tabla o la columna (aún sin inicializar)
     con.execute(f"DELETE FROM maquinas WHERE id IN ({marcas})", ids)
     con.commit()
     con.close()

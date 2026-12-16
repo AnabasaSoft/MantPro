@@ -958,7 +958,9 @@ class _ImportadorArticulos(_Importador):
 class _ImportadorAvisos(_Importador):
     def __init__(self, *args):
         super().__init__(*args)
-        self.avisos = {_clave(f["titulo"]): f["id"] for f in self.con.execute("SELECT id, titulo FROM avisos_recurrentes")}
+        self.avisos = {}               # título -> [ids] (puede haber varios con el mismo título: uno por máquina)
+        for f in self.con.execute("SELECT id, titulo FROM avisos_recurrentes ORDER BY id"):
+            self.avisos.setdefault(_clave(f["titulo"]), []).append(f["id"])
         self.usuarios = [dict(f) for f in self.con.execute("SELECT id, login, nombre FROM usuarios WHERE activo=1")]
         self.especialidades = {_clave(f["nombre"]): f["id"] for f in self.con.execute("SELECT id, nombre FROM especialidades")}
 
@@ -1003,10 +1005,15 @@ class _ImportadorAvisos(_Importador):
         nombre_esp = texto_celda(celda("especialidad"))
 
         self._repetida(_clave(titulo), r)
-        existente = self.avisos.get(_clave(titulo))
+        ids_existentes = self.avisos.get(_clave(titulo)) or []
+        existente = ids_existentes[0] if ids_existentes else None
         if existente and self.modo != "actualizar":
             r.estado = "saltar"
             r.mensajes = [t("imp_ya_existe")]
+            return
+        if len(ids_existentes) > 1:      # varios avisos con ese título (p. ej. uno por máquina): no se elige uno al azar
+            r.estado = "saltar"
+            r.mensajes = [t("imp_aviso_titulo_repetido").format(n=len(ids_existentes))]
             return
         especialidad_id = self._especialidad(nombre_esp, avisos) if nombre_esp else None
 

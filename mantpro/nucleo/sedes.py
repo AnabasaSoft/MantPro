@@ -142,6 +142,28 @@ def inicializar():
             WHERE id = NEW.id;
         END
     """)
+    # Un aviso preventivo con máquina lleva la sede de la máquina (como los trabajos): al crearlo (si no la trae)
+    # y cada vez que se le cambia la máquina. Sin máquina conserva la que tenga.
+    if "maquina_id" not in {f[1] for f in con.execute("PRAGMA table_info(avisos_recurrentes)")}:
+        con.execute("ALTER TABLE avisos_recurrentes ADD COLUMN maquina_id INTEGER")
+    con.execute("DROP TRIGGER IF EXISTS sede_avisos_ai")
+    con.execute("""
+        CREATE TRIGGER sede_avisos_ai AFTER INSERT ON avisos_recurrentes
+        WHEN NEW.maquina_id IS NOT NULL AND NEW.sede_id IS NULL
+        BEGIN
+            UPDATE avisos_recurrentes SET sede_id = (SELECT sede_id FROM maquinas WHERE id = NEW.maquina_id)
+            WHERE id = NEW.id;
+        END
+    """)
+    con.execute("DROP TRIGGER IF EXISTS sede_avisos_au")
+    con.execute("""
+        CREATE TRIGGER sede_avisos_au AFTER UPDATE OF maquina_id ON avisos_recurrentes
+        WHEN NEW.maquina_id IS NOT NULL AND NEW.maquina_id IS NOT OLD.maquina_id
+        BEGIN
+            UPDATE avisos_recurrentes SET sede_id = (SELECT sede_id FROM maquinas WHERE id = NEW.maquina_id)
+            WHERE id = NEW.id;
+        END
+    """)
     # Qué sedes ve cada usuario (fase 2). Sin filas = todas; un administrador, siempre todas.
     con.execute("""
         CREATE TABLE IF NOT EXISTS usuario_sedes (
@@ -153,6 +175,14 @@ def inicializar():
     if not con.execute("SELECT 1 FROM sedes WHERE principal = 1").fetchone():
         con.execute("INSERT INTO sedes (nombre, tipo, principal, uuid) VALUES (?, ?, 1, ?)",
                     (_t("sede_principal_nombre", "Sede principal"), TIPO_PROPIA, UUID_PRINCIPAL))
+    # Alinea la sede de los avisos con máquina con la de su máquina (los de antes de existir la máquina del aviso,
+    # p. ej. los de contador): solo los que difieren, comparando la sede efectiva (NULL = principal).
+    pid = con.execute("SELECT id FROM sedes WHERE principal = 1").fetchone()[0]
+    con.execute("""
+        UPDATE avisos_recurrentes SET sede_id = (SELECT m.sede_id FROM maquinas m WHERE m.id = avisos_recurrentes.maquina_id)
+        WHERE maquina_id IS NOT NULL AND EXISTS (
+            SELECT 1 FROM maquinas m WHERE m.id = avisos_recurrentes.maquina_id
+            AND COALESCE(m.sede_id, ?) IS NOT COALESCE(avisos_recurrentes.sede_id, ?))""", (pid, pid))
     con.execute("UPDATE sedes SET nombre = ? WHERE nombre = 'sede_principal_nombre'",
                 (_t("sede_principal_nombre", "Sede principal"),))
     con.commit()
@@ -444,7 +474,7 @@ def _arbol(con, raiz):
 
 
 def _poner_sede_arbol(con, raiz, sede_id):
-    """Pone [sede_id] a la máquina [raiz], sus submáquinas y sus trabajos.
+    """Pone [sede_id] a la máquina [raiz], sus submáquinas, sus trabajos y sus avisos preventivos.
     Solo toca las filas que cambian (cada cambio se sincroniza)."""
     sede_id = guardable(sede_id)
     ids = _arbol(con, raiz)
@@ -452,6 +482,8 @@ def _poner_sede_arbol(con, raiz, sede_id):
     con.execute(f"UPDATE maquinas SET sede_id = ? WHERE id IN ({marcas}) AND sede_id IS NOT ?",
                 [sede_id, *ids, sede_id])
     con.execute(f"UPDATE tareas SET sede_id = ? WHERE maquina_id IN ({marcas}) AND sede_id IS NOT ?",
+                [sede_id, *ids, sede_id])
+    con.execute(f"UPDATE avisos_recurrentes SET sede_id = ? WHERE maquina_id IN ({marcas}) AND sede_id IS NOT ?",
                 [sede_id, *ids, sede_id])
     return ids
 

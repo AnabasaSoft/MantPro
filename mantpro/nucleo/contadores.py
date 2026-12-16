@@ -93,11 +93,23 @@ def inicializar():
     try:
         cols = _columnas(con, "avisos_recurrentes")
         for col, tipo in (("contador_id", "INTEGER"), ("cada_valor", "REAL"), ("antelacion_valor", "REAL"),
-                          ("primera_valor", "REAL"), ("solo_contador", "INTEGER DEFAULT 0")):
+                          ("primera_valor", "REAL"), ("solo_contador", "INTEGER DEFAULT 0"),
+                          ("maquina_id", "INTEGER")):
             if col not in cols:
                 con.execute(f"ALTER TABLE avisos_recurrentes ADD COLUMN {col} {tipo}")
+        # Un aviso por contador es siempre de la máquina de su contador (también los que ya existían)
+        con.execute("UPDATE avisos_recurrentes SET maquina_id = (SELECT c.maquina_id FROM contadores c "
+                    "WHERE c.id = avisos_recurrentes.contador_id) WHERE contador_id IS NOT NULL "
+                    "AND EXISTS (SELECT 1 FROM contadores c WHERE c.id = avisos_recurrentes.contador_id "
+                    "AND c.maquina_id IS NOT avisos_recurrentes.maquina_id)")
     except sqlite3.OperationalError:
         pass   # la tabla aún no existe: la crea GestorBaseDatos antes de llamar aquí
+    try:       # el aviso que originó cada trabajo preventivo (enlace por id, no por título)
+        if "aviso_id" not in _columnas(con, "tareas"):
+            con.execute("ALTER TABLE tareas ADD COLUMN aviso_id INTEGER")
+        con.execute("CREATE INDEX IF NOT EXISTS idx_tareas_aviso ON tareas(aviso_id)")
+    except sqlite3.OperationalError:
+        pass
     con.commit()
     con.close()
 
@@ -410,10 +422,13 @@ def fijar_aviso(aviso_id, config):
         con.execute("UPDATE avisos_recurrentes SET contador_id=NULL, cada_valor=NULL, antelacion_valor=NULL, "
                     "primera_valor=NULL, solo_contador=0 WHERE id=?", (aviso_id,))
     else:
+        # La máquina del aviso es siempre la de su contador (quitar el contador no la quita)
         con.execute("UPDATE avisos_recurrentes SET contador_id=?, cada_valor=?, antelacion_valor=?, primera_valor=?, "
-                    "solo_contador=? WHERE id=?",
+                    "solo_contador=?, maquina_id=COALESCE((SELECT maquina_id FROM contadores WHERE id=?), maquina_id) "
+                    "WHERE id=?",
                     (config["contador_id"], numero(config.get("cada")), numero(config.get("antelacion")) or 0,
-                     numero(config.get("primera")), 1 if config.get("solo_contador") else 0, aviso_id))
+                     numero(config.get("primera")), 1 if config.get("solo_contador") else 0, config["contador_id"],
+                     aviso_id))
     con.commit()
     con.close()
 

@@ -2065,5 +2065,7 @@
   "aud_t_contrata": "Contrata «{nombre}»",
   "menu_proveedores": "🏭 Proveedores…",
   "prov_txt_nombre_contrata": "{nombre} (contrata)",
-  "prov_msg_es_contrata": "Es una contrata: gestiónala en Herramientas → Contratas."
+  "prov_msg_es_contrata": "Es una contrata: gestiónala en Herramientas → Contratas.",
+  "msg_aviso_maquina_distinta_contador": "Un aviso por contador es siempre de la máquina de su contador: no se puede elegir otra.",
+  "imp_aviso_titulo_repetido": "Hay {n} avisos con ese título (por ejemplo, uno por máquina): no se actualiza ninguno; edítalos desde Avisos."
 }

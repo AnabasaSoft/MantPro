@@ -188,28 +188,36 @@ class GestorBaseDatos:
         except: return None
 
     def agregar_aviso(self, titulo, fecha_inicio, frecuencia, duracion, asignado_a=None, asignado_nombre=None, especialidad_id=None,
-                      contador=None, sede_id=None):
+                      contador=None, sede_id=None, maquina_id=None):
         """[contador]: preventivo por contador (ver contadores.fijar_aviso), o None si es solo por fecha.
-        [sede_id]: sede del aviso (None = la principal)."""
+        [sede_id]: sede del aviso (None = la principal). [maquina_id]: su máquina (opcional; con contador, la de este)."""
         try:
             conn = self.conectar(); c = conn.cursor()
-            c.execute('INSERT INTO avisos_recurrentes (titulo, fecha_inicio, frecuencia, duracion_dias, ultima_completada, asignado_a, asignado_nombre, especialidad_id, sede_id) VALUES (?,?,?,?,?,?,?,?,?)',
-                      (titulo, fecha_inicio, frecuencia, duracion, "", asignado_a, asignado_nombre, especialidad_id, _sedes.guardable(sede_id)))
+            c.execute('INSERT INTO avisos_recurrentes (titulo, fecha_inicio, frecuencia, duracion_dias, ultima_completada, asignado_a, asignado_nombre, especialidad_id, sede_id, maquina_id) VALUES (?,?,?,?,?,?,?,?,?,?)',
+                      (titulo, fecha_inicio, frecuencia, duracion, "", asignado_a, asignado_nombre, especialidad_id, _sedes.guardable(sede_id), maquina_id))
             nuevo_id = c.lastrowid
             conn.commit(); conn.close()
             if contador:
-                contadores.fijar_aviso(nuevo_id, contador)
+                try:
+                    contadores.fijar_aviso(nuevo_id, contador)
+                except Exception:           # sin su contador el alta no vale: no se deja el aviso a medias
+                    conn = self.conectar(); conn.execute('DELETE FROM avisos_recurrentes WHERE id=?', (nuevo_id,))
+                    conn.commit(); conn.close()
+                    raise
             return nuevo_id
         except Exception: return False
 
     def actualizar_aviso(self, id_aviso, titulo, fecha_inicio, frecuencia, duracion, asignado_a=None, asignado_nombre=None, especialidad_id=None,
-                         contador=False):
+                         contador=False, maquina_id=False):
         """[contador]: False = no tocar su contador; None/{} = pasa a ser solo
-        por fecha; dict = preventivo por contador (ver contadores.fijar_aviso)."""
+        por fecha; dict = preventivo por contador (ver contadores.fijar_aviso).
+        [maquina_id]: False = no tocar su máquina; None = sin máquina; id = esa máquina (con contador, la de este)."""
         try:
             conn = self.conectar(); c = conn.cursor()
             c.execute('UPDATE avisos_recurrentes SET titulo=?, fecha_inicio=?, frecuencia=?, duracion_dias=?, asignado_a=?, asignado_nombre=?, especialidad_id=? WHERE id=?',
                       (titulo, fecha_inicio, frecuencia, duracion, asignado_a, asignado_nombre, especialidad_id, id_aviso))
+            if maquina_id is not False:
+                c.execute('UPDATE avisos_recurrentes SET maquina_id=? WHERE id=?', (maquina_id, id_aviso))
             conn.commit(); conn.close()
             if contador is not False:
                 contadores.fijar_aviso(id_aviso, contador)
@@ -226,7 +234,10 @@ class GestorBaseDatos:
             return c.fetchall()
         except: return []
     def borrar_aviso(self, i):
-        try: conn = self.conectar(); c = conn.cursor(); c.execute('DELETE FROM avisos_recurrentes WHERE id=?', (i,)); conn.commit(); conn.close(); return True
+        try:
+            conn = self.conectar(); c = conn.cursor()
+            c.execute('UPDATE tareas SET aviso_id=NULL WHERE aviso_id=?', (i,))      # sus trabajos se conservan
+            c.execute('DELETE FROM avisos_recurrentes WHERE id=?', (i,)); conn.commit(); conn.close(); return True
         except: return False
     def asignar_aviso(self, id_aviso, asignado_a, asignado_nombre):
         try:
@@ -250,7 +261,7 @@ class GestorBaseDatos:
         except: return False
 
     def agregar_tarea(self, f, d, t, usuario_id=None, usuario_nombre=None, maquina_id=None, horas_paro=None, sede_id=None,
-                     firma=None, firma_nombre=None, firma_motivo=None):
+                     firma=None, firma_nombre=None, firma_motivo=None, aviso_id=None):
         """Guarda un registro atribuido al usuario que ha iniciado sesión. Con máquina, la sede
         es la de la máquina (disparador); sin máquina, [sede_id] (None = la principal). La firma del cliente
         (o el motivo de no haberla) se guarda en el mismo INSERT."""
@@ -258,10 +269,10 @@ class GestorBaseDatos:
         if usuario_nombre is None: usuario_nombre = usuarios.nombre_actual()
         try:
             conn = self.conectar(); c = conn.cursor()
-            c.execute('INSERT INTO tareas (fecha,descripcion,tags,usuario_id,usuario_nombre,maquina_id,horas_paro,sede_id,firma,firma_nombre,firma_motivo) VALUES (?,?,?,?,?,?,?,?,?,?,?)',
+            c.execute('INSERT INTO tareas (fecha,descripcion,tags,usuario_id,usuario_nombre,maquina_id,horas_paro,sede_id,firma,firma_nombre,firma_motivo,aviso_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
                       (f, d, t, usuario_id, usuario_nombre, maquina_id, horas_paro,
                        None if maquina_id else _sedes.guardable(sede_id),
-                       firma or None, firma_nombre or None, firma_motivo or None))
+                       firma or None, firma_nombre or None, firma_motivo or None, aviso_id))
             nuevo_id = c.lastrowid
             conn.commit(); conn.close(); return nuevo_id   # id del trabajo (cierto, como antes)
         except Exception as e:
@@ -452,6 +463,13 @@ def _foto_aviso(db, i):
         return {}
     foto = {"titulo": a[1], "inicio": a[2], "frecuencia": a[3], "margen": a[4], "ultima": a[5] or "",
             "asignado": a[7] or "", "especialidad": _nombre_especialidad(a[8])}
+    try:
+        con = db.conectar()
+        fila = con.execute("SELECT maquina_id FROM avisos_recurrentes WHERE id=?", (i,)).fetchone()
+        con.close()
+    except Exception:
+        fila = None
+    foto["maquina"] = maquinas.mapa_rutas_completas().get(fila[0], "") if fila and fila[0] else ""
     cfg = contadores.estados_avisos().get(i)
     if cfg:
         u = cfg["unidad"]
@@ -464,7 +482,7 @@ def _foto_aviso(db, i):
 
 
 _ETIQ_AVISO = {"titulo": "Título", "inicio": "Fecha de inicio", "frecuencia": "Frecuencia", "margen": "Días de margen",
-               "asignado": "Asignado a", "especialidad": "Especialidad", "contador": "Contador",
+               "asignado": "Asignado a", "especialidad": "Especialidad", "maquina": "Máquina", "contador": "Contador",
                "cada": "Cada", "antelacion": "Avisar antes", "primera": "Primera vez a"}
 
 
