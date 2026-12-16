@@ -32,7 +32,7 @@ from ...idiomas import t
 from ..comun import _estilo_check_etiqueta, traducir_tags_bd, tt
 from ..dialogos.firma import mostrar_firma
 from ..dialogos.trabajos import EditDialog
-from ...nucleo import usuarios, checklists, consumos, contratas, firmas, mano_obra, historial, trabajos
+from ...nucleo import usuarios, checklists, consumos, contratas, firmas, mano_obra, historial, trabajos, maquinas
 from ..dialogos.checklists import DialogoRellenarChecklist, resumen_texto, texto_tiempo_export
 
 # Colores de las filas por tipo (historial.clase): ((fondo, letra) en tema oscuro, (fondo, letra) en claro)
@@ -61,6 +61,7 @@ class PestanaHistorial:
         de_contratas = contratas.de_tareas([f[0] for f in data])
         es_admin = usuarios.es_admin()
         moneda = consumos.moneda()
+        rutas = maquinas.mapa_rutas_completas() if any(len(f) > 5 and f[5] for f in data) else {}
         pm_foto = QPixmap(16, 16); pm_foto.fill(QColor("#3daee9")); icon_foto = QIcon(pm_foto)
         pm_vacio = QPixmap(16, 16); pm_vacio.fill(Qt.GlobalColor.transparent); icon_vacio = QIcon(pm_vacio)
 
@@ -72,6 +73,10 @@ class PestanaHistorial:
             desc_limpia = historial.texto_visible(desc)
 
             desc_visual = desc_limpia.replace("\n", "  ➜  ")
+            ruta = rutas.get(fila[5]) if len(fila) > 5 and fila[5] else ""
+            if ruta:      # la máquina del trabajo, delante del texto (los iconos se añaden antes)
+                desc_visual = f"🛠️ {ruta}  ·  {desc_visual}"
+                desc_limpia = f"🛠️ {ruta}\n\n{desc_limpia}"
             lista = listas.get(id_t)
             if lista:
                 r_lista = checklists.recuento(lista["items"])

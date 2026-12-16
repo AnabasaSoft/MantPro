@@ -32,6 +32,8 @@ const Map<String, String> traduccionesEu = {
     "msg_sin_detalles": "Xehetasunik ez",
     "msg_no_hay_pendientes": "Ez dago zereginik",
     "msg_no_hay_avisos": "Ez dago abisurik",
+    "msg_aviso_no_existe": "Abisu hori ez dago dagoeneko zerrendan",
+    "msg_aviso_no_completable": "Abisu hau ezin da orain osatu ({estado})",
     "msg_sin_historial": "Ez dago historiarik",
     "msg_sin_registros_locales": "Erregistro lokalik ez",
     "lbl_todos_trabajos": "Lan guztiak",

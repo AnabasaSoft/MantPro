@@ -69,6 +69,11 @@ final ValueNotifier<bool> sesionNotifier = ValueNotifier(false);
 /// Cada pestaña lo escucha para recargar su caché sin que el usuario haga nada.
 final ValueNotifier<int> datosSincronizadosNotifier = ValueNotifier(0);
 
+/// Aviso que la ficha de una máquina pide completar: MainScreen cambia a la
+/// pestaña Avisos y TabAvisos (que es la dueña de la cola de completados)
+/// lo atiende con su propio flujo y lo pone a null.
+final ValueNotifier<AvisoPC?> abrirAvisoNotifier = ValueNotifier(null);
+
 /// Descripciones de cambios pendientes que el PC ha rechazado por falta de
 /// permisos (p. ej. el admin le ha quitado el rol de técnico al usuario
 /// después de que dejara algo en la cola offline). main.dart escucha este
@@ -1764,6 +1769,15 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   Timer? _timerConexion;
   void _irAPestana(int index) => setState(() => _indiceActual = index);
 
+  /// La ficha de una máquina pidió completar un aviso: se cierran las pantallas
+  /// apiladas y se pasa a la pestaña Avisos (TabAvisos lo atiende al montarse).
+  void _alPedirAbrirAviso() {
+    if (abrirAvisoNotifier.value == null || !mounted) return;
+    if (AuthService.esOperario) { abrirAvisoNotifier.value = null; return; }
+    Navigator.of(context).popUntil((r) => r.isFirst);
+    _irAPestana(3);
+  }
+
   /// Escanea la etiqueta QR de una máquina (generada en el PC, pestaña
   /// Máquinas > Etiquetas QR) y abre su ficha. Funciona sin conexión: la
   /// lista de máquinas está guardada en el móvil.
@@ -1832,6 +1846,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     _programarComprobacion(enPantalla: true);
     WidgetsBinding.instance.addObserver(this);
     Nfc.etiquetaPendiente.addListener(_alLeerEtiquetaNfc);
+    abrirAvisoNotifier.addListener(_alPedirAbrirAviso);
     WidgetsBinding.instance.addPostFrameCallback((_) => _alLeerEtiquetaNfc());
     // En segundo plano la app sigue sincronizando (y el PC la ve "En línea")
     // gracias al servicio en primer plano, con su notificación permanente.
@@ -1866,6 +1881,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
     Nfc.etiquetaPendiente.removeListener(_alLeerEtiquetaNfc);
+    abrirAvisoNotifier.removeListener(_alPedirAbrirAviso);
     _timerConexion?.cancel();
     // Al cerrar sesión desaparece esta pantalla: sin sesión no hay nada que
     // mantener vivo en segundo plano.
@@ -3306,9 +3322,24 @@ class _TabAvisosState extends State<TabAvisos> {
   bool _cargando = false; String? _urlPC;
 
   void _alCambiarUrlPC() { if (mounted) setState(() => _urlPC = pcUrlNotifier.value); }
-  @override void initState() { super.initState(); _inicializar(); datosSincronizadosNotifier.addListener(_alSincronizar); pcUrlNotifier.addListener(_alCambiarUrlPC); sedeElegidaNotifier.addListener(_alCambiarSede); }
+  @override void initState() { super.initState(); _inicializar(); datosSincronizadosNotifier.addListener(_alSincronizar); pcUrlNotifier.addListener(_alCambiarUrlPC); sedeElegidaNotifier.addListener(_alCambiarSede); abrirAvisoNotifier.addListener(_atenderAbrirAviso); }
   void _alSincronizar() { if (mounted) _inicializar(); }
-  @override void dispose() { datosSincronizadosNotifier.removeListener(_alSincronizar); pcUrlNotifier.removeListener(_alCambiarUrlPC); sedeElegidaNotifier.removeListener(_alCambiarSede); super.dispose(); }
+  @override void dispose() { datosSincronizadosNotifier.removeListener(_alSincronizar); pcUrlNotifier.removeListener(_alCambiarUrlPC); sedeElegidaNotifier.removeListener(_alCambiarSede); abrirAvisoNotifier.removeListener(_atenderAbrirAviso); super.dispose(); }
+  bool _cacheCargada = false;
+  /// Atiende lo que pidió la ficha de una máquina: el mismo flujo que el botón
+  /// «Completar» de la lista, o un aviso si no se puede completar / no existe.
+  Future<void> _atenderAbrirAviso() async {
+    final pedido = abrirAvisoNotifier.value;
+    if (pedido == null || !mounted || !_cacheCargada) return;
+    abrirAvisoNotifier.value = null;
+    final msg = ScaffoldMessenger.of(context);
+    final idx = _avisos.indexWhere((x) => x.id == pedido.id);
+    if (idx < 0) { msg.showSnackBar(SnackBar(content: Text(t('msg_aviso_no_existe')))); return; }
+    final a = _avisos[idx];
+    final ev = estadoAvisoConCola(a, completado: _colaCompletados.any((x) => x['id'] == a.id.toString()), restaurar: _colaRestaurar.contains(a.id.toString()));
+    if (ev.color == 'red' || ev.color == 'orange') { await _completar(a); return; }
+    msg.showSnackBar(SnackBar(content: Text(t('msg_aviso_no_completable').replaceAll('{estado}', ev.estado))));
+  }
   Future<void> _inicializar() async {
     final prefs = await SharedPreferences.getInstance();
     setState(() => _urlPC = prefs.getString('pc_ip_url'));
@@ -3339,6 +3370,8 @@ class _TabAvisosState extends State<TabAvisos> {
         setState(() => _avisos = ordenarAvisosPendientesPrimero(cacheados));
       } catch (e) { /* */ }
     }
+    _cacheCargada = true;
+    unawaited(_atenderAbrirAviso());
     if (_urlPC != null) _sincronizar();
   }
   Future<void> _guardarColas() async {
@@ -4844,14 +4877,18 @@ class _QRScanScreenState extends State<QRScanScreen> {
   }
   @override void dispose() {
     if (_miCapturador != null && identical(Nfc.capturador, _miCapturador)) Nfc.capturador = _capturadorAnterior;
+    _camara.dispose();
     super.dispose();
   }
+  // Un único controlador y un árbol que no cambia de forma: si el visor se recreaba al
+  // aparecer el texto del NFC (body: cámara → Stack), la vista previa seguía pero ya no
+  // se analizaban los fotogramas y no se leía ningún QR.
+  final MobileScannerController _camara = MobileScannerController();
   @override Widget build(BuildContext context) {
-    final camara = MobileScanner(onDetect: (c) { if (!_s && c.barcodes.isNotEmpty && c.barcodes.first.rawValue!=null) { setState(()=>_s=true); Navigator.pop(context, c.barcodes.first.rawValue!); } });
-    return Scaffold(appBar: AppBar(title: Text(t("title_qr"))), body: _hayNfc
-        ? Stack(children: [
+    final camara = MobileScanner(controller: _camara, onDetect: (c) { if (!_s && c.barcodes.isNotEmpty && c.barcodes.first.rawValue!=null) { setState(()=>_s=true); Navigator.pop(context, c.barcodes.first.rawValue!); } });
+    return Scaffold(appBar: AppBar(title: Text(t("title_qr"))), body: Stack(children: [
             Positioned.fill(child: camara),
-            Positioned(left: 0, right: 0, bottom: 0, child: Container(
+            if (_hayNfc) Positioned(left: 0, right: 0, bottom: 0, child: Container(
               color: Colors.black54,
               padding: const EdgeInsets.all(12),
               child: SafeArea(top: false, child: Row(mainAxisAlignment: MainAxisAlignment.center, children: [
@@ -4860,8 +4897,7 @@ class _QRScanScreenState extends State<QRScanScreen> {
                 Flexible(child: Text(tt('msg_qr_o_nfc', 'También puedes acercar el móvil a la etiqueta NFC'), style: const TextStyle(color: Colors.white))),
               ])),
             )),
-          ])
-        : camara);
+          ]));
   }
 }
 class ImageEditorScreen extends StatefulWidget { final File imageFile; const ImageEditorScreen({super.key, required this.imageFile}); @override State<ImageEditorScreen> createState() => _ImageEditorScreenState(); }
@@ -5476,6 +5512,10 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
       leading: Icon(cl == 'red' || cl == 'orange' ? Icons.warning_amber_rounded : (a.contador != null ? Icons.speed : Icons.calendar_month), color: c),
       title: Text(a.titulo),
       subtitle: Text('${ev.estado} · ${a.rango}', style: TextStyle(color: c)),
+      // Completar el aviso lo hace la pestaña Avisos (dueña de la cola); un
+      // operario no tiene esa pestaña y aquí no hace nada.
+      trailing: AuthService.esOperario ? null : const Icon(Icons.chevron_right),
+      onTap: AuthService.esOperario ? null : () => abrirAvisoNotifier.value = a,
     );
   }
 

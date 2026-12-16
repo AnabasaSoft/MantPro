@@ -33,6 +33,8 @@ const Map<String, String> traduccionesEn = {
         "msg_sin_detalles": "No details",
         "msg_no_hay_pendientes": "No pending tasks",
         "msg_no_hay_avisos": "No alerts",
+        "msg_aviso_no_existe": "That alert is no longer in the list",
+        "msg_aviso_no_completable": "This alert cannot be completed right now ({estado})",
         "msg_sin_historial": "No history visible",
         "msg_sin_registros_locales": "No local records",
         "lbl_todos_trabajos": "All jobs",

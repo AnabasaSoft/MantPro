@@ -32,6 +32,8 @@ const Map<String, String> traduccionesDe = {
   "msg_sin_detalles": "Keine Details",
   "msg_no_hay_pendientes": "Keine offenen Aufgaben",
   "msg_no_hay_avisos": "Keine Erinnerungen",
+  "msg_aviso_no_existe": "Diese Erinnerung ist nicht mehr in der Liste",
+  "msg_aviso_no_completable": "Diese Erinnerung kann gerade nicht abgeschlossen werden ({estado})",
   "msg_sin_historial": "Kein sichtbarer Verlauf",
   "msg_sin_registros_locales": "Keine lokalen Einträge",
   "lbl_todos_trabajos": "Alle Arbeiten",

@@ -32,6 +32,8 @@ const Map<String, String> traduccionesCa = {
     "msg_sin_detalles": "Sense detalls",
     "msg_no_hay_pendientes": "No hi ha tasques pendents",
     "msg_no_hay_avisos": "No hi ha avisos",
+    "msg_aviso_no_existe": "Aquest avís ja no existeix a la llista",
+    "msg_aviso_no_completable": "Aquest avís no es pot completar ara ({estado})",
     "msg_sin_historial": "Sense historial visible",
     "msg_sin_registros_locales": "Sense registres locals",
     "lbl_todos_trabajos": "Tots els treballs",

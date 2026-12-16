@@ -32,6 +32,8 @@ const Map<String, String> traduccionesGl = {
     "msg_sin_detalles": "Sen detalles",
     "msg_no_hay_pendientes": "Non hai tarefas pendentes",
     "msg_no_hay_avisos": "Non hai avisos",
+    "msg_aviso_no_existe": "Ese aviso xa non existe na lista",
+    "msg_aviso_no_completable": "Este aviso non se pode completar agora ({estado})",
     "msg_sin_historial": "Sen historial visible",
     "msg_sin_registros_locales": "Sen rexistros locais",
     "lbl_todos_trabajos": "Todos os traballos",
