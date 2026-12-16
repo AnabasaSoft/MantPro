@@ -31,6 +31,7 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 - MantPro móvil: traducidos a los 8 idiomas los textos que salían siempre en español: el estado de conexión del panel (Online, Sin IP, Reconectar), el nombre y la descripción del canal de notificaciones de avisos y el título de la app. MantPro Stock: traducidos los mensajes de error al cargar la estructura, las zonas, los materiales, el stock bajo mínimo y el artículo no encontrado.
 - PC: traducidos a los 8 idiomas los textos que salían siempre en español: avisos y títulos de varias ventanas (administrador inicial, buscar actualizaciones, completar trabajo, foto sin asignar, carpeta de los PDF), el resultado de cambiar la contraseña, la hoja y las celdas del Excel del historial, el nombre del fichero del informe de stock y, en el registro de cambios, los detalles, «Afecta a», «Sí»/«No» y cinco nombres de campo, que ahora se traducen al mostrarlos (también los registros antiguos, al exportar y en MantPro Web).
 - **El lector de QR de la app MantPro no leía ningún código en los móviles con NFC**: la cámara se veía pero no detectaba nada desde que se añadieron las etiquetas NFC.
+- Euskera: «moneta» en vez de «txanpona» para la moneda de los precios (programa, manual de ayuda y README) y «Kendu ondorengo argazkia» en minúscula, gracias a la revisión de Librezale.
 
 ## 3.10.15 — 2026-12-11
 
