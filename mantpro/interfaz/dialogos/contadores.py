@@ -26,7 +26,7 @@ from datetime import datetime
 from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QPushButton,
                              QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView, QMessageBox,
                              QDialogButtonBox, QComboBox, QGroupBox, QCheckBox, QWidget)
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, pyqtSignal
 
 from ... import idiomas
 from ..comun import tt
@@ -350,6 +350,8 @@ class CamposContadorAviso(QGroupBox):
     avisar, a qué lectura toca la primera vez y si además tiene límite por
     fecha (lo que antes llegue) o va solo por contador."""
 
+    maquina_cambiada = pyqtSignal()    # se marca/desmarca o se cambia de contador: cambia la máquina del aviso
+
     def __init__(self, parent=None, config=None):
         super().__init__(tt("lbl_por_contador", "📟 Por contador (horas de uso, ciclos, km…)"), parent)
         self.setCheckable(True)
@@ -388,6 +390,15 @@ class CamposContadorAviso(QGroupBox):
         self._llenar(config)
         self.toggled.connect(self._al_marcar)
         self._al_marcar(self.isChecked())
+        self.toggled.connect(lambda _m: self.maquina_cambiada.emit())
+        self.combo.currentIndexChanged.connect(lambda _i: self.maquina_cambiada.emit())
+
+    def maquina_id(self):
+        """La máquina del contador elegido si el grupo está marcado (el aviso es de esa máquina), si no None."""
+        if not self.isChecked():
+            return None
+        c = self._contador()
+        return c["maquina_id"] if c else None
 
     def _llenar(self, config):
         self._lista = contadores.listar_contadores()

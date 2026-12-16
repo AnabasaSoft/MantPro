@@ -25,7 +25,7 @@ import shutil
 from datetime import datetime
 from PyQt6.QtWidgets import (QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QMessageBox,
                              QHeaderView, QComboBox, QTreeWidget, QSplitter, QWidget, QTableWidget,
-                             QAbstractItemView, QMenu, QTabWidget, QFileDialog, QInputDialog)
+                             QAbstractItemView, QMenu, QTabWidget, QFileDialog, QInputDialog, QTableWidgetItem)
 from PyQt6.QtCore import Qt, QSettings, QUrl
 from PyQt6.QtGui import QColor, QPixmap, QBrush, QDesktopServices
 
@@ -132,6 +132,7 @@ class PestanaMaquinas:
         self.refrescar_arbol_maquinas()
         self.refrescar_repuestos_maquina()
         self.refrescar_documentos_maquina()
+        self.refrescar_avisos_maquina()
 
     # ------------------------------------------------------- panel de debajo del árbol
 
@@ -143,7 +144,97 @@ class PestanaMaquinas:
         self.tabs_inferior_maquinas = QTabWidget()
         self.tabs_inferior_maquinas.addTab(self._crear_panel_repuestos(), tt("lbl_repuestos", "🔩 Repuestos"))
         self.tabs_inferior_maquinas.addTab(self._crear_panel_documentos(), tt("doc_tab", "📄 Documentación"))
+        self.tabs_inferior_maquinas.addTab(self._crear_panel_avisos(), tt("tab_avisos_maquina", "🔁 Avisos"))
         return self.tabs_inferior_maquinas
+
+    # ------------------------------------------------------- avisos preventivos de la máquina
+
+    def _crear_panel_avisos(self):
+        panel = QWidget(); v = QVBoxLayout(panel); v.setContentsMargins(0, 4, 0, 0)
+        cab = QHBoxLayout()
+        self.lbl_avisos_maquina = QLabel(tt("lbl_avisos_sin_maquina", "🔁 Avisos (selecciona una máquina)"))
+        self.lbl_avisos_maquina.setWordWrap(True); self.lbl_avisos_maquina.setMinimumWidth(40)    # un nombre largo no ensancha el panel
+        cab.addWidget(self.lbl_avisos_maquina, 1)
+        self.btn_aviso_nuevo_maquina = QPushButton(tt("btn_aviso_nuevo_maquina", "➕ Nuevo aviso para esta máquina"))
+        self.btn_aviso_nuevo_maquina.clicked.connect(self._aviso_maquina_nuevo)
+        self.btn_aviso_editar_maquina = QPushButton(tt("btn_aviso_editar_maquina", "✏️ Editar"))
+        self.btn_aviso_editar_maquina.clicked.connect(self._aviso_maquina_editar)
+        self.btn_aviso_ir_maquina = QPushButton(tt("btn_ir_a_avisos", "Ir a Avisos"))
+        self.btn_aviso_ir_maquina.clicked.connect(self._aviso_maquina_ir)
+        for b in (self.btn_aviso_nuevo_maquina, self.btn_aviso_editar_maquina, self.btn_aviso_ir_maquina):
+            cab.addWidget(b)
+        v.addLayout(cab)
+        self.tabla_avisos_maquina = QTableWidget(0, 5)
+        self.tabla_avisos_maquina.setHorizontalHeaderLabels([t("hdr_estado"), t("hdr_titulo"), t("hdr_frecuencia"),
+                                                             t("hdr_proxima"), t("hdr_asignado")])
+        cab_t = self.tabla_avisos_maquina.horizontalHeader()
+        cab_t.setSectionResizeMode(QHeaderView.ResizeMode.ResizeToContents)
+        cab_t.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
+        self.tabla_avisos_maquina.verticalHeader().setVisible(False)
+        self.tabla_avisos_maquina.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
+        self.tabla_avisos_maquina.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.tabla_avisos_maquina.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
+        self.tabla_avisos_maquina.setAlternatingRowColors(True)
+        self.tabla_avisos_maquina.cellDoubleClicked.connect(lambda _r, _c: self._aviso_maquina_editar())
+        v.addWidget(self.tabla_avisos_maquina)
+        self.lbl_avisos_maquina_vacio = QLabel(""); self.lbl_avisos_maquina_vacio.setWordWrap(True)
+        v.addWidget(self.lbl_avisos_maquina_vacio)
+        return panel
+
+    def refrescar_avisos_maquina(self):
+        """La pestaña «🔁 Avisos» de la máquina seleccionada (lo calcula el núcleo, nucleo/avisos.py: de_maquina)."""
+        if not hasattr(self, "tabla_avisos_maquina"): return
+        from ...nucleo import avisos as avisos_nucleo
+        id_maquina, nombre = self._maquina_seleccionada()
+        puede = usuarios.es_admin()
+        self.lbl_avisos_maquina.setText(
+            tt("lbl_avisos_de", "🔁 Avisos de {maquina}").format(maquina=nombre) if id_maquina
+            else tt("lbl_avisos_sin_maquina", "🔁 Avisos (selecciona una máquina)"))
+        self.btn_aviso_nuevo_maquina.setVisible(puede)
+        self.btn_aviso_editar_maquina.setVisible(puede)
+        self.btn_aviso_nuevo_maquina.setEnabled(id_maquina is not None)
+        self.btn_aviso_editar_maquina.setEnabled(id_maquina is not None)
+        self.btn_aviso_ir_maquina.setEnabled(id_maquina is not None)
+        filas = []
+        if id_maquina is not None:
+            try:
+                filas = avisos_nucleo.de_maquina(self.db, id_maquina, usuarios.SESION_ACTUAL)
+            except ValueError:
+                filas = []
+        self.lbl_avisos_maquina_vacio.setText(
+            "" if filas else (tt("msg_sin_avisos_maquina", "Esta máquina no tiene avisos preventivos.") if id_maquina else
+                              tt("msg_selecciona_maquina_avisos", "Selecciona una máquina del árbol para ver sus avisos.")))
+        self.tabla_avisos_maquina.setRowCount(len(filas))
+        for r, f in enumerate(filas):
+            clave, color, _ = avisos_nucleo.ESTADOS[f["estado"]]
+            reloj = "⏰ " if f["estado"] in ("ATRASADO", "PENDIENTE") else ""
+            item_e = QTableWidgetItem(reloj + t(clave)); item_e.setForeground(QColor(color))
+            item_t = QTableWidgetItem(avisos_nucleo.titulo_en_tabla(f)); item_t.setData(Qt.ItemDataRole.UserRole, f["id"])
+            item_f = QTableWidgetItem(f["texto_frecuencia"])
+            # solo por contador: la lectura a la que toca (o «sin lecturas»), como la tabla de Avisos; no una fecha inventada
+            item_p = QTableWidgetItem(f["rango"] if (f["contador"] and f["contador"]["solo_contador"])
+                                      else idiomas.formato_fecha_localizada(f["proxima"].isoformat()))
+            item_a = QTableWidgetItem(f["asignado_nombre"] or tt("lbl_sin_asignar", "Sin asignar"))
+            for col, it in enumerate((item_e, item_t, item_f, item_p, item_a)):
+                self.tabla_avisos_maquina.setItem(r, col, it)
+
+    def _aviso_maquina_seleccionado(self):
+        fila = self.tabla_avisos_maquina.currentRow()
+        item = self.tabla_avisos_maquina.item(fila, 1) if fila >= 0 else None
+        return item.data(Qt.ItemDataRole.UserRole) if item else None
+
+    def _aviso_maquina_nuevo(self):
+        id_maquina, _nombre = self._maquina_seleccionada()
+        if id_maquina is None or not usuarios.es_admin(): return
+        self.nuevo_aviso_de_maquina(id_maquina)        # refresca esta pestaña y la de Avisos al guardar
+
+    def _aviso_maquina_editar(self):
+        id_aviso = self._aviso_maquina_seleccionado()
+        if id_aviso is None or not usuarios.es_admin(): return
+        self.editar_aviso_id(id_aviso)
+
+    def _aviso_maquina_ir(self):
+        self.tabs.setCurrentWidget(self.tab_avisos)
 
     # ------------------------------------------------------- repuestos
 
@@ -501,6 +592,7 @@ class PestanaMaquinas:
         self._actualizar_indicadores_maquina(datos["id"] if datos and datos.get("tipo") == "maquina" else None)
         self.refrescar_repuestos_maquina()
         self.refrescar_documentos_maquina()
+        self.refrescar_avisos_maquina()
 
     def _maquina_ver_foto_grande(self, event):
         """Abre en grande la foto de la máquina seleccionada en el árbol,
@@ -708,6 +800,7 @@ class PestanaMaquinas:
                 print(f"No se ha podido guardar la máquina: {e}")
             self.refrescar_arbol_maquinas()
             self._maquina_mostrar_foto_seleccionada()
+            if hasattr(self, "table_avisos"): self.refresh_avisos()      # la ruta o la sede de la máquina salen en los avisos
 
     def _maquina_contadores(self):
         id_maquina, nombre = self._maquina_seleccionada()
@@ -796,3 +889,4 @@ class PestanaMaquinas:
             except ValueError as e:
                 print(f"No se ha podido borrar la máquina: {e}")
             self.refrescar_arbol_maquinas()
+            if hasattr(self, "table_avisos"): self.refresh_avisos()      # los avisos de esas máquinas se quedan sin máquina

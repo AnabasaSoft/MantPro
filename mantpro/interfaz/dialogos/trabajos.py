@@ -36,6 +36,7 @@ from ..comun import (pixmap_de, _crear_checks_etiquetas, _estilo_label_dialogo, 
                      _poblar_combo_maquinas, _tags_desde_checks, tt, combo_frecuencias)
 from ..widgets.fotos import DialogoSelectorFoto, GaleriaFotosWidget, LabelArrastrable, VisorFoto, dibujar_y_usar
 from ...nucleo import cifrado_ficheros, maquinas, sedes, usuarios
+from ...nucleo.avisos import MANTENER
 
 
 def _combo_sede(dialogo, sede_id):
@@ -507,9 +508,17 @@ class CompleteDialog(QDialog):
 
 class AvisoEditDialog(QDialog):
     def __init__(self, parent=None, titulo="", inicio="", freq="", duracion=1, asignado_a=None, especialidad_id=None, checklist_id=None,
-                 contador=None, sede_id=None):
+                 contador=None, sede_id=None, maquina_id=None, nuevo=False):
+        """[maquina_id]: la máquina del aviso. [nuevo]: es un alta (título vacío, la máquina ya puesta y maquina()
+        devuelve siempre la elegida) y no una edición."""
         super().__init__(parent)
-        self.setWindowTitle(t("title_editar_aviso")); self.resize(540, 820)
+        self._nuevo = nuevo
+        self._maquina_original = None if nuevo else maquina_id      # para pasar solo lo que cambia (MANTENER si no)
+        self._sede_original = sedes.efectiva(sede_id)               # idem con la sede (None = no tocar)
+        self._previa = maquina_id                                   # la máquina de antes de fijarla el contador
+        self._sede_previa = None
+        self._bloqueado = False
+        self.setWindowTitle(tt("title_nuevo_aviso", "Nuevo aviso") if nuevo else t("title_editar_aviso")); self.resize(540, 820)
         l = QVBoxLayout(); l.setSpacing(15); l.setContentsMargins(20, 20, 20, 20); lbl_style = _estilo_label_dialogo()
         l.addWidget(QLabel(t("lbl_titulo_aviso"), styleSheet=lbl_style)); self.titulo = QLineEdit(titulo); self.titulo.setMinimumHeight(35); l.addWidget(self.titulo)
         l.addWidget(QLabel(t("lbl_fecha_inicio"), styleSheet=lbl_style)); self.inicio = QDateEdit(); self.inicio.setCalendarPopup(True); self.inicio.setDisplayFormat("yyyy-MM-dd"); self.inicio.setMinimumHeight(35)
@@ -539,28 +548,134 @@ class AvisoEditDialog(QDialog):
         l.addWidget(self.combo_checklist)
         combo = _combo_sede(self, sede_id)
         if combo is not None:
+            self._asegurar_sede(self._sede_original)          # una sede desactivada no sale en la lista: se añade
+            combo.setCurrentIndex(max(0, combo.findData(self._sede_original)))
             l.addWidget(QLabel(tt("lbl_sede_maquina", "Sede") + ":", styleSheet=lbl_style))
             combo.setMinimumHeight(35)
             l.addWidget(combo)
+        # Máquina del aviso (una sola; para varias a la vez está el alta de la pestaña Avisos)
+        l.addWidget(QLabel(tt("lbl_aviso_maquina", "🛠️ Máquina:"), styleSheet=lbl_style))
+        self.combo_maquina = QComboBox(); self.combo_maquina.setMinimumHeight(35)
+        self._poblar_maquinas(maquina_id)
+        l.addWidget(self.combo_maquina)
+        self.lbl_aviso_maquina = QLabel(); self.lbl_aviso_maquina.setWordWrap(True)
+        self.lbl_aviso_maquina.setStyleSheet("color: #e67e22;"); self.lbl_aviso_maquina.setVisible(False)
+        l.addWidget(self.lbl_aviso_maquina)
         # Preventivo por contador (horas, ciclos, km), solo o «lo que antes llegue»
         from .contadores import CamposContadorAviso
         self.campos_contador = CamposContadorAviso(self, contador)
         l.addWidget(self.campos_contador)
+        self.combo_maquina.currentIndexChanged.connect(self._al_elegir_maquina)
+        if self._combo_sede is not None:
+            self._combo_sede.currentIndexChanged.connect(self._al_cambiar_sede)
+        self.campos_contador.maquina_cambiada.connect(self._al_cambiar_contador)
+        self._al_cambiar_contador()
         l.addStretch()
         b = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         b.button(QDialogButtonBox.StandardButton.Ok).setText(t("btn_aceptar")); b.button(QDialogButtonBox.StandardButton.Cancel).setText(t("btn_cancelar"))
         for btn in b.buttons(): btn.setMinimumHeight(40); btn.setStyleSheet("font-size: 14px;")
-        b.accepted.connect(self.accept); b.rejected.connect(self.reject); l.addWidget(b); self.setLayout(l)
+        b.accepted.connect(self.accept); b.rejected.connect(self.reject)
+        _montar_con_desplazamiento(self, l, b)      # si no cabe en la pantalla, se desplaza
     def get_data(self):
         uid = self.combo_asignar.currentData()
         nombre = self.combo_asignar.currentText() if uid is not None else None
         especialidad_id = self.combo_especialidad.currentData()
         return (self.titulo.text(), self.inicio.date().toString("yyyy-MM-dd"), self.freq.currentData(), self.dur.value(), uid, nombre, especialidad_id)
 
+    def _poblar_maquinas(self, maquina_id):
+        """Las máquinas de las sedes permitidas (rutas «Padre > Hija»), «— Sin máquina —» y, si la del aviso ya no
+        sale (otra sede o borrada), una entrada «(no disponible)» para no perderla al aceptar."""
+        rutas = maquinas.mapa_rutas_completas()
+        self.combo_maquina.addItem(tt("lbl_sin_maquina", "— Sin máquina —"), None)
+        for m, _nivel, nombre in maquinas.para_elegir(sedes.permitidas()):
+            self.combo_maquina.addItem(rutas.get(m, nombre), m)
+        self._asegurar_maquina(maquina_id, rutas)
+        self.combo_maquina.setCurrentIndex(max(0, self.combo_maquina.findData(maquina_id)))
+
+    def _asegurar_maquina(self, maquina_id, rutas=None):
+        if maquina_id is not None and self.combo_maquina.findData(maquina_id) < 0:
+            rutas = rutas if rutas is not None else maquinas.mapa_rutas_completas()
+            self.combo_maquina.addItem(tt("msg_maquina_no_disponible", "{nombre} (no disponible)").format(
+                nombre=rutas.get(maquina_id) or str(maquina_id)), maquina_id)
+
     def sede_elegida(self):
-        """Sede elegida en el desplegable (None si no se muestra: no cambia)."""
+        """La sede elegida, o None si es la que ya tenía (no se toca: así un aviso de una sede desactivada no pasa a
+        la principal ni pierde su máquina al aceptar sin cambiar nada)."""
         combo = getattr(self, "_combo_sede", None)
-        return combo.currentData() if combo is not None else None
+        if combo is None or combo.currentData() == self._sede_original:
+            return None
+        return combo.currentData()
+
+    def _asegurar_sede(self, sede_id):
+        """Añade al desplegable una sede que no sale en él (desactivada) para que se vea bien."""
+        combo = self._combo_sede
+        if combo is not None and sede_id is not None and combo.findData(sede_id) < 0:
+            nueva = sedes.obtener(sede_id) or {}
+            combo.addItem(tt("msg_maquina_no_disponible", "{nombre} (no disponible)").format(
+                nombre=nueva.get("nombre", str(sede_id))), sede_id)
+
+    def _poner_sede(self, sede_id):
+        if self._combo_sede is not None:
+            self._asegurar_sede(sedes.efectiva(sede_id))
+            self._combo_sede.blockSignals(True)
+            self._combo_sede.setCurrentIndex(max(0, self._combo_sede.findData(sedes.efectiva(sede_id))))
+            self._combo_sede.blockSignals(False)
+
+    def _al_elegir_maquina(self, _i=None):
+        """Elegir una máquina pone la sede en la suya."""
+        self.lbl_aviso_maquina.setVisible(False)
+        m = self.combo_maquina.currentData()
+        if m is not None and self._combo_sede is not None:
+            self._poner_sede(sedes.sede_de_maquina(m))
+
+    def _al_cambiar_sede(self, _i=None):
+        """Otra sede que no es la de la máquina: el aviso se queda sin máquina (se avisa aquí mismo)."""
+        m = self.combo_maquina.currentData()
+        if m is None:
+            return
+        if not self.combo_maquina.isEnabled():          # por contador: la sede es siempre la de la máquina
+            self._poner_sede(sedes.sede_de_maquina(m))
+            return
+        if sedes.efectiva(self._combo_sede.currentData()) != sedes.efectiva(sedes.sede_de_maquina(m)):
+            self.combo_maquina.blockSignals(True); self.combo_maquina.setCurrentIndex(0); self.combo_maquina.blockSignals(False)
+            self.lbl_aviso_maquina.setText(tt("msg_aviso_sede_quita_maquina",
+                                              "La máquina es de otra sede: el aviso se queda sin máquina."))
+            self.lbl_aviso_maquina.setVisible(True)
+
+    def _al_cambiar_contador(self):
+        """Con contador, la máquina es la de su contador y no se puede cambiar; sin él se desbloquea (conservándola)."""
+        m = self.campos_contador.maquina_id()
+        if m is not None and not self._bloqueado:          # al fijarla el contador se recuerda la de antes
+            self._previa = self.combo_maquina.currentData()
+            self._sede_previa = self._combo_sede.currentData() if self._combo_sede is not None else None
+        if m is None and self._bloqueado:                  # al quitar el contador vuelve la de antes
+            self._asegurar_maquina(self._previa)
+            self.combo_maquina.blockSignals(True)
+            self.combo_maquina.setCurrentIndex(max(0, self.combo_maquina.findData(self._previa)))
+            self.combo_maquina.blockSignals(False)
+            if self._combo_sede is not None and self._sede_previa is not None:
+                self._poner_sede(self._sede_previa)
+        self._bloqueado = m is not None
+        if m is not None:
+            self._asegurar_maquina(m)
+            self.combo_maquina.blockSignals(True); self.combo_maquina.setCurrentIndex(self.combo_maquina.findData(m))
+            self.combo_maquina.blockSignals(False)
+            self.lbl_aviso_maquina.setVisible(False)
+            self._poner_sede(sedes.sede_de_maquina(m))
+        self.combo_maquina.setEnabled(m is None)
+        self.combo_maquina.setToolTip("" if m is None else tt(
+            "msg_aviso_maquina_distinta_contador",
+            "Un aviso por contador es siempre de la máquina de su contador: no se puede elegir otra."))
+        if self._combo_sede is not None:
+            self._combo_sede.setEnabled(m is None)
+
+    def maquina(self):
+        """Para avisos_nucleo.editar/crear: la máquina elegida (None = sin máquina) o, en una edición, MANTENER si no
+        se ha cambiado."""
+        actual = self.combo_maquina.currentData()
+        if self._nuevo:
+            return actual
+        return MANTENER if actual == self._maquina_original else actual
 
     def checklist_id(self):
         return self.combo_checklist.currentData()
@@ -570,6 +685,9 @@ class AvisoEditDialog(QDialog):
         return self.campos_contador.config()
 
     def accept(self):
+        if self._nuevo and not self.titulo.text().strip():
+            QMessageBox.warning(self, self.windowTitle(), tt("msg_aviso_titulo_obligatorio", "Escribe un título para el aviso."))
+            return
         error = self.campos_contador.validar(self)
         if error:
             QMessageBox.warning(self, self.windowTitle(), error)

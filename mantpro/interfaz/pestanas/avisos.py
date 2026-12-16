@@ -30,6 +30,7 @@ from PyQt6.QtGui import QColor
 from ...idiomas import t
 from ..comun import tt, combo_frecuencias
 from ..dialogos.trabajos import AvisoEditDialog
+from ..widgets.selector_maquinas import SelectorMaquinas, texto_error_aviso
 from ..dialogos.firma import firma_para_cierre
 from ...nucleo import usuarios, checklists, contadores, sedes
 from ...nucleo import avisos as avisos_nucleo
@@ -79,9 +80,14 @@ class PestanaAvisos:
         f.addWidget(QLabel(tt("usuarios_col_especialidad", "Especialidad") + ":"), 3, 0); f.addWidget(self.in_av_especialidad, 3, 1, 1, 3)
         self.in_av_checklist = QComboBox(); llenar_combo_plantillas(self.in_av_checklist)
         f.addWidget(QLabel(tt("lbl_checklist", "Lista de comprobación") + ":"), 4, 0); f.addWidget(self.in_av_checklist, 4, 1, 1, 3)
+        # Máquinas: ninguna, una o varias (con varias se crea un aviso por máquina)
+        self.in_av_maquinas = SelectorMaquinas(); self.in_av_maquinas.cargar(self.sede_filtro())
+        f.addWidget(QLabel(tt("lbl_aviso_maquinas", "🛠️ Máquinas:")), 5, 0); f.addWidget(self.in_av_maquinas, 5, 1, 1, 3)
         self.in_av_contador = CamposContadorAviso(g)
-        f.addWidget(self.in_av_contador, 5, 0, 1, 4)
-        b = QPushButton(t("btn_anadir_aviso")); b.clicked.connect(self.add_aviso); f.addWidget(b, 6, 0, 1, 4); g.setLayout(f); l.addWidget(g)
+        f.addWidget(self.in_av_contador, 6, 0, 1, 4)
+        # Con contador, el aviso es de la máquina del contador: el selector se bloquea en ella
+        self.in_av_contador.maquina_cambiada.connect(lambda: self.in_av_maquinas.bloquear(self.in_av_contador.maquina_id()))
+        b = QPushButton(t("btn_anadir_aviso")); b.clicked.connect(self.add_aviso); f.addWidget(b, 7, 0, 1, 4); g.setLayout(f); l.addWidget(g)
         self.grupo_crear_aviso = g
         bl = QHBoxLayout()
         self.btn_editar_aviso = QPushButton(t("btn_editar_seleccionado"), clicked=self.edit_aviso); bl.addWidget(self.btn_editar_aviso)
@@ -96,35 +102,68 @@ class PestanaAvisos:
         error = self.in_av_contador.validar(self)
         if tit and error:
             QMessageBox.warning(self, t("lbl_crear_nuevo_aviso"), error); return
+        if not tit: return
+        ids_maquinas = self.in_av_maquinas.ids()
         try:
-            # Lo mismo que hace MantPro Web (nucleo/avisos.py)
-            nuevo_id = avisos_nucleo.crear(self.db, usuarios.SESION_ACTUAL, tit, i, f, dur, uid, especialidad_id,
-                                           self.in_av_checklist.currentData(), contador=self.in_av_contador.config(),
-                                           sede=self.sede_filtro()) if tit else None
-        except ValueError:
-            nuevo_id = None
-        if nuevo_id:
-            self.in_av_t.clear(); self.in_av_contador.setChecked(False)
+            # Lo mismo que hace MantPro Web (nucleo/avisos.py): con varias máquinas, un aviso por cada una
+            nuevos = avisos_nucleo.crear_varios(self.db, usuarios.SESION_ACTUAL, ids_maquinas, tit, i, f, dur, uid,
+                                                especialidad_id, self.in_av_checklist.currentData(),
+                                                contador=self.in_av_contador.config(), sede=self.sede_filtro())
+        except ValueError as e:
+            nuevos = []
+            texto = texto_error_aviso(str(e))
+            if texto:
+                QMessageBox.warning(self, t("lbl_crear_nuevo_aviso"), texto)
+        if nuevos:
+            self.in_av_t.clear(); self.in_av_contador.setChecked(False); self.in_av_maquinas.poner([])
             self.refresh_avisos(); self.update_calendar_list()
+            if len(nuevos) > 1:
+                QMessageBox.information(self, t("lbl_crear_nuevo_aviso"),
+                                        tt("msg_aviso_varios_creados", "Se han creado {n} avisos, uno por máquina.").format(n=len(nuevos)))
+
+    def nuevo_aviso_de_maquina(self, maquina_id):
+        """«➕ Nuevo aviso para esta máquina» (pestaña Máquinas): el diálogo de aviso con la máquina ya puesta."""
+        if not usuarios.es_admin(): return
+        dlg = AvisoEditDialog(self, "", "", "", 5, None, None, sede_id=sedes.sede_de_maquina(maquina_id),
+                              maquina_id=maquina_id, nuevo=True)
+        if not dlg.exec(): return
+        tit, i, f, dur, uid, _nombre, especialidad = dlg.get_data()
+        try:
+            avisos_nucleo.crear(self.db, usuarios.SESION_ACTUAL, tit, i, f, dur, uid, especialidad, dlg.checklist_id(),
+                                contador=dlg.contador(), sede=dlg.sede_elegida(), maquina_id=dlg.maquina())
+        except ValueError as e:
+            texto = texto_error_aviso(str(e))
+            if texto:
+                QMessageBox.warning(self, t("lbl_crear_nuevo_aviso"), texto)
+            return
+        self.refresh_avisos(); self.update_calendar_list()
 
     def edit_aviso(self):
         if not usuarios.es_admin(): return
         r = self.table_avisos.currentRow()
         if r < 0: return
-        id_aviso = self.table_avisos.item(r, 1).data(Qt.ItemDataRole.UserRole)
+        self.editar_aviso_id(self.table_avisos.item(r, 1).data(Qt.ItemDataRole.UserRole))
+
+    def editar_aviso_id(self, id_aviso):
+        """El diálogo de edición de un aviso (desde la tabla de Avisos y desde la pestaña Avisos de Máquinas)."""
+        if not usuarios.es_admin(): return
         avisos = self.db.obtener_avisos(); datos = next((a for a in avisos if a[0] == id_aviso), None)
         if datos:
             dlg = AvisoEditDialog(self, datos[1], datos[2], datos[3], datos[4], datos[6], datos[8],
                                   checklist_id=checklists.checklist_de("aviso", id_aviso),
                                   contador=contadores.config_aviso(id_aviso),
-                                  sede_id=sedes.sede_de("avisos_recurrentes", id_aviso))
+                                  sede_id=sedes.sede_de("avisos_recurrentes", id_aviso),
+                                  maquina_id=avisos_nucleo.maquina_de(id_aviso))
             if dlg.exec():
                 new_t, new_i, new_f, new_d, new_uid, _nombre, new_especialidad = dlg.get_data()
                 try:
                     avisos_nucleo.editar(self.db, usuarios.SESION_ACTUAL, id_aviso, new_t, new_i, new_f, new_d, new_uid,
                                          new_especialidad, checklist_id=dlg.checklist_id(), contador=dlg.contador(),
-                                         sede_id=dlg.sede_elegida())
-                except ValueError:
+                                         sede_id=dlg.sede_elegida(), maquina_id=dlg.maquina())
+                except ValueError as e:
+                    texto = texto_error_aviso(str(e))
+                    if texto:
+                        QMessageBox.warning(self, t("title_editar_aviso"), texto)
                     return
                 self.refresh_avisos(); self.update_calendar_list()
 
@@ -140,6 +179,8 @@ class PestanaAvisos:
             llenar_combo_plantillas(self.in_av_checklist, self.in_av_checklist.currentData())
         if hasattr(self, 'in_av_contador') and not self.in_av_contador.isChecked():
             self.in_av_contador._llenar(None)   # por si hay contadores nuevos
+        if hasattr(self, 'in_av_maquinas'):
+            self.in_av_maquinas.cargar(self.sede_filtro())   # las máquinas de la sede que se ve
         filas = avisos_nucleo.lista(self.db, usuarios.SESION_ACTUAL, sede=self.sede_filtro())
         self.table_avisos.setRowCount(len(filas))
         for r, f in enumerate(filas):
@@ -154,7 +195,8 @@ class PestanaAvisos:
             cl.addWidget(chk)
             self.table_avisos.setCellWidget(r, 0, cw)
 
-            item_t = QTableWidgetItem(avisos_nucleo.titulo_en_tabla(f))
+            linea_maquina = avisos_nucleo.texto_maquina(f)      # «🛠️ Padre > Hija» bajo el título
+            item_t = QTableWidgetItem(avisos_nucleo.titulo_en_tabla(f) + ("\n" + linea_maquina if linea_maquina else ""))
             item_t.setData(Qt.ItemDataRole.UserRole, aid)
             if f["lista"]: item_t.setToolTip("☑️ " + f["lista"])
             self.table_avisos.setItem(r, 1, item_t)
@@ -168,6 +210,9 @@ class PestanaAvisos:
             item_estado.setForeground(QColor(color))
             self.table_avisos.setItem(r, 4, item_estado)
             self.table_avisos.setItem(r, 5, QTableWidgetItem(f["asignado_nombre"] or tt("lbl_sin_asignar", "Sin asignar")))
+            if linea_maquina: self.table_avisos.resizeRowToContents(r)
+        if hasattr(self, 'tabla_avisos_maquina'):
+            self.refrescar_avisos_maquina()       # la pestaña Avisos de Máquinas enseña lo mismo
 
     def tog_aviso(self, id_aviso, estado, titulo):
         """La casilla de la tabla: marcarla apunta el preventivo de hoy en el historial (antes, la lista de
