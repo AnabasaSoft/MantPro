@@ -6,6 +6,8 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 
 ## Sin publicar
 
+## 3.10.16 — 2026-12-17
+
 ### Novedades
 - **Contratas externas en el PC**: las contratas tienen su propia ventana en *Herramientas → 🔧 Contratas…*, separadas de los proveedores de artículos (que también tienen ahora su acceso en *Herramientas → 🏭 Proveedores…*); de cada una se guarda su especialidad, contacto y documentación (seguros, certificados…) con fecha de vencimiento; el dashboard avisa de lo que caduca. Al registrar, completar o editar un trabajo se elige la contrata que lo hizo; los administradores apuntan además su importe, el número de factura y adjuntos, que suman en los costes por máquina y salen en las exportaciones. Un técnico ve qué contrata hizo cada trabajo, pero no los importes.
 - **Contratas externas en la app MantPro**: al completar, registrar o editar un trabajo se puede elegir la contrata que lo hizo, también sin conexión (la elección se guarda en el borrador del pendiente) y el historial muestra «Contrata: X». El móvil nunca recibe importes ni facturas.
