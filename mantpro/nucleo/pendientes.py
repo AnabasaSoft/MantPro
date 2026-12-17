@@ -363,13 +363,14 @@ def maquina_de(pendiente_id):
 # ---------------------------------------------------------------- escribir
 
 def crear(db, usuario, titulo, detalles, asignado_id=None, prioridad="Media", especialidad_id=None,
-          checklist_id=None, sede=None, fotos=(), maquina_id=None):
-    """Da de alta un pendiente y devuelve su id. [sede]: la elegida en el selector (id, lista o None); el
+          checklist_id=None, sede=None, fotos=(), maquina_id=None, conservar_ref=False):
+    """Da de alta un pendiente y devuelve su id. [conservar_ref]: deja la marca [REF:...] del texto (la API del móvil,
+    que la usa para no duplicar); el resto de marcas de foto que el usuario no ve se quitan siempre. [sede]: la elegida en el selector (id, lista o None); el
     pendiente va a esa sede o, con varias, a la principal si el usuario la ve (como en el PC). Se apunta quién
     lo avisa. Un operario solo avisa: no asigna técnico ni lista de comprobación (los pone después un admin). Un
     usuario solo de almacén no puede crear pendientes (ValueError «sin_permiso»). [maquina_id]: su máquina (debe
     existir y ser de una sede que el usuario ve, si no «maquina_no_existe»); el pendiente pasa a la sede de la máquina."""
-    titulo = (titulo or "").strip()
+    titulo = _fotos.limpiar_marcas(db, usuario, titulo, conservar_ref).strip()
     if not titulo:
         raise ValueError("titulo_obligatorio")
     if usuario and not usuarios.puede_avisar_pendientes(usuario):
@@ -388,9 +389,14 @@ def crear(db, usuario, titulo, detalles, asignado_id=None, prioridad="Media", es
         sede_nuevo = sedes.sede_de_maquina(maquina_id)     # como al registrar un trabajo: la sede de la máquina
     else:
         sede_nuevo = sedes.para_nuevo(sede if sede is not None else permitidas, usuario)
-    detalles = (detalles or "").strip()
+    detalles = _fotos.limpiar_marcas(db, usuario, detalles, conservar_ref).strip()
     if fotos:                                              # la colección de fotos
         detalles = _fotos.con_fotos_galeria(detalles, list(fotos))
+    # Guarda final: lo que se escribe no nombra fotos que el usuario no ve (ni se forman marcas al juntar trozos)
+    titulo = _fotos.guardar_descripcion_segura(db, usuario, titulo, extra=fotos,
+                                               refs=_fotos.refs_en(titulo) if conservar_ref else ())
+    detalles = _fotos.guardar_descripcion_segura(db, usuario, detalles, extra=fotos,
+                                                 refs=_fotos.refs_en(detalles) if conservar_ref else ())
     nuevo = db.agregar_pendiente(titulo, detalles, asignado_id, asignado_nombre, prioridad,
                                  especialidad_id, sede_id=sede_nuevo,
                                  creado_por=usuario["id"] if usuario else None, maquina_id=maquina_id)
@@ -407,7 +413,7 @@ def descripcion_editada(original, detalles, foto=MANTENER, fotos=MANTENER, carpe
     None (quitarla) o el nombre de la nueva. [fotos]: MANTENER o la lista de la colección."""
     original = original or ""
     texto_final = (detalles or "").strip()
-    m_ref = re.search(r"\[REF:\s*(\d+)\]", original)
+    m_ref = _fotos._RE_REF_MOVIL.search(original)          # la del móvil: letras, números, «_» y «-»
     if m_ref:
         texto_final += f" {m_ref.group(0)}"
     if foto is MANTENER:
@@ -430,7 +436,8 @@ def editar(db, usuario, pendiente_id, titulo, detalles, prioridad="Media", asign
     prevalece sobre [sede_id]; si no cambia pero [sede_id] manda el pendiente a otra sede, la máquina se quita). La asignación y la especialidad de un pendiente que ya existe solo
     las cambia un administrador (un técnico las fija al crearlo). [sede_id]: la sede nueva (None = no cambia)."""
     fila = _accesibles(db, usuario, [pendiente_id])[0]
-    titulo = (titulo or "").strip()
+    titulo = _fotos.limpiar_marcas(db, usuario, titulo).strip()
+    detalles = _fotos.limpiar_marcas(db, usuario, detalles)
     if not titulo:
         raise ValueError("titulo_obligatorio")
     prioridad = _prioridad(prioridad)
@@ -457,6 +464,11 @@ def editar(db, usuario, pendiente_id, titulo, detalles, prioridad="Media", asign
         if sede_id != sedes.efectiva(sedes.sede_de("pendientes", pendiente_id)) and sede_id != sedes.sede_de_maquina(actual):
             maquina_id = None
     descripcion = descripcion_editada(fila[2], detalles, foto, fotos, carpeta_fotos)
+    nuevas = ([foto] if isinstance(foto, str) else []) + (list(fotos) if isinstance(fotos, (list, tuple)) else [])
+    permitido = _fotos.nombres_canonicos(fila[2]) + nuevas                  # lo que ya tenía y lo que sube esta edición
+    descripcion = _fotos.guardar_descripcion_segura(db, usuario, descripcion, extra=permitido,
+                                                    refs=_fotos.refs_en(fila[2]))
+    titulo = _fotos.guardar_descripcion_segura(db, usuario, titulo)
     extra = {"maquina_id": maquina_id} if maquina_id is not MANTENER else {}
     if not db.actualizar_pendiente(pendiente_id, titulo, descripcion, prioridad, especialidad_id, **extra):
         raise ValueError("no_guardado")
@@ -581,7 +593,7 @@ def _tolerante(fecha, minutos, personas, repuestos):
 def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=None, personas=1, lista=None,
               foto=None, fotos=MANTENER, foto_despues=None, texto=None, estricto=True, maquina_id=MANTENER,
               firma=None, firma_nombre="", firma_motivo="", contrata_id=MANTENER, contrata_importe=MANTENER,
-              contrata_factura=MANTENER):
+              contrata_factura=MANTENER, conservar_ref=False):
     """Pasa un pendiente al historial (lo que hace «✅ Completar» en el PC, en MantPro Web y en la app MantPro)
     y devuelve el id del trabajo nuevo.
     [fecha]: AAAA-MM-DD. [repuestos]: [{material_id, cantidad}], que se descuentan del stock. [minutos] y
@@ -598,7 +610,9 @@ def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=N
     [contrata_factura]: solo los guarda un administrador (ver contratas.preparar). Con [estricto]=False una contrata o
     un importe que no valen se ignoran (la cola de un móvil no se rechaza).
     [estricto]=False: lo que llega de la cola de un móvil (ver
-    _tolerante; la lista tampoco es obligatoria)."""
+    _tolerante; la lista tampoco es obligatoria).
+    Las marcas de foto de [texto] que el usuario no ve se quitan; la referencia [REF:...] también salvo con
+    [conservar_ref] (la API del móvil), pero la del pendiente original se vuelve a poner si el texto no la trae."""
     fila = _accesibles(db, usuario, [pendiente_id])[0]
     sede_trabajo = sedes.sede_de("pendientes", pendiente_id)
     actual = maquina_de(pendiente_id)
@@ -642,10 +656,19 @@ def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=N
         if foto_despues:
             detalles = re.sub(r"\n?\[FOTO_DESPUES:.*?\]", "", detalles).strip()
     else:
-        titulo, detalles = texto[0] or fila[1], texto[1] or ""
+        titulo = _fotos.limpiar_marcas(db, usuario, texto[0], conservar_ref) or fila[1]
+        detalles = _fotos.limpiar_marcas(db, usuario, texto[1], conservar_ref)
+        m_ref = _fotos._RE_REF_MOVIL.search(fila[2] or "")
+        if m_ref and m_ref.group(0) not in titulo + detalles:     # la referencia del móvil no se pierde
+            detalles += f" {m_ref.group(0)}" if detalles else m_ref.group(0)
     descripcion = (titulo + (f"\n{detalles}" if detalles else "") + (f"\n[FOTO: {foto}]" if foto else "")
                    + (f"\n[FOTO_DESPUES: {foto_despues}]" if foto_despues else ""))
     descripcion = _fotos.con_fotos_galeria(descripcion, _fotos.fotos_galeria(detalles) if fotos is MANTENER else fotos)
+    # Guarda final: pueden salir las fotos del original y las que sube esta operación; el resto, solo si las ve el usuario
+    nuevas = [n for n in (foto, foto_despues) if n] + (list(fotos) if isinstance(fotos, (list, tuple)) else [])
+    refs = _fotos.refs_en(fila[2]) + (_fotos.refs_en((texto[0] or "") + "\n" + (texto[1] or "")) if texto and conservar_ref else [])
+    descripcion = _fotos.guardar_descripcion_segura(db, usuario, descripcion, extra=_fotos.nombres_canonicos(fila[2]) + nuevas,
+                                                    refs=refs)
     usuario_id = usuario["id"] if usuario else usuarios.id_actual()
     usuario_nombre = usuario["nombre"] if usuario else usuarios.nombre_actual()
     tarea_id = db.agregar_tarea(fecha, descripcion, tags or "", usuario_id, usuario_nombre,

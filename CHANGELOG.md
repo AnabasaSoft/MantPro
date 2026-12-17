@@ -6,6 +6,9 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 
 ## Sin publicar
 
+### Seguridad
+- Un técnico ya no puede ver fotos de otra sede escribiendo su nombre en el texto de un pendiente o un trabajo: las marcas de foto que escribe el usuario (en el PC, MantPro Web y la app MantPro) solo se guardan si esa foto ya la puede ver, y los nombres de las fotos subidas desde el móvil y la web llevan ahora una parte aleatoria imposible de adivinar. La API del móvil comprueba además que cada foto que se pide sea de algo que ese usuario puede ver.
+
 ## 3.10.16 — 2026-12-17
 
 ### Novedades

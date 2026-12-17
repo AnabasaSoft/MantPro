@@ -54,7 +54,8 @@ def registrar(db, usuario, fecha, titulo, detalles="", tags="", maquina_id=None,
     [sede]: la elegida en el selector (id, lista o None), como al crear un pendiente; con máquina, el trabajo va a
     la sede de la máquina. [firma], [firma_nombre], [firma_motivo]: la firma del cliente o el motivo de no haberla
     (obligatorio uno de los dos si la sede del trabajo la pide; ver firmas.py). ValueError con un código si algo no vale."""
-    titulo = (titulo or "").strip()
+    titulo = _fotos.limpiar_marcas(db, usuario, titulo).strip()      # las marcas de foto que no ve, fuera
+    detalles = _fotos.limpiar_marcas(db, usuario, detalles)
     if not titulo:
         raise ValueError("titulo_obligatorio")
     fecha = _fecha(fecha)
@@ -76,7 +77,11 @@ def registrar(db, usuario, fecha, titulo, detalles="", tags="", maquina_id=None,
     de_contrata = contratas.preparar(usuario, {}, contrata_id, contrata_importe, contrata_factura, MANTENER)
     usuario_id = usuario["id"] if usuario else usuarios.id_actual()
     usuario_nombre = usuario["nombre"] if usuario else usuarios.nombre_actual()
-    tarea_id = db.agregar_tarea(fecha, descripcion(titulo, (detalles or "").strip(), foto, foto_despues, fotos),
+    # Guarda final: solo fotos que el usuario ve o que sube esta operación, y nada que se forme al juntar trozos
+    desc_final = _fotos.guardar_descripcion_segura(
+        db, usuario, descripcion(titulo, (detalles or "").strip(), foto, foto_despues, fotos),
+        extra=[n for n in (foto, foto_despues) if n] + list(fotos or ()))
+    tarea_id = db.agregar_tarea(fecha, desc_final,
                                 tags or "", usuario_id, usuario_nombre, maquina_id=maquina_id, horas_paro=horas_paro,
                                 sede_id=sedes.para_nuevo(sede if sede is not None else permitidas, usuario),
                                 firma=firma, firma_nombre=firma_nombre, firma_motivo=firma_motivo)
@@ -163,7 +168,7 @@ def editar(db, usuario, tarea_id, fecha, texto, tags="", maquina_id=None, horas_
     fila = _visible(db, usuario, tarea_id)
     if not puede_modificar(usuario, fila):
         raise ValueError("solo_tus_trabajos")
-    texto = (texto or "").strip()
+    texto = _fotos.limpiar_marcas(db, usuario, texto).strip()     # sin marcas de foto que no ve ni [REF:] (la original se conserva)
     if not texto:
         raise ValueError("titulo_obligatorio")
     fecha = _fecha(fecha)
@@ -194,7 +199,7 @@ def editar(db, usuario, tarea_id, fecha, texto, tags="", maquina_id=None, horas_
     contratas.preparar(usuario, contratas.de_tarea(tarea_id), contrata_id, contrata_importe, contrata_factura, MANTENER,
                        tarea_id, estricto)
     original = fila[2] or ""
-    m_ref = re.search(r"\[REF:\s*\d+\]", original)
+    m_ref = _fotos._RE_REF_MOVIL.search(original)           # la del móvil: letras, números, «_» y «-»
     marcas = {}
     for marca, nuevo in (("FOTO", foto), ("FOTO_DESPUES", foto_despues)):
         m = re.search(rf"\[{marca}:\s*(.*?)\]", original)
@@ -202,19 +207,32 @@ def editar(db, usuario, tarea_id, fecha, texto, tags="", maquina_id=None, horas_
     descripcion_nueva = descripcion(texto + (f" {m_ref.group(0)}" if m_ref and m_ref.group(0) not in texto else ""), "",
                                     marcas["FOTO"], marcas["FOTO_DESPUES"],
                                     _fotos.fotos_galeria(original) if fotos is MANTENER else fotos)
+    nuevas = [n for n in (foto, foto_despues) if isinstance(n, str) and n] + (list(fotos) if isinstance(fotos, (list, tuple)) else [])
     guardar_editado(db, tarea_id, fecha, descripcion_nueva, tags, autor_id, autor_nombre, maquina_id, horas_paro,
-                    items, minutos, personas, usuario, contrata_id, contrata_importe, contrata_factura, estricto)
+                    items, minutos, personas, usuario, contrata_id, contrata_importe, contrata_factura, estricto,
+                    extra=nuevas)
     return True
 
 
 def guardar_editado(db, tarea_id, fecha, descripcion_nueva, tags, autor_id, autor_nombre, maquina_id, horas_paro,
                     repuestos=None, minutos=MANTENER, personas=1, usuario=None, contrata_id=MANTENER,
-                    contrata_importe=MANTENER, contrata_factura=MANTENER, estricto=True):
+                    contrata_importe=MANTENER, contrata_factura=MANTENER, estricto=True, extra=()):
     """Guarda un trabajo editado ya comprobado (lo usan editar() y el diálogo del PC, que comprueba con sus
     desplegables): los datos, el tiempo (MANTENER = no se toca) y los repuestos (None = no se tocan; si cambian,
     el stock se ajusta por la diferencia). La contrata se resuelve como en `editar` (contratas.preparar)."""
     de_contrata = contratas.preparar(usuario, contratas.de_tarea(tarea_id), contrata_id, contrata_importe,
                                      contrata_factura, MANTENER, tarea_id, estricto)
+    # Guarda final: pueden salir las fotos y la [REF:] que ya tenía, las de [extra] (las que sube esta edición) y las
+    # que el usuario ve; nada más (tampoco lo que se forme al juntar trozos)
+    con = db.conectar()
+    try:
+        fila = con.execute("SELECT descripcion FROM tareas WHERE id = ?", (tarea_id,)).fetchone()
+    finally:
+        con.close()
+    original = (fila[0] if fila else "") or ""
+    descripcion_nueva = _fotos.guardar_descripcion_segura(db, usuario, descripcion_nueva,
+                                                          extra=list(extra or ()) + _fotos.nombres_canonicos(original),
+                                                          refs=_fotos.refs_en(original))
     db.actualizar_tarea(tarea_id, fecha, descripcion_nueva, tags or "", autor_id, autor_nombre, maquina_id, horas_paro)
     contratas.aplicar(tarea_id, de_contrata)
     if minutos is not MANTENER:
@@ -271,6 +289,10 @@ def revertir(db, usuario, tarea_id):
     lineas = desc.split("\n")
     titulo, detalles = lineas[0].strip(), "\n".join(lineas[1:]).strip()
     lista_previa = checklists.resultado_de(tid)
+    # El texto ya guardado se vuelve a partir en título y detalles: también pasa por la guarda final
+    permitido, refs = _fotos.nombres_canonicos(desc), _fotos.refs_en(desc)
+    titulo = _fotos.guardar_descripcion_segura(db, usuario, titulo, extra=permitido, refs=refs)
+    detalles = _fotos.guardar_descripcion_segura(db, usuario, detalles, extra=permitido, refs=refs)
     nuevo = db.agregar_pendiente(titulo, detalles, uid_original, nombre_original or None,
                                  sede_id=sedes.sede_de("tareas", tid))
     if not nuevo:

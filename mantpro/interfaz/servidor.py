@@ -107,6 +107,7 @@ RUTAS_OPERARIO = frozenset(("/api/logout", "/api/yo", "/api/desconectar", "/api/
                             "/api/anuncios", "/api/anuncios/visto", "/api/novedades"))
 
 
+_RE_REF_SUELTA = re.compile(r"[ \n]?\[REF:.*?\]")       # una [REF:...] con el espacio o salto que la precede
 _IDIOMA_EN_AGENTE = re.compile(r"\bidioma/([a-z]{2,3})\b")
 
 
@@ -513,6 +514,20 @@ class ServidorSincronizacion(QThread):
             seguro = ref.replace("\\", "\\\\").replace("%", "\\%").replace("_", "\\_")
             return f"%[REF:{seguro}]%"
 
+        def _sin_marcas(texto, usuario=None):
+            """[texto] que escribe el usuario sin las marcas de foto que no puede poner (las de fotos de sedes que no
+            ve); la referencia [REF:...] del móvil se conserva. None se queda como None."""
+            if texto is None:
+                return None
+            return fotos_nucleo.limpiar_marcas(self._lector, usuario or g.usuario_mantpro, texto, conservar_ref=True)
+
+        def _segura(texto, extra=(), refs=()):
+            """Guarda final de lo que se va a escribir en pendientes.detalles o tareas.descripcion (ver
+            fotos.guardar_descripcion_segura). None se queda como None."""
+            if texto is None:
+                return None
+            return fotos_nucleo.guardar_descripcion_segura(self._lector, g.usuario_mantpro, texto, extra=extra, refs=refs)
+
         def resuelve_ref_pendiente(estricto=False):
             """Un pendiente creado SIN conexión en el móvil tiene un id temporal (<= 0) hasta que se sincroniza;
             si al completarlo, editarlo o borrarlo llega su referencia («ref», la marca [REF:…] de sus detalles),
@@ -750,7 +765,7 @@ class ServidorSincronizacion(QThread):
             if not file or file.filename == '':
                 return jsonify({"status": "error", "error": "foto_no_valida"}), 400
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            nombre = self._guardar_foto_recibida(file, f"quiosco_{timestamp}_{secrets.token_hex(4)}_{file.filename}", solo_imagen=True)
+            nombre = self._guardar_foto_recibida(file, f"quiosco_{timestamp}_{secrets.token_hex(8)}_{file.filename}", solo_imagen=True)
             if not nombre:
                 return jsonify({"status": "error", "error": "foto_no_valida"}), 400
             if not subidas_temporales.apuntar(token, nombre):
@@ -769,8 +784,8 @@ class ServidorSincronizacion(QThread):
         def api_upload():
             try:
                 usuario = g.usuario_mantpro
-                titulo = request.form.get('titulo', 'Sin Título')
-                detalles = request.form.get('detalles', '')
+                titulo = _sin_marcas(request.form.get('titulo', 'Sin Título'))
+                detalles = _sin_marcas(request.form.get('detalles', ''))
                 tags = request.form.get('tags', 'General')
 
                 # --- LEER FECHA DEL MÓVIL ---
@@ -812,7 +827,10 @@ class ServidorSincronizacion(QThread):
                 # Colección de fotos extra: las que ya traían los detalles (marca
                 # [FOTOS:], p. ej. de un pendiente que venía de revertir un
                 # trabajo) más las nuevas recibidas como ficheros.
-                desc_final = con_fotos_galeria(desc_final, fotos_galeria(desc_final) + self._procesar_galeria(request))
+                nuevas_galeria = self._procesar_galeria(request)
+                desc_final = con_fotos_galeria(desc_final, fotos_galeria(desc_final) + nuevas_galeria)
+                desc_final = _segura(desc_final, extra=[filename, filename_d, *nuevas_galeria],
+                                     refs=fotos_nucleo.refs_en(f"{titulo}\n{detalles}"))
 
                 # Usamos el bloque with para asegurar el guardado
                 # Firma del cliente: tolerante (la app pudo cachear una configuración vieja de la sede, nunca se
@@ -1064,8 +1082,8 @@ class ServidorSincronizacion(QThread):
             try:
                 usuario = g.usuario_mantpro
                 id_pend = request.form.get('id')
-                titulo = request.form.get('titulo') or "Sin Título"
-                detalles = request.form.get('detalles', '')
+                titulo = _sin_marcas(request.form.get('titulo') or "Sin Título")
+                detalles = _sin_marcas(request.form.get('detalles', ''))
                 tags = request.form.get('tags', '')
 
                 # --- LEER FECHA DEL MÓVIL ---
@@ -1085,7 +1103,10 @@ class ServidorSincronizacion(QThread):
                     if c.fetchone() is None:
                         c.execute('SELECT descripcion FROM tareas WHERE fecha=? AND usuario_id=?',
                                   (fecha_final, usuario['id']))
-                        if any(d == desc_sin_fotos or (d or "").startswith(desc_sin_fotos + "\n[FOTO")
+                        # Se compara sin las [REF:] (el núcleo puede reponer la del pendiente original)
+                        sin_ref = lambda t: _RE_REF_SUELTA.sub("", t or "").rstrip()          # noqa: E731
+                        base = sin_ref(desc_sin_fotos)
+                        if any(sin_ref(d) == base or sin_ref(d).startswith(base + "\n[FOTO")
                                for (d,) in c.fetchall()):
                             return jsonify({"status": "ok", "ya_completado": True})
 
@@ -1094,7 +1115,15 @@ class ServidorSincronizacion(QThread):
                 firma_f, firma_n, firma_m = self._procesar_firma(request)
                 # Colección de fotos extra: las que ya traían los detalles (marca [FOTOS:], p. ej. de un pendiente
                 # que venía de revertir un trabajo) más las nuevas recibidas como ficheros.
-                galeria = fotos_galeria(detalles) + self._procesar_galeria(request)
+                # Las del texto del usuario solo valen si las ve (visible_para) o ya eran del pendiente original
+                con_o = self._conn()
+                try:
+                    fila_o = con_o.execute("SELECT detalles FROM pendientes WHERE id=?", (id_pend,)).fetchone()
+                finally:
+                    con_o.close()
+                del_original = fotos_nucleo.nombres_canonicos((fila_o[0] if fila_o else "") or "")
+                galeria = [n for n in fotos_galeria(detalles)
+                           if n in del_original or fotos_nucleo.visible_para(self._lector, usuario, n)] + self._procesar_galeria(request)
                 try:
                     materiales = json.loads(request.form.get('materiales') or "[]")
                 except (ValueError, TypeError):
@@ -1124,7 +1153,7 @@ class ServidorSincronizacion(QThread):
                         minutos=mano_obra.leer_duracion(minutos_txt + " min") if minutos_txt else None,
                         personas=personas, lista=(lista, request.form.get('checklist_plantilla', '')) if lista else None,
                         foto=filename or None, foto_despues=filename_d or None, fotos=galeria,
-                        texto=(titulo, detalles), estricto=False,
+                        texto=(titulo, detalles), estricto=False, conservar_ref=True,
                         maquina_id=maquina_completar or pendientes_nucleo.MANTENER,
                         contrata_id=contrata_completar,
                         firma=firma_f or None, firma_nombre=firma_n, firma_motivo=firma_m)
@@ -1166,8 +1195,8 @@ class ServidorSincronizacion(QThread):
 
         def _agregar_pendiente_unico():
             try:
-                titulo = request.form.get('titulo')
-                detalles = request.form.get('detalles')
+                titulo = _sin_marcas(request.form.get('titulo'))
+                detalles = _sin_marcas(request.form.get('detalles'))
                 prioridad = request.form.get('prioridad') or 'Media'
                 especialidad_id = request.form.get('especialidad_id') or None
                 if especialidad_id is not None:
@@ -1187,7 +1216,11 @@ class ServidorSincronizacion(QThread):
                 filename_d, _ = self._procesar_foto(request, 'foto_despues')
                 if filename: detalles += f"\n[FOTO: {filename}]"
                 if filename_d: detalles += f"\n[FOTO_DESPUES: {filename_d}]"
-                detalles = con_fotos_galeria(detalles, fotos_galeria(detalles) + self._procesar_galeria(request))
+                nuevas_galeria = self._procesar_galeria(request)
+                detalles = con_fotos_galeria(detalles, fotos_galeria(detalles) + nuevas_galeria)
+                nuevas = [filename, filename_d, *nuevas_galeria]
+                titulo = _segura(titulo, refs=fotos_nucleo.refs_en(titulo))
+                detalles = _segura(detalles, extra=nuevas, refs=fotos_nucleo.refs_en(detalles))
 
                 conn = self._conn()
                 c = conn.cursor()
@@ -1260,11 +1293,11 @@ class ServidorSincronizacion(QThread):
             if trabajador is None or not usuarios.puede_avisar_pendientes(trabajador):
                 return jsonify({"status": "error", "error": "sin_permiso",
                                 "message": idiomas.t("api_usuario_no_avisa")}), 403
-            titulo = (request.form.get('titulo') or '').strip()
+            titulo = _sin_marcas(request.form.get('titulo') or '', trabajador).strip()
             if not titulo:
                 return jsonify({"status": "error", "error": "titulo_obligatorio",
                                 "message": idiomas.t("api_falta_titulo")}), 400
-            detalles = request.form.get('detalles') or ''
+            detalles = _sin_marcas(request.form.get('detalles') or '', trabajador)
             prioridad = request.form.get('prioridad') or 'Media'
             try:
                 especialidad_id = int(request.form.get('especialidad_id') or 0) or None
@@ -1290,13 +1323,15 @@ class ServidorSincronizacion(QThread):
                 try:
                     try:
                         nuevo = pendientes_nucleo.crear(self._lector, trabajador, titulo, detalles, None, prioridad,
-                                                        especialidad_id, None, sede=sede, fotos=fotos)
+                                                        especialidad_id, None, sede=sede, fotos=fotos,
+                                                        conservar_ref=True)
                     except ValueError as e:
                         if str(e) != "sede_no_permitida":
                             raise
                         # La sede de la tablet no la ve quien avisa: a la suya (como MantPro Web)
                         nuevo = pendientes_nucleo.crear(self._lector, trabajador, titulo, detalles, None, prioridad,
-                                                        especialidad_id, None, sede=None, fotos=fotos)
+                                                        especialidad_id, None, sede=None, fotos=fotos,
+                                                        conservar_ref=True)
                 except BaseException as e:
                     for nombre in fotos:                  # sin pendiente, sus fotos no deben quedarse huérfanas
                         try:
@@ -1319,8 +1354,8 @@ class ServidorSincronizacion(QThread):
         def api_editar_pendiente():
             try:
                 id_p = request.form.get('id')
-                titulo = request.form.get('titulo')
-                detalles = request.form.get('detalles')
+                titulo = _sin_marcas(request.form.get('titulo'))
+                detalles = _sin_marcas(request.form.get('detalles'))
                 prioridad = request.form.get('prioridad')
 
                 # Gestión de foto nueva si la hubiera
@@ -1331,7 +1366,17 @@ class ServidorSincronizacion(QThread):
                 if filename_d:
                     detalles += f"\n[FOTO_DESPUES: {filename_d}]"
                 # Colección: las que ya tenía (vienen en los detalles) + las nuevas
-                detalles = con_fotos_galeria(detalles, fotos_galeria(detalles) + self._procesar_galeria(request))
+                nuevas_galeria = self._procesar_galeria(request)
+                detalles = con_fotos_galeria(detalles, fotos_galeria(detalles) + nuevas_galeria)
+                con_o = self._conn()
+                try:
+                    fila_o = con_o.execute("SELECT detalles FROM pendientes WHERE id=?", (id_p,)).fetchone()
+                finally:
+                    con_o.close()
+                original = (fila_o[0] if fila_o else "") or ""
+                detalles = _segura(detalles, extra=[filename, filename_d, *nuevas_galeria, *fotos_nucleo.nombres_canonicos(original)],
+                                   refs=fotos_nucleo.refs_en(original) + fotos_nucleo.refs_en(detalles))
+                titulo = _segura(titulo, refs=fotos_nucleo.refs_en(titulo))
 
                 antes = foto_pendiente(self._lector, id_p)
                 conn = self._conn()
@@ -1731,12 +1776,19 @@ class ServidorSincronizacion(QThread):
             # Por HTTPS hace falta el token, como en el resto de la API. Por
             # HTTP se sigue sirviendo sin él para las versiones anteriores de
             # las apps (que piden algunas fotos sin token) hasta quitar HTTP.
-            if request.is_secure and _usuario_peticion() is None:
+            # Con un usuario válido (también por HTTP) solo se sirven las fotos que ve.
+            usuario = _usuario_peticion(request.is_secure)
+            # Un token que llega y no vale es 401 también por HTTP; sin token por HTTP (apps antiguas en la red local) se sirve
+            if usuario is None and (request.is_secure or _token_peticion()):
                 return jsonify({"status": "error", "error": "token_invalido"}), 401
             try:
+                # Con sesión, solo las fotos que ve el usuario; si no, 404 igual que un fichero que no existe
+                if usuario is not None and not fotos_nucleo.visible_para(self._lector, usuario, filename):
+                    raise FileNotFoundError(filename)
                 return enviar_en_claro(self.carpeta_destino, filename)
             except Exception as e:
-                return str(e), 404
+                print(f"Foto no servida ({filename}): {e}")
+                return "No encontrado", 404
 
         @self.app.route('/api/documentos', methods=['GET'])
         @requiere_token
@@ -1799,7 +1851,7 @@ class ServidorSincronizacion(QThread):
         def api_editar_historial():
             try:
                 id_t = request.form.get('id')
-                desc_final = request.form.get('detalles') # Ya viene formateada desde el móvil (sin tags FOTO)
+                desc_final = _sin_marcas(request.form.get('detalles')) # Ya viene formateada desde el móvil (sin tags FOTO)
                 tags = request.form.get('tags')
                 antes_auditoria = foto_tarea(self._lector, id_t)
 
@@ -1837,7 +1889,10 @@ class ServidorSincronizacion(QThread):
                     mantener = [n for n in pedidas if n in galeria_actual]
                 else:
                     mantener = galeria_actual
-                desc_final = con_fotos_galeria(desc_final, mantener + self._procesar_galeria(request))
+                nuevas_galeria = self._procesar_galeria(request)
+                desc_final = con_fotos_galeria(desc_final, mantener + nuevas_galeria)
+                desc_final = _segura(desc_final, extra=[filename, filename_d, *nuevas_galeria, *fotos_nucleo.nombres_canonicos(desc_actual)],
+                                     refs=fotos_nucleo.refs_en(desc_actual) + fotos_nucleo.refs_en(request.form.get('detalles') or ""))
 
                 if 'maquina_id' in request.form:
                     maquina_id_raw = request.form.get('maquina_id')
@@ -2453,7 +2508,7 @@ inp.onchange=async function(){
             file = req.files[key]
             if file and file.filename != '':
                 timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-                filename = self._guardar_foto_recibida(file, f"app_{timestamp}_{file.filename}", solo_imagen=solo_imagen)
+                filename = self._guardar_foto_recibida(file, f"app_{timestamp}_{secrets.token_hex(8)}_{file.filename}", solo_imagen=solo_imagen)
                 if filename:
                     return filename, os.path.join(self.carpeta_destino, filename)
         return "", ""
@@ -2478,7 +2533,7 @@ inp.onchange=async function(){
         for i, file in enumerate(req.files.getlist(key)):
             if not file or file.filename == '':
                 continue
-            filename = self._guardar_foto_recibida(file, f"app_{timestamp}_g{i}_{file.filename}")
+            filename = self._guardar_foto_recibida(file, f"app_{timestamp}_g{i}_{secrets.token_hex(8)}_{file.filename}")
             if filename:
                 nombres.append(filename)
         return nombres

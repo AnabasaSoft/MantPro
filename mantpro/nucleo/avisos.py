@@ -30,7 +30,7 @@ Cada aviso es una fila de GestorBaseDatos.obtener_avisos:
 from datetime import date, timedelta
 
 from .. import idiomas
-from . import (checklists, consumos, contadores, firmas as _firmas, frecuencias, mano_obra, maquinas, pendientes, sedes,
+from . import (checklists, consumos, contadores, firmas as _firmas, fotos as _fotos, frecuencias, mano_obra, maquinas, pendientes, sedes,
                usuarios)
 
 
@@ -324,12 +324,12 @@ def _accesibles(db, usuario, ids):
 
 # ---------------------------------------------------------------- escribir (solo administradores)
 
-def _preparar_alta(usuario, titulo, inicio, frecuencia, margen, asignado_id, especialidad_id, checklist_id, contador,
+def _preparar_alta(db, usuario, titulo, inicio, frecuencia, margen, asignado_id, especialidad_id, checklist_id, contador,
                    sede, maquinas_):
     """Comprueba todo lo de un alta y devuelve (datos comunes, [(maquina_id, sede_id)] uno por aviso). Nada se
     escribe: así crear_varios puede fallar entero antes de tocar la base de datos."""
     _solo_admin(usuario)
-    titulo = (titulo or "").strip()
+    titulo = _fotos.limpiar_marcas(db, usuario, titulo).strip()   # va a la descripción de sus trabajos
     if not titulo:
         raise ValueError("titulo_obligatorio")
     inicio, frecuencia, margen = _fecha(inicio), _frecuencia(frecuencia), _margen(margen)
@@ -375,7 +375,7 @@ def crear(db, usuario, titulo, inicio, frecuencia, margen, asignado_id=None, esp
     ve (como en el PC). [maquina_id]: su máquina (opcional; tiene que existir y ser de una sede que el usuario ve,
     si no «maquina_no_existe»); el aviso pasa a la sede de la máquina. Con contador la máquina es la de este: si se
     pasa otra, «maquina_distinta_contador»."""
-    datos, destinos = _preparar_alta(usuario, titulo, inicio, frecuencia, margen, asignado_id, especialidad_id,
+    datos, destinos = _preparar_alta(db, usuario, titulo, inicio, frecuencia, margen, asignado_id, especialidad_id,
                                      checklist_id, contador, sede, [maquina_id])
     return _alta(db, datos, *destinos[0])
 
@@ -387,7 +387,7 @@ def crear_varios(db, usuario, maquinas_, titulo, inicio, frecuencia, margen, asi
     vacía o [None], un solo aviso sin máquina. Todos o ninguno: se comprueba todo antes de escribir y, si aun así
     falla un alta, se deshacen las ya hechas (ValueError con el código; el mismo que crear). Cada alta se apunta en
     el registro de cambios como una normal. Con contador, las máquinas solo pueden ser la del contador (o None)."""
-    datos, destinos = _preparar_alta(usuario, titulo, inicio, frecuencia, margen, asignado_id, especialidad_id,
+    datos, destinos = _preparar_alta(db, usuario, titulo, inicio, frecuencia, margen, asignado_id, especialidad_id,
                                      checklist_id, contador, sede, maquinas_ or [])
     hechos = []
     try:
@@ -417,7 +417,7 @@ def editar(db, usuario, aviso_id, titulo, inicio, frecuencia, margen, asignado_i
     de su máquina y no se cambia la máquina, el aviso pierde la máquina (como los pendientes), salvo con contador."""
     _solo_admin(usuario)
     _accesibles(db, usuario, [aviso_id])
-    titulo = (titulo or "").strip()
+    titulo = _fotos.limpiar_marcas(db, usuario, titulo).strip()
     if not titulo:
         raise ValueError("titulo_obligatorio")
     inicio, frecuencia, margen = _fecha(inicio), _frecuencia(frecuencia), _margen(margen)
@@ -583,8 +583,8 @@ def completar(db, usuario, aviso_id, fecha=None, lista=None, valor_lectura=None,
             valor_lectura = lectura(valor_lectura)
         except ValueError:
             valor_lectura = None
-    titulo_aviso = fila[1] if fila else (titulo or "")
-    desc = descripcion(titulo_aviso)
+    titulo_aviso = fila[1] if fila else _fotos.limpiar_marcas(db, usuario, titulo)
+    desc = _fotos.guardar_descripcion_segura(db, usuario, descripcion(titulo_aviso))      # el que se guarda (y se compara)
     detalle = ""
     if lista and lista[0]:
         detalle = f"Lista de comprobación: {lista[1]} — " + ", ".join(
@@ -643,7 +643,7 @@ def descompletar(db, usuario, aviso_id, estricto=True):
     if estricto and fila[5] != date.today().isoformat():
         raise ValueError("aviso_no_hecho_hoy")
     titulo, ultima = fila[1], fila[5]
-    desc = descripcion(titulo)
+    desc = _fotos.guardar_descripcion_segura(db, usuario, descripcion(titulo))      # igual que al completar
     maquina_id = maquina_de(aviso_id)
     con = db.conectar()
     try:

@@ -356,7 +356,10 @@ class PestanaHistorial:
                 try:
                     trabajos.guardar_editado(self.db, i, fecha, desc, tags, nuevo_uid, nuevo_nombre, nueva_maquina_id,
                                              nuevas_horas_paro, dlg.repuestos.items(), dlg.tiempo.minutos(), dlg.tiempo.personas(),
-                                             usuario=usuarios.SESION_ACTUAL, **dlg.contrata.kw())
+                                             usuario=usuarios.SESION_ACTUAL,
+                                             extra=[getattr(dlg, "foto_filename", None), getattr(dlg, "foto_despues_filename", None),
+                                                    *(dlg.galeria.nombres() if hasattr(dlg, "galeria") else [])],
+                                             **dlg.contrata.kw())
                 except ValueError as e:
                     if str(e) in ("contrata_solo_admin", "contrata_no_valida", "importe_no_valido"):
                         QMessageBox.warning(self, t("aviso"), contratas.texto_error(str(e)))
