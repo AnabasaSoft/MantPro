@@ -32,6 +32,7 @@ from PyQt6.QtCore import Qt
 from ...idiomas import t
 from ..comun import tt, _poblar_combo_maquinas
 from ..dialogos.trabajos import CompleteDialog, DialogoEditarPendiente
+from ..widgets.deshacer import avisar_error_borrado, mostrar_deshacer, texto_confirmar
 from ..dialogos.firma import firma_para_cierre
 from ..widgets.fotos import GaleriaFotosWidget
 from ...nucleo import cifrado_ficheros, usuarios, checklists, sedes, contratas
@@ -209,8 +210,7 @@ class PestanaPendientes:
         msg = QMessageBox(self)
         msg.setIcon(QMessageBox.Icon.Question)
         msg.setWindowTitle(t("title_confirmar_borrado"))
-        msg.setText(t("msg_confirmar_borrar_pendiente") if n == 1 else
-                    tt("msg_confirmar_borrar_pendientes_n", "¿Estás seguro de borrar estos {n} trabajos pendientes definitivamente?").format(n=n))
+        msg.setText(texto_confirmar(n))
 
         btn_si = msg.addButton(t("btn_si"), QMessageBox.ButtonRole.YesRole)
         msg.addButton(t("btn_no"), QMessageBox.ButtonRole.NoRole)
@@ -219,10 +219,15 @@ class PestanaPendientes:
 
         if msg.clickedButton() == btn_si:
             try:
-                pendientes_nucleo.borrar(self.db, usuarios.SESION_ACTUAL, ids)
+                _n, en_papelera = pendientes_nucleo.borrar_con_papelera(self.db, usuarios.SESION_ACTUAL, ids)
             except ValueError:
-                pass
+                en_papelera = []
+            except Exception as e:      # noqa: BLE001  (lo ya movido sigue en la papelera)
+                self.refresh_todos()
+                avisar_error_borrado(self, e)
+                return
             self.refresh_todos()
+            mostrar_deshacer(self, en_papelera, self.refresh_todos)
 
     def _asignar_todos_masivo(self, ids):
         """Asigna uno o varios trabajos pendientes a un técnico y/o a una
@@ -331,7 +336,7 @@ class PestanaPendientes:
                 msg = QMessageBox(self)
                 msg.setIcon(QMessageBox.Icon.Question)
                 msg.setWindowTitle(t("title_confirmar_borrado"))
-                msg.setText(t("msg_confirmar_borrar_pendiente"))
+                msg.setText(texto_confirmar(1))
 
                 # Botones personalizados
                 btn_si = msg.addButton(t("btn_si"), QMessageBox.ButtonRole.YesRole)
@@ -341,10 +346,15 @@ class PestanaPendientes:
 
                 if msg.clickedButton() == btn_si:
                     try:
-                        pendientes_nucleo.borrar(self.db, usuarios.SESION_ACTUAL, [i])
+                        _n, en_papelera = pendientes_nucleo.borrar_con_papelera(self.db, usuarios.SESION_ACTUAL, [i])
                     except ValueError:
-                        pass
+                        en_papelera = []
+                    except Exception as e:      # noqa: BLE001  (lo ya movido sigue en la papelera)
+                        self.refresh_todos()
+                        avisar_error_borrado(self, e)
+                        return
                     self.refresh_todos()
+                    mostrar_deshacer(self, en_papelera, self.refresh_todos)
 
     def complete_todo(self):
         if usuarios.es_operario():

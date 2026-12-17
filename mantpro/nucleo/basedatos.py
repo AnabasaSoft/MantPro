@@ -134,6 +134,9 @@ class GestorBaseDatos:
         from . import sedes
         sedes.configurar_db(self.db_name)
         sedes.inicializar()
+        # Papelera de reciclaje: lo borrado (trabajos, pendientes, avisos) se guarda unos días
+        from . import papelera
+        papelera.inicializar()
 
     def conectar(self):
         # timeout=20: igual que en almacen.py/usuarios.py/maquinas.py, para no

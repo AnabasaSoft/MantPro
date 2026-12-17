@@ -447,9 +447,10 @@ def adjuntos_de(db, usuario, tarea_id):
         con.close()
 
 
-def borrar_de_trabajos(tarea_ids, ficheros=None):
+def borrar_de_trabajos(tarea_ids, ficheros=None, conservar_ficheros=False):
     """Quita los adjuntos (filas y ficheros) de los trabajos [tarea_ids]: se llama al borrar trabajos. No comprueba
-    el usuario (quien borra el trabajo ya lo ha hecho). Sin [ficheros] usa el del proceso. Devuelve cuántos."""
+    el usuario (quien borra el trabajo ya lo ha hecho). Sin [ficheros] usa el del proceso. Devuelve cuántos.
+    Con [conservar_ficheros] (el trabajo va a la papelera) solo se quitan las filas: los ficheros se quedan."""
     ids = list(tarea_ids)
     if not ids:
         return 0
@@ -461,7 +462,8 @@ def borrar_de_trabajos(tarea_ids, ficheros=None):
         con.commit()
     finally:
         con.close()
-    _borrar_ficheros(ficheros or _almacen_del_proceso(), nombres)
+    if not conservar_ficheros:
+        _borrar_ficheros(ficheros or _almacen_del_proceso(), nombres)
     return len(nombres)
 
 
@@ -499,6 +501,8 @@ def en_uso():
     try:
         usados |= {f[0] for f in con.execute(
             "SELECT a.fichero FROM trabajo_adjuntos_contrata a JOIN tareas t ON t.id = a.tarea_id")}
+        from . import papelera
+        usados |= papelera.adjuntos_en_uso(con)         # los de trabajos que están en la papelera
     finally:
         con.close()
     return usados
@@ -526,6 +530,8 @@ def ficheros_vivos_en(carpeta):
     try:
         vivos |= {f[0] for f in con.execute(
             "SELECT a.fichero FROM trabajo_adjuntos_contrata a JOIN tareas t ON t.id = a.tarea_id")}
+        from . import papelera
+        vivos |= papelera.adjuntos_en_uso(con)          # los de trabajos que están en la papelera
     finally:
         con.close()
     return vivos

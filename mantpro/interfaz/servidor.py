@@ -1424,18 +1424,22 @@ class ServidorSincronizacion(QThread):
         @requiere_sede("pendientes")
         @requiere_tecnico
         def api_eliminar_pendiente():
-            # (Mantener código original)
+            # El borrado lo hace el núcleo (con el registro de cambios y la papelera, de donde se puede recuperar)
             try:
-                id_p = request.form.get('id')
-                antes = foto_pendiente(self._lector, id_p)
+                try:
+                    id_p = int(request.form.get('id'))
+                except (TypeError, ValueError):
+                    id_p = None
                 conn = self._conn()
-                c = conn.cursor()
-                c.execute('DELETE FROM pendientes WHERE id=?', (id_p,))
-                conn.commit()
-                conn.close()
-                if antes:
-                    usuarios.auditar("pendientes", "borrar", antes.get("titulo", ""),
-                                     cambios=usuarios.diferencias(antes, {}, ETIQ_PENDIENTE))
+                try:
+                    existe = id_p is not None and conn.execute("SELECT 1 FROM pendientes WHERE id=?", (id_p,)).fetchone()
+                finally:
+                    conn.close()
+                if existe:           # ya borrado (un reintento de la cola del móvil): sigue siendo «ok», como antes
+                    try:
+                        pendientes_nucleo.borrar(self._lector, g.usuario_mantpro, [id_p])
+                    except ValueError:
+                        return _sede_no_permitida()
                 self.pendiente_actualizado.emit()
                 return jsonify({"status": "ok"})
             except Exception as e: return jsonify({"status": "error", "message": str(e)}), 500

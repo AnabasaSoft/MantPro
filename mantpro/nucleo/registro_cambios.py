@@ -72,11 +72,13 @@ def nombres_accion():
         "bloquear": _tt("aud_acc_bloquear", "⛔ Bloqueo por intentos"),
         "restaurar": _tt("aud_acc_restaurar", "♻️ Copia restaurada"),
         "importar": _tt("aud_acc_importar", "📥 Importación"),
+        "recuperar": _tt("aud_acc_recuperar", "♻️ Recuperado de la papelera"),
+        "vaciar": _tt("aud_acc_vaciar", "🗑️ Eliminado de la papelera"),
     }
 
 
 # Acciones que se pintan en rojo
-ACCIONES_ROJAS = ("borrar", "bloquear", "revocar", "desactivar")
+ACCIONES_ROJAS = ("borrar", "bloquear", "revocar", "desactivar", "vaciar")
 
 # Nombres de campo que se guardan (en español) en el registro, con su clave de
 # traducción: se traducen al mostrarlos.
@@ -114,7 +116,7 @@ _CAMPOS = {
     "Documento de contrata": "aud_f_documento_contrata", "Vencimiento del documento": "aud_f_vence_documento",
     "Adjunto de contrata": "aud_f_adjunto_contrata", "Es contrata externa": "aud_f_es_contrata",
     "Contrata": "aud_f_contrata", "Importe de la contrata (sin IVA)": "aud_f_importe_contrata",
-    "Factura de la contrata": "aud_f_factura_contrata", "Días de aviso": "aud_f_dias_aviso",
+    "Factura de la contrata": "aud_f_factura_contrata", "Días de aviso": "aud_f_dias_aviso", "Días en la papelera": "aud_f_dias_papelera",
 }
 
 # Textos fijos que el código guarda en español en «Afecta a», «Detalle» y los
@@ -161,6 +163,7 @@ _PATRONES = [(re.compile(rf"^{p}$"), clave) for p, clave in (
     (r"Ubicación: (?P<ubicacion>.+)", "aud_t_ubicacion"),
     (r"Repuesto quitado: (?P<repuesto>.+)", "aud_t_repuesto_quitado"),
     (r"Completado el (?P<fecha>.+)", "aud_t_completado_el"),
+    (r"Caducado tras (?P<n>\d+) días en la papelera", "aud_t_papelera_caducado"),
     (r"Tipo: (?P<tipo>.+)", "aud_t_tipo"),
     (r"Se quita de (?P<avisos>\d+) avisos y (?P<pendientes>\d+) pendientes", "aud_t_checklist_quitada"),
     (r"Con (?P<n>\d+) submáquinas; sus trabajos se conservan, sin máquina asignada", "aud_t_maquina_borrada_sub"),

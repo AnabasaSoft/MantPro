@@ -281,7 +281,8 @@ def encolar_todo(con, base, solo=None):
 # Ajustes compartidos por toda la empresa (los demás de `config` son de cada PC:
 # idioma, puerto_servidor, dias_sesion, http_desactivado, ultimo_usuario…).
 CONFIG_COMPARTIDA = ("coste_hora", "moneda", "factor_objetivo",
-                     "country_iso", "region_iso", "parent_iso", "solo_moviles_alta", "contratas_dias_aviso")
+                     "country_iso", "region_iso", "parent_iso", "solo_moviles_alta", "contratas_dias_aviso",
+                     "papelera_dias")
 
 TABLAS = {
     "mant": {
@@ -335,6 +336,8 @@ TABLAS = {
         "trabajo_adjuntos_contrata": {"tipo": "entidad", "refs": {"tarea_id": "mant.tareas"}},
         "lecturas_contador": {"tipo": "inmutable", "uuid_desde": "uid", "refs": {"contador_id": "mant.contadores", "usuario_id": "mant.usuarios",
                                                             "aviso_id": "mant.avisos_recurrentes", "tarea_id": "mant.tareas"}},
+        # Papelera de reciclaje: la instantánea de lo borrado (JSON con uuid, sin ids locales; ver nucleo/papelera.py)
+        "papelera": {"tipo": "entidad", "refs": {"borrado_por": "mant.usuarios", "sede_id": "mant.sedes"}},
         "auditoria": {"tipo": "inmutable", "refs": {"usuario_id": "mant.usuarios", "tarea_id": "mant.tareas"}},
         "config": {"tipo": "clave", "identidad": "{r}.clave",
                    "solo_si": "{r}.clave IN (" + ", ".join(f"'{k}'" for k in CONFIG_COMPARTIDA) + ")", "refs": {}},

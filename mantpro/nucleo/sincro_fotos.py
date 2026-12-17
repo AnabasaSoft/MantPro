@@ -221,6 +221,7 @@ def fotos_en_uso(carpeta=None):
     leer("mantenimiento.db", "SELECT descripcion FROM tareas")
     leer("mantenimiento.db", "SELECT firma FROM tareas WHERE firma IS NOT NULL")      # firmas del cliente
     leer("mantenimiento.db", "SELECT detalles FROM pendientes")
+    leer("mantenimiento.db", "SELECT datos FROM papelera")                # lo que está en la papelera se puede restaurar
     leer("mantenimiento.db", "SELECT foto FROM maquinas WHERE foto IS NOT NULL")
     leer("almacen.db", "SELECT foto FROM materiales WHERE foto IS NOT NULL")
     return {n for n in usadas if es_sincronizable(n)}

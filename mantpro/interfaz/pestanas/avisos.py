@@ -31,6 +31,7 @@ from ...idiomas import t
 from ..comun import tt, combo_frecuencias
 from ..dialogos.trabajos import AvisoEditDialog
 from ..widgets.selector_maquinas import SelectorMaquinas, texto_error_aviso
+from ..widgets.deshacer import avisar_error_borrado, mostrar_deshacer, texto_confirmar
 from ..dialogos.firma import firma_para_cierre
 from ...nucleo import usuarios, checklists, contadores, sedes
 from ...nucleo import avisos as avisos_nucleo
@@ -313,8 +314,7 @@ class PestanaAvisos:
         msg = QMessageBox(self)
         msg.setIcon(QMessageBox.Icon.Question)
         msg.setWindowTitle(t("title_borrar_aviso"))
-        msg.setText(t("msg_confirmar_borrar_aviso") if n == 1 else
-                    tt("msg_confirmar_borrar_avisos_n", "¿Estás seguro de borrar estos {n} avisos recurrentes definitivamente?").format(n=n))
+        msg.setText(texto_confirmar(n))
 
         btn_si = msg.addButton(t("btn_si"), QMessageBox.ButtonRole.YesRole)
         msg.addButton(t("btn_no"), QMessageBox.ButtonRole.NoRole)
@@ -323,11 +323,17 @@ class PestanaAvisos:
 
         if msg.clickedButton() == btn_si:
             try:
-                avisos_nucleo.borrar(self.db, usuarios.SESION_ACTUAL, ids)
+                _n, en_papelera = avisos_nucleo.borrar_con_papelera(self.db, usuarios.SESION_ACTUAL, ids)
             except ValueError:
-                pass
+                en_papelera = []
+            except Exception as e:      # noqa: BLE001  (lo ya movido sigue en la papelera)
+                self.refresh_avisos()
+                self.update_calendar_list()
+                avisar_error_borrado(self, e)
+                return
             self.refresh_avisos()
             self.update_calendar_list()
+            mostrar_deshacer(self, en_papelera, lambda: (self.refresh_avisos(), self.update_calendar_list()))
 
     def _asignar_avisos_masivo(self, ids):
         """Asigna uno o varios avisos recurrentes a un trabajador y/o a una

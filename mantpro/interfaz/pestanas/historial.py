@@ -30,6 +30,7 @@ from PyQt6.QtGui import QIcon, QColor, QPixmap
 
 from ...idiomas import t
 from ..comun import _estilo_check_etiqueta, traducir_tags_bd, tt
+from ..widgets.deshacer import avisar_error_borrado, mostrar_deshacer, texto_confirmar
 from ..dialogos.firma import mostrar_firma
 from ..dialogos.trabajos import EditDialog
 from ...nucleo import usuarios, checklists, consumos, contratas, firmas, mano_obra, historial, trabajos, maquinas
@@ -386,10 +387,7 @@ class PestanaHistorial:
         msg = QMessageBox(self)
         msg.setIcon(QMessageBox.Icon.Question)
         msg.setWindowTitle(t("title_confirmar_eliminacion"))
-        if len(permitidos) == 1:
-            msg.setText(t("msg_confirmar_eliminacion_registro"))
-        else:
-            msg.setText(t("msg_confirmar_eliminacion_registros").format(n=len(permitidos)))
+        msg.setText(texto_confirmar(len(permitidos)))
         if len(permitidos) < len(ids):
             msg.setInformativeText(t("msg_registros_ajenos_omitidos").format(n=len(ids) - len(permitidos)))
         btn_si = msg.addButton(t("btn_si"), QMessageBox.ButtonRole.YesRole)
@@ -398,9 +396,17 @@ class PestanaHistorial:
         if msg.clickedButton() != btn_si:
             return
 
-        # Lo hace el núcleo, igual que MantPro Web: el aviso del que venía queda sin completar y la foto se borra
-        _borrados, saltados = trabajos.borrar(self.db, usuarios.SESION_ACTUAL, permitidos, carpeta_fotos=self.carpeta_fotos)
+        # Lo hace el núcleo, igual que MantPro Web: el aviso del que venía queda sin completar y todo va a la papelera
+        try:
+            _borrados, saltados, en_papelera = trabajos.borrar_con_papelera(self.db, usuarios.SESION_ACTUAL, permitidos)
+        except ValueError:          # alguno ya no existe o ya no es de una sede que ve
+            saltados, en_papelera = 0, []
+        except Exception as e:      # noqa: BLE001  (lo ya movido sigue en la papelera)
+            self.refresh_all()
+            avisar_error_borrado(self, e)
+            return
         self.refresh_all()
+        mostrar_deshacer(self, en_papelera, self.refresh_all)
         if saltados:      # los que tienen datos de contrata (importe, factura o adjuntos) solo los borra un administrador
             QMessageBox.information(self, t("aviso"), tt(
                 "contrata_msg_borrados_saltados",

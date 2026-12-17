@@ -347,6 +347,8 @@ def en_uso(db):
         for (foto,) in c.execute("SELECT foto FROM maquinas WHERE foto IS NOT NULL").fetchall():
             if foto:
                 usadas.add(foto.strip())
+        from . import papelera                 # lo que está en la papelera se puede restaurar: sus fotos y firmas cuentan
+        usadas |= papelera.fotos_en_uso(conn)
     finally:
         conn.close()
     for material in almacen.listar_materiales():

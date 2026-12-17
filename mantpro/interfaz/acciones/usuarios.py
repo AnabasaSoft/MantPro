@@ -51,6 +51,13 @@ class AccionesUsuarios:
         from ..dialogos.auditoria import DialogoRegistroCambios
         DialogoRegistroCambios(self).exec()
 
+    def ver_papelera(self):
+        """Herramientas → Papelera (administradores y técnicos): lo borrado en los últimos días, para restaurarlo."""
+        if not usuarios.puede_hacer_trabajos():
+            return
+        from ..dialogos.papelera import DialogoPapelera
+        DialogoPapelera(self).exec()
+
     def ver_revisiones_almacen(self):
         """Herramientas → Historial de revisiones del almacén (solo administradores):
         quién hizo cada día la revisión de los 5 artículos y si los revisó todos."""

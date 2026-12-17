@@ -30,8 +30,8 @@ Cada aviso es una fila de GestorBaseDatos.obtener_avisos:
 from datetime import date, timedelta
 
 from .. import idiomas
-from . import (checklists, consumos, contadores, firmas as _firmas, fotos as _fotos, frecuencias, mano_obra, maquinas, pendientes, sedes,
-               usuarios)
+from . import (checklists, consumos, contadores, firmas as _firmas, fotos as _fotos, frecuencias, mano_obra, maquinas, papelera, pendientes,
+               sedes, usuarios)
 
 
 def visibles(avisos, usuario):
@@ -464,10 +464,25 @@ def editar(db, usuario, aviso_id, titulo, inicio, frecuencia, margen, asignado_i
 
 
 def borrar(db, usuario, ids):
-    """Borra los avisos [ids] (todos o ninguno, si alguno no lo ve). Devuelve cuántos."""
+    """Borra los avisos [ids] (todos o ninguno, si alguno no lo ve). Devuelve cuántos. Van antes a la papelera."""
+    return borrar_con_papelera(db, usuario, ids)[0]
+
+
+def borrar_con_papelera(db, usuario, ids):
+    """Como `borrar`, pero devuelve (cuántos, ids de la papelera creados): el «Deshacer» del PC los usa."""
     _solo_admin(usuario)
-    _accesibles(db, usuario, list(ids))
-    return sum(1 for i in ids if db.borrar_aviso(i))
+    ids = list(ids)
+    _accesibles(db, usuario, ids)
+    n, en_papelera = 0, []
+    for i in ids:
+        pid = papelera.guardar(db, usuario, "aviso", i)
+        if db.borrar_aviso(i):
+            n += 1
+            if pid:
+                en_papelera.append(pid)
+        elif pid:
+            papelera.descartar(pid)
+    return n, en_papelera
 
 
 def reasignar(db, usuario, ids, asignado_id=MANTENER, especialidad_id=MANTENER):

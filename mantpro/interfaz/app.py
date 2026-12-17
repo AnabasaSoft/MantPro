@@ -489,7 +489,8 @@ class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistra
             [(t("menu_gestionar_dias"), self.gest_dias, admin),
              (t("menu_pais_region"), self.cambiar_pais_region, admin)],
             # Limpieza de datos
-            [(tt("menu_tiempo_guardado", "🗑️ Tiempo máximo de guardado de trabajos…"), self.borrar_trabajos_antiguos, admin),
+            [(tt("menu_papelera", "🗑️ Papelera…"), self.ver_papelera, usuarios.puede_hacer_trabajos()),
+             (tt("menu_tiempo_guardado", "🗑️ Tiempo máximo de guardado de trabajos…"), self.borrar_trabajos_antiguos, admin),
              (t("menu_limpiar_fotos"), lambda: self.limpiar_fotos_huerfanas(limpiar_backups=True), admin)],
         ]
         for grupo in grupos:

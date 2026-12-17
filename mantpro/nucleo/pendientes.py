@@ -35,7 +35,7 @@ import re
 from datetime import datetime
 
 from .. import idiomas
-from . import almacen, checklists, consumos, contratas, firmas as _firmas, fotos as _fotos, mano_obra, maquinas, sedes, usuarios
+from . import almacen, checklists, consumos, contratas, firmas as _firmas, fotos as _fotos, mano_obra, maquinas, papelera, sedes, usuarios
 
 PRIORIDADES = ("Baja", "Media", "Alta", "Crítica")          # en el orden de los desplegables
 _ORDEN = {"Crítica": 0, "Alta": 1, "Media": 2, "Baja": 3}
@@ -482,9 +482,24 @@ def editar(db, usuario, pendiente_id, titulo, detalles, prioridad="Media", asign
 
 
 def borrar(db, usuario, ids):
-    """Borra los pendientes [ids] (todos o ninguno, si alguno no lo ve). Devuelve cuántos."""
-    _accesibles(db, usuario, list(ids))
-    return sum(1 for i in ids if db.borrar_pendiente(i))
+    """Borra los pendientes [ids] (todos o ninguno, si alguno no lo ve). Devuelve cuántos. Van antes a la papelera."""
+    return borrar_con_papelera(db, usuario, ids)[0]
+
+
+def borrar_con_papelera(db, usuario, ids):
+    """Como `borrar`, pero devuelve (cuántos, ids de la papelera creados): el «Deshacer» del PC los usa."""
+    ids = list(ids)
+    _accesibles(db, usuario, ids)
+    n, en_papelera = 0, []
+    for i in ids:
+        pid = papelera.guardar(db, usuario, "pendiente", i)
+        if db.borrar_pendiente(i):
+            n += 1
+            if pid:
+                en_papelera.append(pid)
+        elif pid:
+            papelera.descartar(pid)
+    return n, en_papelera
 
 
 def reasignar(db, usuario, ids, asignado_id=MANTENER, especialidad_id=MANTENER):

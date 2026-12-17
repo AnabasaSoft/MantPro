@@ -36,7 +36,7 @@ from ..hilos import BackupThread, BackupManualThread, RestoreManualThread, Recif
 from ..dialogos.copias import DialogoCopiasAutomaticas, textos_problemas, fecha_hora
 from ...nucleo import usuarios
 from ...nucleo.seguridad import anadir_bd_a_zip
-from ...nucleo import cifrado_copias, cifrado_ficheros, conexion_bd, copias, sincro_fotos
+from ...nucleo import cifrado_copias, cifrado_ficheros, conexion_bd, copias, papelera, sincro_fotos
 
 class AccionesCopias:
     """Copias de seguridad, restauración, limpieza de fotos y borrado de trabajos antiguos.
@@ -490,6 +490,7 @@ class AccionesCopias:
         return [self.db.db_name, self.db.db_almacen_name]
 
     def _copias_al_arrancar(self):
+        papelera.purgar_caducados(self.db)          # lo que lleva más días de los fijados en la papelera se elimina
         if copias.hay_cambios_sin_copiar(self._rutas_bd(), self.carpeta_fotos):
             self._lanzar_copia_fondo("arranque")
         else:

@@ -58,7 +58,7 @@ import os
 import threading
 import uuid as _uuid
 
-from . import conexion_bd, nube, sincro_bajada, sincro_fotos, sincronizacion
+from . import conexion_bd, nube, papelera, sincro_bajada, sincro_fotos, sincronizacion
 from .seguridad import escribir_atomico
 
 BASES = ("mant", "alma")
@@ -172,6 +172,7 @@ def activar(cons, empresa_uuid, carpeta=None):
         return None, EMPRESA_DISTINTA
     for base in BASES:
         sincronizacion.preparar_base(cons[base], base)
+    papelera.migrar_a_uuid(cons)          # lo borrado antes de la nube lleva «id:N»: pasa a uuid antes de subir nada
     if e is None or _restaurada(cons, e):
         e = _estado_nuevo(cons, empresa_uuid, carpeta, restaurada=e is not None)
     else:
@@ -511,6 +512,7 @@ def _primer_inicio(cons, empresa_uuid, carpeta, bajar, copia):
         return activar(cons, empresa_uuid, carpeta)
     for base in BASES:
         sincronizacion.preparar_base(cons[base], base)
+    papelera.migrar_a_uuid(cons)
     if pc_vacio(cons):
         return _adoptar(cons, empresa_uuid, carpeta, True, copia)    # copia siempre: se vacía lo local
     return None, NUBE_CON_DATOS

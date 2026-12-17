@@ -16,10 +16,9 @@ de parada), fotos de antes y de después y colección, repuestos (que salen del 
 comprueba también lo que el PC ya filtra con sus desplegables y la web tiene que comprobar en el servidor: la
 máquina, los artículos y la sede tienen que ser de los que ve el usuario."""
 
-import os
 import re
 
-from . import checklists, consumos, contratas, firmas as _firmas, fotos as _fotos, mano_obra, maquinas, sedes, usuarios
+from . import checklists, consumos, contratas, firmas as _firmas, fotos as _fotos, mano_obra, maquinas, papelera, sedes, usuarios
 from .pendientes import MAX_MINUTOS, MAX_PERSONAS, _fecha, _repuestos
 
 MAX_HORAS_PARO = 999            # como el campo de horas de parada del PC
@@ -122,24 +121,25 @@ def _visible(db, usuario, tarea_id):
 def _descompletar_aviso(db, fecha, descripcion, tarea_id=None):
     """Si el trabajo venía de completar un aviso recurrente, el aviso vuelve a estar sin completar ese día.
     Con [tarea_id], el aviso es el que el trabajo tiene enlazado (varios avisos pueden compartir título); los
-    trabajos antiguos, sin enlace, se buscan por título y fecha."""
+    trabajos antiguos, sin enlace, se buscan por título y fecha. Devuelve {"aviso_id", "ultima_completada_anterior"}
+    del aviso que ha dejado sin completar (None si no ha tocado ninguno)."""
     if not (descripcion or "").startswith(PREFIJO_PREVENTIVO):
-        return
+        return None
     if tarea_id is not None:
         try:
             con = db.conectar()
             try:
                 fila = con.execute("SELECT aviso_id FROM tareas WHERE id=?", (tarea_id,)).fetchone()
                 if fila and fila[0] is not None:
-                    con.execute("UPDATE avisos_recurrentes SET ultima_completada=NULL WHERE id=? AND ultima_completada=?",
-                                (fila[0], fecha))
+                    cur = con.execute("UPDATE avisos_recurrentes SET ultima_completada=NULL WHERE id=? AND ultima_completada=?",
+                                      (fila[0], fecha))
                     con.commit()
-                    return
+                    return {"aviso_id": fila[0], "ultima_completada_anterior": fecha} if cur.rowcount else None
             finally:
                 con.close()
         except Exception as e:                # noqa: BLE001
             print(f"Error intentando restaurar aviso: {e}")
-            return
+            return None
     # Solo la primera línea: detrás pueden ir los detalles y las marcas de las fotos
     titulo_aviso = descripcion.split("\n")[0].replace(PREFIJO_PREVENTIVO, "", 1).strip()
     try:
@@ -150,10 +150,12 @@ def _descompletar_aviso(db, fecha, descripcion, tarea_id=None):
             if aviso:
                 con.execute("UPDATE avisos_recurrentes SET ultima_completada=NULL WHERE id=?", (aviso[0],))
                 con.commit()
+                return {"aviso_id": aviso[0], "ultima_completada_anterior": fecha}
         finally:
             con.close()
     except Exception as e:                    # noqa: BLE001  (como antes: el borrado sigue)
         print(f"Error intentando restaurar aviso: {e}")
+    return None
 
 
 def editar(db, usuario, tarea_id, fecha, texto, tags="", maquina_id=None, horas_paro=None, autor_id=MANTENER,
@@ -255,25 +257,44 @@ def _cantidades(items):
 
 def borrar(db, usuario, ids, carpeta_fotos=None):
     """Borra los trabajos [ids] que el usuario puede modificar (los ajenos de un técnico se saltan) y devuelve
-    (borrados, saltados). Los que venían de un aviso lo dejan sin completar. Con [carpeta_fotos] (el PC) se borra
-    también el fichero de la foto de antes; MantPro Cloud deja que las huérfanas se limpien solas."""
+    (borrados, saltados). Cada uno va antes a la papelera (nucleo/papelera.py): ningún fichero se borra (fotos,
+    firma, adjuntos de contrata) hasta que la papelera lo elimine; los que venían de un aviso lo dejan sin completar.
+    [carpeta_fotos] ya no se usa (se mantiene para quien aún lo pasa)."""
+    borrados, saltados, _ = borrar_con_papelera(db, usuario, ids)
+    return borrados, saltados
+
+
+def borrar_con_papelera(db, usuario, ids):
+    """Como `borrar`, pero devuelve (borrados, saltados, ids de la papelera creados): el «Deshacer» del PC los usa."""
     filas = [_visible(db, usuario, i) for i in ids]
     # los trabajos con datos de contrata (importe, factura, adjuntos) solo los borra un administrador: se saltan
     permitidas = [f for f in filas if puede_modificar(usuario, f)
                   and (usuarios.es_admin(usuario) or not contratas.tiene_datos(f[0]))]
-    for fila in permitidas:
-        _descompletar_aviso(db, fila[1], fila[2], fila[0])
-        if carpeta_fotos:
-            m = re.search(r"\[FOTO:\s*(.*?)\]", fila[2] or "")
-            ruta = _fotos.ruta_en(carpeta_fotos, m.group(1).split("]")[0].strip()) if m else None
-            if ruta and os.path.exists(ruta):
-                try:
-                    os.remove(ruta)
-                except OSError:
-                    pass
-        db.borrar_tarea(fila[0])
-    contratas.borrar_de_trabajos([f[0] for f in permitidas])     # sus adjuntos de contrata (filas y ficheros)
-    return len(permitidas), len(filas) - len(permitidas)
+    en_papelera, borrados, no_borrados = [], [], 0
+    try:
+        for fila in permitidas:
+            aviso = _descompletar_aviso(db, fila[1], fila[2], fila[0])
+            try:
+                pid = papelera.guardar(db, usuario, "trabajo", fila[0], {"aviso": aviso})
+            except Exception:
+                if aviso:          # no se ha podido guardar: el aviso vuelve a como estaba y no se borra nada
+                    db.marcar_aviso_completado(aviso["aviso_id"], aviso["ultima_completada_anterior"], True)
+                raise
+            if db.borrar_tarea(fila[0]):
+                borrados.append(fila[0])
+                if pid:
+                    en_papelera.append(pid)
+            else:              # ya no estaba: fuera de la papelera, y el aviso vuelve a como estaba
+                no_borrados += 1
+                if pid:
+                    papelera.descartar(pid)
+                if aviso:
+                    db.marcar_aviso_completado(aviso["aviso_id"], aviso["ultima_completada_anterior"], True)
+    finally:
+        # sus adjuntos de contrata (solo las filas; los ficheros siguen en la papelera), también de los ya borrados
+        # si falla uno a mitad
+        contratas.borrar_de_trabajos(borrados, conservar_ficheros=True)
+    return len(borrados), len(filas) - len(permitidas) + no_borrados, en_papelera
 
 
 def revertir(db, usuario, tarea_id):
