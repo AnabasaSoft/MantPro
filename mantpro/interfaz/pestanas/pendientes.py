@@ -305,7 +305,8 @@ class PestanaPendientes:
             self.b_asig_todo.setEnabled(usuarios.es_admin())
         # Lo que se lista, su orden y su texto salen del núcleo (lo mismo que enseña MantPro Web)
         filtro = self.combo_filtro_todos.currentData() if hasattr(self, 'combo_filtro_todos') else pendientes_nucleo.TODOS
-        filas = pendientes_nucleo.lista(self.db, sede=self.sede_filtro(), asignado=filtro, carpeta_fotos=self.carpeta_fotos)
+        filas = pendientes_nucleo.lista(self.db, sede=self.sede_filtro(), asignado=filtro, carpeta_fotos=self.carpeta_fotos,
+                                         usuario=usuarios.SESION_ACTUAL)
         if not filas:
             self.todo_list.addItem(t("msg_nada"))
         if hasattr(self, 'combo_checklist_todo'):

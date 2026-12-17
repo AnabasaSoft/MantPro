@@ -94,6 +94,7 @@ class PestanaStock:
         self.btn_configurar_almacen.clicked.connect(self.stock_configurar_almacen)
         barra.addWidget(self.btn_configurar_almacen)
         # Lo que no tiene sentido si la sede elegida no tiene almacén
+        self._botones_escritura_stock = (btn_add, btn_edit, btn_del, btn_entrada, btn_salida, self.btn_traspasar)
         self._botones_con_almacen = (btn_add, btn_edit, btn_del, btn_entrada, btn_salida, self.btn_traspasar,
                                      btn_exportar, self.btn_configurar_almacen)
         l.addLayout(barra)
@@ -241,6 +242,7 @@ class PestanaStock:
         btn_exportar = QPushButton(tt("btn_exportar_stock", "📄 Exportar"))
         btn_exportar.clicked.connect(lambda: self.stock_exportar(solo_bajo_minimo=True))
         barra.addWidget(btn_ir); barra.addWidget(btn_entrada); barra.addWidget(btn_exportar)
+        self.btn_entrada_alertas = btn_entrada
         self.btn_pedido_sugerido = QPushButton(tt("cmp_btn_sugerido", "🛒 Pedido sugerido…"))
         self.btn_pedido_sugerido.clicked.connect(lambda: self.stock_abrir_pedidos(sugerido=True))
         barra.addWidget(self.btn_pedido_sugerido)
@@ -270,6 +272,8 @@ class PestanaStock:
         if not hasattr(self, "tabla_stock_alertas"): return
         if hasattr(self, "btn_pedido_sugerido"):
             self.btn_pedido_sugerido.setVisible(usuarios.es_admin())   # pedidos: solo administradores
+        if hasattr(self, "btn_entrada_alertas"):
+            self.btn_entrada_alertas.setVisible(usuarios.puede_gestionar_almacen())   # un técnico solo consulta
         # También los que están justo en el mínimo (sin color: ni rojo ni verde)
         # De todos los almacenes que se ven desde la sede elegida
         materiales, n_bajo = ficha_stock.bajo_minimo(self.sede_filtro())     # lo mismo que la web
@@ -305,6 +309,7 @@ class PestanaStock:
                 self.tabla_stock.selectRow(fila); break
 
     def stock_alerta_entrada(self):
+        if not usuarios.puede_gestionar_almacen(): return self._sin_permiso_stock()
         material_id = self._material_seleccionado_alerta()
         if not material_id: return
         m = almacen.obtener_material(material_id)
@@ -368,9 +373,12 @@ class PestanaStock:
         filas = {i.row() for i in self.tabla_stock.selectedIndexes()}
         return [self.tabla_stock.item(f, 0).data(Qt.ItemDataRole.UserRole) for f in sorted(filas)]
 
+    def _sin_permiso_stock(self):
+        QMessageBox.warning(self, tt("aviso", "Aviso"), t("api_sin_permiso_almacen"))
+
     def _menu_contextual_stock(self, pos):
         ids = self._materiales_seleccionados()
-        if not ids: return
+        if not ids or not usuarios.puede_gestionar_almacen(): return
         menu = QMenu(self)
         if len(ids) == 1:
             accion_editar = menu.addAction(tt("btn_editar_material", "✏️ Editar"))
@@ -408,6 +416,10 @@ class PestanaStock:
         if col_orden >= 0: self.tabla_stock.sortItems(col_orden, orden)
         self._restaurar_seleccion_stock(id_actual, ids_sel)
         self.tabla_stock.blockSignals(False)
+        # Un técnico solo consulta el stock (y descuenta repuestos en sus partes, que es otro camino): sin acciones de escritura
+        gestiona = usuarios.puede_gestionar_almacen()
+        for b in getattr(self, "_botones_escritura_stock", ()):
+            b.setVisible(gestiona and (b is not self.btn_traspasar or almacenes.hay_varios()))
         if hasattr(self, "btn_configurar_almacen"):
             self.btn_configurar_almacen.setVisible(usuarios.es_admin())
         if hasattr(self, "btn_proveedores"):
@@ -540,6 +552,7 @@ class PestanaStock:
             return None
 
     def stock_anadir_material(self):
+        if not usuarios.puede_gestionar_almacen(): return self._sin_permiso_stock()
         dlg = DialogoEditarMaterial(self, almacen_id=self.almacen_stock())
         if dlg.exec():
             d = dlg.get_data()
@@ -558,6 +571,7 @@ class PestanaStock:
         self.refresh_stock()
 
     def stock_editar_material(self):
+        if not usuarios.puede_gestionar_almacen(): return self._sin_permiso_stock()
         material_id = self._material_seleccionado()
         if not material_id:
             QMessageBox.information(self, tt("aviso", "Aviso"), tt("msg_sin_material_seleccionado", "Selecciona un material de la lista.")); return
@@ -576,6 +590,7 @@ class PestanaStock:
             self._guardar_material(material_id, d)
 
     def stock_borrar_material(self, ids=None):
+        if not usuarios.puede_gestionar_almacen(): return self._sin_permiso_stock()
         ids = ids if ids is not None else self._materiales_seleccionados()
         if not ids:
             QMessageBox.information(self, tt("aviso", "Aviso"), tt("msg_sin_material_seleccionado", "Selecciona un material de la lista.")); return
@@ -591,6 +606,7 @@ class PestanaStock:
         self.refresh_stock()
 
     def stock_mover_materiales(self, ids=None):
+        if not usuarios.puede_gestionar_almacen(): return self._sin_permiso_stock()
         ids = ids if ids is not None else self._materiales_seleccionados()
         if not ids:
             QMessageBox.information(self, tt("aviso", "Aviso"), tt("msg_sin_material_seleccionado", "Selecciona un material de la lista.")); return
@@ -603,6 +619,7 @@ class PestanaStock:
         self.refresh_stock()
 
     def stock_registrar_movimiento(self, tipo):
+        if not usuarios.puede_gestionar_almacen(): return self._sin_permiso_stock()
         material_id = self._material_seleccionado()
         if not material_id:
             QMessageBox.information(self, tt("aviso", "Aviso"), tt("msg_sin_material_seleccionado", "Selecciona un material de la lista.")); return
@@ -611,11 +628,13 @@ class PestanaStock:
         if dlg.exec():
             ok, error = self._aplicar_movimiento(material_id, tipo, dlg)
             if not ok:
-                QMessageBox.warning(self, tt("aviso", "Aviso"), tt("msg_stock_insuficiente", "No hay stock suficiente para esta salida."))
+                QMessageBox.warning(self, tt("aviso", "Aviso"), t("api_sin_permiso_almacen") if error == "sin_permiso"
+                                    else tt("msg_stock_insuficiente", "No hay stock suficiente para esta salida."))
             self.refresh_stock()
 
     def stock_traspasar(self, material_id=None):
         """Lleva stock del artículo seleccionado a otro almacén (lo crea allí si no está)."""
+        if not usuarios.puede_gestionar_almacen(): return self._sin_permiso_stock()
         material_id = material_id or self._material_seleccionado()
         if not material_id:
             QMessageBox.information(self, tt("aviso", "Aviso"), tt("msg_sin_material_seleccionado", "Selecciona un material de la lista.")); return

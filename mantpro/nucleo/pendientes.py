@@ -63,13 +63,23 @@ def detalles_visibles(descripcion):
     return re.sub(r"\[REF:.*?\]", "", texto).strip()
 
 
-def lista(db, sede=None, asignado=TODOS, carpeta_fotos=None):
+def visibles(filas, usuario):
+    """Las filas de obtener_pendientes que ve [usuario] (la misma regla que los avisos: admin todo; técnico lo suyo y
+    lo sin asignar de sus especialidades o sin especialidad; almacén y operario, ninguno; ver
+    usuarios.asignacion_visible). Un operario ve los suyos con avisados_por."""
+    return [f for f in filas if usuarios.asignacion_visible(usuario, f[3], f[6])]
+
+
+def lista(db, sede=None, asignado=TODOS, carpeta_fotos=None, usuario=None):
     """Pendientes de [sede] (id, lista de ids o None = todas) ordenados por prioridad, como los enseña el PC.
-    [asignado]: TODOS, None (sin asignar) o el id de un usuario. Cada uno es un dict con id, titulo, detalles
+    [asignado]: TODOS, None (sin asignar) o el id de un usuario. [usuario]: si se pasa, solo los que ve (ver
+    visibles); el PC y la API del móvil lo pasan siempre. Cada uno es un dict con id, titulo, detalles
     (sin marcas), descripcion (con ellas), asignado_id, asignado_nombre, prioridad, especialidad_id, tiene_foto,
     lista (nombre de su lista de comprobación o None), a_medias ((hechos, total) o None), borrador (True si es un
     trabajo empezado en el móvil; los borradores van primero), maquina_id y maquina (su ruta, «Padre > Hija», o "")."""
     filas = db.obtener_pendientes(sede=sede)
+    if usuario is not None:
+        filas = visibles(filas, usuario)
     if asignado != TODOS:
         filas = [f for f in filas if f[3] == asignado]
     borradores = ids_con_borrador()
@@ -164,9 +174,16 @@ def _prioridad(prioridad):
     return prioridad
 
 
-def _accesibles(db, usuario, ids):
-    """Las filas de [ids] si [usuario] puede verlas todas (las de las sedes que ve); si no, ValueError."""
+def _accesibles(db, usuario, ids, estricto=True):
+    """Las filas de [ids] si [usuario] puede verlas todas (las de las sedes que ve y, si es técnico, las suyas o
+    sin asignar de sus especialidades); si no, ValueError("no_encontrado"). Sin el rol de técnico o administrador,
+    ValueError("sin_permiso"). [estricto]=False (cola del móvil, que no se puede atascar): no se mira la asignación,
+    que pudo cambiar mientras el móvil estaba sin conexión."""
+    if not usuarios.puede_hacer_trabajos(usuario):
+        raise ValueError("sin_permiso")
     vistas = {f[0]: f for f in db.obtener_pendientes(sede=sedes.permitidas(usuario))}
+    if estricto:
+        vistas = {i: f for i, f in vistas.items() if usuarios.asignacion_visible(usuario, f[3], f[6])}
     if not ids or any(i not in vistas for i in ids):
         raise ValueError("no_encontrado")
     return [vistas[i] for i in ids]
@@ -628,7 +645,7 @@ def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=N
     _tolerante; la lista tampoco es obligatoria).
     Las marcas de foto de [texto] que el usuario no ve se quitan; la referencia [REF:...] también salvo con
     [conservar_ref] (la API del móvil), pero la del pendiente original se vuelve a poner si el texto no la trae."""
-    fila = _accesibles(db, usuario, [pendiente_id])[0]
+    fila = _accesibles(db, usuario, [pendiente_id], estricto)[0]
     sede_trabajo = sedes.sede_de("pendientes", pendiente_id)
     actual = maquina_de(pendiente_id)
     if maquina_id is MANTENER:

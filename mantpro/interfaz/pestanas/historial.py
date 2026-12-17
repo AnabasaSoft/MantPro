@@ -147,7 +147,7 @@ class PestanaHistorial:
     def search(self):
         texto = self.s_in.text().strip(); fecha = None
         if self.s_chk_date.isChecked(): fecha = self.s_date.date().toString("yyyy-MM-dd")
-        resultados = self.db.buscar_tareas_avanzado(texto, fecha, sede=self.sede_filtro())
+        resultados = self.db.buscar_tareas_avanzado(texto, fecha, sede=self.sede_filtro(), solo_de=trabajos.solo_de(usuarios.SESION_ACTUAL))
         self.fill_t(self.s_table, resultados)
         marcadas = (self.chk_s_urg, self.chk_s_elec, self.chk_s_mec, self.chk_s_prev)
         filtros_activos = [et[0] for et, chk in zip(historial.ETIQUETAS_BUSCADOR, marcadas) if chk.isChecked()]
@@ -159,7 +159,7 @@ class PestanaHistorial:
         self.statusBar().showMessage(t("msg_mostrando_resultados").format(n=filas_visibles), 3000)
 
     def refresh_history(self):
-        datos = self.db.obtener_todas_cronologico(sede=self.sede_filtro())
+        datos = self.db.obtener_todas_cronologico(sede=self.sede_filtro(), solo_de=trabajos.solo_de(usuarios.SESION_ACTUAL))
         self.fill_t(self.h_table, datos)
         self.recargar_combo_historial()
         self.aplicar_filtros_historial()
@@ -301,7 +301,7 @@ class PestanaHistorial:
         if not hasattr(self, 'combo_filtro_historial'): return
         anterior = self.combo_filtro_historial.currentData()
         try:
-            nombres = historial.tecnicos(self.db)
+            nombres = historial.tecnicos(self.db, usuarios.SESION_ACTUAL)
         except Exception:
             nombres = []
         self.combo_filtro_historial.blockSignals(True)

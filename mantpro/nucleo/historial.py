@@ -66,11 +66,15 @@ def arbol_fechas(filas):
     return [(anio, sorted(arbol[anio], reverse=True)) for anio in sorted(arbol, reverse=True)]
 
 
-def tecnicos(db):
-    """Los nombres de quienes aparecen en el historial, por orden alfabético (el filtro «Realizado por»)."""
+def tecnicos(db, usuario=None):
+    """Los nombres de quienes aparecen en el historial, por orden alfabético (el filtro «Realizado por»). Con
+    [usuario], solo los de lo que ve en el Historial: un técnico, solo él; almacén, nadie."""
+    from . import trabajos
+    quien = trabajos.solo_de(usuario) if usuario is not None else None
+    sql = "SELECT DISTINCT COALESCE(usuario_nombre,'') FROM tareas" + ("" if quien is None else " WHERE usuario_id = ?")
     con = db.conectar()
     try:
-        return sorted({r[0] for r in con.execute("SELECT DISTINCT COALESCE(usuario_nombre,'') FROM tareas") if r[0]})
+        return sorted({r[0] for r in con.execute(sql, () if quien is None else (quien,)) if r[0]})
     finally:
         con.close()
 
@@ -147,12 +151,14 @@ def etiquetas_visibles(tags, traducir):
 
 
 def trabajo(db, usuario, tarea_id):
-    """El trabajo [tarea_id] para verlo entero, si es de una sede que ve [usuario]; si no (o no existe), None.
+    """El trabajo [tarea_id] para verlo entero (solo lectura), si es de una sede que ve [usuario] y puede verlo (un
+    administrador, todos; un técnico, los suyos y los de una máquina; almacén y operario, ninguno); si no (o no
+    existe), None.
     Dict con id, fecha, descripcion, texto (sin marcas), tags, usuario_id, autor, maquina_id, maquina (nombre),
     horas_paro, foto, foto_despues, coleccion y los extras (lista, tiempo, materiales, coste: ver extras)."""
-    from . import fotos as _fotos, maquinas, sedes
-    fila = db.obtener_tarea_por_id(tarea_id)
-    if not fila or not sedes.de_la_sede(sedes.sede_de("tareas", tarea_id), sedes.permitidas(usuario)):
+    from . import fotos as _fotos, maquinas, trabajos
+    fila = trabajos.visible_lectura(db, usuario, tarea_id)
+    if not fila:
         return None
     tid, fecha, desc, tags, usuario_id, autor, maquina_id, horas_paro = fila
     marcas = {}

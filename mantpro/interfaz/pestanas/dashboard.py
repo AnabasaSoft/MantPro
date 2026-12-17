@@ -90,6 +90,7 @@ class PestanaDashboard:
         btn_tecnicos = QPushButton(tt("btn_estadisticas_tecnicos", "👥 Estadísticas por técnico"))
         btn_tecnicos.clicked.connect(lambda: DialogoEstadisticasTecnicos(self, self.db.db_name).exec())
         fila_ranking.addWidget(btn_tecnicos)
+        self.btn_estadisticas_tecnicos = btn_tecnicos      # solo administradores (se actualiza al refrescar)
         v_list.addLayout(fila_ranking)
         self.grafico_ranking_averias = GraficoBarrasRanking(color="#c0392b"); v_list.addWidget(self.grafico_ranking_averias)
         v_list.addWidget(QLabel(tt("lbl_averias_por_mes", "Averías por mes")))
@@ -161,6 +162,7 @@ class PestanaDashboard:
     def refresh_dashboard(self):
         # Los cálculos son los del núcleo (los mismos que usa MantPro Web); aquí solo se pintan
         d = dashboard.datos(self.db, usuarios.SESION_ACTUAL, sede=self.sede_filtro())
+        self.btn_estadisticas_tecnicos.setVisible(usuarios.es_admin())
         pendientes_reales = d["avisos_pendientes"]
         self.lbl_count_avisos.setText(str(pendientes_reales))
         self.lbl_count_avisos.setStyleSheet("color: #e74c3c; font-size: 32px; font-weight: bold;" if pendientes_reales > 0 else "color: #2ecc71; font-size: 32px; font-weight: bold;")

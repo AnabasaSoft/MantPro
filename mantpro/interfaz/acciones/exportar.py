@@ -33,7 +33,7 @@ from ..comun import tt
 from ..dialogos.trabajos import DialogoExportarPDF, DialogoFiltroTecnico
 from ..hilos import GeneradorPDFThread
 from ..widgets.graficos import GraficoBarrasMensual, GraficoBarrasRanking, GraficoCircularTrabajos
-from ...nucleo import maquinas, informe_historial
+from ...nucleo import maquinas, informe_historial, trabajos, usuarios
 from ...nucleo.rutas import DATA_DIR
 
 class AccionesExportar:
@@ -76,7 +76,7 @@ class AccionesExportar:
         archivo = self.guardar_archivo_dialogo(t("title_exportar_csv"), nombre_defecto, "CSV (*.csv)")
         if not archivo: return
         try:
-            datos = self.db.obtener_todas_cronologico(filtro_usuario, sede=self.sede_filtro())
+            datos = self.db.obtener_todas_cronologico(filtro_usuario, sede=self.sede_filtro(), solo_de=trabajos.solo_de(usuarios.SESION_ACTUAL))
             with open(archivo, 'w', newline='', encoding='utf-8') as f:
                 informe_historial.generar_csv(datos, f, maquinas.mapa_rutas_completas())     # el núcleo (también la web)
             QMessageBox.information(self, t("title_exportado"), t("msg_csv_guardado"))
@@ -95,7 +95,7 @@ class AccionesExportar:
         if not archivo: return
         try:
             # Lo genera el núcleo (también lo usa MantPro Web)
-            informe_historial.generar_excel(self.db.obtener_todas_cronologico(filtro_usuario, sede=self.sede_filtro()), archivo,
+            informe_historial.generar_excel(self.db.obtener_todas_cronologico(filtro_usuario, sede=self.sede_filtro(), solo_de=trabajos.solo_de(usuarios.SESION_ACTUAL)), archivo,
                                             self.carpeta_fotos, maquinas.mapa_rutas_completas(), self._lineas_sede())
             QMessageBox.information(self, t("title_exportado"), t("msg_excel_guardado"))
         except Exception as e: QMessageBox.critical(self, t("title_error"), str(e))
@@ -139,6 +139,10 @@ class AccionesExportar:
         from ...nucleo import sedes as _sedes   # solo los trabajos de la sede elegida
         cond_u = " AND " + _sedes.condicion(self.sede_filtro()) + (" AND usuario_nombre = ?" if filtro_usuario else "")
         param_u = [filtro_usuario] if filtro_usuario else []
+        solo_de = trabajos.solo_de(usuarios.SESION_ACTUAL)          # un técnico solo exporta sus trabajos
+        if solo_de is not None:
+            cond_u += " AND usuario_id = ?"
+            param_u.append(solo_de)
 
         try:
             conn = self.db.conectar()
@@ -237,7 +241,8 @@ class AccionesExportar:
         estadísticas y no las de todo el histórico. Si no hay ninguna avería
         registrada en el periodo, no genera nada."""
         # Los datos salen del núcleo (los mismos que usa MantPro Web); aquí solo se pintan con Qt
-        datos = informe_historial.datos_graficos(self.db, fecha_inicio, fecha_fin, sede=self.sede_filtro())
+        datos = informe_historial.datos_graficos(self.db, fecha_inicio, fecha_fin, sede=self.sede_filtro(),
+                                                 solo_de=trabajos.solo_de(usuarios.SESION_ACTUAL))
         if datos is None:
             return None
 

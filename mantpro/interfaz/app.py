@@ -172,6 +172,13 @@ class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistra
                 if self.tabs.widget(i) is not self.tab_todo:
                     self._pestanas_ocultas.append(self.tabs.widget(i))
                     self.tabs.removeTab(i)
+        # Un usuario solo de almacén solo usa el stock: sin trabajos, avisos ni pendientes
+        self._modo_solo_almacen = usuarios.es_solo_almacen()
+        if self._modo_solo_almacen and not self._modo_operario:
+            for i in reversed(range(self.tabs.count())):
+                if self.tabs.widget(i) not in (self.tab_stock, self.tab_stock_alertas):
+                    self._pestanas_ocultas.append(self.tabs.widget(i))
+                    self.tabs.removeTab(i)
 
     def recargar_interfaz_completa(self):
         """Reconstruye el menú y todas las pestañas en caliente (p.ej. tras un
@@ -419,8 +426,9 @@ class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistra
         sm.addSeparator()
         sm.addAction(QAction(t("menu_salir"), self, triggered=self.close))
         # ------------------------------------------
-        if usuarios.es_operario():
-            # Un operario solo avisa de pendientes: ni archivo, ni exportar, ni herramientas (salvo su contraseña)
+        if usuarios.es_operario() or usuarios.es_solo_almacen():
+            # Un operario solo avisa de pendientes y un usuario de almacén solo usa el stock: ni archivo, ni exportar,
+            # ni herramientas (salvo su contraseña)
             tm = mb.addMenu(t("menu_herramientas"))
             tm.addAction(QAction(tt("menu_cambiar_password", "🔑 Cambiar mi contraseña"), self,
                                  triggered=self.cambiar_mi_password))

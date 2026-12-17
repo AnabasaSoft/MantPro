@@ -29,7 +29,7 @@ import re
 from datetime import date
 
 from .. import idiomas
-from . import avisos, contadores, historial, usuarios
+from . import avisos, contadores, historial, trabajos as _trabajos, usuarios
 from .fotos import _RE_GALERIA
 
 # (forma canónica, clave del texto, clase: el color del día)
@@ -161,7 +161,7 @@ def dia(db, usuario, fecha, sede=None, festivos=(), carpeta_fotos=None):
             continue
         lineas.append({"tipo": "aviso", "estado": estado, "color": COLORES_AVISO[estado],
                        "texto": idiomas.t("cal_aviso_linea").format(titulo=a[1], estado=idiomas.t(avisos.ESTADOS[estado][0]))})
-    trabajos = db.obtener_tareas_por_fecha(fecha, sede=sede)
+    trabajos = db.obtener_tareas_por_fecha(fecha, sede=sede, solo_de=_trabajos.solo_de(usuario))   # un técnico, solo los suyos
     for tid, descripcion, tags in trabajos:
         lineas.append({"tipo": "trabajo", "id": tid, "texto": texto_trabajo(descripcion, tags),
                        "foto": historial.hay_foto(descripcion, carpeta_fotos) if carpeta_fotos else False})
@@ -170,7 +170,7 @@ def dia(db, usuario, fecha, sede=None, festivos=(), carpeta_fotos=None):
     return {"titulo": titulo, "clase": clase, "lineas": lineas}
 
 
-def marcas(db, festivos, desde, hasta, sede=None):
+def marcas(db, festivos, desde, hasta, sede=None, usuario=None):
     """{fecha: clase} de los días entre [desde] y [hasta] (date) que llevan color, como el calendario del PC: los
     festivos oficiales, encima los días especiales y, encima de todo, los días con trabajos («tareas»)."""
     ini, fin = desde.isoformat(), hasta.isoformat()
@@ -178,7 +178,7 @@ def marcas(db, festivos, desde, hasta, sede=None):
     for f, tipo in db.obtener_dias_especiales().items():
         if ini <= f <= fin:
             res[f] = clase_tipo(tipo)
-    for f in db.obtener_fechas_con_tareas(sede=sede):
+    for f in db.obtener_fechas_con_tareas(sede=sede, solo_de=None if usuario is None else _trabajos.solo_de(usuario)):
         if f and ini <= f <= fin:
             res[f] = "tareas"
     return res

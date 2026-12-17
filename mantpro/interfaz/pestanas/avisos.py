@@ -260,6 +260,8 @@ class PestanaAvisos:
                     from ...nucleo import contratas
                     QMessageBox.warning(QApplication.activeModalWidget() or QApplication.activeWindow() or self, t("aviso"),
                                         contratas.texto_error(str(e)))
+                elif str(e) == "solo_tus_trabajos":       # el trabajo lo hizo otro: un técnico solo deshace lo suyo
+                    QMessageBox.information(self, t("aviso"), t("msg_solo_tus_registros"))
                 else:
                     print(f"No se ha podido deshacer el aviso: {e}")
 

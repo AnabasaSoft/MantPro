@@ -37,7 +37,7 @@ from ..widgets.documentos import ZonaSoltarFicheros
 from ..widgets.fotos import VisorFoto
 from ..widgets.graficos import GraficoCircularTrabajos
 from ..widgets.ordenables import _ItemArbolOrdenable, _ItemTablaOrdenable
-from ...nucleo import almacen, cifrado_ficheros, documentos, etiquetas, ficha_maquinas, informe_repuestos, maquinas, seguridad, sedes, usuarios
+from ...nucleo import almacen, cifrado_ficheros, documentos, etiquetas, ficha_maquinas, historial, informe_repuestos, maquinas, seguridad, sedes, usuarios
 
 class PestanaMaquinas:
     """Pestaña «Máquinas»: árbol, fotos e indicadores.
@@ -67,6 +67,7 @@ class PestanaMaquinas:
         b_coste.setToolTip(tt("tt_costes_maquina", "Coste del mantenimiento de cada máquina por año: horas trabajadas, mano de obra y repuestos."))
         for b in [b_nueva, b_nueva_sub, b_editar, b_eliminar, b_expandir, b_contraer, b_contadores, b_lecturas, b_qr, b_coste]: h_tools.addWidget(b)
         self.btn_costes_maquina = b_coste   # solo lo ve un administrador (se actualiza al refrescar)
+        self._botones_edicion_maquinas = (b_nueva, b_nueva_sub, b_editar, b_eliminar)   # un técnico solo consulta (al refrescar)
         h_tools.addStretch()
         l.addLayout(h_tools)
 
@@ -249,6 +250,7 @@ class PestanaMaquinas:
         self.btn_repuesto_exportar = QPushButton(tt("btn_exportar_stock", "📄 Exportar")); self.btn_repuesto_exportar.clicked.connect(self._repuestos_exportar)
         for b in (self.btn_repuesto_anadir, self.btn_repuesto_editar, self.btn_repuesto_quitar, self.btn_repuesto_exportar):
             cab.addWidget(b)
+        self._botones_edicion_repuestos = (self.btn_repuesto_anadir, self.btn_repuesto_editar, self.btn_repuesto_quitar)
         v.addLayout(cab)
         self.tabla_repuestos = QTableWidget(0, 6)
         self.tabla_repuestos.setHorizontalHeaderLabels([
@@ -285,6 +287,8 @@ class PestanaMaquinas:
             else tt("lbl_repuestos_sin_maquina", "🔩 Repuestos (selecciona una máquina)"))
         for b in (self.btn_repuesto_anadir, self.btn_repuesto_editar, self.btn_repuesto_quitar, self.btn_repuesto_exportar):
             b.setEnabled(id_maquina is not None)
+        for b in self._botones_edicion_repuestos:
+            b.setVisible(usuarios.es_admin())
         self._repuestos_actuales = ficha_maquinas.repuestos(id_maquina) if id_maquina else []   # lo mismo que la web
         self.tabla_repuestos.setSortingEnabled(False)
         self.tabla_repuestos.setRowCount(len(self._repuestos_actuales))
@@ -311,6 +315,7 @@ class PestanaMaquinas:
         return next((r for r in self._repuestos_actuales if r["material_id"] == material_id), None)
 
     def _repuesto_anadir(self):
+        if not usuarios.es_admin(): return
         id_maquina, nombre = self._maquina_seleccionada()
         if id_maquina is None: return
         if not almacen.listar_materiales():
@@ -331,6 +336,7 @@ class PestanaMaquinas:
         self.refrescar_repuestos_maquina()
 
     def _repuesto_editar(self):
+        if not usuarios.es_admin(): return
         id_maquina, nombre = self._maquina_seleccionada()
         r = self._repuesto_seleccionado()
         if id_maquina is None or r is None:
@@ -340,6 +346,7 @@ class PestanaMaquinas:
             self._guardar_repuesto(id_maquina, dlg.get_data(), nuevo=False)
 
     def _repuesto_quitar(self):
+        if not usuarios.es_admin(): return
         id_maquina, nombre = self._maquina_seleccionada()
         r = self._repuesto_seleccionado()
         if id_maquina is None or r is None:
@@ -618,6 +625,8 @@ class PestanaMaquinas:
     def refrescar_arbol_maquinas(self):
         if hasattr(self, "btn_costes_maquina"):
             self.btn_costes_maquina.setVisible(usuarios.es_admin())   # los costes: solo administradores
+        for b in getattr(self, "_botones_edicion_maquinas", ()) + getattr(self, "_botones_edicion_repuestos", ()):   # un técnico solo consulta
+            b.setVisible(usuarios.es_admin())
         item_actual = self.arbol_maquinas.currentItem()
         id_seleccionado = item_actual.data(0, Qt.ItemDataRole.UserRole)["id"] if item_actual else None
         self.arbol_maquinas.setSortingEnabled(False)
@@ -731,9 +740,21 @@ class PestanaMaquinas:
     def _maquina_item_doble_click(self, item, columna):
         datos = item.data(0, Qt.ItemDataRole.UserRole)
         if datos and datos.get("tipo") == "trabajo":
-            self.proc_edit(datos["id"])
+            if self._puede_modificar(datos["id"]):
+                self.proc_edit(datos["id"])
+            else:
+                self._ver_trabajo_solo_lectura(datos["id"])
         elif datos and datos.get("tipo") == "maquina":
             self._maquina_editar()
+
+    def _ver_trabajo_solo_lectura(self, tarea_id):
+        """El trabajo de otro (un técnico solo edita los suyos) abierto desde la ficha de la máquina: solo se lee."""
+        d = historial.trabajo(self.db, usuarios.SESION_ACTUAL, tarea_id)
+        if not d:
+            return
+        etiquetas = historial.etiquetas_visibles(d["tags"], t)
+        QMessageBox.information(self, t("tab_historial"),
+                                f"{d['fecha']}  ·  {d['autor']}\n\n{d['texto']}" + (f"\n\n{etiquetas}" if etiquetas else ""))
 
     def _guardar_foto_maquina(self, ruta_origen):
         if not ruta_origen: return None
@@ -754,6 +775,7 @@ class PestanaMaquinas:
         return self._guardar_foto_maquina(datos["ruta_foto_seleccionada"])
 
     def _maquina_nueva(self):
+        if not usuarios.es_admin(): return
         dlg = DialogoEditarMaquina(self, sede_sugerida=self.sede_para_nuevo())
         if dlg.exec():
             datos = dlg.get_data()
@@ -770,6 +792,7 @@ class PestanaMaquinas:
         self.refrescar_arbol_maquinas()
 
     def _maquina_nueva_sub(self):
+        if not usuarios.es_admin(): return
         item = self.arbol_maquinas.currentItem()
         datos_item = item.data(0, Qt.ItemDataRole.UserRole) if item else None
         if not datos_item or datos_item.get("tipo") != "maquina":
@@ -780,6 +803,7 @@ class PestanaMaquinas:
             self._crear_maquina(dlg.get_data())
 
     def _maquina_editar(self):
+        if not usuarios.es_admin(): return
         item = self.arbol_maquinas.currentItem()
         datos_item = item.data(0, Qt.ItemDataRole.UserRole) if item else None
         if not datos_item or datos_item.get("tipo") != "maquina":
@@ -876,6 +900,7 @@ class PestanaMaquinas:
                                 tt("msg_etiquetas_generadas", "{n} etiquetas guardadas en:\n{ruta}").format(n=n, ruta=ruta))
 
     def _maquina_eliminar(self):
+        if not usuarios.es_admin(): return
         item = self.arbol_maquinas.currentItem()
         datos_item = item.data(0, Qt.ItemDataRole.UserRole) if item else None
         if not datos_item or datos_item.get("tipo") != "maquina":

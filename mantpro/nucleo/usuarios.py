@@ -534,6 +534,26 @@ def puede_hacer_trabajos(usuario=None):
     return bool(u) and ("admin" in roles or "tecnico" in roles)
 
 
+def es_solo_almacen(usuario=None):
+    """¿Es [usuario] (o el de la sesión) de almacén y nada más? Solo usa el stock: ni trabajos, ni avisos, ni pendientes."""
+    u = usuario or SESION_ACTUAL
+    return bool(u) and puede_gestionar_almacen(u) and not puede_hacer_trabajos(u)
+
+
+def asignacion_visible(usuario, asignado_id, especialidad_id):
+    """La regla de avisos y pendientes (igual en PC, web y API): el administrador ve todo; el técnico, lo asignado a
+    él y lo SIN asignar de alguna de sus especialidades o sin especialidad (nunca lo asignado a otro técnico);
+    cualquier otro rol (almacén, operario) no ve ninguno. [usuario]: dict de sesión (None = el del PC)."""
+    u = usuario or SESION_ACTUAL
+    if es_admin(u):
+        return True
+    if not puede_hacer_trabajos(u):
+        return False
+    if asignado_id is not None:
+        return asignado_id == u.get("id")
+    return especialidad_id is None or especialidad_id in (u.get("especialidad_ids") or [])
+
+
 def nombre_actual():
     """Nombre a estampar en los registros creados desde el escritorio."""
     return SESION_ACTUAL["nombre"] if SESION_ACTUAL else ETIQUETA_HISTORICO

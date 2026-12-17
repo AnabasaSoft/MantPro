@@ -35,15 +35,11 @@ from . import (checklists, consumos, contadores, firmas as _firmas, fotos as _fo
 
 
 def visibles(avisos, usuario):
-    """Igual que en el móvil: el administrador ve todos los avisos; cada trabajador ve los suyos más los que
-    no están asignados a nadie (y, si no lo están, coinciden con alguna de sus especialidades o no tienen
-    ninguna), pero no los asignados a otro técnico ni los de una especialidad que no tiene.
-    [usuario]: dict de sesión (el del PC o el de la petición web)."""
-    if usuarios.es_admin(usuario):
-        return list(avisos)
-    uid = (usuario or {}).get("id")
-    especialidades = (usuario or {}).get("especialidad_ids") or []
-    return [a for a in avisos if a[6] == uid or (a[6] is None and (a[8] is None or a[8] in especialidades))]
+    """Igual que en el móvil: el administrador ve todos los avisos; el técnico ve los suyos más los que no están
+    asignados a nadie (y, si no lo están, coinciden con alguna de sus especialidades o no tienen ninguna), pero no
+    los asignados a otro técnico ni los de una especialidad que no tiene; el resto de roles (almacén, operario),
+    ninguno. [usuario]: dict de sesión (el del PC o el de la petición web)."""
+    return [a for a in avisos if usuarios.asignacion_visible(usuario, a[6], a[8])]
 
 
 def pendientes_hoy(avisos, por_contador, hoy=None):
@@ -532,9 +528,12 @@ def lectura(texto):
 
 def _del_usuario(db, usuario, aviso_id, estricto):
     """La fila de un aviso que el usuario puede marcar. Estricto (PC y web): uno de los que ve. Si no (lo que llega
-    de la cola de un móvil, que no se puede quedar atascado): basta con que exista (la sede la comprueba la API)."""
+    de la cola de un móvil, que no se puede quedar atascado): basta con que exista y que el usuario sea técnico (la
+    sede la comprueba la API); no se mira la asignación, que pudo cambiar mientras el móvil estaba sin conexión."""
     if estricto:
         return _accesibles(db, usuario, [aviso_id])[0]
+    if not usuarios.puede_hacer_trabajos(usuario):
+        raise ValueError("sin_permiso")
     return next((a for a in db.obtener_avisos() if a[0] == aviso_id), None)
 
 
@@ -664,7 +663,10 @@ def descompletar(db, usuario, aviso_id, estricto=True):
     try:
         if ultima:
             ids = _ids_trabajos(con, aviso_id, ultima, desc, maquina_id)
-            from . import contratas
+            from . import contratas, trabajos
+            for tarea_id in ids:       # un técnico solo borra del historial lo que hizo él (no lo de otro ni lo «Histórico»)
+                if not trabajos.puede_modificar(usuario, db.obtener_tarea_por_id(tarea_id)):
+                    raise ValueError("solo_tus_trabajos")
             for tarea_id in ids:       # con datos de contrata (importe, factura, adjuntos) solo un administrador lo deshace
                 contratas.exigir_admin_si_tiene_datos(usuario, tarea_id)
             for tarea_id in ids:

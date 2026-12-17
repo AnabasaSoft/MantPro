@@ -25,7 +25,7 @@ datos() junta todo lo que enseña el Dashboard para un usuario y una sede; la in
 from datetime import date
 
 from . import avisos as _avisos
-from . import contadores, costes, maquinas, usuarios
+from . import contadores, costes, maquinas, pendientes as _pendientes, trabajos as _trabajos, usuarios
 
 # Tipos de la distribución, en el orden del PC, con lo que se busca en las etiquetas del trabajo (en minúsculas).
 # «urgente» cuenta también las averías.
@@ -54,12 +54,12 @@ def datos(db, usuario, sede=None, hoy=None):
     """Todo el Dashboard de [usuario] (dict de sesión) en [sede] (id, lista de ids o None = todas).
     [db]: GestorBaseDatos o LectorBD. Los costes solo para administradores (None para el resto)."""
     hoy = hoy or date.today()
-    registros = db.obtener_todas_cronologico(sede=sede)
+    registros = db.obtener_todas_cronologico(sede=sede, solo_de=_trabajos.solo_de(usuario))   # un técnico, solo los suyos
     indicadores = maquinas.indicadores_fiabilidad_global(sede=sede)
     return {
         "avisos_pendientes": _avisos.pendientes_hoy(_avisos.visibles(db.obtener_avisos(sede=sede), usuario),
                                                     contadores.estados_avisos(), hoy),
-        "por_hacer": len(db.obtener_pendientes(sede=sede)),
+        "por_hacer": len(_pendientes.visibles(db.obtener_pendientes(sede=sede), usuario)),
         "registros_mes": registros_del_mes(registros, hoy),
         "mtbf_dias": indicadores["mtbf_dias"],
         "mttr_horas": indicadores["mttr_horas"],

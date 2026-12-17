@@ -89,7 +89,7 @@ class PestanaCalendario:
         self.calendar.setUpdatesEnabled(False); ac = QDate.currentDate().year(); fc = QDate(ac - 1, 1, 1); ff = QDate(ac + 1, 12, 31); fl = QTextCharFormat()
         while fc <= ff: self.calendar.setDateTextFormat(fc, fl); fc = fc.addDays(1)
         festivos = {f.toString("yyyy-MM-dd") for f in self.gestor_festivos.obtener_festivos()}
-        for f, clase in calendario.marcas(self.db, festivos, date(ac - 1, 1, 1), date(ac + 1, 12, 31), sede=self.sede_filtro()).items():
+        for f, clase in calendario.marcas(self.db, festivos, date(ac - 1, 1, 1), date(ac + 1, 12, 31), sede=self.sede_filtro(), usuario=usuarios.SESION_ACTUAL).items():
             fondo, letra = _COLORES_DIA.get(clase, ("#555", "black"))
             fm = QTextCharFormat(); fm.setBackground(QBrush(QColor(fondo))); fm.setForeground(QBrush(QColor(letra)))
             if clase == "tareas": fm.setFontWeight(750)

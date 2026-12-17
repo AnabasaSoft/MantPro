@@ -11,6 +11,7 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 
 ### Seguridad
 - Un técnico ya no puede ver fotos de otra sede escribiendo su nombre en el texto de un pendiente o un trabajo: las marcas de foto que escribe el usuario (en el PC, MantPro Web y la app MantPro) solo se guardan si esa foto ya la puede ver, y los nombres de las fotos subidas desde el móvil y la web llevan ahora una parte aleatoria imposible de adivinar. La API del móvil comprueba además que cada foto que se pide sea de algo que ese usuario puede ver.
+- Permisos por rol aplicados en todas partes (PC y API de los móviles): un técnico solo ve y toca sus avisos y pendientes (los asignados a él y los sin asignar de su especialidad) y solo sus trabajos realizados (en la ficha de una máquina ve todos los de esa máquina, en solo lectura); los trabajos antiguos sin autor solo los ve el administrador. El técnico consulta las máquinas y el stock sin poder modificarlos, pero sigue descontando material al rellenar sus partes. Un usuario solo de almacén ya no ve trabajos, avisos ni pendientes. Las fotos y firmas siguen la misma regla.
 
 ## 3.10.16 — 2026-12-17
 

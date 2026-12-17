@@ -162,12 +162,20 @@ def _cantidad(cantidad):
     return valor
 
 
+def _gestiona_almacen(usuario):
+    """Gestionar el stock (movimientos, altas, ediciones, bajas, traspasos) es de administradores y del rol almacén;
+    un técnico solo lo consulta (y descuenta repuestos al rellenar un parte, que es otro camino: consumos)."""
+    if not usuarios.puede_gestionar_almacen(usuario):
+        raise ValueError("sin_permiso")
+
+
 def movimiento(usuario, material_id, tipo, cantidad, motivo="", proveedor_id=None, precio=None):
     """📥 Entrada o 📤 Salida de stock (el diálogo del PC). Una salida sin stock suficiente: «stock_insuficiente». En
     una entrada, lo que llega descuenta lo pendiente de los pedidos (compras.recibir); con proveedor (solo
     administradores) queda en el historial de precios del artículo. Devuelve {"diferencias": las líneas de pedido que
     llegan a otro precio, "precio_distinto": (precio nuevo, actual) si la compra tiene un precio distinto del del
-    artículo, para preguntar si se cambia (eso lo hace fijar_precio)}."""
+    artículo, para preguntar si se cambia (eso lo hace fijar_precio)}. Solo administradores y almacén."""
+    _gestiona_almacen(usuario)
     if tipo not in TIPOS_MOVIMIENTO:
         raise ValueError("tipo_no_valido")
     material_visible(usuario, material_id)
@@ -284,7 +292,8 @@ def guardar_material(usuario, material_id, datos, almacen_id=None, confirmar_par
     nombre, descripcion, unidad, stock_minimo, stock_inicial (solo al añadir), seccion_id, foto (nombre, None o
     ausente = no cambia al editar), repuestos {maquina_id: (cantidad, notas)} y, de administradores, precio,
     proveedor_id, stock_objetivo y multiplo_pedido. Un código igual o un nombre muy parecido a otro artículo:
-    «material_parecido» salvo que se confirme. Devuelve el id."""
+    «material_parecido» salvo que se confirme. Devuelve el id. Solo administradores y almacén."""
+    _gestiona_almacen(usuario)
     from . import pedidos
     admin = usuarios.es_admin(usuario)
     nombre = (datos.get("nombre") or "").strip()
@@ -330,14 +339,17 @@ def guardar_material(usuario, material_id, datos, almacen_id=None, confirmar_par
 
 
 def borrar_materiales(usuario, ids):
-    """🗑️ Eliminar (todos o ninguno, si alguno no es de un almacén que se ve). Devuelve cuántos."""
+    """🗑️ Eliminar (todos o ninguno, si alguno no es de un almacén que se ve). Devuelve cuántos. Solo administradores y almacén."""
+    _gestiona_almacen(usuario)
     for i in ids:
         material_visible(usuario, i)
     return sum(1 for i in ids if almacen.borrar_material(i) is not False)
 
 
 def mover_materiales(usuario, ids, seccion_id):
-    """📦 Mover a...: los artículos a otra ubicación de su almacén (None: sin ubicación). Devuelve cuántos."""
+    """📦 Mover a...: los artículos a otra ubicación de su almacén (None: sin ubicación). Devuelve cuántos. Solo
+    administradores y almacén."""
+    _gestiona_almacen(usuario)
     lista = [material_visible(usuario, i) for i in ids]
     uid, unombre = (usuario["id"], usuario["nombre"]) if usuario else (None, None)
     for m in lista:
@@ -367,7 +379,9 @@ def destinos_traspaso(material):
 
 
 def traspasar(usuario, material_id, destino, cantidad):
-    """Lleva [cantidad] del artículo a otro almacén (lo crea allí si no está). Devuelve el id en el destino."""
+    """Lleva [cantidad] del artículo a otro almacén (lo crea allí si no está). Devuelve el id en el destino. Solo
+    administradores y almacén."""
+    _gestiona_almacen(usuario)
     m = material_visible(usuario, material_id)
     if destino not in {d for d, _ in destinos_traspaso(m)}:
         raise ValueError("mismo_almacen" if almacenes.efectivo(destino) == almacenes.efectivo(m["almacen_id"]) else "almacen_no_permitido")

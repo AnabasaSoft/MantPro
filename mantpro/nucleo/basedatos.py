@@ -280,7 +280,9 @@ class GestorBaseDatos:
             conn.commit(); conn.close(); return nuevo_id   # id del trabajo (cierto, como antes)
         except Exception as e:
             print(f"Error agregar_tarea: {e}"); return False
-    def obtener_todas_cronologico(self, filtro_usuario=None, sede=None):
+    def obtener_todas_cronologico(self, filtro_usuario=None, sede=None, solo_de=None):
+        """[solo_de]: id del autor (tareas.usuario_id) al que limitar la lista (un técnico solo ve los suyos; ver
+        trabajos.solo_de). None = sin límite."""
         try:
             conn=self.conectar(); c=conn.cursor()
             sql = "SELECT id,fecha,descripcion,tags,COALESCE(usuario_nombre,''),maquina_id FROM tareas WHERE " + _sedes.condicion(sede)
@@ -288,12 +290,19 @@ class GestorBaseDatos:
             if filtro_usuario:
                 sql += " AND usuario_nombre = ?"
                 params.append(filtro_usuario)
+            if solo_de is not None:
+                sql += " AND usuario_id = ?"
+                params.append(solo_de)
             sql += " ORDER BY fecha DESC, id DESC"
             c.execute(sql, params)
             return c.fetchall()
         except: return []
-    def obtener_tareas_por_fecha(self, f, sede=None):
-        try: conn=self.conectar(); c=conn.cursor(); c.execute('SELECT id,descripcion,tags FROM tareas WHERE fecha=? AND ' + _sedes.condicion(sede),(f,)); return c.fetchall()
+    def obtener_tareas_por_fecha(self, f, sede=None, solo_de=None):
+        try:
+            conn=self.conectar(); c=conn.cursor()
+            c.execute('SELECT id,descripcion,tags FROM tareas WHERE fecha=? AND ' + _sedes.condicion(sede)
+                      + ('' if solo_de is None else ' AND usuario_id=?'), (f,) if solo_de is None else (f, solo_de))
+            return c.fetchall()
         except: return []
     def borrar_tarea(self, i):
         try:
@@ -330,16 +339,21 @@ class GestorBaseDatos:
             c.execute("SELECT id, fecha, descripcion, tags, usuario_id, COALESCE(usuario_nombre,''), maquina_id, horas_paro FROM tareas WHERE id=?", (i,))
             return c.fetchone()
         except: return None
-    def buscar_tareas_avanzado(self, texto, fecha=None, sede=None):
+    def buscar_tareas_avanzado(self, texto, fecha=None, sede=None, solo_de=None):
         try:
             conn = self.conectar(); c = conn.cursor(); param_texto = f"%{texto}%"
             query = "SELECT id, fecha, descripcion, tags, COALESCE(usuario_nombre,''), maquina_id FROM tareas WHERE (descripcion LIKE ? OR tags LIKE ?) AND " + _sedes.condicion(sede)
             parametros = [param_texto, param_texto]
+            if solo_de is not None: query += " AND usuario_id = ?"; parametros.append(solo_de)
             if fecha: query += " AND fecha = ?"; parametros.append(fecha)
             query += " ORDER BY fecha DESC, id DESC"; c.execute(query, parametros); return c.fetchall()
         except: return []
-    def obtener_fechas_con_tareas(self, sede=None):
-        try: conn=self.conectar(); c=conn.cursor(); c.execute('SELECT DISTINCT fecha FROM tareas WHERE ' + _sedes.condicion(sede)); return [x[0] for x in c.fetchall()]
+    def obtener_fechas_con_tareas(self, sede=None, solo_de=None):
+        try:
+            conn=self.conectar(); c=conn.cursor()
+            c.execute('SELECT DISTINCT fecha FROM tareas WHERE ' + _sedes.condicion(sede) + ('' if solo_de is None else ' AND usuario_id=?'),
+                      () if solo_de is None else (solo_de,))
+            return [x[0] for x in c.fetchall()]
         except: return []
     def obtener_todas_las_descripciones(self):
         try:

@@ -73,9 +73,11 @@ def _escapar_like(texto):
 def visible_para(db, usuario, nombre):
     """True si [usuario] puede ver el fichero [nombre]: la foto de una máquina o de un artículo, o una que sale en
     un pendiente o en un trabajo (o la firma de uno) de las sedes que ve. Un administrador lo ve todo sin consultar
-    nada; un operario solo las fotos de los pendientes que avisó él. [usuario] None = el de este PC. [db]: la base
+    nada; un operario solo las fotos de los pendientes que avisó él. Un técnico, solo las de los pendientes que ve
+    (los suyos y los libres de su especialidad) y las de los trabajos que puede leer (los suyos y los de una máquina);
+    almacén, ninguna de trabajos ni de pendientes. [usuario] None = el de este PC. [db]: la base
     (con .conectar())."""
-    from . import almacen, almacenes, sedes, usuarios
+    from . import almacen, almacenes, sedes, trabajos, usuarios
     nombre = (nombre or "").strip()
     if not nombre:
         return False
@@ -96,16 +98,20 @@ def visible_para(db, usuario, nombre):
                con.execute("SELECT sede_id FROM maquinas WHERE foto = ?", (nombre,)).fetchall()):
             return True
         cond = sedes.condicion(permitidas)
-        filas = con.execute(f"SELECT detalles FROM pendientes WHERE {cond} AND detalles LIKE ? ESCAPE '\\'",
-                            (patron,)).fetchall()
-        if any(nombre in nombres_en(f[0]) for f in filas):
+        filas = con.execute(f"SELECT detalles, asignado_a, especialidad_id FROM pendientes WHERE {cond} "
+                            "AND detalles LIKE ? ESCAPE '\\'", (patron,)).fetchall()
+        if any(nombre in nombres_en(f[0]) and usuarios.asignacion_visible(usuario, f[1], f[2]) for f in filas):
             return True
-        filas = con.execute(f"SELECT descripcion FROM tareas WHERE {cond} AND descripcion LIKE ? ESCAPE '\\'",
-                            (patron,)).fetchall()
-        if any(nombre in nombres_en(f[0]) for f in filas):
+
+        def trabajo_legible(autor_id, maquina_id):      # como el detalle del Historial: lo suyo y lo de una máquina
+            return trabajos.puede_ver(usuario, (None, None, None, None, autor_id, None, maquina_id), lectura_maquina=True)
+        filas = con.execute(f"SELECT descripcion, usuario_id, maquina_id FROM tareas WHERE {cond} "
+                            "AND descripcion LIKE ? ESCAPE '\\'", (patron,)).fetchall()
+        if any(nombre in nombres_en(f[0]) and trabajo_legible(f[1], f[2]) for f in filas):
             return True
         # La firma del cliente de un trabajo de esas sedes (columna `firma`, no sale en la descripción)
-        if con.execute(f"SELECT 1 FROM tareas WHERE firma = ? AND {cond} LIMIT 1", (nombre,)).fetchone():
+        if any(trabajo_legible(f[0], f[1]) for f in con.execute(
+                f"SELECT usuario_id, maquina_id FROM tareas WHERE firma = ? AND {cond}", (nombre,)).fetchall()):
             return True
     finally:
         con.close()

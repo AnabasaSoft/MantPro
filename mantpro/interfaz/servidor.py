@@ -781,6 +781,7 @@ class ServidorSincronizacion(QThread):
         # --- RUTAS EXISTENTES ---
         @self.app.route('/api/upload', methods=['POST'])
         @requiere_token
+        @requiere_tecnico
         def api_upload():
             try:
                 usuario = g.usuario_mantpro
@@ -932,6 +933,8 @@ class ServidorSincronizacion(QThread):
             if usuarios.es_operario(u):
                 # Un operario solo ve los que ha avisado él
                 return "creado_por = ?", (u['id'],)
+            if not usuarios.puede_hacer_trabajos(u):
+                return "0", ()           # p. ej. un usuario solo de almacén: no ve ningún pendiente
             if solo_mios:
                 return "asignado_a = ?", (u['id'],)
             if usuarios.es_admin(u):
@@ -948,6 +951,20 @@ class ServidorSincronizacion(QThread):
                 if especialidades_u else "especialidad_id IS NULL")
             return ("asignado_a = ? OR (asignado_a IS NULL AND "
                     f"({condicion_especialidad}))", (u['id'], *especialidades_u))
+
+        def _pendiente_es_suyo(id_p):
+            """False si el pendiente [id_p] existe pero no es de los que ve el usuario de la petición (asignado a otro
+            técnico o de una especialidad que no tiene). Si no existe, True (lo resuelve cada ruta como siempre)."""
+            try:
+                id_p = int(id_p)
+            except (TypeError, ValueError):
+                return True
+            conn = self._conn()
+            try:
+                f = conn.execute("SELECT asignado_a, especialidad_id FROM pendientes WHERE id=?", (id_p,)).fetchone()
+            finally:
+                conn.close()
+            return f is None or usuarios.asignacion_visible(g.usuario_mantpro, f[0], f[1])
 
         @self.app.route('/api/pendientes', methods=['GET'])
         @requiere_token
@@ -1354,6 +1371,11 @@ class ServidorSincronizacion(QThread):
         def api_editar_pendiente():
             try:
                 id_p = request.form.get('id')
+                if not _pendiente_es_suyo(id_p):
+                    # asignado a otro técnico o de una especialidad que no tiene (p. ej. reasignado mientras el móvil
+                    # estaba sin conexión): 403 = el móvil lo quita de su cola y avisa, no se queda reintentando
+                    return jsonify({"status": "error", "error": "sin_permiso",
+                                    "message": idiomas.t("api_sin_permiso_trabajos")}), 403
                 titulo = _sin_marcas(request.form.get('titulo'))
                 detalles = _sin_marcas(request.form.get('detalles'))
                 prioridad = request.form.get('prioridad')
@@ -1436,6 +1458,9 @@ class ServidorSincronizacion(QThread):
                 finally:
                     conn.close()
                 if existe:           # ya borrado (un reintento de la cola del móvil): sigue siendo «ok», como antes
+                    if not _pendiente_es_suyo(id_p):      # de otro técnico (p. ej. reasignado con el móvil sin conexión)
+                        return jsonify({"status": "error", "error": "sin_permiso",
+                                        "message": idiomas.t("api_sin_permiso_trabajos")}), 403
                     try:
                         pendientes_nucleo.borrar(self._lector, g.usuario_mantpro, [id_p])
                     except ValueError:
@@ -1454,24 +1479,21 @@ class ServidorSincronizacion(QThread):
             try:
                 conn = self._conn()
                 c = conn.cursor()
-                # 1. Contar pendientes
+                u = g.usuario_mantpro
                 donde_sede = sedes.condicion(_filtro_sede())
-                c.execute("SELECT COUNT(*) FROM pendientes WHERE " + donde_sede)
-                n_pendientes = c.fetchone()[0]
+                # 1. Pendientes y 3. avisos: los que ve el usuario (igual que las listas); almacén, ninguno
+                n_pendientes = len(pendientes_nucleo.visibles(self._lector.obtener_pendientes(sede=_filtro_sede()), u))
+                n_avisos_total = len(avisos_nucleo.visibles(self._lector.obtener_avisos(sede=_filtro_sede()), u))
 
-                # 2. Contar registros del mes actual
+                # 2. Registros del mes actual: un técnico cuenta solo los suyos; almacén, ninguno
                 mes_actual = datetime.now().strftime("%Y-%m")
-                c.execute("SELECT COUNT(*) FROM tareas WHERE fecha LIKE ? AND " + donde_sede, (f"{mes_actual}%",))
-                n_mes = c.fetchone()[0]
-
-                # 3. Contar avisos activos (lógica simplificada para SQL)
-                c.execute("SELECT titulo, fecha_inicio, frecuencia, duracion_dias, ultima_completada FROM avisos_recurrentes WHERE "
-                          + donde_sede)
-                avisos = c.fetchall()
-
-                # (Nota: Replicar lógica exacta de recurrencia en SQL puro es complejo,
-                # enviamos el total de avisos configurados como dato simple o hacemos un cálculo aproximado)
-                n_avisos_total = len(avisos)
+                filtro_autor, params_autor = _filtro_autor()
+                if usuarios.puede_hacer_trabajos(u):
+                    c.execute("SELECT COUNT(*) FROM tareas WHERE fecha LIKE ? AND " + donde_sede + filtro_autor,
+                              (f"{mes_actual}%", *params_autor))
+                    n_mes = c.fetchone()[0]
+                else:
+                    n_mes = 0
 
                 conn.close()
                 return jsonify({
@@ -1481,8 +1503,33 @@ class ServidorSincronizacion(QThread):
                 })
             except Exception as e: return jsonify({"error": str(e)}), 500
 
+        def _filtro_autor(maquina_id=None):
+            """(texto SQL, parámetros) para limitar una consulta de «tareas» a lo que el usuario ve en el Historial:
+            nada para un administrador; sus trabajos para un técnico (y, en solo lectura, todos los de la máquina
+            [maquina_id], la ficha de la máquina del móvil). Los antiguos sin autor son solo del administrador."""
+            quien = trabajos_nucleo.solo_de(g.usuario_mantpro)
+            if quien is None:
+                return "", []
+            if maquina_id is not None:
+                return " AND (usuario_id = ? OR maquina_id = ?)", [quien, maquina_id]
+            return " AND usuario_id = ?", [quien]
+
+        def _trabajo_es_suyo(id_t):
+            """False si el trabajo [id_t] existe pero el usuario de la petición no puede modificarlo (un técnico solo
+            toca los suyos). Si no existe, True (lo resuelve cada ruta como siempre)."""
+            try:
+                fila = self._lector.obtener_tarea_por_id(int(id_t))
+            except (TypeError, ValueError):
+                return True
+            return fila is None or trabajos_nucleo.puede_modificar(g.usuario_mantpro, fila)
+
+        def _sin_permiso_trabajo():
+            return jsonify({"status": "error", "error": "sin_permiso",
+                            "message": idiomas.t("api_solo_tus_trabajos")}), 403
+
         @self.app.route('/api/historial', methods=['GET'])
         @requiere_token
+        @requiere_tecnico
         def api_historial():
             try:
                 query = request.args.get('q', '').lower()
@@ -1506,6 +1553,17 @@ class ServidorSincronizacion(QThread):
                 sql = ("SELECT id, fecha, descripcion, tags, COALESCE(usuario_nombre,''), maquina_id, sede_id FROM tareas WHERE "
                        + sedes.condicion(_filtro_sede()))
                 params = []
+                # Un técnico solo ve sus trabajos; con ?maquina=<id>, todos los de esa máquina (solo lectura)
+                try:
+                    de_maquina = int(request.args.get('maquina') or 0) or None
+                except (TypeError, ValueError):
+                    de_maquina = None
+                if de_maquina is not None:
+                    sql += " AND maquina_id = ?"
+                    params.append(de_maquina)
+                filtro_autor, params_autor = _filtro_autor(de_maquina)
+                sql += filtro_autor
+                params.extend(params_autor)
 
                 if query:
                     sql += " AND (descripcion LIKE ? OR tags LIKE ?)"
@@ -1595,6 +1653,8 @@ class ServidorSincronizacion(QThread):
                     c.execute("SELECT id, titulo, fecha_inicio, frecuencia, duracion_dias, ultima_completada, "
                               "asignado_a, COALESCE(asignado_nombre,''), especialidad_id FROM avisos_recurrentes")
                     raw_avisos = c.fetchall()
+                elif not usuarios.puede_hacer_trabajos(u):
+                    raw_avisos = []            # p. ej. un usuario solo de almacén: no ve ningún aviso
                 else:
                     especialidades_u = u.get('especialidad_ids') or []
                     interrogantes = ", ".join("?" * len(especialidades_u))
@@ -1827,14 +1887,16 @@ class ServidorSincronizacion(QThread):
 
         @self.app.route('/api/historial_todo', methods=['GET'])
         @requiere_token
+        @requiere_tecnico
         def api_historial_todo():
             # Versión ligera y SIN LIMIT, usada solo por la herramienta de "reenviar fotos"
             # del móvil para poder revisar TODO el histórico, no solo los últimos 50.
             try:
                 conn = self._conn()
                 c = conn.cursor()
+                filtro_autor, params_autor = _filtro_autor()
                 c.execute("SELECT id, descripcion FROM tareas WHERE " + sedes.condicion(sedes.permitidas(g.usuario_mantpro))
-                          + " ORDER BY fecha DESC, id DESC")
+                          + filtro_autor + " ORDER BY fecha DESC, id DESC", params_autor)
                 resultados = []
                 for id_t, desc in c.fetchall():
                     foto = None
@@ -1855,6 +1917,8 @@ class ServidorSincronizacion(QThread):
         def api_editar_historial():
             try:
                 id_t = request.form.get('id')
+                if not _trabajo_es_suyo(id_t):
+                    return _sin_permiso_trabajo()        # 403: el móvil lo quita de su cola y avisa
                 desc_final = _sin_marcas(request.form.get('detalles')) # Ya viene formateada desde el móvil (sin tags FOTO)
                 tags = request.form.get('tags')
                 antes_auditoria = foto_tarea(self._lector, id_t)
@@ -1937,6 +2001,8 @@ class ServidorSincronizacion(QThread):
             # existente SIN tocar el resto de la descripción ni la otra foto.
             try:
                 id_t = request.form.get('id')
+                if not _trabajo_es_suyo(id_t):
+                    return _sin_permiso_trabajo()
                 tipo = request.form.get('tipo')  # 'antes', 'despues' o 'galeria'
                 key = {'antes': 'foto', 'galeria': 'foto_galeria'}.get(tipo, 'foto_despues')
 
@@ -1995,6 +2061,8 @@ class ServidorSincronizacion(QThread):
                     if str(e) == "contrata_solo_admin":
                         return jsonify({"status": "error",
                                         "message": idiomas.t("contrata_err_solo_admin_datos")}), 403
+                    if str(e) == "solo_tus_trabajos":      # el trabajo lo hizo otro: 403, el móvil lo quita de su cola y avisa
+                        return _sin_permiso_trabajo()
                     # cualquier otro: ya no existe, no hay nada que deshacer
                 self.pendiente_actualizado.emit()
                 return jsonify({"status": "ok"})

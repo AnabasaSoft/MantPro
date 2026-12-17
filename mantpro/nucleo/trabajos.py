@@ -53,6 +53,8 @@ def registrar(db, usuario, fecha, titulo, detalles="", tags="", maquina_id=None,
     [sede]: la elegida en el selector (id, lista o None), como al crear un pendiente; con máquina, el trabajo va a
     la sede de la máquina. [firma], [firma_nombre], [firma_motivo]: la firma del cliente o el motivo de no haberla
     (obligatorio uno de los dos si la sede del trabajo la pide; ver firmas.py). ValueError con un código si algo no vale."""
+    if not usuarios.puede_hacer_trabajos(usuario):
+        raise ValueError("sin_permiso")                # solo administradores y técnicos registran trabajos
     titulo = _fotos.limpiar_marcas(db, usuario, titulo).strip()      # las marcas de foto que no ve, fuera
     detalles = _fotos.limpiar_marcas(db, usuario, detalles)
     if not titulo:
@@ -105,17 +107,61 @@ PREFIJO_PREVENTIVO = "Mantenimiento Preventivo: "     # descripción de un traba
 
 
 def puede_modificar(usuario, fila):
-    """Un administrador, todo; un técnico, solo sus trabajos ([fila]: obtener_tarea_por_id)."""
+    """Un administrador, todo; un técnico, solo sus trabajos ([fila]: obtener_tarea_por_id); el resto de roles
+    (almacén, operario), nada. Los antiguos sin autor («Histórico») solo los toca el administrador."""
     u = usuario or usuarios.SESION_ACTUAL
-    return usuarios.es_admin(u) or (u is not None and fila is not None and fila[4] == u.get("id"))
+    if usuarios.es_admin(u):
+        return True
+    return bool(u) and usuarios.puede_hacer_trabajos(u) and fila is not None and fila[4] is not None \
+        and fila[4] == u.get("id")
+
+
+def solo_de(usuario):
+    """Para filtrar listas de trabajos por autor (tareas.usuario_id): None = sin filtro (administrador), el id del
+    técnico (solo los suyos; los «Históricos» sin autor son solo del admin) o 0 (almacén y operario: ninguno)."""
+    u = usuario or usuarios.SESION_ACTUAL
+    if usuarios.es_admin(u):
+        return None
+    return u["id"] if u and usuarios.puede_hacer_trabajos(u) else 0
+
+
+def puede_ver(usuario, fila, lectura_maquina=False):
+    """¿Ve [usuario] el trabajo [fila] (obtener_tarea_por_id) en el Historial? Administrador, todos; técnico, solo los
+    suyos; el resto, ninguno. Con [lectura_maquina] (solo lectura, la ficha de una máquina y el detalle de sus
+    trabajos), el técnico ve también los ajenos que tienen máquina. Para editar o borrar se usa puede_modificar."""
+    u = usuario or usuarios.SESION_ACTUAL
+    if usuarios.es_admin(u):
+        return True
+    if not u or fila is None or not usuarios.puede_hacer_trabajos(u):
+        return False
+    if fila[4] is not None and fila[4] == u.get("id"):
+        return True
+    return bool(lectura_maquina) and fila[6] is not None
+
+
+def filtrar_vistos(usuario, filas, indice_autor):
+    """De [filas] (de cualquier consulta de trabajos), las que ve [usuario] en el Historial (ver solo_de).
+    [indice_autor]: posición del id del autor en cada fila."""
+    quien = solo_de(usuario)
+    return list(filas) if quien is None else [f for f in filas if f[indice_autor] == quien]
 
 
 def _visible(db, usuario, tarea_id):
-    """La fila del trabajo si es de una sede que ve [usuario]; si no (o no existe), ValueError("no_encontrado")."""
+    """La fila del trabajo si es de una sede que ve [usuario]; si no (o no existe), ValueError("no_encontrado").
+    Quién puede MODIFICARLO lo decide puede_modificar (código «solo_tus_trabajos»)."""
     fila = db.obtener_tarea_por_id(tarea_id)
     if not fila or not sedes.de_la_sede(sedes.sede_de("tareas", tarea_id), sedes.permitidas(usuario)):
         raise ValueError("no_encontrado")
     return fila
+
+
+def visible_lectura(db, usuario, tarea_id):
+    """La fila del trabajo para verlo (sin modificarlo): de una sede que ve [usuario] y que puede ver en lectura
+    (puede_ver con lectura_maquina: un técnico ve los suyos y los ajenos con máquina). Si no, None."""
+    fila = db.obtener_tarea_por_id(tarea_id)
+    if not fila or not sedes.de_la_sede(sedes.sede_de("tareas", tarea_id), sedes.permitidas(usuario)):
+        return None
+    return fila if puede_ver(usuario, fila, lectura_maquina=True) else None
 
 
 def _descompletar_aviso(db, fecha, descripcion, tarea_id=None):

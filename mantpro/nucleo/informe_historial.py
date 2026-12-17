@@ -343,16 +343,16 @@ def _miniatura_pdf(carpeta_fotos, nombre, ancho_max=None, alto_max=None):
         return None
 
 
-def datos_graficos(db, fecha_inicio=None, fecha_fin=None, sede=None):
+def datos_graficos(db, fecha_inicio=None, fecha_fin=None, sede=None, solo_de=None):
     """Los datos de la página «Estadísticas del periodo» del informe en PDF: {indicadores (MTBF, MTTR, averías),
     ranking (máquinas con más averías), mensual (averías por mes), pie (trabajos por tipo)}, o None si en el periodo
     no hay ninguna avería (entonces el PDF no lleva esa página). Con [fecha_inicio]/[fecha_fin] ('AAAA-MM-DD'), solo
-    ese periodo; [sede]: solo esa (None = todas). Lo usan el PC (que los dibuja con Qt) y MantPro Web."""
+    ese periodo; [sede]: solo esa (None = todas). [solo_de]: solo los trabajos de ese autor (la tarta; un técnico, solo los suyos). Lo usan el PC (que los dibuja con Qt) y MantPro Web."""
     from . import maquinas
     indicadores = maquinas.indicadores_fiabilidad_global(fecha_inicio, fecha_fin, sede=sede)
     if indicadores["num_averias"] == 0:
         return None
-    registros = db.obtener_todas_cronologico(sede=sede)
+    registros = db.obtener_todas_cronologico(sede=sede, solo_de=solo_de)
     if fecha_inicio and fecha_fin:
         registros = [r for r in registros if r[1] and fecha_inicio <= r[1] <= fecha_fin]
     cuenta = lambda *palabras: sum(1 for r in registros if any(p in (r[3] or "").lower() for p in palabras))   # noqa: E731

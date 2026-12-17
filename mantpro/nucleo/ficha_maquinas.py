@@ -136,7 +136,9 @@ def parecidos(nombre, padre_id=None, excluir_id=None):
 
 def crear(usuario, nombre, padre_id=None, notas="", foto=None, zona_id=None, sede_id=None, confirmar_parecido=False):
     """Da de alta una máquina (o una submáquina, con [padre_id]) y devuelve su id. Una raíz va a [sede_id] (None: la
-    principal si el usuario la ve, si no la primera suya); una submáquina, a la sede de su superior."""
+    principal si el usuario la ve, si no la primera suya); una submáquina, a la sede de su superior. Solo
+    administradores (un técnico solo consulta las máquinas): si no, ValueError("solo_admin")."""
+    _solo_admin(usuario)
     padre_id = _superior(usuario, padre_id)
     zona_id = _zona(zona_id)
     sede_id = _sede(usuario, sede_id) if padre_id is None else None
@@ -152,7 +154,9 @@ def crear(usuario, nombre, padre_id=None, notas="", foto=None, zona_id=None, sed
 def editar(usuario, maquina_id, nombre, padre_id=None, notas="", foto=MANTENER, zona_id=None, sede_id=None,
            confirmar_parecido=False):
     """Guarda los cambios de una máquina. [padre_id]: la nueva superior (no puede ser ella ni una de sus
-    submáquinas). [sede_id]: solo en una raíz; si cambia, se lleva sus submáquinas y sus trabajos."""
+    submáquinas). [sede_id]: solo en una raíz; si cambia, se lleva sus submáquinas y sus trabajos. Solo
+    administradores ("solo_admin")."""
+    _solo_admin(usuario)
     m = visible(usuario, maquina_id)
     if padre_id is not None and padre_id in maquinas.descendientes_ids(maquina_id):
         raise ValueError("superior_no_valida")
@@ -169,7 +173,8 @@ def editar(usuario, maquina_id, nombre, padre_id=None, notas="", foto=MANTENER, 
 
 def borrar(usuario, maquina_id):
     """Borra la máquina con sus submáquinas (y sus repuestos y contadores); sus trabajos se quedan sin máquina.
-    Devuelve cuántas máquinas se han borrado."""
+    Devuelve cuántas máquinas se han borrado. Solo administradores ("solo_admin")."""
+    _solo_admin(usuario)
     visible(usuario, maquina_id)
     ids = maquinas.descendientes_ids(maquina_id)
     maquinas.borrar_maquina(maquina_id)
@@ -243,7 +248,8 @@ def _cantidad(cantidad):
 
 def guardar_repuesto(usuario, maquina_id, material_id, cantidad, notas="", nuevo=True):
     """Añade un repuesto a la máquina ([nuevo]: tiene que ser uno de elegibles_repuesto) o cambia la cantidad y las
-    notas de uno que ya lleva."""
+    notas de uno que ya lleva. Solo administradores ("solo_admin")."""
+    _solo_admin(usuario)
     visible(usuario, maquina_id)
     cantidad = _cantidad(cantidad)
     if nuevo:
@@ -256,7 +262,8 @@ def guardar_repuesto(usuario, maquina_id, material_id, cantidad, notas="", nuevo
 
 
 def quitar_repuesto(usuario, maquina_id, material_id):
-    """La máquina deja de llevar el artículo (que sigue en el almacén)."""
+    """La máquina deja de llevar el artículo (que sigue en el almacén). Solo administradores ("solo_admin")."""
+    _solo_admin(usuario)
     visible(usuario, maquina_id)
     if material_id not in {r["material_id"] for r in almacen.repuestos_de_maquina(maquina_id)}:
         raise ValueError("repuesto_no_existe")
