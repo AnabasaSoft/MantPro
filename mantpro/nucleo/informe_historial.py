@@ -361,8 +361,8 @@ def datos_graficos(db, fecha_inicio=None, fecha_fin=None, sede=None, solo_de=Non
            (_tt("tag_preventivo", "Preventivo"), cuenta("preventivo")),
            (_tt("tag_urgente", "Urgente"), cuenta("urgente", "avería"))] if registros else []
     return {"indicadores": indicadores, "pie": pie,
-            "ranking": maquinas.ranking_averias(fecha_inicio=fecha_inicio, fecha_fin=fecha_fin, sede=sede),
-            "mensual": maquinas.averias_por_mes(fecha_inicio=fecha_inicio, fecha_fin=fecha_fin, sede=sede)}
+            "ranking": maquinas.ranking_averias(fecha_inicio=fecha_inicio, fecha_fin=fecha_fin, sede=sede, solo_de=solo_de),
+            "mensual": maquinas.averias_por_mes(fecha_inicio=fecha_inicio, fecha_fin=fecha_fin, sede=sede, solo_de=solo_de)}
 
 
 def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=None, admin=None):

@@ -313,14 +313,17 @@ def _borrar_maquina_sin_registro(id_maquina):
 
 # ---------------------------------------------------------------- trabajos por máquina
 
-def _contar_tareas(id_maquina, fecha_inicio=None, fecha_fin=None, solo_averias=False):
+def _contar_tareas(id_maquina, fecha_inicio=None, fecha_fin=None, solo_averias=False, solo_de=None):
     """Base común de contar_trabajos/contar_averias: cuenta las tareas de
-    maquina_id, opcionalmente filtrando por tag 'Avería' y/o por rango de
-    fecha ('YYYY-MM-DD')."""
+    maquina_id, opcionalmente filtrando por tag 'Avería', por rango de
+    fecha ('YYYY-MM-DD') y por autor ([solo_de]: tareas.usuario_id; ver trabajos.solo_de)."""
     sql = "SELECT COUNT(*) FROM tareas WHERE maquina_id=?"
     if solo_averias:
         sql += " AND tags LIKE '%Avería%'"
     parametros = [id_maquina]
+    if solo_de is not None:
+        sql += " AND usuario_id = ?"
+        parametros.append(solo_de)
     if fecha_inicio and fecha_fin:
         sql += " AND fecha BETWEEN ? AND ?"
         parametros += [fecha_inicio, fecha_fin]
@@ -330,11 +333,11 @@ def _contar_tareas(id_maquina, fecha_inicio=None, fecha_fin=None, solo_averias=F
     return fila[0] if fila else 0
 
 
-def contar_trabajos(id_maquina, fecha_inicio=None, fecha_fin=None):
+def contar_trabajos(id_maquina, fecha_inicio=None, fecha_fin=None, solo_de=None):
     """Nº de trabajos vinculados directamente a esta máquina (sin submáquinas),
     sea cual sea su etiqueta (avería, urgente, preventivo...). Si se indican
     fecha_inicio/fecha_fin ('YYYY-MM-DD'), solo cuenta los de ese rango."""
-    return _contar_tareas(id_maquina, fecha_inicio, fecha_fin)
+    return _contar_tareas(id_maquina, fecha_inicio, fecha_fin, solo_de=solo_de)
 
 
 def _sedes_cond(sede, columna="sede_id"):
@@ -348,14 +351,14 @@ def _de_sede(m, sede):
     return sedes.de_la_sede(m.get("sede_id"), sede)
 
 
-def _ranking_por(contador, top_n=8, fecha_inicio=None, fecha_fin=None, sede=None):
+def _ranking_por(contador, top_n=8, fecha_inicio=None, fecha_fin=None, sede=None, solo_de=None):
     """Base común de ranking_trabajos/ranking_averias: suma contador() sobre
     cada máquina de nivel superior (incluyendo sus submáquinas) y devuelve
     las top_n con más total, de más a menos, descartando las que están a 0."""
     top_level = [m for m in listar_maquinas() if m["padre_id"] is None and _de_sede(m, sede)]
 
     def total(id_maquina):
-        return sum(contador(i, fecha_inicio, fecha_fin) for i in descendientes_ids(id_maquina))
+        return sum(contador(i, fecha_inicio, fecha_fin, solo_de) for i in descendientes_ids(id_maquina))
 
     datos = sorted(
         ((m["nombre"], total(m["id"])) for m in top_level),
@@ -364,13 +367,13 @@ def _ranking_por(contador, top_n=8, fecha_inicio=None, fecha_fin=None, sede=None
     return [par for par in datos if par[1] > 0][:top_n]
 
 
-def ranking_trabajos(top_n=8, fecha_inicio=None, fecha_fin=None, sede=None):
+def ranking_trabajos(top_n=8, fecha_inicio=None, fecha_fin=None, sede=None, solo_de=None):
     """Máquinas de nivel superior con más trabajos en total (sumando las de sus
     submáquinas), de más a menos, sea cual sea la etiqueta del trabajo (avería,
     urgente, preventivo...), para el ranking "más solicitadas" del dashboard.
     Solo incluye máquinas con al menos un trabajo. Si se indican
     fecha_inicio/fecha_fin ('YYYY-MM-DD'), solo cuenta los de ese rango."""
-    return _ranking_por(contar_trabajos, top_n, fecha_inicio, fecha_fin, sede)
+    return _ranking_por(contar_trabajos, top_n, fecha_inicio, fecha_fin, sede, solo_de)
 
 
 def anios_de_maquina(id_maquina):
@@ -496,23 +499,23 @@ def indicadores_fiabilidad_global(fecha_inicio=None, fecha_fin=None, sede=None):
     return {"num_averias": len(filas), "mtbf_dias": mtbf_dias, "mttr_horas": mttr_horas}
 
 
-def contar_averias(id_maquina, fecha_inicio=None, fecha_fin=None):
+def contar_averias(id_maquina, fecha_inicio=None, fecha_fin=None, solo_de=None):
     """Nº de trabajos marcados como 'Avería' vinculados directamente a esta
     máquina (sin submáquinas). Si se indican fecha_inicio/fecha_fin
     ('YYYY-MM-DD'), solo cuenta las de ese rango."""
-    return _contar_tareas(id_maquina, fecha_inicio, fecha_fin, solo_averias=True)
+    return _contar_tareas(id_maquina, fecha_inicio, fecha_fin, solo_averias=True, solo_de=solo_de)
 
 
-def ranking_averias(top_n=8, fecha_inicio=None, fecha_fin=None, sede=None):
+def ranking_averias(top_n=8, fecha_inicio=None, fecha_fin=None, sede=None, solo_de=None):
     """Máquinas de nivel superior con más averías (sumando las de sus
     submáquinas), de más a menos, para el ranking de "más problemáticas"
     del dashboard. Solo incluye máquinas con al menos una avería. Si se
     indican fecha_inicio/fecha_fin ('YYYY-MM-DD'), solo cuenta las averías
     de ese rango (p. ej. para un PDF exportado por rango)."""
-    return _ranking_por(contar_averias, top_n, fecha_inicio, fecha_fin, sede)
+    return _ranking_por(contar_averias, top_n, fecha_inicio, fecha_fin, sede, solo_de)
 
 
-def averias_por_mes(n_meses=12, fecha_inicio=None, fecha_fin=None, sede=None):
+def averias_por_mes(n_meses=12, fecha_inicio=None, fecha_fin=None, sede=None, solo_de=None):
     """Nº de averías registradas por mes, en orden cronológico. Devuelve una
     lista de tuplas ('YYYY-MM', cantidad). Sin fecha_inicio/fecha_fin,
     cubre los últimos n_meses meses (incluido el actual), como en el
@@ -521,9 +524,12 @@ def averias_por_mes(n_meses=12, fecha_inicio=None, fecha_fin=None, sede=None):
     sql = ("SELECT substr(fecha,1,7) AS mes, COUNT(*) AS n FROM tareas WHERE tags LIKE '%Avería%' AND fecha IS NOT NULL AND fecha != '' AND "
            + _sedes_cond(sede))
     parametros = []
+    if solo_de is not None:                 # un técnico, solo sus averías (trabajos.solo_de)
+        sql += " AND usuario_id = ?"
+        parametros.append(solo_de)
     if fecha_inicio and fecha_fin:
         sql += " AND fecha BETWEEN ? AND ?"
-        parametros = [fecha_inicio, fecha_fin]
+        parametros += [fecha_inicio, fecha_fin]
     sql += " GROUP BY mes"
     con = _conn()
     filas = con.execute(sql, parametros).fetchall()

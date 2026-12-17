@@ -432,6 +432,8 @@ class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistra
             tm = mb.addMenu(t("menu_herramientas"))
             tm.addAction(QAction(tt("menu_cambiar_password", "🔑 Cambiar mi contraseña"), self,
                                  triggered=self.cambiar_mi_password))
+            if usuarios.es_solo_almacen():      # quien usa MantPro Stock en el móvil saca él mismo el QR para conectarlo
+                tm.addAction(QAction(t("menu_sync_qr"), self, triggered=self.mostrar_dialogo_qr))
             self._menus_comunes(mb, tm)
             return
 

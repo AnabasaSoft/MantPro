@@ -54,7 +54,8 @@ def datos(db, usuario, sede=None, hoy=None):
     """Todo el Dashboard de [usuario] (dict de sesión) en [sede] (id, lista de ids o None = todas).
     [db]: GestorBaseDatos o LectorBD. Los costes solo para administradores (None para el resto)."""
     hoy = hoy or date.today()
-    registros = db.obtener_todas_cronologico(sede=sede, solo_de=_trabajos.solo_de(usuario))   # un técnico, solo los suyos
+    quien = _trabajos.solo_de(usuario)         # un técnico, solo los suyos (registros, ranking y averías por mes)
+    registros = db.obtener_todas_cronologico(sede=sede, solo_de=quien)
     indicadores = maquinas.indicadores_fiabilidad_global(sede=sede)
     return {
         "avisos_pendientes": _avisos.pendientes_hoy(_avisos.visibles(db.obtener_avisos(sede=sede), usuario),
@@ -63,8 +64,8 @@ def datos(db, usuario, sede=None, hoy=None):
         "registros_mes": registros_del_mes(registros, hoy),
         "mtbf_dias": indicadores["mtbf_dias"],
         "mttr_horas": indicadores["mttr_horas"],
-        "ranking_trabajos": maquinas.ranking_trabajos(sede=sede),
-        "averias_por_mes": maquinas.averias_por_mes(sede=sede),
+        "ranking_trabajos": maquinas.ranking_trabajos(sede=sede, solo_de=quien),
+        "averias_por_mes": maquinas.averias_por_mes(sede=sede, solo_de=quien),
         "distribucion": distribucion(registros),
         "costes": costes.resumen(sede=sede) if usuarios.es_admin(usuario) else None,
     }
