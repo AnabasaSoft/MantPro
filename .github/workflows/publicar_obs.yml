@@ -73,8 +73,22 @@ jobs:
         cp "$GITHUB_WORKSPACE/empaquetado/obs/mantpro.spec" "$GITHUB_WORKSPACE/empaquetado/obs/_service" .
         sed -i "s/^Version:.*/Version:        $VERSION/" mantpro.spec
         grep "^Version:" mantpro.spec
-        osc vc -m "Update to version $VERSION
-          * https://github.com/AnabasaSoft/MantPro/releases/tag/v$VERSION"
+        # Entrada del .changes escrita aquí, con el mismo formato que «osc vc»: desde
+        # diciembre de 2026 el osc de Ubuntu ya no trae /usr/lib/build/vc (paquete «build»)
+        # y «osc vc» falla. Si la versión ya está (relanzar el mismo tag), no se repite.
+        if ! grep -q "^- Update to version $VERSION\$" mantpro.changes; then
+          {
+            echo "-------------------------------------------------------------------"
+            echo "$(LC_ALL=C date -u '+%a %b %e %H:%M:%S UTC %Y') - $VC_REALNAME <$VC_MAILADDR>"
+            echo
+            echo "- Update to version $VERSION"
+            echo "  * https://github.com/AnabasaSoft/MantPro/releases/tag/v$VERSION"
+            echo
+            cat mantpro.changes
+          } > mantpro.changes.nuevo
+          mv mantpro.changes.nuevo mantpro.changes
+        fi
+        head -6 mantpro.changes
         osc status
         osc ci -m "Actualizar a la versión $VERSION"
 
