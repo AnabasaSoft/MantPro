@@ -124,7 +124,8 @@ def bajo_minimo(sede):
 
 def detalle(material_id, limite=20):
     """El panel de debajo de la tabla: {nombre, usado_en (texto o ""), otros_almacenes (texto o ""), movimientos:
-    [{tipo, icono, texto}]} con los [limite] últimos movimientos."""
+    [{tipo, icono, texto}], foto, descripcion} con los [limite] últimos movimientos (a la derecha, la foto y la
+    descripción del artículo, como en el PC)."""
     t = idiomas.t
     m = almacen.obtener_material(material_id) or {}
     nombre = m.get("nombre") or ""
@@ -147,7 +148,8 @@ def detalle(material_id, limite=20):
         movimientos.append({"tipo": mov["tipo"], "texto": texto})
     return {"nombre": nombre, "titulo": t("lbl_historial_de").format(nombre=nombre),
             "usado_en": t("lbl_usado_en").format(maquinas=", ".join(usado)) if usado else "",
-            "otros_almacenes": otros, "movimientos": movimientos}
+            "otros_almacenes": otros, "movimientos": movimientos,
+            "foto": m.get("foto") or "", "descripcion": m.get("descripcion") or ""}
 
 
 # ---------------------------------------------------------------- entradas y salidas
