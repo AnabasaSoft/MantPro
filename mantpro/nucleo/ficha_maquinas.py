@@ -405,6 +405,39 @@ def lecturas_de(contador_id):
             for l in contadores.lecturas(contador_id)]
 
 
+def _fecha_edicion(fecha):
+    """datetime a partir de AAAA-MM-DDTHH:MM[:SS], AAAA-MM-DD HH:MM o datetime; si no, «fecha_no_valida»."""
+    from datetime import datetime
+    if isinstance(fecha, datetime):
+        return fecha.replace(microsecond=0)
+    texto = str(fecha or "").strip().replace(" ", "T")
+    if len(texto) < 16:
+        raise ValueError("fecha_no_valida")
+    try:
+        return datetime.fromisoformat(texto[:19])
+    except ValueError:
+        raise ValueError("fecha_no_valida")
+
+
+def editar_lectura(usuario, contador_id, lectura_id, valor, fecha):
+    """Corrige el valor y la fecha de una lectura (administradores). No se exige que la serie sea creciente."""
+    from datetime import datetime, timedelta
+    from . import contadores
+    _solo_admin(usuario)
+    contador_visible(usuario, contador_id)
+    if lectura_id not in {l["id"] for l in contadores.lecturas(contador_id)}:
+        raise ValueError("no_encontrado")
+    valor = _lectura(valor)
+    if valor is None:
+        raise ValueError("lectura_no_valida")
+    momento = _fecha_edicion(fecha)
+    if momento > datetime.now() + timedelta(minutes=5):
+        raise ValueError("fecha_futura")
+    if not contadores.editar_lectura(lectura_id, valor, momento.isoformat(timespec="seconds")):
+        raise ValueError("no_guardado")
+    return True
+
+
 def borrar_lectura(usuario, contador_id, lectura_id):
     """Borra una lectura mal puesta (administradores)."""
     from . import contadores

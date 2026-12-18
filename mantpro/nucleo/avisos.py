@@ -27,6 +27,7 @@ errores son códigos (ValueError), nunca texto.
 Cada aviso es una fila de GestorBaseDatos.obtener_avisos:
 (id, titulo, fecha_inicio, frecuencia, duracion_dias, ultima_completada, asignado_a, asignado_nombre, especialidad_id)."""
 
+import math
 from datetime import date, timedelta
 
 from .. import idiomas
@@ -521,7 +522,7 @@ def lectura(texto):
     if texto is None or (isinstance(texto, str) and not texto.strip()):
         return None
     valor = texto if isinstance(texto, (int, float)) and not isinstance(texto, bool) else contadores.numero(texto)
-    if valor is None or valor < 0:
+    if valor is None or not math.isfinite(valor) or valor < 0:   # «nan» o «inf» también se rechazan
         raise ValueError("lectura_no_valida")
     return valor
 

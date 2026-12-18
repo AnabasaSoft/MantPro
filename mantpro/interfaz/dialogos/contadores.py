@@ -25,8 +25,8 @@ from datetime import datetime
 
 from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QGridLayout, QLabel, QLineEdit, QPushButton,
                              QTableWidget, QTableWidgetItem, QHeaderView, QAbstractItemView, QMessageBox,
-                             QDialogButtonBox, QComboBox, QGroupBox, QCheckBox, QWidget)
-from PyQt6.QtCore import Qt, pyqtSignal
+                             QDialogButtonBox, QComboBox, QGroupBox, QCheckBox, QWidget, QDateTimeEdit)
+from PyQt6.QtCore import Qt, pyqtSignal, QDateTime
 
 from ... import idiomas
 from ..comun import tt
@@ -165,6 +165,49 @@ class DialogoEditarContador(QDialog):
 
 # ----------------------------------------------------------------- lecturas
 
+def _qdatetime_formato():
+    """Formato de QDateTimeEdit según el idioma (el euskera escribe AAAA/MM/DD, el alemán DD.MM.AAAA)."""
+    fecha = {"eu": "yyyy/MM/dd", "de": "dd.MM.yyyy"}.get(idiomas.get_idioma(), "dd/MM/yyyy")
+    return fecha + " HH:mm"
+
+
+class DialogoEditarLectura(QDialog):
+    """Corrige la fecha/hora y el valor de una lectura ya registrada (solo administradores)."""
+
+    def __init__(self, parent, lectura, unidad=""):
+        super().__init__(parent)
+        self.setWindowTitle(tt("title_editar_lectura", "Editar lectura"))
+        self.setMinimumWidth(380)
+        self.fecha = None
+        self.valor = None
+        v = QVBoxLayout(self)
+        v.addWidget(QLabel(tt("lbl_fecha_lectura", "Fecha y hora:")))
+        self.campo_fecha = QDateTimeEdit()
+        self.campo_fecha.setCalendarPopup(True)
+        self.campo_fecha.setDisplayFormat(_qdatetime_formato())
+        try:
+            momento = datetime.fromisoformat(lectura["fecha"])
+            self.campo_fecha.setDateTime(QDateTime(momento.year, momento.month, momento.day, 0, 0).addSecs(momento.hour * 3600 + momento.minute * 60))
+        except (ValueError, TypeError, KeyError):
+            self.campo_fecha.setDateTime(QDateTime.currentDateTime())
+        v.addWidget(self.campo_fecha)
+        v.addWidget(QLabel(tt("lbl_lectura", "Lectura:")))
+        fila = QHBoxLayout()
+        self.campo_valor = QLineEdit(contadores.cifra(lectura["valor"]))
+        fila.addWidget(self.campo_valor, 1)
+        if unidad:
+            fila.addWidget(QLabel(unidad))
+        v.addLayout(fila)
+        v.addWidget(_botones(self))
+        self.campo_valor.setFocus()
+        self.campo_valor.selectAll()
+
+    def accept(self):
+        self.valor = self.campo_valor.text().strip()
+        self.fecha = self.campo_fecha.dateTime().toString("yyyy-MM-ddTHH:mm")
+        super().accept()
+
+
 class DialogoLecturas(QDialog):
     """Historial de lecturas de un contador (el admin puede borrar una mal puesta)."""
 
@@ -187,11 +230,16 @@ class DialogoLecturas(QDialog):
         self.tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
         self.tabla.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.tabla.setSelectionMode(QAbstractItemView.SelectionMode.SingleSelection)
+        self.tabla.itemDoubleClicked.connect(lambda *_: self._editar())
         v.addWidget(self.tabla)
         fila = QHBoxLayout()
         self.btn_borrar = QPushButton(tt("btn_borrar_lectura", "🗑️ Borrar lectura"))
         self.btn_borrar.clicked.connect(self._borrar)
         self.btn_borrar.setVisible(usuarios.es_admin())
+        self.btn_editar = QPushButton(tt("btn_editar_lectura", "✏️ Editar lectura"))
+        self.btn_editar.clicked.connect(self._editar)
+        self.btn_editar.setVisible(usuarios.es_admin())
+        fila.addWidget(self.btn_editar)
         fila.addWidget(self.btn_borrar); fila.addStretch()
         cerrar = QPushButton(tt("btn_cerrar", "Cerrar")); cerrar.clicked.connect(self.accept); fila.addWidget(cerrar)
         v.addLayout(fila)
@@ -209,6 +257,31 @@ class DialogoLecturas(QDialog):
                 if c == 0: it.setData(Qt.ItemDataRole.UserRole, l["id"])
                 if c == 1: it.setTextAlignment(Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
                 self.tabla.setItem(r, c, it)
+
+    def _editar(self):
+        if not usuarios.es_admin():
+            return
+        fila = self.tabla.currentRow()
+        if fila < 0: return
+        lectura_id = self.tabla.item(fila, 0).data(Qt.ItemDataRole.UserRole)
+        lectura = next((l for l in contadores.lecturas(self.contador_id) if l["id"] == lectura_id), None)
+        if not lectura: return
+        dlg = DialogoEditarLectura(self, lectura, self.unidad)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        try:
+            ficha_maquinas.editar_lectura(usuarios.SESION_ACTUAL, self.contador_id, lectura_id, dlg.valor, dlg.fecha)
+        except ValueError as e:
+            textos = {"lectura_no_valida": tt("msg_lectura_no_valida", "Escribe la lectura como un número (p. ej. 1530 o 1530,5)."),
+                      "fecha_futura": tt("msg_fecha_lectura_futura", "La fecha de la lectura no puede estar en el futuro."),
+                      "fecha_no_valida": tt("msg_fecha_lectura_no_valida", "La fecha de la lectura no es válida.")}
+            QMessageBox.warning(self, self.windowTitle(), textos.get(str(e), tt("msg_error_guardar_lectura", "No se ha podido guardar la lectura.")))
+            return
+        self._cargar()
+        for r in range(self.tabla.rowCount()):
+            if self.tabla.item(r, 0).data(Qt.ItemDataRole.UserRole) == lectura_id:
+                self.tabla.selectRow(r)
+                break
 
     def _borrar(self):
         fila = self.tabla.currentRow()

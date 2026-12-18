@@ -376,6 +376,39 @@ def borrar_lectura(lectura_id):
     return True
 
 
+def editar_lectura(lectura_id, valor, fecha):
+    """Corrige el valor y la fecha de una lectura ya registrada (no toca quién
+    la apuntó, el origen ni el preventivo ligado). Si no cambia nada no audita."""
+    con = _conn()
+    fila = con.execute("SELECT l.*, c.nombre, c.unidad, c.maquina_id FROM lecturas_contador l "
+                       "JOIN contadores c ON c.id = l.contador_id WHERE l.id=?", (lectura_id,)).fetchone()
+    if not fila:
+        con.close()
+        return False
+    nueva_fecha = _fecha_lectura(fecha)
+    if nueva_fecha[:16] == (fila["fecha"] or "")[:16]:
+        # El PC y la web editan al minuto: si el minuto no cambia se conservan los segundos
+        # guardados, para no reordenar lecturas del mismo minuto ni auditar un cambio vacío.
+        nueva_fecha = fila["fecha"]
+    cambios = []
+    unidad = fila["unidad"] or ""
+    if valor != fila["valor"]:
+        cambios.append({"campo": "Lectura", "antes": con_unidad(fila["valor"], unidad),
+                        "despues": con_unidad(valor, unidad)})
+    if nueva_fecha != fila["fecha"]:
+        cambios.append({"campo": "Fecha", "antes": fila["fecha"].replace("T", " ")[:16],
+                        "despues": nueva_fecha.replace("T", " ")[:16]})
+    if not cambios:
+        con.close()
+        return True
+    con.execute("UPDATE lecturas_contador SET valor=?, fecha=? WHERE id=?", (valor, nueva_fecha, lectura_id))
+    con.commit()
+    con.close()
+    from . import usuarios
+    usuarios.auditar("maquinas", "editar", f"{fila['nombre']} — {_ruta_maquina(fila['maquina_id'])}", cambios=cambios)
+    return True
+
+
 def ritmo_diario(contador_id, con=None):
     """Uso medio por día (unidades/día) con las lecturas de los últimos 180
     días, o None si no hay datos suficientes. Sirve para estimar la fecha en
