@@ -2133,5 +2133,8 @@
   "aud_acc_recuperar": "♻️ Recuperado da lixeira",
   "aud_acc_vaciar": "🗑️ Excluído da lixeira",
   "aud_f_dias_papelera": "Dias na lixeira",
-  "aud_t_papelera_caducado": "Expirado após {n} dias na lixeira"
+  "aud_t_papelera_caducado": "Expirado após {n} dias na lixeira",
+  "api_pendiente_reasignado": "Este serviço pendente foi atribuído a outro técnico ou não é mais da sua especialidade.",
+  "autor_movil_anterior": "Usuário anterior do celular",
+  "aud_t_autor_generico": "Enviado com autor genérico"
 }

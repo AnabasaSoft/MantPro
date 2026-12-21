@@ -625,7 +625,7 @@ def _tolerante(fecha, minutos, personas, repuestos):
 def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=None, personas=1, lista=None,
               foto=None, fotos=MANTENER, foto_despues=None, texto=None, estricto=True, maquina_id=MANTENER,
               firma=None, firma_nombre="", firma_motivo="", contrata_id=MANTENER, contrata_importe=MANTENER,
-              contrata_factura=MANTENER, conservar_ref=False):
+              contrata_factura=MANTENER, conservar_ref=False, sin_autor=False):
     """Pasa un pendiente al historial (lo que hace «✅ Completar» en el PC, en MantPro Web y en la app MantPro)
     y devuelve el id del trabajo nuevo.
     [fecha]: AAAA-MM-DD. [repuestos]: [{material_id, cantidad}], que se descuentan del stock. [minutos] y
@@ -644,7 +644,9 @@ def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=N
     [estricto]=False: lo que llega de la cola de un móvil (ver
     _tolerante; la lista tampoco es obligatoria).
     Las marcas de foto de [texto] que el usuario no ve se quitan; la referencia [REF:...] también salvo con
-    [conservar_ref] (la API del móvil), pero la del pendiente original se vuelve a poner si el texto no la trae."""
+    [conservar_ref] (la API del móvil), pero la del pendiente original se vuelve a poner si el texto no la trae.
+    [sin_autor]: el trabajo (y su consumo) queda sin autor (usuario_id NULL) con el nombre genérico «usuario anterior del
+    móvil»; los permisos se comprueban igual con [usuario]."""
     fila = _accesibles(db, usuario, [pendiente_id], estricto)[0]
     sede_trabajo = sedes.sede_de("pendientes", pendiente_id)
     actual = maquina_de(pendiente_id)
@@ -701,11 +703,14 @@ def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=N
     refs = _fotos.refs_en(fila[2]) + (_fotos.refs_en((texto[0] or "") + "\n" + (texto[1] or "")) if texto and conservar_ref else [])
     descripcion = _fotos.guardar_descripcion_segura(db, usuario, descripcion, extra=_fotos.nombres_canonicos(fila[2]) + nuevas,
                                                     refs=refs)
-    usuario_id = usuario["id"] if usuario else usuarios.id_actual()
-    usuario_nombre = usuario["nombre"] if usuario else usuarios.nombre_actual()
+    if sin_autor:
+        usuario_id, usuario_nombre = None, idiomas.t("autor_movil_anterior")
+    else:
+        usuario_id = usuario["id"] if usuario else usuarios.id_actual()
+        usuario_nombre = usuario["nombre"] if usuario else usuarios.nombre_actual()
     tarea_id = db.agregar_tarea(fecha, descripcion, tags or "", usuario_id, usuario_nombre,
                                 sede_id=sede_trabajo, maquina_id=maquina_id,
-                                firma=firma, firma_nombre=firma_nombre, firma_motivo=firma_motivo)
+                                firma=firma, firma_nombre=firma_nombre, firma_motivo=firma_motivo, sin_autor=sin_autor)
     if not tarea_id:
         raise ValueError("no_guardado")
     consumos.registrar_consumo(tarea_id, items, usuario_id, usuario_nombre, titulo, fecha)

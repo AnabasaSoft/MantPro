@@ -18,6 +18,8 @@ máquina, los artículos y la sede tienen que ser de los que ve el usuario."""
 
 import re
 
+from .. import idiomas
+
 from . import checklists, consumos, contratas, firmas as _firmas, fotos as _fotos, mano_obra, maquinas, papelera, sedes, usuarios
 from .pendientes import MAX_MINUTOS, MAX_PERSONAS, _fecha, _repuestos
 
@@ -46,13 +48,15 @@ def pide_firma(usuario, maquina_id=None, sede=None):
 def registrar(db, usuario, fecha, titulo, detalles="", tags="", maquina_id=None, horas_paro=None, sede=None,
               repuestos=(), minutos=None, personas=1, foto=None, foto_despues=None, fotos=(),
               firma=None, firma_nombre="", firma_motivo="", contrata_id=None, contrata_importe=None,
-              contrata_factura=None):
+              contrata_factura=None, sin_autor=False):
     """Guarda un trabajo hecho y devuelve su id. [contrata_id]: la contrata externa que lo hizo (un proveedor marcado
     como contrata; una caducada se admite). [contrata_importe] (sin IVA) y [contrata_factura]: solo los guarda un
     administrador; de otro usuario se ignoran (ver contratas.preparar). [horas_paro]: solo si es una avería (None = sin parada).
     [sede]: la elegida en el selector (id, lista o None), como al crear un pendiente; con máquina, el trabajo va a
     la sede de la máquina. [firma], [firma_nombre], [firma_motivo]: la firma del cliente o el motivo de no haberla
-    (obligatorio uno de los dos si la sede del trabajo la pide; ver firmas.py). ValueError con un código si algo no vale."""
+    (obligatorio uno de los dos si la sede del trabajo la pide; ver firmas.py). [sin_autor]: el trabajo (y su consumo de
+    materiales) queda sin autor (usuario_id NULL) con el nombre genérico «usuario anterior del móvil»; los permisos se
+    comprueban igual con [usuario] (el móvil que cambió de usuario con cambios sin enviar). ValueError con un código si algo no vale."""
     if not usuarios.puede_hacer_trabajos(usuario):
         raise ValueError("sin_permiso")                # solo administradores y técnicos registran trabajos
     titulo = _fotos.limpiar_marcas(db, usuario, titulo).strip()      # las marcas de foto que no ve, fuera
@@ -76,8 +80,11 @@ def registrar(db, usuario, fecha, titulo, detalles="", tags="", maquina_id=None,
     items = _repuestos(repuestos, usuario)
     firma, firma_nombre, firma_motivo = _firmas.comprobar(_sede_nuevo(usuario, maquina_id, sede, permitidas), firma, firma_nombre, firma_motivo)
     de_contrata = contratas.preparar(usuario, {}, contrata_id, contrata_importe, contrata_factura, MANTENER)
-    usuario_id = usuario["id"] if usuario else usuarios.id_actual()
-    usuario_nombre = usuario["nombre"] if usuario else usuarios.nombre_actual()
+    if sin_autor:
+        usuario_id, usuario_nombre = None, idiomas.t("autor_movil_anterior")
+    else:
+        usuario_id = usuario["id"] if usuario else usuarios.id_actual()
+        usuario_nombre = usuario["nombre"] if usuario else usuarios.nombre_actual()
     # Guarda final: solo fotos que el usuario ve o que sube esta operación, y nada que se forme al juntar trozos
     desc_final = _fotos.guardar_descripcion_segura(
         db, usuario, descripcion(titulo, (detalles or "").strip(), foto, foto_despues, fotos),
@@ -85,7 +92,7 @@ def registrar(db, usuario, fecha, titulo, detalles="", tags="", maquina_id=None,
     tarea_id = db.agregar_tarea(fecha, desc_final,
                                 tags or "", usuario_id, usuario_nombre, maquina_id=maquina_id, horas_paro=horas_paro,
                                 sede_id=sedes.para_nuevo(sede if sede is not None else permitidas, usuario),
-                                firma=firma, firma_nombre=firma_nombre, firma_motivo=firma_motivo)
+                                firma=firma, firma_nombre=firma_nombre, firma_motivo=firma_motivo, sin_autor=sin_autor)
     if not tarea_id:
         raise ValueError("no_guardado")
     # Repuestos usados: salen del stock y quedan con el trabajo y su precio

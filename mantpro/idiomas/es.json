@@ -2133,5 +2133,8 @@
   "aud_acc_recuperar": "♻️ Recuperado de la papelera",
   "aud_acc_vaciar": "🗑️ Eliminado de la papelera",
   "aud_f_dias_papelera": "Días en la papelera",
-  "aud_t_papelera_caducado": "Caducado tras {n} días en la papelera"
+  "aud_t_papelera_caducado": "Caducado tras {n} días en la papelera",
+  "api_pendiente_reasignado": "Este trabajo pendiente se ha asignado a otro técnico o ya no es de tu especialidad.",
+  "autor_movil_anterior": "Usuario anterior del móvil",
+  "aud_t_autor_generico": "Enviado con autor genérico"
 }

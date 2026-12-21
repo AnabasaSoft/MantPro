@@ -264,12 +264,14 @@ class GestorBaseDatos:
         except: return False
 
     def agregar_tarea(self, f, d, t, usuario_id=None, usuario_nombre=None, maquina_id=None, horas_paro=None, sede_id=None,
-                     firma=None, firma_nombre=None, firma_motivo=None, aviso_id=None):
-        """Guarda un registro atribuido al usuario que ha iniciado sesión. Con máquina, la sede
+                     firma=None, firma_nombre=None, firma_motivo=None, aviso_id=None, sin_autor=False):
+        """Guarda un registro atribuido al usuario que ha iniciado sesión (con [sin_autor] queda con usuario_id NULL
+        y el [usuario_nombre] dado, sin sustituirlo por el usuario del PC). Con máquina, la sede
         es la de la máquina (disparador); sin máquina, [sede_id] (None = la principal). La firma del cliente
         (o el motivo de no haberla) se guarda en el mismo INSERT."""
-        if usuario_id is None: usuario_id = usuarios.id_actual()
-        if usuario_nombre is None: usuario_nombre = usuarios.nombre_actual()
+        if not sin_autor:
+            if usuario_id is None: usuario_id = usuarios.id_actual()
+            if usuario_nombre is None: usuario_nombre = usuarios.nombre_actual()
         try:
             conn = self.conectar(); c = conn.cursor()
             c.execute('INSERT INTO tareas (fecha,descripcion,tags,usuario_id,usuario_nombre,maquina_id,horas_paro,sede_id,firma,firma_nombre,firma_motivo,aviso_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',

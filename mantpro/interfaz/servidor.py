@@ -447,6 +447,17 @@ class ServidorSincronizacion(QThread):
                 return func(*args, **kwargs)
             return envoltorio
 
+        def _autor_generico():
+            """El móvil que cambió de usuario con cambios sin enviar los manda con autor_generico=1: el trabajo creado
+            queda sin autor («usuario anterior del móvil»). Los permisos se comprueban igual con el usuario del token."""
+            return (request.form.get('autor_generico') or "").strip().lower() in ("1", "true")
+
+        def _auditar_autor_generico(titulo, tarea_id):
+            """Apunta en el registro de cambios que el trabajo se envió con autor genérico (el actor es el usuario real
+            del token)."""
+            usuarios.auditar("trabajos", "crear", (titulo or "").split("\n")[0], detalle="Enviado con autor genérico",
+                             objeto_id=tarea_id)
+
         def requiere_tecnico(func):
             from functools import wraps
 
@@ -837,15 +848,19 @@ class ServidorSincronizacion(QThread):
                 # Firma del cliente: tolerante (la app pudo cachear una configuración vieja de la sede, nunca se
                 # rechaza) y en el mismo INSERT, para que el trabajo nunca quede a medias
                 firma_f, firma_n, firma_m = firmas.comprobar(sede_alta, firma_f, firma_n, firma_m, estricto=False)
+                sin_autor = _autor_generico()
                 with get_db_connection(self.db_path) as conn:
                     cursor = conn.cursor()
                     cursor.execute('INSERT INTO tareas (fecha, descripcion, tags, raw_desc, foto, usuario_id, usuario_nombre, maquina_id, sede_id, firma, firma_nombre, firma_motivo) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
                                    (fecha_final, desc_final, tags, _raw_desc_para_bd(raw_desc, ruta_local), filename,
-                                    usuario['id'], usuario['nombre'], maquina_id, sede_alta,
+                                    None if sin_autor else usuario['id'],
+                                    idiomas.t("autor_movil_anterior") if sin_autor else usuario['nombre'], maquina_id, sede_alta,
                                     firma_f or None, firma_n or None, firma_m or None))
                     nueva_tarea = cursor.lastrowid
                     conn.commit()
-                self._descontar_materiales_trabajo(request, usuario, titulo, nueva_tarea, fecha_final)
+                self._descontar_materiales_trabajo(request, usuario, titulo, nueva_tarea, fecha_final, sin_autor=sin_autor)
+                if sin_autor:
+                    _auditar_autor_generico(titulo, nueva_tarea)
                 self._tiempo_trabajo(request, nueva_tarea)
                 _aplicar_contrata_movil(nueva_tarea, _contrata_pedida(), registrar=False)
 
@@ -1163,8 +1178,9 @@ class ServidorSincronizacion(QThread):
                 contrata_completar = _contrata_pedida()
                 # Lo hace el núcleo, igual que el PC y MantPro Web (en modo tolerante: lo que llega de la cola
                 # del móvil no se puede quedar atascado). Se queda en la sede del pendiente.
+                sin_autor = _autor_generico()
                 try:
-                    pendientes_nucleo.completar(
+                    tarea_nueva = pendientes_nucleo.completar(
                         self._lector, usuario, int(id_pend), fecha_final, tags,
                         repuestos=materiales if isinstance(materiales, list) else [],
                         minutos=mano_obra.leer_duracion(minutos_txt + " min") if minutos_txt else None,
@@ -1173,12 +1189,14 @@ class ServidorSincronizacion(QThread):
                         texto=(titulo, detalles), estricto=False, conservar_ref=True,
                         maquina_id=maquina_completar or pendientes_nucleo.MANTENER,
                         contrata_id=contrata_completar,
-                        firma=firma_f or None, firma_nombre=firma_n, firma_motivo=firma_m)
+                        firma=firma_f or None, firma_nombre=firma_n, firma_motivo=firma_m, sin_autor=sin_autor)
                 except (ValueError, TypeError) as e:
                     # El pendiente no existe (id inválido, ya completado o aún no sincronizado desde el móvil)
                     # o no es de una sede del técnico: no se crea nada en el historial, para no duplicar.
                     print(f"completar_pendiente rechazado: {e}")
                     return jsonify({"status": "error", "message": idiomas.t("api_pendiente_no_existe")}), 404
+                if sin_autor:
+                    _auditar_autor_generico(titulo, tarea_nueva)
                 if materiales:
                     self.stock_actualizado.emit()
 
@@ -1374,8 +1392,8 @@ class ServidorSincronizacion(QThread):
                 if not _pendiente_es_suyo(id_p):
                     # asignado a otro técnico o de una especialidad que no tiene (p. ej. reasignado mientras el móvil
                     # estaba sin conexión): 403 = el móvil lo quita de su cola y avisa, no se queda reintentando
-                    return jsonify({"status": "error", "error": "sin_permiso",
-                                    "message": idiomas.t("api_sin_permiso_trabajos")}), 403
+                    return jsonify({"status": "error", "error": "pendiente_de_otro",
+                                    "message": idiomas.t("api_pendiente_reasignado")}), 403
                 titulo = _sin_marcas(request.form.get('titulo'))
                 detalles = _sin_marcas(request.form.get('detalles'))
                 prioridad = request.form.get('prioridad')
@@ -1459,8 +1477,8 @@ class ServidorSincronizacion(QThread):
                     conn.close()
                 if existe:           # ya borrado (un reintento de la cola del móvil): sigue siendo «ok», como antes
                     if not _pendiente_es_suyo(id_p):      # de otro técnico (p. ej. reasignado con el móvil sin conexión)
-                        return jsonify({"status": "error", "error": "sin_permiso",
-                                        "message": idiomas.t("api_sin_permiso_trabajos")}), 403
+                        return jsonify({"status": "error", "error": "pendiente_de_otro",
+                                        "message": idiomas.t("api_pendiente_reasignado")}), 403
                     try:
                         pendientes_nucleo.borrar(self._lector, g.usuario_mantpro, [id_p])
                     except ValueError:
@@ -1818,7 +1836,15 @@ class ServidorSincronizacion(QThread):
                 lista = checklists.normalizar_items(request.form.get('checklist', ''))
                 lectura = request.form.get('lectura')
                 firma_f, firma_n, firma_m = self._procesar_firma(request)
-                avisos_nucleo.completar(
+                sin_autor = _autor_generico()
+                ultima_antes = 0
+                if sin_autor:
+                    con_ult = self._conn()
+                    try:
+                        ultima_antes = con_ult.execute("SELECT COALESCE(MAX(id), 0) FROM tareas").fetchone()[0]
+                    finally:
+                        con_ult.close()
+                tarea_nueva = avisos_nucleo.completar(
                     self._lector, g.usuario_mantpro, id_aviso, fecha=request.form.get('fecha_custom') or None,
                     lista=(lista, request.form.get('checklist_plantilla', '')) if lista else None,
                     valor_lectura=contadores.numero_api(lectura) if lectura else None,
@@ -1826,7 +1852,9 @@ class ServidorSincronizacion(QThread):
                     minutos=mano_obra.leer_duracion(minutos_txt + " min") if minutos_txt else None, personas=personas,
                     titulo=request.form.get('titulo') or "Sin Título", lectura_fecha=request.form.get('lectura_fecha') or None,
                     lectura_uid=request.form.get('lectura_uid') or None, origen="movil", estricto=False,
-                    firma=firma_f or None, firma_nombre=firma_n, firma_motivo=firma_m)
+                    firma=firma_f or None, firma_nombre=firma_n, firma_motivo=firma_m, sin_autor=sin_autor)
+                if sin_autor and tarea_nueva > ultima_antes:      # un reintento reutiliza el trabajo ya creado: no se vuelve a apuntar
+                    _auditar_autor_generico(request.form.get('titulo') or "", tarea_nueva)
                 if materiales:
                     self.stock_actualizado.emit()
                 self.pendiente_actualizado.emit()
@@ -1878,7 +1906,8 @@ class ServidorSincronizacion(QThread):
             if doc is None or not self.almacen_documentos.existe(fichero):
                 return jsonify({"status": "error", "error": "no_encontrado"}), 404
             if not documentos.visible_para(doc, sedes.permitidas(g.usuario_mantpro)):
-                return jsonify({"status": "error", "error": "sin_permiso"}), 403
+                return jsonify({"status": "error", "error": "sin_permiso",
+                                "message": idiomas.t("api_sin_permiso_trabajos")}), 403
             tipo = "application/pdf" if doc["tipo"] == "pdf" else {
                 ".jpg": "image/jpeg", ".jpeg": "image/jpeg", ".png": "image/png", ".webp": "image/webp"}[os.path.splitext(fichero)[1]]
             respuesta = enviar_en_claro(self.almacen_documentos.carpeta, fichero, mimetype=tipo)
@@ -2059,7 +2088,7 @@ class ServidorSincronizacion(QThread):
                     # Con datos de contrata (importe, factura o adjuntos) solo lo deshace un administrador: 403, que
                     # el móvil da por terminado (avisa y lo quita de su cola) en vez de creer que se ha deshecho
                     if str(e) == "contrata_solo_admin":
-                        return jsonify({"status": "error",
+                        return jsonify({"status": "error", "error": "contrata_solo_admin",
                                         "message": idiomas.t("contrata_err_solo_admin_datos")}), 403
                     if str(e) == "solo_tus_trabajos":      # el trabajo lo hizo otro: 403, el móvil lo quita de su cola y avisa
                         return _sin_permiso_trabajo()
@@ -2084,9 +2113,11 @@ class ServidorSincronizacion(QThread):
                     trabajos_nucleo.revertir(self._lector, usuario, int(id_t))
                 except (TypeError, ValueError) as e:
                     if str(e) == "solo_tus_trabajos":
-                        return jsonify({"status": "error", "message": idiomas.t("api_solo_tus_trabajos")}), 403
+                        return jsonify({"status": "error", "error": "sin_permiso",
+                                        "message": idiomas.t("api_solo_tus_trabajos")}), 403
                     if str(e) == "contrata_solo_admin":       # 403: el móvil lo quita de su cola, no lo reintenta
-                        return jsonify({"status": "error", "message": idiomas.t("contrata_err_solo_admin_datos")}), 403
+                        return jsonify({"status": "error", "error": "contrata_solo_admin",
+                                        "message": idiomas.t("contrata_err_solo_admin_datos")}), 403
                     if str(e) == "no_guardado":
                         return jsonify({"status": "error", "message": idiomas.t("api_no_revertir")}), 500
                     return jsonify({"status": "error", "message": idiomas.t("api_registro_no_encontrado")}), 404
@@ -2206,7 +2237,8 @@ class ServidorSincronizacion(QThread):
             """Catálogo de proveedores, solo para administradores (se gestiona
             en el PC). Cada artículo trae su `proveedor_id`."""
             if not usuarios.es_admin(g.usuario_mantpro):
-                return jsonify({"status": "error", "message": idiomas.t("api_solo_admin_proveedores")}), 403
+                return jsonify({"status": "error", "error": "solo_admin",
+                                "message": idiomas.t("api_solo_admin_proveedores")}), 403
             return jsonify({"status": "ok", "proveedores": proveedores.listar_proveedores()})
 
         @self.app.route('/api/compras/tarifa', methods=['POST'])
@@ -2220,7 +2252,8 @@ class ServidorSincronizacion(QThread):
             import tempfile
             from ..nucleo import tarifas, importar as _importar
             if not usuarios.es_admin(g.usuario_mantpro):
-                return jsonify({"status": "error", "message": idiomas.t("api_solo_admin_tarifas")}), 403
+                return jsonify({"status": "error", "error": "solo_admin",
+                                "message": idiomas.t("api_solo_admin_tarifas")}), 403
             fichero = request.files.get('fichero')
             try:
                 proveedor_id = int(request.form.get('proveedor_id') or 0)
@@ -2623,12 +2656,13 @@ inp.onchange=async function(){
                                if (req.form.get('minutos_trabajo') or "").strip() else None,
                                personas, registrar=registrar)
 
-    def _descontar_materiales_trabajo(self, req, usuario, referencia, tarea_id=None, fecha=None):
+    def _descontar_materiales_trabajo(self, req, usuario, referencia, tarea_id=None, fecha=None, sin_autor=False):
         """Lee el campo 'materiales' (JSON: [{"material_id":.., "cantidad":..}, ...])
         del formulario de un trabajo, lo descuenta del almacén y lo guarda con el
         trabajo [tarea_id] y su precio (ver nucleo/consumos.py). El material ya
         se ha usado en la realidad, así que el descuento se aplica aunque deje el
-        stock en negativo: eso dispara el aviso de bajo mínimo."""
+        stock en negativo: eso dispara el aviso de bajo mínimo. [sin_autor]: el consumo queda sin autor, con el nombre
+        genérico «usuario anterior del móvil»."""
         materiales_raw = req.form.get('materiales')
         if not materiales_raw:
             return
@@ -2636,7 +2670,8 @@ inp.onchange=async function(){
             materiales = json.loads(materiales_raw)
         except (ValueError, TypeError):
             return
-        if consumos.registrar_consumo(tarea_id, materiales, usuario['id'], usuario['nombre'], referencia, fecha):
+        autor = (None, idiomas.t("autor_movil_anterior")) if sin_autor else (usuario['id'], usuario['nombre'])
+        if consumos.registrar_consumo(tarea_id, materiales, autor[0], autor[1], referencia, fecha):
             self.stock_actualizado.emit()
 
     def obtener_ip_local(self):

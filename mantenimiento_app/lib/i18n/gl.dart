@@ -181,7 +181,13 @@ const Map<String, String> traduccionesGl = {
 
     // --- Permisos rechazados y acciones locales ---
     "titulo_sin_permiso": "Cambios non aplicados",
-    "msg_sin_permiso_trabajos": "O teu usuario xa non ten permiso para xestionar traballos, así que o PC rexeitou estes cambios pendentes:",
+    "msg_cambios_rechazados": "O servidor rexeitou estes cambios e quitáronse da cola:",
+    "msg_usuario_almacen": "O teu usuario é de almacén. Para o stock usa a app MantPro Stock.",
+    "msg_enviando_cambios_anterior": "Enviando os cambios de {nombre}…",
+    "login_cambios_anterior_sin_red": "Non se puideron enviar os cambios de {nombre}. Conéctate e téntao outra vez.",
+    "login_conectando": "Conectando…",
+    "btn_entrar_apartando": "Entrar e gardar aparte os cambios de {nombre}",
+    "msg_entrar_apartando": "Os cambios sen enviar de {nombre} gardaranse aparte neste móbil e enviaranse cando esa persoa volva entrar. Continuar?",
     "btn_aceptar": "Aceptar",
     "lbl_eliminar_trabajo": "Eliminar traballo",
     "lbl_revertir_trabajo": "Reverter traballo",

@@ -36,7 +36,7 @@ import 'package:path/path.dart' as path;
 import 'package:path_provider/path_provider.dart';
 import 'i18n/strings.dart';
 import 'conexion_segura.dart' show esquemaPC;
-import 'main.dart' show AuthService, httpGetAuth, httpPostAuth, comprobar401;
+import 'main.dart' show AuthService, httpGetAuth, httpPostAuth, comprobar401, enviarAuth;
 import 'sedes.dart';
 
 /// Lo que devuelve la pantalla de firma. [ruta] = PNG local (null si se terminó sin firma);
@@ -96,7 +96,7 @@ Future<http.Response> postCompletarAviso(Uri url, Map<String, String> item,
   r.headers.addAll({...AuthService.cabeceras(), ...?headers});
   r.fields.addAll(cuerpo);
   await adjuntarFirma(r, ruta, nombre, motivo);
-  final res = await http.Response.fromStream(await r.send());
+  final res = await http.Response.fromStream(await enviarAuth(r));
   await comprobar401(res.statusCode);
   return res;
 }

@@ -563,7 +563,7 @@ def _ultima_vez(con, aviso_id, desc, maquina_id):
 
 def completar(db, usuario, aviso_id, fecha=None, lista=None, valor_lectura=None, repuestos=(), minutos=None, personas=1,
               titulo=None, lectura_fecha=None, lectura_uid=None, origen="pc", estricto=True,
-              firma=None, firma_nombre="", firma_motivo=""):
+              firma=None, firma_nombre="", firma_motivo="", sin_autor=False):
     """Marca un aviso como hecho (la casilla de la tabla en el PC y en MantPro Web, y «completar» en la app MantPro)
     y devuelve el id del trabajo que lo apunta en el historial («Mantenimiento Preventivo: <título>»).
 
@@ -573,7 +573,9 @@ def completar(db, usuario, aviso_id, fecha=None, lista=None, valor_lectura=None,
     pendiente). Si el preventivo de ese día ya está en el historial (un reintento), no se repite: se devuelve el mismo
     trabajo. Estricto (PC y web): solo un aviso que se ve y que toca (o atrasado), con todo comprobado. Si no (cola del
     móvil): tolerante; si el aviso ya no existe se apunta igual con [titulo]. [firma], [firma_nombre], [firma_motivo]:
-    la firma del cliente o el motivo de no haberla (obligatorio uno si la sede del aviso la pide y es estricto)."""
+    la firma del cliente o el motivo de no haberla (obligatorio uno si la sede del aviso la pide y es estricto).
+    [sin_autor]: el trabajo (y su consumo) queda sin autor (usuario_id NULL) con el nombre genérico «usuario anterior del
+    móvil»; los permisos se comprueban igual con [usuario]."""
     fila = _del_usuario(db, usuario, aviso_id, estricto)
     firma, firma_nombre, firma_motivo = _firmas.comprobar(sedes.sede_de("avisos_recurrentes", aviso_id) if fila else None,
                                                           firma, firma_nombre, firma_motivo, estricto=estricto)
@@ -614,6 +616,8 @@ def completar(db, usuario, aviso_id, fecha=None, lista=None, valor_lectura=None,
         con.close()
     usuario_id = usuario["id"] if usuario else None
     usuario_nombre = usuario["nombre"] if usuario else None
+    if sin_autor:
+        usuario_id, usuario_nombre = None, idiomas.t("autor_movil_anterior")
     if ya:
         tarea_id = ya[0]                       # reintento: ni otro trabajo ni otro descuento de repuestos
         if fila:                               # un trabajo antiguo reutilizado queda enlazado; sin máquina, la recibe
@@ -629,7 +633,7 @@ def completar(db, usuario, aviso_id, fecha=None, lista=None, valor_lectura=None,
         tarea_id = db.agregar_tarea(fecha, desc, ETIQUETAS, usuario_id, usuario_nombre, maquina_id=maquina_id,
                                     aviso_id=aviso_id if fila else None,
                                     sede_id=sedes.sede_de("avisos_recurrentes", aviso_id) if fila else None,
-                                    firma=firma, firma_nombre=firma_nombre, firma_motivo=firma_motivo)
+                                    firma=firma, firma_nombre=firma_nombre, firma_motivo=firma_motivo, sin_autor=sin_autor)
         if not tarea_id:
             raise ValueError("no_guardado")
     if lista and lista[0]:

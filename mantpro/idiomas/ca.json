@@ -2133,5 +2133,8 @@
   "aud_acc_recuperar": "♻️ Recuperat de la paperera",
   "aud_acc_vaciar": "🗑️ Eliminat de la paperera",
   "aud_f_dias_papelera": "Dies a la paperera",
-  "aud_t_papelera_caducado": "Caducat després de {n} dies a la paperera"
+  "aud_t_papelera_caducado": "Caducat després de {n} dies a la paperera",
+  "api_pendiente_reasignado": "Aquest treball pendent s'ha assignat a un altre tècnic o ja no és de la teva especialitat.",
+  "autor_movil_anterior": "Usuari anterior del mòbil",
+  "aud_t_autor_generico": "Enviat amb autor genèric"
 }

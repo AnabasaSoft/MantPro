@@ -174,7 +174,13 @@ const Map<String, String> traduccionesEn = {
 
     // --- Permisos rechazados y acciones locales ---
     "titulo_sin_permiso": "Changes not applied",
-    "msg_sin_permiso_trabajos": "Your user no longer has permission to manage jobs, so the PC rejected these pending changes:",
+    "msg_cambios_rechazados": "The server has rejected these changes and they have been removed from the queue:",
+    "msg_usuario_almacen": "Your user is a warehouse user. Use the MantPro Stock app for stock.",
+    "msg_enviando_cambios_anterior": "Sending the changes of {nombre}…",
+    "login_cambios_anterior_sin_red": "The changes of {nombre} could not be sent. Connect and try again.",
+    "login_conectando": "Connecting…",
+    "btn_entrar_apartando": "Sign in and set aside the changes of {nombre}",
+    "msg_entrar_apartando": "The unsent changes of {nombre} will be set aside on this phone and sent when that person signs in again. Continue?",
     "btn_aceptar": "OK",
     "lbl_eliminar_trabajo": "Delete job",
     "lbl_revertir_trabajo": "Revert job",

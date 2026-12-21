@@ -180,7 +180,13 @@ const Map<String, String> traduccionesEu = {
 
     // --- Permisos rechazados y acciones locales ---
     "titulo_sin_permiso": "Aldaketak ez dira aplikatu",
-    "msg_sin_permiso_trabajos": "Zure erabiltzaileak ez du jada lanak kudeatzeko baimenik, beraz PCak zain zeuden aldaketa hauek baztertu ditu:",
+    "msg_cambios_rechazados": "Zerbitzariak aldaketa hauek baztertu ditu eta ilaratik kendu dira:",
+    "msg_usuario_almacen": "Zure erabiltzailea biltegikoa da. Stockerako, erabili MantPro Stock aplikazioa.",
+    "msg_enviando_cambios_anterior": "{nombre} erabiltzailearen aldaketak bidaltzen…",
+    "login_cambios_anterior_sin_red": "Ezin izan dira {nombre} erabiltzailearen aldaketak bidali. Konektatu eta saiatu berriro.",
+    "login_conectando": "Konektatzen…",
+    "btn_entrar_apartando": "Sartu eta gorde aparte {nombre} erabiltzailearen aldaketak",
+    "msg_entrar_apartando": "{nombre} erabiltzailearen bidali gabeko aldaketak aparte gordeko dira telefono honetan, eta pertsona hori berriro sartzen denean bidaliko dira. Jarraitu?",
     "btn_aceptar": "Ados",
     "lbl_eliminar_trabajo": "Lana ezabatu",
     "lbl_revertir_trabajo": "Lana leheneratu",

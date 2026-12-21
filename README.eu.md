@@ -168,7 +168,7 @@ abisuak bakarrik jasotzen dituzte. Bertsio bakoitzaren aldaketak
 
 ### 💻 Mahaigaineko aplikazioa (PC)
 
-- **👥 Erabiltzaileen kudeaketa**: Erabiltzaile eta pasahitzarekin saioa hastea, administratzaile eta teknikari rolak, erabiltzaileen altak eta bajak, eta pasahitzak berrezartzea
+- **👥 Erabiltzaileen kudeaketa**: Erabiltzaile eta pasahitzarekin saioa hastea, lau rol (administratzailea, teknikaria, biltegia eta operadorea), erabiltzaileen altak eta bajak, eta pasahitzak berrezartzea
 - **✍️ Lanen egiletza**: Lan bakoitzak nork egin zuen gordetzen du, historian eta txostenetan ikusgai
 - **🔒 Erregistro bakoitzeko baimenak**: teknikari batek bere lanak baino ezin ditu editatu edo ezabatu; administratzaile batek edozein kudea dezake, baita erregistro baten edo batzuen egilea aldi berean berresleitu ere
 - **📋 Aldaketen erregistroa**: nork zer aldatu zuen, noiz eta nondik (PC edo mugikorra) lanetan, zain dauden lanetan, abisuetan, egiaztapen-zerrendetan, makinetan, biltegian, erabiltzaileetan, segurtasunean eta konfigurazioan, eremu bakoitza lehen → ondoren; iragazkiak, bilatzailea eta Excel/CSV esportazioa (administratzaileentzat bakarrik)

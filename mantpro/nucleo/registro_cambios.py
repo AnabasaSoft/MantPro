@@ -129,6 +129,7 @@ _FIJOS = {
     "Repuestos usados corregidos (stock ajustado)": "aud_t_repuestos_corregidos",
     "Máquinas en las que se usa como repuesto": "aud_t_maquinas_repuesto",
     "Pasa al historial": "aud_t_pasa_historial",
+    "Enviado con autor genérico": "aud_t_autor_generico",
     "sus trabajos se conservan, sin máquina asignada": "aud_t_maquina_borrada",
     "Contraseña restablecida por un administrador (deberá cambiarla al entrar); se cierran sus sesiones":
         "aud_t_pwd_restablecida",

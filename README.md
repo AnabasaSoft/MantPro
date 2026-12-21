@@ -163,7 +163,7 @@ The changes in each version are listed in [CHANGELOG.md](CHANGELOG.md).
 
 ### 💻 Desktop Application (PC)
 
-- **👥 User Management**: Username and password login, administrator and technician roles, adding and deactivating users, and password resets
+- **👥 User Management**: Username and password login, four roles (administrator, technician, warehouse and operator), adding and deactivating users, and password resets
 - **✍️ Job Authorship**: Each job records who carried it out, visible in the history and in reports
 - **🔒 Per-Record Permissions**: a technician can only edit or delete their own jobs; an administrator can manage any of them, including reassigning the author of one or several records at once
 - **📋 Change Log**: who changed what, when and from where (PC or phone) for jobs, pending jobs, reminders, checklists, machines, warehouse, users, security and settings, with each field before → after; filters, search and export to Excel/CSV (administrators only)

@@ -2133,5 +2133,8 @@
   "aud_acc_recuperar": "♻️ Recovered from the recycle bin",
   "aud_acc_vaciar": "🗑️ Deleted from the recycle bin",
   "aud_f_dias_papelera": "Days in the recycle bin",
-  "aud_t_papelera_caducado": "Expired after {n} days in the recycle bin"
+  "aud_t_papelera_caducado": "Expired after {n} days in the recycle bin",
+  "api_pendiente_reasignado": "This pending job has been assigned to another technician or is no longer in your specialty.",
+  "autor_movil_anterior": "Previous phone user",
+  "aud_t_autor_generico": "Sent with a generic author"
 }

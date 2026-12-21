@@ -181,7 +181,13 @@ const Map<String, String> traduccionesCa = {
 
     // --- Permisos rechazados y acciones locales ---
     "titulo_sin_permiso": "Canvis no aplicats",
-    "msg_sin_permiso_trabajos": "El teu usuari ja no té permís per gestionar treballs, per això el PC ha rebutjat aquests canvis pendents:",
+    "msg_cambios_rechazados": "El servidor ha rebutjat aquests canvis i s'han tret de la cua:",
+    "msg_usuario_almacen": "El teu usuari és de magatzem. Per a l'estoc fes servir l'app MantPro Stock.",
+    "msg_enviando_cambios_anterior": "Enviant els canvis de {nombre}…",
+    "login_cambios_anterior_sin_red": "No s'han pogut enviar els canvis de {nombre}. Connecta't i torna-ho a provar.",
+    "login_conectando": "Connectant…",
+    "btn_entrar_apartando": "Entrar i guardar a part els canvis de {nombre}",
+    "msg_entrar_apartando": "Els canvis sense enviar de {nombre} es guardaran a part en aquest mòbil i s'enviaran quan aquesta persona torni a entrar. Continuar?",
     "btn_aceptar": "D'acord",
     "lbl_eliminar_trabajo": "Eliminar treball",
     "lbl_revertir_trabajo": "Revertir treball",

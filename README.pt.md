@@ -165,7 +165,7 @@ As mudanças de cada versão estão em [CHANGELOG.md](CHANGELOG.md).
 
 ### 💻 Aplicativo para desktop (PC)
 
-- **👥 Gerenciamento de usuários**: login com usuário e senha, funções de administrador e técnico, cadastro e desativação de usuários e redefinição de senhas
+- **👥 Gerenciamento de usuários**: login com usuário e senha, quatro funções (administrador, técnico, almoxarifado e operador), cadastro e desativação de usuários e redefinição de senhas
 - **✍️ Autoria dos serviços**: cada intervenção guarda quem a realizou, visível no histórico e nos relatórios
 - **🔒 Permissões por registro**: um técnico só pode editar ou excluir seus próprios serviços; um administrador pode gerenciar qualquer um, inclusive reatribuir o autor de um ou vários registros de uma vez
 - **📋 Registro de Alterações**: quem alterou o quê, quando e de onde (PC ou celular) em serviços, pendentes, avisos, checklists, máquinas, almoxarifado, usuários, segurança e configurações, com cada campo antes → depois; filtros, busca e exportação para Excel/CSV (somente administradores)

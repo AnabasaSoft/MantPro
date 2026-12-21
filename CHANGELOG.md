@@ -12,6 +12,7 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 
 ### Mejoras
 - MantPro Web se ve y se usa como el programa de PC en todas las pestañas, ventanas y menús: Máquinas con sus paneles de abajo (Repuestos, Documentación y Avisos) en pestañas y a todo el ancho de su columna; Stock de almacén con historial, foto y descripción del artículo y búsqueda al escribir; calendario con 6 semanas, fines de semana en rojo y el día elegido resaltado; listas que aprovechan el alto de la pantalla; «Aceptar / Cancelar» abajo a la derecha; botones de editar, borrar o restaurar siempre a la vista (desactivados si no hay nada), como en el PC; «Cerrar» en Instrucciones y «Aceptar» en Acerca de; en el menú Herramientas, «Papelera» antes de «Tiempo máximo de guardado»; y en el móvil los filtros ya no se salen por la derecha.
+- La ficha de máquina del móvil muestra todos los trabajos de la máquina (los de otros técnicos, en solo lectura), también sin conexión.
 
 ### Correcciones
 - Una lectura de contador escrita como «nan» o «inf» ya no se acepta como número.
@@ -19,6 +20,8 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 ### Seguridad
 - Un técnico ya no puede ver fotos de otra sede escribiendo su nombre en el texto de un pendiente o un trabajo: las marcas de foto que escribe el usuario (en el PC, MantPro Web y la app MantPro) solo se guardan si esa foto ya la puede ver, y los nombres de las fotos subidas desde el móvil y la web llevan ahora una parte aleatoria imposible de adivinar. La API del móvil comprueba además que cada foto que se pide sea de algo que ese usuario puede ver.
 - Permisos por rol aplicados en todas partes (PC, MantPro Web y API de los móviles): un técnico solo ve y toca sus avisos y pendientes (los asignados a él y los sin asignar de su especialidad) y solo sus trabajos realizados (en la ficha de una máquina ve todos los de esa máquina, en solo lectura); los trabajos antiguos sin autor solo los ve el administrador. El técnico consulta las máquinas y el stock sin poder modificarlos, pero sigue descontando material al rellenar sus partes. En el dashboard, el técnico ve solo las cifras de sus trabajos. Un usuario solo de almacén ya no ve trabajos, avisos ni pendientes (sí el QR para conectar MantPro Stock). Las fotos y firmas siguen la misma regla.
+- Seguridad (app móvil de mantenimiento): un usuario solo de almacén ve un aviso que le manda a MantPro Stock en vez de pestañas vacías; las subidas de trabajos que el servidor rechaza por permisos ya no se reintentan para siempre: se quitan de la cola y se avisa con el motivo de cada rechazo (por ejemplo, «este pendiente se ha asignado a otro técnico»).
+- Cambio de usuario en el mismo móvil: los cambios sin enviar del usuario anterior se envían a su nombre antes de entrar el nuevo; si su sesión ya no vale, los trabajos hechos se envían como «Usuario anterior del móvil» (solo los ve el administrador, que puede reasignarlos) y lo demás se guarda aparte hasta que vuelva a entrar; sin red se puede entrar guardando aparte sus cambios. Nunca se pierde nada ni se sube a nombre de otro, y las cachés del anterior se borran.
 
 ## 3.10.16 — 2026-12-17
 

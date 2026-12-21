@@ -51,6 +51,7 @@ import 'sedes.dart';
 import 'anuncios.dart';
 import 'aviso_certificado.dart';
 import 'colas_pendientes.dart';
+import 'cambio_usuario.dart';
 import 'avisos_fondo.dart';
 import 'firma_trabajo.dart';
 import 'documentos_maquina.dart';
@@ -83,8 +84,79 @@ final ValueNotifier<List<String>> permisoDenegadoNotifier = ValueNotifier([]);
 
 /// Añade [descripcion] a [permisoDenegadoNotifier]. Se llama cuando el PC
 /// responde 403 al intentar sincronizar un cambio pendiente de trabajos.
-void avisarSinPermisoTrabajos(String descripcion) {
-  permisoDenegadoNotifier.value = [...permisoDenegadoNotifier.value, descripcion];
+/// Con [motivo] (el `message` que mandó el servidor) se guarda «descripción: motivo».
+void avisarSinPermisoTrabajos(String descripcion, [String? motivo]) {
+  permisoDenegadoNotifier.value = [...permisoDenegadoNotifier.value, descripcionConMotivo(descripcion, motivo)];
+}
+
+/// Apunta que el cambio [elemento] de [cola] ha recibido respuesta HTTP [codigo] del servidor. Solo cuenta
+/// en los modos del cambio de usuario: lo que quede en la cola sin respuesta es un fallo de red y aborta la
+/// entrada. Un 401 (sesión no válida) no cuenta como respuesta.
+void marcarRespuesta(String cola, Object? elemento, int codigo) {
+  if (cuentaComoRespuesta(EstadoEnvio.modo, codigo)) EstadoEnvio.conRespuesta.add(claveRechazo(cola, elemento));
+}
+
+/// En los modos del cambio de usuario («anterior» y «rescate») un 403 nunca descarta el cambio ni sale en el
+/// diálogo de rechazados: se queda en su cola y luego se aparta para su dueño. Devuelve true si ha pasado eso
+/// (el llamador no debe avisar ni quitarlo de la cola).
+bool rechazoRescate(String cola, Object? elemento) {
+  if (!apartarEn403(EstadoEnvio.modo)) return false;
+  EstadoEnvio.conRespuesta.add(claveRechazo(cola, elemento));
+  return true;
+}
+
+/// Clave de la zona con la época de sesión en la que se lanzó un envío.
+const Symbol _claveEpocaEnvio = #epocaEnvio;
+
+bool _epocaDeEnvioVigente() => epocaVigente(Zone.current[_claveEpocaEnvio], EstadoEnvio.epoca);
+
+/// true si el envío en marcha sigue siendo de la sesión actual (para no escribir en prefs datos de otra sesión).
+bool envioVigente() => _epocaDeEnvioVigente();
+
+/// Lanza [EpocaCambiada] si la sesión cambió desde que empezó este envío (cierre de sesión o entrada de otro
+/// usuario): el cambio se queda en su cola y no se manda con la sesión equivocada.
+void comprobarEpocaDeEnvio() {
+  if (!_epocaDeEnvioVigente()) throw EpocaCambiada();
+}
+
+/// Ejecuta [f] cuando no haya otro envío en marcha (los envíos y la entrada de un usuario con cambios de otro
+/// van de uno en uno) y con la época de sesión de ESTE momento: si cambia mientras tanto, las peticiones de
+/// [f] abortan.
+Future<T> serializarEnvio<T>(Future<T> Function() f) => serializarEnvioLiberable((_) => f());
+
+/// Como [serializarEnvio], pero [f] puede soltar el cerrojo antes de acabar (la descarga de datos y fotos de
+/// una sincronización va fuera de él). Si ya se tiene el cerrojo (se está dentro de un envío serializado), [f]
+/// se ejecuta directamente: no hay reentrada ni bloqueo.
+Future<T> serializarEnvioLiberable<T>(Future<T> Function(void Function() liberar) f) {
+  if (Zone.current[_claveEpocaEnvio] != null) return f(() {});
+  final epoca = EstadoEnvio.epoca;
+  return EstadoEnvio.cerrojo.ejecutarLiberable((liberar) => runZoned(() => f(liberar), zoneValues: {_claveEpocaEnvio: epoca}));
+}
+
+/// Como [serializarEnvio] para las sincronizaciones sin resultado: una época cambiada no es un error.
+Future<void> serializarEnvioSinError(Future<void> Function() f) async {
+  try {
+    await serializarEnvio(f);
+  } on EpocaCambiada {
+    // La sesión cambió: lo que no se envió sigue en su cola.
+  }
+}
+
+/// Bytes del cuerpo de una petición POST (campos o texto) para calcular su espera.
+int _bytesDelCuerpo(Object? body) {
+  if (body is String) return utf8.encode(body).length;
+  if (body is List<int>) return body.length;
+  if (body is Map) return body.entries.fold<int>(0, (a, e) => a + utf8.encode('${e.key}${e.value}').length);
+  return 0;
+}
+
+/// Envía una petición multipart con la sesión actual (comprueba la época y, en el cambio de usuario, limita la espera).
+Future<http.StreamedResponse> enviarAuth(http.BaseRequest req) async {
+  comprobarEpocaDeEnvio();
+  final f = req.send();
+  return EstadoEnvio.modo == ModoEnvio.normal
+      ? await f
+      : await f.timeout(esperaEnvio(req is http.MultipartRequest ? req.contentLength : 0));
 }
 
 /// t() con texto por defecto, por si la clave aún no está en i18n/strings.dart.
@@ -143,7 +215,13 @@ class AuthService {
   static bool get esAdmin => roles.contains('admin');
   /// Solo operario: avisa de trabajos pendientes y ve los que ha avisado él (nada más). Con otro rol, cuenta el otro.
   static bool get esOperario =>
-      roles.contains('operario') && !roles.any((r) => r == 'admin' || r == 'tecnico' || r == 'almacen');
+      roles.contains('operario') && !roles.any((r) => r == 'admin' || r == 'tecnico');
+  /// Puede registrar y gestionar trabajos (admin o técnico).
+  static bool get puedeHacerTrabajos => roles.any((r) => r == 'admin' || r == 'tecnico');
+  /// Ni administra, ni es técnico, ni operario (p. ej. solo almacén): en esta app no tiene nada que hacer,
+  /// el almacén se lleva con MantPro Stock.
+  static bool get esSoloAlmacen =>
+      !roles.any((r) => r == 'admin' || r == 'tecnico' || r == 'operario');
 
   // El token de sesión va en el almacenamiento seguro del sistema (Keystore
   // de Android), no en SharedPreferences en claro, para que no se pueda leer
@@ -225,7 +303,8 @@ class AuthService {
     } catch (_) {}
   }
 
-  static Future<String?> iniciarSesion(String ip, String usuario, String password) async {
+  static Future<String?> iniciarSesion(String ip, String usuario, String password, {bool apartarCambios = false}) async {
+    cambiosPendientesDe = null;
     empezarIntentoPC();
     try {
       // Con ruta de nube: el PC si responde y, si no, la nube (sin ella no cambia nada).
@@ -245,25 +324,7 @@ class AuthService {
 
       final datos = json.decode(res.body) as Map<String, dynamic>;
       if (res.statusCode == 200 && datos['status'] == 'ok') {
-        final prefs = await SharedPreferences.getInstance();
-        token = datos['token'];
-        nombre = datos['usuario']['nombre'];
-        login = datos['usuario']['login'];
-        rol = datos['usuario']['rol'];
-        roles = (datos['usuario']['roles'] as List?)?.map((r) => r.toString()).toList() ??
-            [rol ?? 'tecnico'];
-        usuarioId = datos['usuario']['id'];
-        await prefs.setInt('auth_id', usuarioId ?? 0);
-        await _almacenSeguro.write(key: 'auth_token', value: token!);
-        await prefs.setString('auth_nombre', nombre ?? '');
-        await prefs.setString('auth_login', login ?? '');
-        await prefs.setString('auth_rol', rol ?? 'tecnico');
-        await prefs.setStringList('auth_roles', roles);
-        await _guardarAdjudicado(prefs, datos['movil_adjudicado']);
-        await RutasServidor.marcarInicioSesion();
-        sesionNotifier.value = true;
-        await programarAvisosFondo();   // avisos con la app cerrada
-        return null;
+        return await _alEntrar(ip, datos, apartarSinEnviar: apartarCambios);
       }
       if (datos['error'] == 'bloqueado') {
         return tt('login_bloqueado', 'Demasiados intentos fallidos. Espera {min} minutos y vuelve a probar.')
@@ -296,15 +357,198 @@ class AuthService {
     }
   }
 
-  /// Borra la sesión local. NO borra los registros pendientes de enviar.
+  /// Texto de progreso de la pantalla de entrada mientras se envían los cambios del usuario anterior
+  /// (null = nada que contar; «Conectando…» lo pone la propia pantalla).
+  static final ValueNotifier<String?> progresoEntrada = ValueNotifier(null);
+
+  /// Guarda la sesión de [datos] (respuesta de /api/login) en memoria y en el móvil y entra en la app.
+  static Future<void> _instalarSesion(SharedPreferences prefs, Map<String, dynamic> datos) async {
+    EstadoEnvio.nuevaEpoca();   // los envíos en marcha de la sesión anterior abortan
+    token = datos['token'];
+    nombre = datos['usuario']['nombre'];
+    login = datos['usuario']['login'];
+    rol = datos['usuario']['rol'];
+    roles = (datos['usuario']['roles'] as List?)?.map((r) => r.toString()).toList() ??
+        [rol ?? 'tecnico'];
+    usuarioId = datos['usuario']['id'];
+    await prefs.setInt('auth_id', usuarioId ?? 0);
+    await _almacenSeguro.write(key: 'auth_token', value: token!);
+    await prefs.setString('auth_nombre', nombre ?? '');
+    await prefs.setString('auth_login', login ?? '');
+    await prefs.setString('auth_rol', rol ?? 'tecnico');
+    await prefs.setStringList('auth_roles', roles);
+    // Dueño de las colas y cachés que hay en el móvil (ver cambio_usuario.dart)
+    await prefs.setInt('datos_usuario_id', usuarioId ?? 0);
+    await prefs.setString('datos_usuario_nombre', (nombre ?? '').isNotEmpty ? nombre! : (login ?? ''));
+    await _guardarAdjudicado(prefs, datos['movil_adjudicado']);
+    await RutasServidor.marcarInicioSesion();
+    sesionNotifier.value = true;
+    if (!esSoloAlmacen) await programarAvisosFondo();   // avisos con la app cerrada
+  }
+
+  static Future<String?> _leerTokenAnterior() async {
+    try {
+      final v = await _almacenSeguro.read(key: 'auth_token_anterior');
+      return (v != null && v.isNotEmpty) ? v : null;
+    } catch (_) {
+      return null;
+    }
+  }
+
+  /// Olvida la sesión que se dejó guardada al cerrar sesión con cambios sin enviar: si su token sigue sin
+  /// revocar, lo revoca en el servidor (sin bloquear la entrada si no hay red) y lo borra del móvil.
+  static Future<void> _olvidarSesionAnterior(String ip, SharedPreferences prefs) async {
+    final tok = await _leerTokenAnterior();
+    // Sin respuesta del servidor el token se queda guardado: se intentará revocar en la siguiente ocasión.
+    if (tok != null && !await _revocarToken(ip, tok)) return;
+    try { await _almacenSeguro.delete(key: 'auth_token_anterior'); } catch (_) {}
+    await prefs.remove('auth_id_anterior');
+    await prefs.remove('auth_login_anterior');
+  }
+
+  /// Revoca [tok] en el servidor (si no hay conexión, se queda como estaba).
+  /// true si el servidor respondió (con el código que sea); false si no hubo respuesta.
+  static Future<bool> _revocarToken(String ip, String tok) async {
+    try {
+      await http.post(Uri.parse('$esquemaPC://$ip/api/logout'), headers: {'Authorization': 'Bearer $tok'})
+          .timeout(const Duration(seconds: 5));
+      return true;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Nombre del usuario anterior cuando no se han podido enviar sus cambios al entrar otro: la pantalla de
+  /// entrada ofrece «Entrar y guardar aparte los cambios de {nombre}». null = nada pendiente.
+  static String? cambiosPendientesDe;
+
+  static String _textoSinRed(String nombre) => tt('login_cambios_anterior_sin_red',
+          'No se han podido enviar los cambios de {nombre}. Conéctate e inténtalo otra vez.')
+      .replaceAll('{nombre}', nombre);
+
+  /// Entrada de un usuario con el login ya correcto (el token de [datos] es el suyo). Si en el móvil quedan
+  /// colas o cachés de OTRO usuario, antes de instalar la sesión se envían sus cambios (con su sesión si
+  /// se guardó y vale; si no, con la del nuevo y autor genérico) y se borran sus datos. Con [apartarSinEnviar]
+  /// no se envía nada: todo lo del anterior se aparta tal cual. Devuelve el error a mostrar, o null si ha entrado.
+  static Future<String?> _alEntrar(String ip, Map<String, dynamic> datos, {bool apartarSinEnviar = false}) =>
+      serializarEnvio(() => _alEntrarEnSerie(ip, datos, apartarSinEnviar));
+
+  static Future<String?> _alEntrarEnSerie(String ip, Map<String, dynamic> datos, bool apartarSinEnviar) async {
+    final prefs = await SharedPreferences.getInstance();
+    final tokenNuevo = datos['token'] as String;
+    final idNuevo = (datos['usuario']['id'] as num?)?.toInt() ?? 0;
+    final dueno = prefs.getInt('datos_usuario_id');
+    if (dueno == null || dueno == idNuevo) {
+      // Vuelve el mismo usuario (o no se sabía de quién eran los datos): sus colas siguen siendo suyas.
+      await _olvidarSesionAnterior(ip, prefs);
+      await recuperarColasApartadas(prefs, idNuevo);
+      await _instalarSesion(prefs, datos);
+      return null;
+    }
+    final nombreAnterior = prefs.getString('datos_usuario_nombre') ?? prefs.getString('auth_login_anterior') ?? '';
+    progresoEntrada.value = tt('msg_enviando_cambios_anterior', 'Enviando los cambios de {nombre}…')
+        .replaceAll('{nombre}', nombreAnterior);
+    try {
+      if (apartarSinEnviar) {
+        await apartarDatosDeUsuario(prefs, dueno);
+      } else {
+        String? error;
+        try {
+          error = await _enviarCambiosDelAnterior(ip, prefs, dueno, nombreAnterior, tokenNuevo, idNuevo);
+        } catch (_) {
+          error = _textoSinRed(nombreAnterior);   // cualquier fallo inesperado = como sin red: nada se toca
+        }
+        if (error != null) {
+          await _revocarToken(ip, tokenNuevo);
+          cambiosPendientesDe = nombreAnterior;
+          return error;
+        }
+      }
+    } finally {
+      progresoEntrada.value = null;
+      EstadoEnvio.reiniciar();
+      token = null; nombre = null; login = null; rol = null; roles = []; usuarioId = null;
+    }
+    cambiosPendientesDe = null;
+    // Lo auxiliar (borradores de listas de comprobación...) es trabajo a medias del anterior: se aparta, no se borra.
+    await apartarColas(prefs, dueno, clavesColasAuxiliares);
+    await borrarDatosDeUsuario(prefs);
+    // El móvil pasa a ser del nuevo usuario ANTES de devolverle lo que tuviera apartado.
+    await prefs.setInt('datos_usuario_id', idNuevo);
+    final nombreNuevo = '${datos['usuario']['nombre'] ?? ''}';
+    await prefs.setString('datos_usuario_nombre', nombreNuevo.isNotEmpty ? nombreNuevo : '${datos['usuario']['login'] ?? ''}');
+    await _olvidarSesionAnterior(ip, prefs);
+    await recuperarColasApartadas(prefs, idNuevo);
+    await SedesCache.cargar();   // la lista y la sede elegida del usuario anterior ya no están
+    await _instalarSesion(prefs, datos);
+    return null;
+  }
+
+  /// Envía lo que dejó sin enviar el usuario [idAnterior]. Devuelve null si ya no queda nada suyo en las
+  /// colas (enviado o apartado), o el mensaje de error si algún envío no tuvo respuesta (red, timeout): entonces
+  /// no se toca nada. Un cambio con respuesta de error (400, 403, 409, 500...) no bloquea: se aparta.
+  static Future<String?> _enviarCambiosDelAnterior(String ip, SharedPreferences prefs, int idAnterior,
+      String nombreAnterior, String tokenNuevo, int idNuevo) async {
+    if (!hayCambiosSinEnviar(prefs)) return null;
+    final sinRed = _textoSinRed(nombreAnterior);
+    EstadoEnvio.reiniciar();
+    // a. Con la sesión del usuario anterior (si se guardó al cerrarla): los cambios salen a su nombre.
+    // Solo vale si es de ese usuario (uno que no se pudo revocar en su día podría ser de otro).
+    final tokenAnterior = prefs.getInt('auth_id_anterior') == idAnterior ? await _leerTokenAnterior() : null;
+    if (tokenAnterior != null) {
+      token = tokenAnterior;
+      usuarioId = idAnterior;
+      nombre = nombreAnterior;
+      login = prefs.getString('auth_login_anterior');
+      roles = [];
+      EstadoEnvio.modo = ModoEnvio.anterior;
+      try {
+        await SincronizadorGlobal._sincronizarEnSerie(ip, soloEnviar: true);
+      } finally {
+        token = null; nombre = null; login = null; roles = []; usuarioId = null;
+      }
+      if (!EstadoEnvio.tokenAnteriorNoValido) {
+        // Algo sin respuesta del servidor (red, timeout): nada cambia y no entra el nuevo usuario.
+        if (quedanSinRespuesta(prefs, EstadoEnvio.conRespuesta)) return sinRed;
+        // Lo que quedó con respuesta de error (400, 409, 500...) no se pierde: se aparta para su dueño.
+        if (hayCambiosSinEnviar(prefs)) await apartarDatosDeUsuario(prefs, idAnterior);
+        return null;   // su token se revoca al olvidar la sesión anterior
+      }
+    }
+    // b. Su sesión ya no vale (o no se guardó): modo rescate con la sesión del usuario nuevo. Los trabajos
+    // nuevos y los completados salen con autor genérico; lo demás, con sus permisos, y lo que rechace se aparta.
+    EstadoEnvio.reiniciar();
+    EstadoEnvio.modo = ModoEnvio.rescate;
+    token = tokenNuevo;
+    usuarioId = idNuevo;
+    await RutasServidor.marcarInicioSesion();   // un 401 justo tras el login no es real: cubre el token nuevo
+    try {
+      await SincronizadorGlobal._sincronizarEnSerie(ip, soloEnviar: true);
+    } finally {
+      token = null; usuarioId = null;
+    }
+    if (quedanSinRespuesta(prefs, EstadoEnvio.conRespuesta)) return sinRed;
+    if (hayCambiosSinEnviar(prefs)) await apartarDatosDeUsuario(prefs, idAnterior);
+    return null;
+  }
+
+  /// Borra la sesión local. NO borra los registros pendientes de enviar. Si los hay, NO se revoca el token
+  /// (se guarda aparte, sin ser la sesión activa) para poder enviarlos a nombre de este usuario después, aunque
+  /// entre otro en el mismo móvil.
   static Future<void> cerrarSesion({String? ip}) async {
-    if (ip != null && token != null) {
+    EstadoEnvio.nuevaEpoca();   // los envíos en marcha de esta sesión abortan (lo no enviado sigue en su cola)
+    final prefs = await SharedPreferences.getInstance();
+    final guardarParaEnviar = ip != null && token != null && hayCambiosSinEnviar(prefs);
+    if (guardarParaEnviar) {
+      try { await _almacenSeguro.write(key: 'auth_token_anterior', value: token!); } catch (_) {}
+      await prefs.setInt('auth_id_anterior', usuarioId ?? 0);
+      await prefs.setString('auth_login_anterior', login ?? '');
+    } else if (ip != null && token != null) {
       try {
         await http.post(Uri.parse('$esquemaPC://$ip/api/logout'), headers: cabeceras())
             .timeout(const Duration(seconds: 5));
       } catch (_) {}
     }
-    final prefs = await SharedPreferences.getInstance();
     await prefs.remove('auth_token');
     try { await _almacenSeguro.delete(key: 'auth_token'); } catch (_) {}
     await prefs.remove('auth_nombre');
@@ -323,7 +567,10 @@ Future<void> sincronizarLecturas(String ip) async {
   await enviarColaLecturas((campos) async {
     try {
       final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/lectura"), body: campos).timeout(const Duration(seconds: 5));
-      if (r.statusCode == 403) avisarSinPermisoTrabajos(tt('lbl_apuntar_lectura', 'Apuntar lectura'));
+      marcarRespuesta('cola_lecturas', campos, r.statusCode);
+      if (r.statusCode == 403 && !rechazoRescate('cola_lecturas', campos)) {
+        avisarSinPermisoTrabajos(tt('lbl_apuntar_lectura', 'Apuntar lectura'), motivoDeRespuesta(r.body));
+      }
       return r.statusCode;
     } catch (_) {
       return null;
@@ -348,6 +595,8 @@ Future<void> reescanearVinculacion(BuildContext context) async {
 
 /// Si el PC responde 401, el token ya no vale: cerramos sesión y volvemos al login.
 Future<void> comprobar401(int codigo) async {
+  // La respuesta es de un envío de una sesión anterior (se cerró o entró otro usuario mientras tanto): no vale.
+  if (!_epocaDeEnvioVigente()) return;
   // Licencia de la nube caducada o suspendida, servidor caído...: se vuelve a decidir entre el PC y la nube.
   if (RutasServidor.esFalloDeRuta(codigo)) unawaited(RutasServidor.alFallar());
   if (codigo == 401) {
@@ -356,6 +605,11 @@ Future<void> comprobar401(int codigo) async {
       unawaited(RutasServidor.alFallar());       // esa ruta aún no me conoce: se usa la otra
       return;
     }
+    // Enviando los cambios del usuario anterior con su sesión guardada: no se cierra nada, solo se apunta
+    // que ese token ya no vale (luego se envía con el del usuario nuevo y autor genérico).
+    if (EstadoEnvio.modo == ModoEnvio.anterior) { EstadoEnvio.tokenAnteriorNoValido = true; return; }
+    // En rescate (token del usuario nuevo) un 401 cuenta como «sin respuesta»: no se cierra la sesión que aún no es.
+    if (EstadoEnvio.modo == ModoEnvio.rescate) return;
     await AuthService.cerrarSesion();
   }
 }
@@ -368,7 +622,10 @@ void _marcarConectado(int codigo) {
 
 /// GET autenticado contra el PC.
 Future<http.Response> httpGetAuth(Uri url, {Map<String, String>? headers}) async {
-  final res = await http.get(url, headers: {...AuthService.cabeceras(), ...?headers});
+  comprobarEpocaDeEnvio();
+  final f = http.get(url, headers: {...AuthService.cabeceras(), ...?headers});
+  final res = EstadoEnvio.modo == ModoEnvio.normal ? await f : await f.timeout(esperaEnvio(0));
+  comprobarEpocaDeEnvio();   // la respuesta es de otra sesión: no se usa
   if (res.statusCode < 500) alRecibirRespuestaDelPC();
   _marcarConectado(res.statusCode);
   await comprobar401(res.statusCode);
@@ -377,7 +634,10 @@ Future<http.Response> httpGetAuth(Uri url, {Map<String, String>? headers}) async
 
 /// POST autenticado contra el PC (mantiene el body form-urlencoded existente).
 Future<http.Response> httpPostAuth(Uri url, {Object? body, Map<String, String>? headers}) async {
-  final res = await http.post(url, body: body, headers: {...AuthService.cabeceras(), ...?headers});
+  comprobarEpocaDeEnvio();
+  final f = http.post(url, body: body, headers: {...AuthService.cabeceras(), ...?headers});
+  final res = EstadoEnvio.modo == ModoEnvio.normal ? await f : await f.timeout(esperaEnvio(_bytesDelCuerpo(body)));
+  comprobarEpocaDeEnvio();   // la respuesta es de otra sesión: no se usa
   if (res.statusCode < 500) alRecibirRespuestaDelPC();
   _marcarConectado(res.statusCode);
   await comprobar401(res.statusCode);
@@ -596,6 +856,11 @@ class _AuthGateState extends State<AuthGate> {
   Future<void> _preparar() async {
     final prefs = await SharedPreferences.getInstance();
     await AuthService.cargar();
+    // Sesión de antes de existir `datos_usuario_id`: las colas y cachés que hay son de este usuario.
+    if (AuthService.autenticado && !prefs.containsKey('datos_usuario_id')) {
+      await prefs.setInt('datos_usuario_id', AuthService.usuarioId ?? 0);
+      await prefs.setString('datos_usuario_nombre', (AuthService.nombre ?? '').isNotEmpty ? AuthService.nombre! : (AuthService.login ?? ''));
+    }
     if (!mounted) return;
     setState(() {
       _ip = prefs.getString('pc_ip_url');
@@ -623,13 +888,61 @@ class _AuthGateState extends State<AuthGate> {
     return ValueListenableBuilder<bool>(
       valueListenable: sesionNotifier,
       builder: (context, haySesion, _) {
-        if (haySesion) return const MainScreen();
+        if (haySesion) return AuthService.esSoloAlmacen ? const PantallaSoloAlmacen() : const MainScreen();
         return LoginScreen(
           key: ValueKey(_vinculaciones),
           ip: _ip,
           onVincular: _vincular,
         );
       },
+    );
+  }
+}
+
+/// Pantalla de un usuario que solo es de almacén: en esta app no tiene nada que hacer (el servidor ya no le
+/// manda datos de trabajos), así que se le dice que use MantPro Stock y se le deja cerrar sesión. Ni
+/// sincronización, ni QR/NFC, ni avisos de fondo.
+class PantallaSoloAlmacen extends StatelessWidget {
+  const PantallaSoloAlmacen({super.key});
+
+  Future<void> _salir() async {
+    final prefs = await SharedPreferences.getInstance();
+    await AuthService.cerrarSesion(ip: prefs.getString('pc_ip_url'));
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final tema = Theme.of(context);
+    final nombre = (AuthService.nombre ?? '').isNotEmpty ? AuthService.nombre! : (AuthService.login ?? '');
+    return Scaffold(
+      body: SafeArea(
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.warehouse_outlined, size: 88, color: tema.colorScheme.primary),
+                const SizedBox(height: 16),
+                Text(nombre, style: tema.textTheme.headlineSmall, textAlign: TextAlign.center),
+                const SizedBox(height: 16),
+                Text(tt('msg_usuario_almacen', 'Tu usuario es de almacén. Para el stock usa la app MantPro Stock.'),
+                    style: tema.textTheme.bodyLarge, textAlign: TextAlign.center),
+                const SizedBox(height: 32),
+                SizedBox(
+                  width: double.infinity,
+                  height: 48,
+                  child: ElevatedButton.icon(
+                    onPressed: _salir,
+                    icon: const Icon(Icons.logout),
+                    label: Text(tt('btn_cerrar_sesion', 'Cerrar sesión')),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
     );
   }
 }
@@ -685,7 +998,7 @@ class _LoginScreenState extends State<LoginScreen> {
     super.dispose();
   }
 
-  Future<void> _entrar() async {
+  Future<void> _entrar({bool apartarCambios = false}) async {
     if (widget.ip == null) {
       setState(() => _error = tt('login_sin_pc',
           'Primero vincula el móvil con el PC escaneando el QR.'));
@@ -697,12 +1010,30 @@ class _LoginScreenState extends State<LoginScreen> {
     }
     setState(() { _cargando = true; _error = null; });
     final error = await AuthService.iniciarSesion(
-        widget.ip!, _usuario.text.trim(), _password.text);
+        widget.ip!, _usuario.text.trim(), _password.text, apartarCambios: apartarCambios);
     if (!mounted) return;
     setState(() { _cargando = false; _error = error == kErrorCertificadoCambiado ? null : error; });
     if (error == kErrorCertificadoCambiado) {
       await mostrarAvisoCertificado(context, () async => widget.onVincular());
     }
+  }
+
+  /// Tras confirmar, entra sin enviar nada: los cambios sin enviar del usuario anterior se guardan aparte.
+  Future<void> _entrarApartando() async {
+    final nombre = AuthService.cambiosPendientesDe ?? '';
+    final ok = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(tt('msg_entrar_apartando',
+            'Los cambios sin enviar de {nombre} se guardarán aparte en este móvil y se enviarán cuando esa persona vuelva a entrar. ¿Continuar?')
+            .replaceAll('{nombre}', nombre)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('btn_no'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('btn_si'))),
+        ],
+      ),
+    );
+    if (ok == true) await _entrar(apartarCambios: true);
   }
 
   @override
@@ -762,11 +1093,28 @@ class _LoginScreenState extends State<LoginScreen> {
                 ),
                 const SizedBox(height: 12),
                 AvisoCertificadoTarjeta(escanear: () async => widget.onVincular()),
+                if (_cargando) ValueListenableBuilder<String?>(
+                  valueListenable: AuthService.progresoEntrada,
+                  builder: (_, progreso, __) => Padding(
+                    padding: const EdgeInsets.only(top: 12),
+                    child: Text(progreso ?? tt('login_conectando', 'Conectando…'), textAlign: TextAlign.center, style: tema.textTheme.bodyMedium),
+                  ),
+                ),
                 if (_error != null) ...[
                   const SizedBox(height: 12),
                   Text(_error!,
                       style: TextStyle(color: tema.colorScheme.error),
                       textAlign: TextAlign.center),
+                ],
+                // Salida cuando no se pueden enviar los cambios del usuario anterior: entrar guardándolos aparte
+                // (no se pierde nada; los recupera y envía cuando ese usuario vuelva a entrar).
+                if (_error != null && AuthService.cambiosPendientesDe != null) ...[
+                  const SizedBox(height: 12),
+                  OutlinedButton(
+                    onPressed: _cargando ? null : _entrarApartando,
+                    child: Text(tt('btn_entrar_apartando', 'Entrar y guardar aparte los cambios de {nombre}')
+                        .replaceAll('{nombre}', AuthService.cambiosPendientesDe!), textAlign: TextAlign.center),
+                  ),
                 ],
                 const SizedBox(height: 24),
                 SizedBox(
@@ -1007,7 +1355,7 @@ void _alDenegarPermisoTrabajos() {
     builder: (_) => AlertDialog(
       title: Text(tt('titulo_sin_permiso', 'Cambios no aplicados')),
       content: Text(
-          '${tt('msg_sin_permiso_trabajos', 'Tu usuario ya no tiene permiso para gestionar trabajos, así que el PC ha rechazado estos cambios pendientes:')}\n\n${mensajes.join('\n')}'),
+          '${tt('msg_cambios_rechazados', 'El servidor ha rechazado estos cambios y se han quitado de la cola:')}\n\n${mensajes.map((m) => '• $m').join('\n')}'),
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
@@ -1062,7 +1410,7 @@ void main() async {
   idiomaNotifier.addListener(ServicioConexion.retraducir);
   await AuthService.cargar();
   sesionNotifier.value = AuthService.autenticado;
-  if (AuthService.autenticado) unawaited(programarAvisosFondo());
+  if (AuthService.autenticado && !AuthService.esSoloAlmacen) unawaited(programarAvisosFondo());
   permisoDenegadoNotifier.addListener(_alDenegarPermisoTrabajos);
   runApp(const MyApp());
 }
@@ -2344,7 +2692,9 @@ class _TabMisRegistrosState extends State<TabMisRegistros> {
     if (mounted) ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(t("msg_guardado_borrador"))));
   }
   Future<void> _editarRegistro(int index, Registro r) async { r.maquinaUuid = await uuidDeMaquina(r.maquinaId); if (!mounted) return; setState(() => _pendientes[index] = r); _guardarDatos(); }
-  Future<void> _sincronizar([String? nuevaUrl]) async {
+  Future<void> _sincronizar([String? nuevaUrl]) => serializarEnvioSinError(() => _sincronizarEnSerie(nuevaUrl));
+  Future<void> _sincronizarEnSerie([String? nuevaUrl]) async {
+    if (!mounted) return;
     final prefs = await SharedPreferences.getInstance();
     String? urlUsar = nuevaUrl ?? prefs.getString('pc_ip_url');
     if (urlUsar == null) return;
@@ -2381,13 +2731,20 @@ class _TabMisRegistrosState extends State<TabMisRegistros> {
           if (File(fp).existsSync()) req.files.add(await http.MultipartFile.fromPath('fotos_extra', fp));
         }
         await adjuntarFirma(req, item.firmaPath, item.firmaNombre, item.firmaMotivo);
-        final resEnvio = await req.send();
+        final resEnvio = await enviarAuth(req);
         await comprobar401(resEnvio.statusCode);
-        if (resEnvio.statusCode == 200) enviados.add(item);
+        if (resEnvio.statusCode == 200) {
+          enviados.add(item);
+        } else if (resEnvio.statusCode == 403) {
+          // Rechazo definitivo (p. ej. sin rol de técnico o sede que ya no ve): fuera de la cola y aviso con el motivo
+          avisarSinPermisoTrabajos(descripcionDeTrabajo(item.titulo, item.detalles),
+              motivoDeRespuesta(await resEnvio.stream.bytesToString()));
+          enviados.add(item);
+        }
       } catch (e) { /* Error */ }
     }
     if (mounted && certificadoCambiado.value != null) unawaited(mostrarAvisoCertificado(context, () => reescanearVinculacion(context)));
-    if (mounted) {
+    if (mounted && envioVigente()) {
       setState(() { _cargando = false; for (var e in enviados) { _pendientes.remove(e); borrarFirmaLocal(e.firmaPath); } });
       _guardarDatos();
       if (enviados.isNotEmpty) {
@@ -2397,10 +2754,7 @@ class _TabMisRegistrosState extends State<TabMisRegistros> {
           if (resH.statusCode == 200) {
             final body = json.decode(resH.body);
             final List<dynamic> dH = body is Map ? (body['items'] ?? []) : body;
-            List<Map<String, dynamic>> nuevosH = dH.map((i) => {
-              'id': i['id'], 'titulo': "${i['fecha']}", 'detalles': i['descripcion'],
-              'tags': i['tags'], 'serverImageName': i['foto'], 'serverImageNameDespues': i['foto_d'], 'serverFotosExtra': listaTextos(i['fotos']), 'imagePath': i['raw_desc'], 'maquinaId': i['maquina_id'], 'maquinaNombre': i['maquina_nombre'], 'checklist': i['checklist'], 'materiales': i['materiales'] ?? [], 'minutosTrabajo': i['minutos_trabajo'], 'personas': i['personas'] ?? 1, 'sedeId': i['sede_id'], 'uuid': i['uuid'], 'maquinaUuid': i['maquina_id_uuid'], 'contrataId': i['contrata_id'], 'contrataNombre': i['contrata_nombre'], 'contrataUuid': i['contrata_id_uuid'], 'serverFirma': i['firma'], 'firmaNombre': i['firma_nombre'], 'firmaMotivo': i['firma_motivo']
-            }).toList();
+            List<Map<String, dynamic>> nuevosH = dH.map((i) => mapaHistorialDeApi(i as Map)).toList();
             await cachearFotosHistorial(urlUsar, nuevosH);
             final prefs = await SharedPreferences.getInstance();
             List<Map<String, dynamic>> cacheH = [];
@@ -2437,7 +2791,7 @@ class _TabMisRegistrosState extends State<TabMisRegistros> {
                   setState(() => _urlPC = ip);
 
                   showDialog(context: context, barrierDismissible: false, builder: (ctx) => AlertDialog(content: Row(children: [const CircularProgressIndicator(), const SizedBox(width: 20), Text(t("msg_sincronizando_todo"))])));
-                  await SincronizadorGlobal.sincronizarTodo(ip);
+                  await SincronizadorGlobal.sincronizarTodo(ip, esperarFotos: false);
                   if (mounted) Navigator.pop(context);
 
                   _inicializar();
@@ -2594,7 +2948,9 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
       }
     } catch (e) { /* */ } return null;
   }
-  Future<void> _sincronizarTodo({bool silencioso = false}) async {
+  Future<void> _sincronizarTodo({bool silencioso = false}) => serializarEnvioSinError(() => _sincronizarTodoEnSerie(silencioso: silencioso));
+  Future<void> _sincronizarTodoEnSerie({bool silencioso = false}) async {
+    if (!mounted) return;
     final prefs = await SharedPreferences.getInstance();
     String? ip = prefs.getString('pc_ip_url'); // Leer IP fresca
     if (ip != null) _urlPC = ip;
@@ -2620,7 +2976,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
     List<Map<String, dynamic>> rv = []; for (var t in _colaRevertir) { if (await _apiPost('revertir_pendiente', {'id': t['id'].toString(), ...camposUuid(t)}, descripcion: tt('lbl_revertir_trabajo', 'Revertir trabajo'), op: t['op'])) rv.add(t); }
     if (rv.isNotEmpty) setState(() { for (var t in rv) _colaRevertir.remove(t); });
 
-    await _guardarCache();
+    if (mounted && envioVigente()) await _guardarCache();
 
     // --- NUEVO: Descargar el nuevo historial en segundo plano al subir algo ---
     if (bo.isNotEmpty || bro.isNotEmpty || no.isNotEmpty || eo.isNotEmpty || so.isNotEmpty) {
@@ -2629,10 +2985,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
         if (resH.statusCode == 200) {
           final body = json.decode(resH.body);
           final List<dynamic> dH = body is Map ? (body['items'] ?? []) : body;
-          List<Map<String, dynamic>> nuevosH = dH.map((i) => {
-            'id': i['id'], 'titulo': "${i['fecha']}", 'detalles': i['descripcion'],
-            'tags': i['tags'], 'serverImageName': i['foto'], 'serverImageNameDespues': i['foto_d'], 'serverFotosExtra': listaTextos(i['fotos']), 'imagePath': i['raw_desc'], 'maquinaId': i['maquina_id'], 'maquinaNombre': i['maquina_nombre'], 'checklist': i['checklist'], 'materiales': i['materiales'] ?? [], 'minutosTrabajo': i['minutos_trabajo'], 'personas': i['personas'] ?? 1, 'sedeId': i['sede_id'], 'uuid': i['uuid'], 'maquinaUuid': i['maquina_id_uuid'], 'contrataId': i['contrata_id'], 'contrataNombre': i['contrata_nombre'], 'contrataUuid': i['contrata_id_uuid'], 'serverFirma': i['firma'], 'firmaNombre': i['firma_nombre'], 'firmaMotivo': i['firma_motivo']
-          }).toList();
+          List<Map<String, dynamic>> nuevosH = dH.map((i) => mapaHistorialDeApi(i as Map)).toList();
           await cachearFotosHistorial(_urlPC!, nuevosH);
           List<Map<String, dynamic>> cacheH = [];
           final actual = prefs.getString('historial_cache');
@@ -2656,7 +3009,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
         setState(() => _listaPC = nuevos);
         unawaited(marcarPendientesComoVistos(nuevos));   // lo que ya ha visto no se avisa en segundo plano
         _aplicarEdicionesVisuales();
-        await _guardarCache();
+        if (mounted && envioVigente()) await _guardarCache();
       }
     } catch (e) { /* */ }
     if (!silencioso && mounted) setState(() => _cargando = false);
@@ -2673,7 +3026,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
       _ultimoEstado = 0;
       final res = await httpPostAuth(Uri.parse("$esquemaPC://$_urlPC/api/$ep"), body: b, headers: cabeceraOperacion(op));
       _ultimoEstado = res.statusCode;
-      if (res.statusCode == 403) { avisarSinPermisoTrabajos(descripcion ?? ep); return true; }
+      if (res.statusCode == 403) { avisarSinPermisoTrabajos(descripcion ?? ep, motivoDeRespuesta(res.body)); return true; }
       return res.statusCode == 200;
     } catch (e) { return false; }
   }
@@ -2715,9 +3068,9 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
       for (final fp in listaTextos(d['fotosExtra'])) {
         if (File(fp).existsSync()) r.files.add(await http.MultipartFile.fromPath('fotos_extra', fp));
       }
-      final res = await r.send();
+      final res = await enviarAuth(r);
       _ultimoEstado = res.statusCode;
-      if (res.statusCode == 403) { avisarSinPermisoTrabajos(d['titulo']?.toString() ?? ep); return true; }
+      if (res.statusCode == 403) { avisarSinPermisoTrabajos(d['titulo']?.toString() ?? ep, motivoDeRespuesta(await res.stream.bytesToString())); return true; }
       return res.statusCode == 200;
     } catch (e) { return false; }
   }
@@ -3300,7 +3653,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
       setState(() => _urlPC = c);
 
       showDialog(context: context, barrierDismissible: false, builder: (ctx) => AlertDialog(content: Row(children: [const CircularProgressIndicator(), const SizedBox(width: 20), Text(t("msg_sincronizando_todo"))])));
-      await SincronizadorGlobal.sincronizarTodo(c);
+      await SincronizadorGlobal.sincronizarTodo(c, esperarFotos: false);
       if (mounted) Navigator.pop(context);
 
       _cargarCache();
@@ -3379,7 +3732,8 @@ class _TabAvisosState extends State<TabAvisos> {
     await prefs.setString('avisos_cola_completados', json.encode(_colaCompletados));
     await prefs.setString('avisos_cola_restaurar', json.encode(_colaRestaurar));
   }
-  Future<void> _sincronizar() async {
+  Future<void> _sincronizar() => serializarEnvioSinError(_sincronizarEnSerie);
+  Future<void> _sincronizarEnSerie() async {
     final prefs = await SharedPreferences.getInstance();
     String? ip = prefs.getString('pc_ip_url'); // Leer IP fresca
     if (ip != null) _urlPC = ip;
@@ -3389,12 +3743,12 @@ class _TabAvisosState extends State<TabAvisos> {
     setState(() => _cargando = true);
 
     await sincronizarLecturas(_urlPC!);
-    List<String> ro = []; for (var id in _colaRestaurar) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$_urlPC/api/descompletar_aviso"), body: {'id': id, ...await uuidDeCola('avisos_cola_restaurar', id)}, headers: cabeceraOperacion(await opRestaurar(id))).timeout(const Duration(seconds: 5)); if (r.statusCode == 403) { avisarSinPermisoTrabajos(tt('lbl_restaurar_aviso', 'Restaurar aviso')); ro.add(id); } else if (r.statusCode == 200) ro.add(id); } catch (e) { /* */ } }
-    List<Map<String, String>> co = []; for (var item in _colaCompletados) { try { final r = await postCompletarAviso(Uri.parse("$esquemaPC://$_urlPC/api/completar_aviso"), item, headers: cabeceraOperacion(item['op']), body: {'id': item['id'], ...camposUuid(item), 'titulo': item['titulo'], 'fecha_custom': item['fecha'], if (item['checklist'] != null) 'checklist': item['checklist']!, if (item['checklist_plantilla'] != null) 'checklist_plantilla': item['checklist_plantilla']!, if (item['materiales'] != null) 'materiales': item['materiales']!, if (item['minutos_trabajo'] != null) 'minutos_trabajo': item['minutos_trabajo']!, if (item['personas'] != null) 'personas': item['personas']!, if (item['lectura'] != null) 'lectura': item['lectura']!, if (item['lectura_uid'] != null) 'lectura_uid': item['lectura_uid']!, if (item['lectura_fecha'] != null) 'lectura_fecha': item['lectura_fecha']!}).timeout(const Duration(seconds: 5)); if (r.statusCode == 403) { avisarSinPermisoTrabajos(item['titulo'] ?? tt('lbl_completar_aviso', 'Completar aviso')); co.add(item); } else if (r.statusCode == 200) co.add(item); } catch (e) { /* */ } }
+    List<String> ro = []; for (var id in _colaRestaurar) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$_urlPC/api/descompletar_aviso"), body: {'id': id, ...await uuidDeCola('avisos_cola_restaurar', id)}, headers: cabeceraOperacion(await opRestaurar(id))).timeout(const Duration(seconds: 5)); if (r.statusCode == 403) { avisarSinPermisoTrabajos(tt('lbl_restaurar_aviso', 'Restaurar aviso'), motivoDeRespuesta(r.body)); ro.add(id); } else if (r.statusCode == 200) ro.add(id); } catch (e) { /* */ } }
+    List<Map<String, String>> co = []; for (var item in _colaCompletados) { try { final r = await postCompletarAviso(Uri.parse("$esquemaPC://$_urlPC/api/completar_aviso"), item, headers: cabeceraOperacion(item['op']), body: {'id': item['id'], ...camposUuid(item), 'titulo': item['titulo'], 'fecha_custom': item['fecha'], if (item['checklist'] != null) 'checklist': item['checklist']!, if (item['checklist_plantilla'] != null) 'checklist_plantilla': item['checklist_plantilla']!, if (item['materiales'] != null) 'materiales': item['materiales']!, if (item['minutos_trabajo'] != null) 'minutos_trabajo': item['minutos_trabajo']!, if (item['personas'] != null) 'personas': item['personas']!, if (item['lectura'] != null) 'lectura': item['lectura']!, if (item['lectura_uid'] != null) 'lectura_uid': item['lectura_uid']!, if (item['lectura_fecha'] != null) 'lectura_fecha': item['lectura_fecha']!}).timeout(const Duration(seconds: 5)); if (r.statusCode == 403) { avisarSinPermisoTrabajos(item['titulo'] ?? tt('lbl_completar_aviso', 'Completar aviso'), motivoDeRespuesta(r.body)); co.add(item); } else if (r.statusCode == 200) co.add(item); } catch (e) { /* */ } }
 
     if (ro.isNotEmpty || co.isNotEmpty) {
       setState(() { for (var id in ro) _colaRestaurar.remove(id); for (var item in co) { _colaCompletados.remove(item); borrarFirmaLocal(item['firmaPath']); } });
-      await _guardarColas();
+      if (mounted && envioVigente()) await _guardarColas();
 
       // --- NUEVO: Descargar el nuevo historial en segundo plano al marcar avisos ---
       try {
@@ -3402,10 +3756,7 @@ class _TabAvisosState extends State<TabAvisos> {
         if (resH.statusCode == 200) {
           final body = json.decode(resH.body);
           final List<dynamic> dH = body is Map ? (body['items'] ?? []) : body;
-          List<Map<String, dynamic>> nuevosH = dH.map((i) => {
-            'id': i['id'], 'titulo': "${i['fecha']}", 'detalles': i['descripcion'],
-            'tags': i['tags'], 'serverImageName': i['foto'], 'serverImageNameDespues': i['foto_d'], 'serverFotosExtra': listaTextos(i['fotos']), 'imagePath': i['raw_desc'], 'maquinaId': i['maquina_id'], 'maquinaNombre': i['maquina_nombre'], 'checklist': i['checklist'], 'materiales': i['materiales'] ?? [], 'minutosTrabajo': i['minutos_trabajo'], 'personas': i['personas'] ?? 1, 'sedeId': i['sede_id'], 'uuid': i['uuid'], 'maquinaUuid': i['maquina_id_uuid'], 'contrataId': i['contrata_id'], 'contrataNombre': i['contrata_nombre'], 'contrataUuid': i['contrata_id_uuid'], 'serverFirma': i['firma'], 'firmaNombre': i['firma_nombre'], 'firmaMotivo': i['firma_motivo']
-          }).toList();
+          List<Map<String, dynamic>> nuevosH = dH.map((i) => mapaHistorialDeApi(i as Map)).toList();
           await cachearFotosHistorial(_urlPC!, nuevosH);
           List<Map<String, dynamic>> cacheH = [];
           final actual = prefs.getString('historial_cache');
@@ -3596,8 +3947,9 @@ class _TabHistorialState extends State<TabHistorial> {
         minutosTrabajo: e.containsKey('minutos_trabajo') ? e['minutos_trabajo'] : _registros[i].minutosTrabajo,
         personas: e.containsKey('minutos_trabajo') ? (e['personas'] ?? 1) : _registros[i].personas); } }
   }
-  Future<void> _sincronizarEdiciones() async {
-    if (_urlPC == null || _colaEdiciones.isEmpty) return;
+  Future<void> _sincronizarEdiciones() => serializarEnvioSinError(_sincronizarEdicionesEnSerie);
+  Future<void> _sincronizarEdicionesEnSerie() async {
+    if (!mounted || _urlPC == null || _colaEdiciones.isEmpty) return;
     List<Map<String, dynamic>> ok = [];
     for (var e in _colaEdiciones) {
       try {
@@ -3614,11 +3966,11 @@ class _TabHistorialState extends State<TabHistorial> {
         if (e.containsKey('materiales')) req.fields['materiales'] = json.encode(e['materiales']);
         if (e.containsKey('minutos_trabajo')) { req.fields['minutos_trabajo'] = '${e['minutos_trabajo'] ?? ''}'; req.fields['personas'] = '${e['personas'] ?? 1}'; }
         for (final fp in listaTextos(e['fotosExtra'])) { if (File(fp).existsSync()) req.files.add(await http.MultipartFile.fromPath('fotos_extra', fp)); }
-        final res = await req.send();
-        if (res.statusCode == 403) { avisarSinPermisoTrabajos(tt('lbl_editar_historial', 'Editar historial')); ok.add(e); } else if (res.statusCode == 200) ok.add(e);
+        final res = await enviarAuth(req);
+        if (res.statusCode == 403) { avisarSinPermisoTrabajos(tt('lbl_editar_historial', 'Editar historial'), motivoDeRespuesta(await res.stream.bytesToString())); ok.add(e); } else if (res.statusCode == 200) ok.add(e);
       } catch (e) { /* */ }
     }
-    if (ok.isNotEmpty) { setState(() { for (var s in ok) _colaEdiciones.remove(s); }); await _guardarCola(); }
+    if (ok.isNotEmpty && mounted && envioVigente()) { setState(() { for (var s in ok) _colaEdiciones.remove(s); }); await _guardarCola(); }
   }
   // Fusiona páginas nuevas en el caché offline persistente ('historial_cache'), sin perder lo ya guardado.
   // Solo se toca ese caché cuando la búsqueda está vacía: así nunca lo "ensuciamos" con resultados filtrados.
@@ -3759,8 +4111,8 @@ class _TabHistorialState extends State<TabHistorial> {
       if (nombre != null) req.fields['nombre'] = nombre;
       final campo = tipo == 'antes' ? 'foto' : (tipo == 'galeria' ? 'foto_galeria' : 'foto_despues');
       req.files.add(await http.MultipartFile.fromPath(campo, rutaLocal));
-      final r = await req.send();
-      if (r.statusCode == 403) { avisarSinPermisoTrabajos(tt('lbl_restaurar_foto', 'Restaurar foto')); return true; }
+      final r = await enviarAuth(req);
+      if (r.statusCode == 403) { avisarSinPermisoTrabajos(tt('lbl_restaurar_foto', 'Restaurar foto'), motivoDeRespuesta(await r.stream.bytesToString())); return true; }
       return r.statusCode == 200;
     } catch (e) { return false; }
   }
@@ -4909,7 +5261,28 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
 }
 
 class SincronizadorGlobal {
-  static Future<void> sincronizarTodo(String ip) async {
+  /// [soloEnviar]: solo vacía las colas (sin descargar datos ni fotos): lo usa el cambio de usuario.
+  /// El cerrojo de envío solo se retiene durante la fase de envío: la descarga de datos y fotos va fuera de él.
+  /// Con [esperarFotos] en false (el diálogo de la vinculación por QR) la llamada termina en cuanto están los
+  /// datos descargados y las fotos siguen bajando en segundo plano.
+  static Future<void> sincronizarTodo(String ip, {bool soloEnviar = false, bool esperarFotos = true}) {
+    final datosListos = Completer<void>();
+    final todo = () async {
+      try {
+        await serializarEnvioLiberable(
+            (liberar) => _sincronizarEnSerie(ip, soloEnviar: soloEnviar, liberar: liberar, datosListos: datosListos));
+      } on EpocaCambiada {
+        // La sesión cambió: lo que no se envió sigue en su cola.
+      }
+    }();
+    if (esperarFotos) return todo;
+    unawaited(todo.then<void>((_) {}, onError: (_) {}));   // las fotos siguen en segundo plano: sus errores no son de nadie
+    return Future.any([todo, datosListos.future]);
+  }
+
+  /// La sincronización en sí. Con [liberar] suelta el cerrojo al acabar el envío (solo en modo normal);
+  /// [datosListos] se completa al acabar la descarga de datos (antes de las fotos).
+  static Future<void> _sincronizarEnSerie(String ip, {bool soloEnviar = false, void Function()? liberar, Completer<void>? datosListos}) async {
     final prefs = await SharedPreferences.getInstance();
     // La sincronización puede lanzarse fuera de la UI: recargamos el token.
     if (!AuthService.autenticado) await AuthService.cargar();
@@ -4920,9 +5293,9 @@ class SincronizadorGlobal {
         progresoSincronizacion.value = ProgresoSincronizacion(texto, fraccion);
     progreso(tt('msg_sync_enviando', 'Enviando cambios al PC…'));
     try {
-      await _sincronizarTodo(ip, prefs, progreso);
+      await _sincronizarTodo(ip, prefs, progreso, soloEnviar: soloEnviar, liberar: liberar, datosListos: datosListos);
       // Anuncios del operador de MantPro Cloud: los «Entendido» pendientes y los anuncios de ahora (anuncios.dart)
-      await Anuncios.sincronizar("$esquemaPC://$ip", AuthService.cabeceras(), AuthService.login);
+      if (!soloEnviar) await Anuncios.sincronizar("$esquemaPC://$ip", AuthService.cabeceras(), AuthService.login);
     } finally {
       progresoSincronizacion.value = null;
     }
@@ -4932,12 +5305,15 @@ class SincronizadorGlobal {
   /// ya lo incluya), después se descargan a la vez todos los datos y se avisa
   /// a las pestañas, y por último las fotos del historial.
   static Future<void> _sincronizarTodo(String ip, SharedPreferences prefs,
-      void Function(String, [double?]) progreso) async {
+      void Function(String, [double?]) progreso, {bool soloEnviar = false, void Function()? liberar, Completer<void>? datosListos}) async {
+    final rescate = EstadoEnvio.modo == ModoEnvio.rescate;   // trabajos nuevos y completados con autor genérico
     // 1. MIS REGISTROS
     final String? datosJson = prefs.getString('registros_pendientes');
     if (datosJson != null) {
       List<dynamic> l = json.decode(datosJson);
       List<Registro> pendientes = l.map((item) => Registro.fromJson(item)).toList();
+      // El elemento tal y como está en la cola guardada (para reconocerlo luego si el servidor lo rechaza).
+      final crudos = <Registro, dynamic>{for (var k = 0; k < l.length; k++) pendientes[k]: l[k]};
       List<Registro> enviados = [];
       for (var item in pendientes) {
         try {
@@ -4947,6 +5323,7 @@ class SincronizadorGlobal {
           req.fields['titulo'] = item.titulo;
           req.fields['detalles'] = item.detalles;
           req.fields['tags'] = item.tags;
+          if (rescate) req.fields['autor_generico'] = '1';
           if (item.fecha != null) req.fields['fecha'] = item.fecha!;
           if (item.materiales.isNotEmpty) req.fields['materiales'] = json.encode(item.materiales);
           if (item.minutosTrabajo != null) { req.fields['minutos_trabajo'] = '${item.minutosTrabajo}'; req.fields['personas'] = '${item.personas}'; }
@@ -4964,9 +5341,20 @@ class SincronizadorGlobal {
             if (File(fp).existsSync()) req.files.add(await http.MultipartFile.fromPath('fotos_extra', fp));
           }
           await adjuntarFirma(req, item.firmaPath, item.firmaNombre, item.firmaMotivo);
-          final resEnvio = await req.send();
+          final resEnvio = await enviarAuth(req);
           await comprobar401(resEnvio.statusCode);
-          if (resEnvio.statusCode == 200) enviados.add(item);
+          marcarRespuesta('registros_pendientes', crudos[item], resEnvio.statusCode);
+          if (resEnvio.statusCode == 200) {
+            enviados.add(item);
+          } else if (resEnvio.statusCode == 403) {
+            // Sin permiso: reintentarlo no sirve. Se quita de la cola y se avisa con el motivo (en modo rescate
+            // se deja en la cola para apartarlo y que no se pierda).
+            final motivo = motivoDeRespuesta(await resEnvio.stream.bytesToString());
+            if (!rechazoRescate('registros_pendientes', crudos[item])) {
+              avisarSinPermisoTrabajos(descripcionDeTrabajo(item.titulo, item.detalles), motivo);
+              enviados.add(item);
+            }
+          }
         } catch (e) {}
       }
       await quitarDeColaGuardada(prefs, 'registros_pendientes', enviados.map((r) => r.toJson()));
@@ -4981,10 +5369,10 @@ class SincronizadorGlobal {
     List<Map<String, dynamic>> colaBorradosRef = prefs.getString('cola_borrados_ref') != null ? List<Map<String, dynamic>>.from(json.decode(prefs.getString('cola_borrados_ref')!)) : [];
     List<Map<String, dynamic>> colaRevertir = prefs.getString('cola_revertir') != null ? List<Map<String, dynamic>>.from(json.decode(prefs.getString('cola_revertir')!)) : [];
 
-    List<int> bo = []; for (var id in colaBorrados) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/eliminar_pendiente"), body: {'id': id.toString(), ...await uuidDeCola('cola_borrados', '$id')}); if (r.statusCode == 403) { avisarSinPermisoTrabajos(tt('lbl_eliminar_trabajo', 'Eliminar trabajo')); bo.add(id); } else if (r.statusCode == 200) bo.add(id); } catch(e){} }
+    List<int> bo = []; for (var id in colaBorrados) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/eliminar_pendiente"), body: {'id': id.toString(), ...await uuidDeCola('cola_borrados', '$id')}); marcarRespuesta('cola_borrados', id, r.statusCode); if (r.statusCode == 403) { if (!rechazoRescate('cola_borrados', id)) { avisarSinPermisoTrabajos(tt('lbl_eliminar_trabajo', 'Eliminar trabajo'), motivoDeRespuesta(r.body)); bo.add(id); } } else if (r.statusCode == 200) bo.add(id); } catch(e){} }
     for (var id in bo) { colaBorrados.remove(id); }
 
-    List<Map<String, dynamic>> rv = []; for (var t in colaRevertir) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/revertir_pendiente"), body: {'id': t['id'].toString(), ...camposUuid(t)}, headers: cabeceraOperacion(t['op'])); if (r.statusCode == 403) { avisarSinPermisoTrabajos(tt('lbl_revertir_trabajo', 'Revertir trabajo')); rv.add(t); } else if (r.statusCode == 200) rv.add(t); } catch (e) {} }
+    List<Map<String, dynamic>> rv = []; for (var t in colaRevertir) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/revertir_pendiente"), body: {'id': t['id'].toString(), ...camposUuid(t)}, headers: cabeceraOperacion(t['op'])); marcarRespuesta('cola_revertir', t, r.statusCode); if (r.statusCode == 403) { if (!rechazoRescate('cola_revertir', t)) { avisarSinPermisoTrabajos(tt('lbl_revertir_trabajo', 'Revertir trabajo'), motivoDeRespuesta(r.body)); rv.add(t); } } else if (r.statusCode == 200) rv.add(t); } catch (e) {} }
     for (var t in rv) { colaRevertir.remove(t); }
 
     int ultimoEstado = 0;
@@ -4994,6 +5382,7 @@ class SincronizadorGlobal {
         var r = http.MultipartRequest('POST', Uri.parse("$esquemaPC://$ip/api/$ep"));
         r.headers.addAll(AuthService.cabeceras());
         r.headers.addAll(cabeceraOperacion(d['op']));
+        if (rescate && ep == 'completar_pendiente') r.fields['autor_generico'] = '1';
         if (d.containsKey('id')) r.fields['id'] = d['id'].toString();
         if (d['ref'] != null) r.fields['ref'] = d['ref'].toString();
         r.fields.addAll(camposUuid(d));
@@ -5015,10 +5404,17 @@ class SincronizadorGlobal {
         if (d['imagePathDespues'] != null && File(d['imagePathDespues']).existsSync()) r.files.add(await http.MultipartFile.fromPath('foto_despues', d['imagePathDespues']));
         await adjuntarFirma(r, d['firmaPath'], d['firma_nombre'], d['firma_motivo']);
         for (final fp in listaTextos(d['fotosExtra'])) { if (File(fp).existsSync()) r.files.add(await http.MultipartFile.fromPath('fotos_extra', fp)); }
-        final res = await r.send();
+        final res = await enviarAuth(r);
         await comprobar401(res.statusCode);
         ultimoEstado = res.statusCode;
-        if (res.statusCode == 403) { avisarSinPermisoTrabajos(d['titulo']?.toString() ?? ep); return true; }
+        const colas = {'agregar_pendiente': 'cola_nuevos', 'editar_pendiente': 'cola_ediciones', 'completar_pendiente': 'cola_salida'};
+        marcarRespuesta(colas[ep] ?? ep, d, res.statusCode);
+        if (res.statusCode == 403) {
+          final motivo = motivoDeRespuesta(await res.stream.bytesToString());
+          if (rechazoRescate(colas[ep] ?? ep, d)) return false;
+          avisarSinPermisoTrabajos(d['titulo']?.toString() ?? ep, motivo);
+          return true;
+        }
         return res.statusCode == 200;
       } catch (e) { return false; }
     }
@@ -5035,7 +5431,7 @@ class SincronizadorGlobal {
     for (var t in so) { colaSalida.remove(t); }
 
     // Borrados de pendientes creados sin conexión: por `ref`, después de agregar/editar/completar.
-    List<Map<String, dynamic>> bro = []; for (var t in colaBorradosRef) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/eliminar_pendiente"), body: {'ref': '${t['ref']}', ...camposUuid(t)}); if (r.statusCode == 403) { avisarSinPermisoTrabajos(tt('lbl_eliminar_trabajo', 'Eliminar trabajo')); bro.add(t); } else if (r.statusCode == 200 || descartarPorNoEncontrado(r.statusCode, t['ref']?.toString(), colaNuevos.map((n) => n['detalles']?.toString()))) bro.add(t); } catch (e) {} }
+    List<Map<String, dynamic>> bro = []; for (var t in colaBorradosRef) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/eliminar_pendiente"), body: {'ref': '${t['ref']}', ...camposUuid(t)}); marcarRespuesta('cola_borrados_ref', t, r.statusCode); if (r.statusCode == 403) { if (!rechazoRescate('cola_borrados_ref', t)) { avisarSinPermisoTrabajos(tt('lbl_eliminar_trabajo', 'Eliminar trabajo'), motivoDeRespuesta(r.body)); bro.add(t); } } else if (r.statusCode == 200 || descartarPorNoEncontrado(r.statusCode, t['ref']?.toString(), colaNuevos.map((n) => n['detalles']?.toString()))) bro.add(t); } catch (e) {} }
 
     // Se quita solo lo enviado, volviendo a leer cada cola (ver quitarDeColaGuardada)
     await quitarDeColaGuardada(prefs, 'cola_borrados', bo);
@@ -5053,8 +5449,8 @@ class SincronizadorGlobal {
     if (cc != null) { colaCompletados = (json.decode(cc) as List<dynamic>).map((e) => Map<String, String>.from(e)).toList(); }
     List<String> colaRestaurar = prefs.getString('avisos_cola_restaurar') != null ? List<String>.from(json.decode(prefs.getString('avisos_cola_restaurar')!)) : [];
 
-    List<String> ro = []; for (var id in colaRestaurar) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/descompletar_aviso"), body: {'id': id, ...await uuidDeCola('avisos_cola_restaurar', id)}, headers: cabeceraOperacion(await opRestaurar(id))).timeout(const Duration(seconds: 5)); if (r.statusCode == 403) { avisarSinPermisoTrabajos(tt('lbl_restaurar_aviso', 'Restaurar aviso')); ro.add(id); } else if (r.statusCode == 200) ro.add(id); } catch (e) {} }
-    List<Map<String, String>> co = []; for (var item in colaCompletados) { try { final r = await postCompletarAviso(Uri.parse("$esquemaPC://$ip/api/completar_aviso"), item, headers: cabeceraOperacion(item['op']), body: {'id': item['id'], ...camposUuid(item), 'titulo': item['titulo'], 'fecha_custom': item['fecha'], if (item['checklist'] != null) 'checklist': item['checklist']!, if (item['checklist_plantilla'] != null) 'checklist_plantilla': item['checklist_plantilla']!, if (item['materiales'] != null) 'materiales': item['materiales']!, if (item['minutos_trabajo'] != null) 'minutos_trabajo': item['minutos_trabajo']!, if (item['personas'] != null) 'personas': item['personas']!, if (item['lectura'] != null) 'lectura': item['lectura']!, if (item['lectura_uid'] != null) 'lectura_uid': item['lectura_uid']!, if (item['lectura_fecha'] != null) 'lectura_fecha': item['lectura_fecha']!}).timeout(const Duration(seconds: 5)); if (r.statusCode == 403) { avisarSinPermisoTrabajos(item['titulo'] ?? tt('lbl_completar_aviso', 'Completar aviso')); co.add(item); } else if (r.statusCode == 200) co.add(item); } catch (e) {} }
+    List<String> ro = []; for (var id in colaRestaurar) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/descompletar_aviso"), body: {'id': id, ...await uuidDeCola('avisos_cola_restaurar', id)}, headers: cabeceraOperacion(await opRestaurar(id))).timeout(const Duration(seconds: 5)); marcarRespuesta('avisos_cola_restaurar', id, r.statusCode); if (r.statusCode == 403) { if (!rechazoRescate('avisos_cola_restaurar', id)) { avisarSinPermisoTrabajos(tt('lbl_restaurar_aviso', 'Restaurar aviso'), motivoDeRespuesta(r.body)); ro.add(id); } } else if (r.statusCode == 200) ro.add(id); } catch (e) {} }
+    List<Map<String, String>> co = []; for (var item in colaCompletados) { try { final r = await postCompletarAviso(Uri.parse("$esquemaPC://$ip/api/completar_aviso"), item, headers: cabeceraOperacion(item['op']), body: {'id': item['id'], ...camposUuid(item), 'titulo': item['titulo'], 'fecha_custom': item['fecha'], if (rescate) 'autor_generico': '1', if (item['checklist'] != null) 'checklist': item['checklist']!, if (item['checklist_plantilla'] != null) 'checklist_plantilla': item['checklist_plantilla']!, if (item['materiales'] != null) 'materiales': item['materiales']!, if (item['minutos_trabajo'] != null) 'minutos_trabajo': item['minutos_trabajo']!, if (item['personas'] != null) 'personas': item['personas']!, if (item['lectura'] != null) 'lectura': item['lectura']!, if (item['lectura_uid'] != null) 'lectura_uid': item['lectura_uid']!, if (item['lectura_fecha'] != null) 'lectura_fecha': item['lectura_fecha']!}).timeout(const Duration(seconds: 5)); marcarRespuesta('avisos_cola_completados', item, r.statusCode); if (r.statusCode == 403) { if (!rechazoRescate('avisos_cola_completados', item)) { avisarSinPermisoTrabajos(item['titulo'] ?? tt('lbl_completar_aviso', 'Completar aviso'), motivoDeRespuesta(r.body)); co.add(item); } } else if (r.statusCode == 200) co.add(item); } catch (e) {} }
 
     await quitarDeColaGuardada(prefs, 'avisos_cola_completados', co);
     for (final c in co) { borrarFirmaLocal(c['firmaPath']); }
@@ -5078,11 +5474,19 @@ class SincronizadorGlobal {
         if (e.containsKey('materiales')) req.fields['materiales'] = json.encode(e['materiales']);
         if (e.containsKey('minutos_trabajo')) { req.fields['minutos_trabajo'] = '${e['minutos_trabajo'] ?? ''}'; req.fields['personas'] = '${e['personas'] ?? 1}'; }
         for (final fp in listaTextos(e['fotosExtra'])) { if (File(fp).existsSync()) req.files.add(await http.MultipartFile.fromPath('fotos_extra', fp)); }
-        final res = await req.send();
-        if (res.statusCode == 403) { avisarSinPermisoTrabajos(tt('lbl_editar_historial', 'Editar historial')); hok.add(e); } else if (res.statusCode == 200) hok.add(e);
+        final res = await enviarAuth(req);
+        await comprobar401(res.statusCode);
+        marcarRespuesta('historial_cola_ediciones', e, res.statusCode);
+        if (res.statusCode == 403) {
+          final motivo = motivoDeRespuesta(await res.stream.bytesToString());
+          if (!rechazoRescate('historial_cola_ediciones', e)) { avisarSinPermisoTrabajos(tt('lbl_editar_historial', 'Editar historial'), motivo); hok.add(e); }
+        } else if (res.statusCode == 200) hok.add(e);
       } catch (e) {}
     }
     await quitarDeColaGuardada(prefs, 'historial_cola_ediciones', hok);
+    if (soloEnviar) return;   // cambio de usuario: solo se vacían las colas, no se baja nada
+    // Fin de la fase de envío: lo que sigue (descargas y fotos) no necesita el cerrojo.
+    if (EstadoEnvio.modo == ModoEnvio.normal) liberar?.call();
 
     // 5. DESCARGA DE DATOS, todo a la vez (son JSON pequeños)
     progreso(tt('msg_sync_descargando', 'Descargando datos…'));
@@ -5099,10 +5503,7 @@ class SincronizadorGlobal {
         if (resH.statusCode != 200) return;
         final body = json.decode(resH.body);
         final List<dynamic> dH = body is Map ? (body['items'] ?? []) : body;
-        nuevosH = dH.map((i) => <String, dynamic>{
-          'id': i['id'], 'titulo': "${i['fecha']}", 'detalles': i['descripcion'],
-          'tags': i['tags'], 'serverImageName': i['foto'], 'serverImageNameDespues': i['foto_d'], 'serverFotosExtra': listaTextos(i['fotos']), 'imagePath': i['raw_desc'], 'maquinaId': i['maquina_id'], 'maquinaNombre': i['maquina_nombre'], 'checklist': i['checklist'], 'materiales': i['materiales'] ?? [], 'minutosTrabajo': i['minutos_trabajo'], 'personas': i['personas'] ?? 1, 'sedeId': i['sede_id'], 'uuid': i['uuid'], 'maquinaUuid': i['maquina_id_uuid'], 'contrataId': i['contrata_id'], 'contrataNombre': i['contrata_nombre'], 'contrataUuid': i['contrata_id_uuid'], 'serverFirma': i['firma'], 'firmaNombre': i['firma_nombre'], 'firmaMotivo': i['firma_motivo']
-        }).toList();
+        nuevosH = dH.map((i) => mapaHistorialDeApi(i as Map)).toList();
         List<Map<String, dynamic>> cacheH = [];
         final actual = prefs.getString('historial_cache');
         if (actual != null) { try { cacheH = List<Map<String, dynamic>>.from(json.decode(actual)); } catch (_) {} }
@@ -5132,6 +5533,7 @@ class SincronizadorGlobal {
     ]);
     // Las pestañas ya pueden enseñar los datos sin esperar a las fotos.
     datosSincronizadosNotifier.value++;
+    if (datosListos != null && !datosListos.isCompleted) datosListos.complete();
 
     // 6. FOTOS DEL HISTORIAL (lo que más tarda la primera vez)
     await cachearFotosHistorial(ip, nuevosH, alAvanzar: (hechas, total) => progreso(
@@ -5394,7 +5796,33 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
     super.dispose();
   }
 
-  Future<void> _cargar() async {
+  bool _bajandoHistorial = false;
+
+  /// Todos los trabajos de esta máquina, también los de otros técnicos (el historial general del móvil solo
+  /// trae los del propio usuario): se piden al PC y se guardan en `historial_maquina_<id>` para verlos sin conexión.
+  Future<void> _bajarHistorialMaquina() async {
+    if (_bajandoHistorial) return;
+    _bajandoHistorial = true;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final ip = prefs.getString('pc_ip_url');
+      if (ip == null) return;
+      final res = await httpGetAuth(Uri.parse("$esquemaPC://$ip/api/historial?maquina=${widget.maquinaId}&page=0&limit=200"))
+          .timeout(const Duration(seconds: 5));
+      if (res.statusCode != 200) return;
+      final body = json.decode(res.body);
+      final List<dynamic> items = body is Map ? (body['items'] ?? []) : body;
+      final lista = items.map((i) => mapaHistorialDeApi(i as Map)).toList();
+      await prefs.setString('historial_maquina_${widget.maquinaId}', json.encode(lista));
+      if (mounted) await _cargar(descargar: false);
+    } catch (_) {
+      // Sin conexión (o el PC no responde): se queda lo que había guardado.
+    } finally {
+      _bajandoHistorial = false;
+    }
+  }
+
+  Future<void> _cargar({bool descargar = true}) async {
     final planas = await MaquinasCache.obtener();
     final porId = {for (final m in planas) m['id']: m};
     final maquina = porId[widget.maquinaId];
@@ -5407,6 +5835,8 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
     final prefs = await SharedPreferences.getInstance();
     List<Map<String, dynamic>> historial = [];
     try { historial = List<Map<String, dynamic>>.from(json.decode(prefs.getString('historial_cache') ?? '[]')); } catch (_) {}
+    List<Map<String, dynamic>> historialMaquina = [];
+    try { historialMaquina = List<Map<String, dynamic>>.from(json.decode(prefs.getString('historial_maquina_${widget.maquinaId}') ?? '[]')); } catch (_) {}
     List<Registro> locales = [];
     try { locales = (json.decode(prefs.getString('registros_pendientes') ?? '[]') as List).map((e) => Registro.fromJson(e)).toList(); } catch (_) {}
     final repuestos = await RepuestosCache.deMaquina(widget.maquinaId);
@@ -5441,10 +5871,13 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
       _maquina = maquina;
       _planas = planas;
       _superior = ruta.join(' > ');
-      _trabajos = historial.where((h) => h['maquinaId'] == widget.maquinaId).toList()
+      // Lo del historial del móvil primero (con sus fotos ya bajadas) y, sin repetir por id, lo que el PC
+      // dijo de esta máquina (también los trabajos de otros técnicos).
+      _trabajos = unirPorId(historial.where((h) => h['maquinaId'] == widget.maquinaId), historialMaquina).toList()
         ..sort((a, b) => '${b['titulo']}'.compareTo('${a['titulo']}'));
       _locales = locales.where((r) => r.maquinaId == widget.maquinaId).toList();
     });
+    if (descargar) unawaited(_bajarHistorialMaquina());
   }
 
   /// Guarda el trabajo nuevo en la cola local, igual que la pestaña "Nuevo"
@@ -5498,8 +5931,8 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
       title: Text('${c['nombre']}: ${l == null ? t('lbl_sin_lecturas') : conUnidad(l['valor'] as num?, u)}',
           style: const TextStyle(fontWeight: FontWeight.bold)),
       subtitle: Text(local ? '$fecha · ${t('estado_pendiente_subir')}' : fecha),
-      trailing: TextButton.icon(icon: const Icon(Icons.edit_note), label: Text(t('btn_apuntar_lectura')),
-          onPressed: () => _apuntarLectura(c)),
+      trailing: AuthService.puedeHacerTrabajos ? TextButton.icon(icon: const Icon(Icons.edit_note), label: Text(t('btn_apuntar_lectura')),
+          onPressed: () => _apuntarLectura(c)) : null,
     );
   }
 
@@ -5576,7 +6009,7 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
               if ((m['notas'] ?? '').toString().trim().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8),
                   child: Text(m['notas'].toString())),
               const SizedBox(height: 16),
-              ElevatedButton.icon(
+              if (AuthService.puedeHacerTrabajos) ElevatedButton.icon(
                 icon: const Icon(Icons.add),
                 label: Text(tt('btn_registrar_en_maquina', 'Registrar trabajo en esta máquina')),
                 onPressed: _registrarTrabajo,

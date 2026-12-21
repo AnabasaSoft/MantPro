@@ -166,7 +166,7 @@ dans [CHANGELOG.md](CHANGELOG.md).
 
 ### 💻 Application de bureau (PC)
 
-- **👥 Gestion des utilisateurs** : connexion par identifiant et mot de passe, rôles administrateur et technicien, création et désactivation d'utilisateurs et réinitialisation des mots de passe
+- **👥 Gestion des utilisateurs** : connexion par identifiant et mot de passe, quatre rôles (administrateur, technicien, magasin et opérateur), création et désactivation d'utilisateurs et réinitialisation des mots de passe
 - **✍️ Auteur des interventions** : chaque intervention enregistre qui l'a réalisée, visible dans l'historique et les rapports
 - **🔒 Droits par enregistrement** : un technicien ne peut modifier ou supprimer que ses propres interventions ; un administrateur peut gérer n'importe laquelle, y compris réassigner l'auteur d'un ou plusieurs enregistrements à la fois
 - **📋 Journal des modifications** : qui a modifié quoi, quand et d'où (PC ou mobile) pour les interventions, rappels, listes de contrôle, machines, magasin, utilisateurs, sécurité et réglages, avec chaque champ avant → après ; filtres, recherche et export Excel/CSV (administrateurs uniquement)

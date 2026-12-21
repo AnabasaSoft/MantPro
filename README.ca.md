@@ -166,7 +166,7 @@ estables. Els canvis de cada versió són a [CHANGELOG.md](CHANGELOG.md).
 
 ### 💻 Aplicació d'escriptori (PC)
 
-- **👥 Gestió d'usuaris**: inici de sessió amb usuari i contrasenya, rols d'administrador i tècnic, alta i baixa d'usuaris, i restabliment de contrasenyes
+- **👥 Gestió d'usuaris**: inici de sessió amb usuari i contrasenya, quatre rols (administrador, tècnic, magatzem i operari), alta i baixa d'usuaris, i restabliment de contrasenyes
 - **✍️ Autoria dels treballs**: cada intervenció desa qui la va fer, visible a l'historial i als informes
 - **🔒 Permisos per registre**: un tècnic només pot editar o esborrar els seus propis treballs; un administrador pot gestionar-ne qualsevol, inclosa la reassignació de l'autor d'un o diversos registres alhora
 - **📋 Registre de canvis**: qui va canviar què, quan i des d'on (PC o mòbil) en treballs, pendents, avisos, llistes de comprovació, màquines, magatzem, usuaris, seguretat i configuració, amb cada camp abans → després; filtres, cercador i exportació a Excel/CSV (només administradors)

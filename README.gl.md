@@ -165,7 +165,7 @@ Os cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 
 ### 💻 Aplicación de escritorio (PC)
 
-- **👥 Xestión de usuarios**: inicio de sesión con usuario e contrasinal, roles de administrador e técnico, alta e baixa de usuarios, e restablecemento de contrasinais
+- **👥 Xestión de usuarios**: inicio de sesión con usuario e contrasinal, catro roles (administrador, técnico, almacén e operario), alta e baixa de usuarios, e restablecemento de contrasinais
 - **✍️ Autoría dos traballos**: cada intervención garda quen a fixo, visible no historial e nos informes
 - **🔒 Permisos por rexistro**: un técnico só pode editar ou borrar os seus propios traballos; un administrador pode xestionar calquera, incluída a reasignación do autor dun ou varios rexistros á vez
 - **📋 Rexistro de cambios**: quen cambiou que, cando e desde onde (PC ou móbil) en traballos, pendentes, avisos, listas de comprobación, máquinas, almacén, usuarios, seguranza e configuración, con cada campo antes → despois; filtros, buscador e exportación a Excel/CSV (só administradores)

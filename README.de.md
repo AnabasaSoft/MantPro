@@ -166,7 +166,7 @@ Hinweise auf stabile Versionen. Die Änderungen jeder Version stehen in
 
 ### 💻 Desktop-Anwendung (PC)
 
-- **👥 Benutzerverwaltung**: Anmeldung mit Benutzer und Passwort, Rollen Administrator und Techniker, Anlegen und Löschen von Benutzern sowie Zurücksetzen von Passwörtern
+- **👥 Benutzerverwaltung**: Anmeldung mit Benutzer und Passwort, vier Rollen (Administrator, Techniker, Lager und Bediener), Anlegen und Löschen von Benutzern sowie Zurücksetzen von Passwörtern
 - **✍️ Autorschaft der Arbeiten**: Jeder Einsatz speichert, wer ihn ausgeführt hat, sichtbar im Verlauf und in den Berichten
 - **🔒 Berechtigungen pro Eintrag**: Ein Techniker kann nur seine eigenen Arbeiten bearbeiten oder löschen; ein Administrator kann alle verwalten, einschließlich der Neuzuweisung des Autors eines oder mehrerer Einträge auf einmal
 - **📋 Änderungsprotokoll**: wer was wann und von wo (PC oder Handy) geändert hat, bei Arbeiten, offenen Arbeiten, Erinnerungen, Checklisten, Maschinen, Lager, Benutzern, Sicherheit und Einstellungen, mit jedem Feld vorher → nachher; Filter, Suche und Export nach Excel/CSV (nur Administratoren)

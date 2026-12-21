@@ -166,7 +166,7 @@ versiones estables. Los cambios de cada versión están en
 
 ### 💻 Aplicación de Escritorio (PC)
 
-- **👥 Gestión de Usuarios**: Login con usuario y contraseña, roles de administrador y técnico, alta y baja de usuarios, y restablecimiento de contraseñas
+- **👥 Gestión de Usuarios**: Login con usuario y contraseña, cuatro roles (administrador, técnico, almacén y operario), alta y baja de usuarios, y restablecimiento de contraseñas
 - **✍️ Autoría de los Trabajos**: Cada intervención guarda quién la realizó, visible en el historial y en los informes
 - **🔒 Permisos por Registro**: un técnico solo puede editar o borrar sus propios trabajos; un administrador puede gestionar cualquiera, incluida la reasignación del autor de uno o varios registros a la vez
 - **📋 Registro de Cambios**: quién cambió qué, cuándo y desde dónde (PC o móvil) en trabajos, pendientes, avisos, listas de comprobación, máquinas, almacén, usuarios, seguridad y configuración, con cada campo antes → después; filtros, buscador y exportación a Excel/CSV (solo administradores)
