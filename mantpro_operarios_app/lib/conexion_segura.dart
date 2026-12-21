@@ -97,6 +97,14 @@ void fijarRutaPC(String? ruta) => hostPC = hostDeRuta(ruta);
 /// TLS, imágenes externas) se rechaza sin más.
 bool esHostDelPC(String host, String? hostGuardado) => hostGuardado != null && host.toLowerCase() == hostGuardado;
 
+/// true si [url] apunta al host del PC vinculado (no a la nube ni a otro sitio): solo esas respuestas son latido del PC.
+bool urlEsDelPc(Uri url) => esHostDelPC(url.host, hostPC);
+
+/// Latido del PC: llamar al recibir cualquier respuesta HTTP de [url]; solo cuenta si es la ruta del PC.
+void marcarLatidoSiEsDelPc(Uri url, int codigo) {
+  if (urlEsDelPc(url)) RutasServidor.marcarRespuestaPc(exito: codigo < 500);
+}
+
 /// Comparación pura de la huella guardada con la que presenta el PC.
 DecisionCertificado decidirCertificado(String? guardada, String vista) {
   if (guardada == null) return DecisionCertificado.rechazar;

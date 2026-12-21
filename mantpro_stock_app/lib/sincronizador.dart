@@ -60,6 +60,7 @@ class StockSincronizador {
       }
       final streamed = await req.send().timeout(const Duration(seconds: 20));
       final res = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 20));
+      marcarLatidoSiEsDelPc(req.url, res.statusCode);
       await comprobar401(res.statusCode);
       if (res.statusCode == 200) {
         // Si se ha subido una foto desde este móvil, el PC devuelve el
@@ -77,7 +78,7 @@ class StockSincronizador {
       if (res.statusCode == 403) return _ResultadoEnvio.sinPermiso;
       return _ResultadoEnvio.error;
     } catch (e) {
-      if (ConexionPC.esErrorDeRed(e)) ConexionPC.marcarFallo();
+      ConexionPC.alErrorDeRed(e);
       return _ResultadoEnvio.error;
     }
   }
@@ -110,13 +111,14 @@ class StockSincronizador {
           .delete(Uri.parse('$esquemaPC://$ip/api/stock/material/$id').replace(queryParameters: await _uuidBorrado(id)),
               headers: AuthService.cabeceras())
           .timeout(const Duration(seconds: 10));
+      if (res.request != null) marcarLatidoSiEsDelPc(res.request!.url, res.statusCode);
       await comprobar401(res.statusCode);
       // 404 (el material ya no existe en el PC) también se considera hecho.
       if (res.statusCode == 200 || res.statusCode == 404) return _ResultadoEnvio.ok;
       if (res.statusCode == 403) return _ResultadoEnvio.sinPermiso;
       return _ResultadoEnvio.error;
     } catch (e) {
-      if (ConexionPC.esErrorDeRed(e)) ConexionPC.marcarFallo();
+      ConexionPC.alErrorDeRed(e);
       return _ResultadoEnvio.error;
     }
   }
@@ -133,12 +135,13 @@ class StockSincronizador {
           'motivo': (item['motivo'] ?? '').toString(),
         },
       ).timeout(const Duration(seconds: 10));
+      if (res.request != null) marcarLatidoSiEsDelPc(res.request!.url, res.statusCode);
       await comprobar401(res.statusCode);
       if (res.statusCode == 200) return _ResultadoEnvio.ok;
       if (res.statusCode == 403) return _ResultadoEnvio.sinPermiso;
       return _ResultadoEnvio.error;
     } catch (e) {
-      if (ConexionPC.esErrorDeRed(e)) ConexionPC.marcarFallo();
+      ConexionPC.alErrorDeRed(e);
       return _ResultadoEnvio.error;
     }
   }
@@ -151,6 +154,7 @@ class StockSincronizador {
         headers: {...AuthService.cabeceras(), 'Content-Type': 'application/json'},
         body: json.encode(cuerpo),
       ).timeout(const Duration(seconds: 10));
+      if (res.request != null) marcarLatidoSiEsDelPc(res.request!.url, res.statusCode);
       await comprobar401(res.statusCode);
       // 400: el PC dice que la revisión no vale; reenviarla no serviría de nada.
       // 410: su almacén se borró (o desactivó) en el PC; se descarta con aviso.
@@ -165,7 +169,7 @@ class StockSincronizador {
           return _ResultadoEnvio.error;
       }
     } catch (e) {
-      if (ConexionPC.esErrorDeRed(e)) ConexionPC.marcarFallo();
+      ConexionPC.alErrorDeRed(e);
       return _ResultadoEnvio.error;
     }
   }

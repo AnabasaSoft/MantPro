@@ -19,12 +19,14 @@
 // GNU junto con este programa. Si no, consulta <https://www.gnu.org/licenses/>.
 
 /// Pruebas de las rutas del móvil (PC y nube): elección, respaldo, vuelta al PC, regla del 401 y QR.
-/// Este fichero es igual en mantenimiento_app y mantpro_stock_app (solo cambia el paquete importado).
+/// Este fichero es igual en las tres apps móviles (solo cambia el paquete importado).
 library;
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:mantpro_stock_app/conexion_segura.dart';
+import 'dart:async';
+import 'package:mantpro_stock_app/api.dart' show urlEsDelPc, ConexionPC;
 import 'package:mantpro_stock_app/rutas_servidor.dart';
 
 const pc = '192.168.1.20:5001';
@@ -120,7 +122,115 @@ void main() {
       responde = {pc: false, nube: true};
       reloj = reloj.add(const Duration(seconds: 30));
       await RutasServidor.alFallar();
+      expect(await activa(), pc, reason: 'primer fallo estando en el PC: aún no se deja');
+      reloj = reloj.add(const Duration(seconds: 6));
+      await RutasServidor.alFallar();
       expect(await activa(), nube);
+    });
+
+    group('PC ocupado, no caído', () {
+      test('con respuesta del PC hace menos de 20 s, alFallar no cambia de ruta por muchos fallos que haya', () async {
+        responde[pc] = false;
+        RutasServidor.marcarRespuestaPc();
+        for (var i = 0; i < 3; i++) {
+          reloj = reloj.add(const Duration(seconds: 6));   // 18 s en total, siempre dentro de los 20 s
+          await RutasServidor.alFallar();
+        }
+        expect(await activa(), pc);
+        expect(RutasServidor.enNube.value, false);
+        expect(sondeos, isEmpty);
+      });
+
+      test('pcVivo caduca a los 20 s', () {
+        RutasServidor.marcarRespuestaPc();
+        reloj = reloj.add(const Duration(seconds: 19));
+        expect(RutasServidor.pcVivo(), true);
+        reloj = reloj.add(const Duration(seconds: 1));
+        expect(RutasServidor.pcVivo(), false);
+      });
+
+      test('sin respuesta reciente, un fallo no cambia la ruta y dos sí', () async {
+        responde = {pc: false, nube: true};
+        await RutasServidor.alFallar();
+        expect(await activa(), pc);
+        expect(sondeos, isEmpty);
+        reloj = reloj.add(const Duration(seconds: 5));
+        await RutasServidor.alFallar();
+        expect(await activa(), nube);
+        expect(RutasServidor.enNube.value, true);
+      });
+
+      test('un éxito reinicia el contador de fallos', () async {
+        responde = {pc: false, nube: true};
+        await RutasServidor.alFallar();
+        RutasServidor.marcarRespuestaPc();               // éxito
+        reloj = reloj.add(const Duration(seconds: 40));  // el latido ya caducó
+        await RutasServidor.alFallar();
+        expect(await activa(), pc, reason: 'vuelve a contar desde uno');
+        reloj = reloj.add(const Duration(seconds: 6));
+        await RutasServidor.alFallar();
+        expect(await activa(), nube);
+      });
+
+      test('una respuesta 5xx es latido pero no reinicia el contador', () async {
+        responde = {pc: false, nube: true};
+        await RutasServidor.alFallar();
+        reloj = reloj.add(const Duration(seconds: 31));
+        RutasServidor.marcarRespuestaPc(exito: false);
+        reloj = reloj.add(const Duration(seconds: 31));
+        await RutasServidor.alFallar();
+        expect(await activa(), nube, reason: 'el segundo fallo cuenta con el primero');
+      });
+
+      test('la sonda al PC espera 5 s', () async {
+        Duration? limite;
+        RutasServidor.sonda = (e, r, l) async { if (r == pc) limite = l; return true; };
+        await RutasServidor.resolver();
+        expect(limite, const Duration(seconds: 5));
+      });
+
+      test('PC apagado: dos fallos seguidos y a la nube; después vuelve al PC cada 60 s', () async {
+        responde = {pc: false, nube: true};
+        await RutasServidor.alFallar();
+        reloj = reloj.add(const Duration(seconds: 10));
+        await RutasServidor.alFallar();
+        expect(RutasServidor.enNube.value, true);
+        responde[pc] = true;
+        reloj = reloj.add(const Duration(seconds: 61));
+        await RutasServidor.tictac();
+        expect(RutasServidor.enNube.value, false);
+      });
+
+      test('con la nube activa un fallo resuelve a la primera', () async {
+        responde[pc] = false;
+        await RutasServidor.resolver();
+        expect(RutasServidor.enNube.value, true);
+        responde = {pc: false, nube: true};
+        reloj = reloj.add(const Duration(seconds: 10));
+        sondeos.clear();
+        await RutasServidor.alFallar();
+        expect(sondeos, isNotEmpty);
+      });
+
+      test('si resolver no actuó (espera tras fallar todo) los fallos siguen contando', () async {
+        responde = {pc: false, nube: false};
+        await RutasServidor.alFallar();                                   // t0: fallo 1
+        reloj = reloj.add(const Duration(seconds: 5));
+        await RutasServidor.alFallar();                                   // t5: fallo 2, resuelve y no hay ruta: espera hasta t25
+        reloj = reloj.add(const Duration(seconds: 5));
+        await RutasServidor.alFallar();                                   // t10
+        reloj = reloj.add(const Duration(seconds: 5));
+        await RutasServidor.alFallar();                                   // t15: resolver bloqueado por la espera
+        reloj = reloj.add(const Duration(seconds: 11));
+        sondeos.clear();
+        await RutasServidor.alFallar();                                   // t26: la cuenta seguía, resuelve a la primera
+        expect(sondeos, isNotEmpty);
+      });
+
+      test('el resolver con el PC respondiendo marca el latido', () async {
+        await RutasServidor.resolver();
+        expect(RutasServidor.pcVivo(), true);
+      });
     });
 
     test('alFallar no se repite más de una vez cada 5 s', () async {
@@ -221,6 +331,44 @@ void main() {
       expect(await RutasServidor.hayNube(), false);
     });
 
+    test('el QR de MantPro Web (solo nube, sin huella) deja la nube como única ruta, por https', () async {
+      final ruta = await guardarVinculacion('https://mantpro-cloud.com/?n=mantpro-cloud.com&e=0123456789abcdef0123456789abcdef');
+      final p = await SharedPreferences.getInstance();
+      expect(ruta, nube);
+      expect(p.getString('pc_ip_url'), nube);
+      expect(p.getString('ruta_pc'), null, reason: 'se olvida el PC anterior');
+      expect(p.getString('pc_huella'), null);
+      expect(esquemaPC, 'https');
+      expect(RutasServidor.enNube.value, true);
+      // Nunca se busca un PC: con la nube caída no se cambia de ruta ni se sondea otra cosa
+      responde = {pc: true, nube: false};
+      await RutasServidor.resolver(forzar: true);
+      expect(sondeos, [nube]);
+      expect(p.getString('pc_ip_url'), nube);
+      // Al volver a arrancar, sigue siendo https (no hay huella de PC)
+      await iniciarConexionSegura();
+      expect(esquemaPC, 'https');
+      await RutasServidor.cargar();
+      expect(RutasServidor.enNube.value, true);
+    });
+
+    test('tras un QR de solo nube, el QR de un PC vuelve a la regla de siempre (PC primero)', () async {
+      await guardarVinculacion('https://mantpro-cloud.com/?n=mantpro-cloud.com&e=0123456789abcdef0123456789abcdef');
+      final ruta = await guardarVinculacion(qrNuevo);
+      expect(ruta, pc);
+      expect((await SharedPreferences.getInstance()).getBool(RutasServidor.claveSoloNube), null);
+      sondeos.clear();
+      await RutasServidor.resolver(forzar: true);
+      expect(sondeos, [pc]);
+      expect(RutasServidor.enNube.value, false);
+    });
+
+    test('un QR https sin huella y sin nube no es de solo nube', () async {
+      final ruta = await guardarVinculacion('https://mantpro-cloud.com/?n=mantpro-cloud.com');
+      expect(ruta == nube, false);
+      expect((await SharedPreferences.getInstance()).getBool(RutasServidor.claveSoloNube), null);
+    });
+
     test('rutaNubeDelQr solo admite un dominio y un uuid de 32 hexadecimales', () {
       Uri u(String q) => Uri.parse('https://x:1/?h=a&$q');
       expect(rutaNubeDelQr(u('n=mantpro-cloud.com&e=0123456789abcdef0123456789abcdef')), nube);
@@ -231,5 +379,26 @@ void main() {
       expect(rutaNubeDelQr(u('n=mantpro-cloud.com&e=0123456789ABCDEF0123456789abcdef')), null);
       expect(rutaNubeDelQr(u('n=mantpro-cloud.com&e=../../etc')), null);
     });
+  });
+
+  test('urlEsDelPc compara el host con el del PC vinculado (no con enNube)', () {
+    fijarRutaPC('192.168.1.20:5001');
+    expect(urlEsDelPc(Uri.parse('http://192.168.1.20:5001/api/x')), true);
+    expect(urlEsDelPc(Uri.parse('https://mantpro-cloud.com/m/abc/api/x')), false);
+    RutasServidor.marcarRespuestaPc(exito: true);
+    fijarRutaPC(null);
+    expect(urlEsDelPc(Uri.parse('http://192.168.1.20:5001/api/x')), false);
+  });
+
+  test('error de red con el PC vivo no marca fallo; con el PC mudo o en la nube sí', () {
+    ConexionPC.estado.value = true;
+    RutasServidor.marcarRespuestaPc();
+    ConexionPC.alErrorDeRed(TimeoutException('lento'));
+    expect(ConexionPC.estado.value, true, reason: 'PC ocupado, no caído');
+    ConexionPC.alErrorDeRed(StateError('otro error'));
+    expect(ConexionPC.estado.value, true);
+    reloj = reloj.add(const Duration(seconds: 21));
+    ConexionPC.alErrorDeRed(TimeoutException('lento'));
+    expect(ConexionPC.estado.value, false);
   });
 }

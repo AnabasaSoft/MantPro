@@ -256,6 +256,8 @@ class Sincronizador {
     if (resultado != 'sin_conexion') return resultado;
     // La ruta activa no responde (p. ej. el PC se ha apagado): se decide YA entre el PC y la nube y, si ha
     // cambiado, se repite por la nueva. Así solo queda «Sin conexión» cuando no responde ninguna de las dos.
+    // Con el PC vivo (contestó hace poco) está ocupado, no caído: no se cambia de ruta.
+    if (!RutasServidor.enNube.value && RutasServidor.pcVivo()) return resultado;
     await RutasServidor.resolver(forzar: true);
     final otra = prefs.getString(RutasServidor.claveActiva);
     if (otra == null || otra.isEmpty || otra == ip) return resultado;
@@ -320,7 +322,7 @@ class Sincronizador {
     if (RutasServidor.esFalloDeRuta(codigo)) unawaited(RutasServidor.alFallar());
     if (codigo != 401) return false;
     if (await RutasServidor.sesionEnGracia()) {
-      unawaited(RutasServidor.alFallar());
+      unawaited(RutasServidor.resolver());
       return false;
     }
     return true;
@@ -351,6 +353,7 @@ class Sincronizador {
       final plazo = Duration(seconds: 60 + 30 * (bytes / (1024 * 1024)).ceil());
       final streamed = await req.send().timeout(plazo);
       final res = await http.Response.fromStream(streamed);
+      marcarLatidoSiEsDelPc(req.url, res.statusCode);
       final (resultado, motivo) = clasificarRespuestaAviso(res.statusCode, res.body);
       if (resultado == ResultadoAviso.ok) {
         await _quitarDeCola(aviso);
@@ -372,7 +375,7 @@ class Sincronizador {
       return _Envio.fallo;
     } catch (e) {
       // Error de red: lo resuelve _sincronizar (decide ya entre el PC y la nube y repite por la buena).
-      if (_esErrorDeRed(e)) estado.value = EstadoConexion.sinConexion;
+      if (_esErrorDeRed(e) && (RutasServidor.enNube.value || !RutasServidor.pcVivo())) estado.value = EstadoConexion.sinConexion;
       return _Envio.fallo;
     }
   }
@@ -386,6 +389,7 @@ class Sincronizador {
       final base = '$esquemaPC://$ip/api';
       final ru = await http.get(Uri.parse('$base/quiosco/usuarios'), headers: AuthService.cabeceras())
           .timeout(const Duration(seconds: 15));
+      marcarLatidoSiEsDelPc(ru.request?.url ?? Uri.parse(base), ru.statusCode);
       if (await _es401Real(ru.statusCode)) return 'sesion_caducada';
       if (ru.statusCode != 200) return 'servidor';
       final du = json.decode(ru.body) as Map<String, dynamic>;
@@ -398,6 +402,7 @@ class Sincronizador {
 
       final re = await http.get(Uri.parse('$base/especialidades'), headers: AuthService.cabeceras())
           .timeout(const Duration(seconds: 15));
+      marcarLatidoSiEsDelPc(re.request?.url ?? Uri.parse(base), re.statusCode);
       if (re.statusCode == 200) {
         final lista = (json.decode(re.body) as List).map((e) => ElementoCatalogo.fromJson(Map<String, dynamic>.from(e as Map))).toList();
         await prefs.setString(_claveEspecialidades, json.encode(lista.map((e) => e.toJson()).toList()));
@@ -406,6 +411,7 @@ class Sincronizador {
 
       final rs = await http.get(Uri.parse('$base/sedes'), headers: AuthService.cabeceras())
           .timeout(const Duration(seconds: 15));
+      marcarLatidoSiEsDelPc(rs.request?.url ?? Uri.parse(base), rs.statusCode);
       if (rs.statusCode == 200) {
         final ds = json.decode(rs.body) as Map<String, dynamic>;
         final lista = (ds['sedes'] as List).map((e) => ElementoCatalogo.fromJson(Map<String, dynamic>.from(e as Map))).toList();

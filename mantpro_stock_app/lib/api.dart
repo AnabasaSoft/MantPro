@@ -76,6 +76,14 @@ class ConexionPC {
 
   static bool get sinConexion => _accesible == false;
 
+  /// Error de red en una petición ya lanzada: con el PC vivo (contestó hace poco, sin estar en la nube) está
+  /// ocupado, no caído, y no se marca fallo; se reintentará en la siguiente pasada.
+  static void alErrorDeRed(Object e) {
+    if (!esErrorDeRed(e)) return;
+    if (!RutasServidor.enNube.value && RutasServidor.pcVivo()) return;
+    marcarFallo();
+  }
+
   static void marcarFallo() {
     _accesible = false;
     _comprobadoEn = DateTime.now();
@@ -416,15 +424,24 @@ Future<void> comprobar401(int codigo) async {
   if (codigo == 401) {
     // El PC y la nube se pasan las sesiones con retraso: un 401 de la otra ruta justo después de entrar no es real.
     if (await RutasServidor.sesionEnGracia()) {
-      unawaited(RutasServidor.alFallar());       // esa ruta aún no me conoce: se usa la otra
+      unawaited(RutasServidor.resolver());       // esa ruta aún no me conoce: se usa la otra
       return;
     }
     await AuthService.cerrarSesion();
   }
 }
 
+/// true si [url] apunta al host del PC vinculado (no a la nube ni a otro sitio): solo esas respuestas son latido del PC.
+bool urlEsDelPc(Uri url) => esHostDelPC(url.host, hostPC);
+
+/// Latido del PC: llamar al recibir cualquier respuesta HTTP de [url]; solo cuenta si es la ruta del PC.
+void marcarLatidoSiEsDelPc(Uri url, int codigo) {
+  if (urlEsDelPc(url)) RutasServidor.marcarRespuestaPc(exito: codigo < 500);
+}
+
 Future<http.Response> httpGetAuth(Uri url) async {
   final res = await http.get(url, headers: AuthService.cabeceras());
+  marcarLatidoSiEsDelPc(url, res.statusCode);
   ConexionPC.marcarExito();
   if (res.statusCode < 500) alRecibirRespuestaDelPC();
   await comprobar401(res.statusCode);
@@ -434,15 +451,26 @@ Future<http.Response> httpGetAuth(Uri url) async {
 /// Latido ligero cada pocos segundos mientras la app está abierta: le dice al
 /// PC que sigue conectada (columna "Conexión" de "Sesiones de dispositivos")
 /// y actualiza al momento el icono de usuario verde/rojo. No sincroniza datos.
+bool _latidoEnCurso = false;
+
 Future<void> latidoPC() async {
-  if (!AuthService.autenticado) return;
+  if (!AuthService.autenticado || _latidoEnCurso) return;   // sin solapes: el PC ocupado tarda en contestar
+  _latidoEnCurso = true;
+  try {
+    await _latidoPC();
+  } finally {
+    _latidoEnCurso = false;
+  }
+}
+
+Future<void> _latidoPC() async {
   await RutasServidor.tictac();         // con la nube activa, vuelve a probar el PC cada minuto
   final ip = (await SharedPreferences.getInstance()).getString('pc_ip_url');
   if (ip == null) return;
   try {
-    await httpGetAuth(Uri.parse('$esquemaPC://$ip/api/yo')).timeout(const Duration(seconds: 3));
+    await httpGetAuth(Uri.parse('$esquemaPC://$ip/api/yo')).timeout(const Duration(seconds: 10));
   } catch (e) {
-    if (ConexionPC.esErrorDeRed(e)) ConexionPC.marcarFallo();
+    ConexionPC.alErrorDeRed(e);
   }
 }
 
