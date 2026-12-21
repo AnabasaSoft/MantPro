@@ -345,7 +345,7 @@ Laden Sie die passende Version für Ihr System unter [GitHub Releases](https://g
   - Laden Sie die ausführbare Binärdatei herunter und machen Sie sie ausführbar: `chmod +x mantpro`
   - Oder verwenden Sie das **AppImage** (ohne Installation): `chmod +x MantPro.AppImage && ./MantPro.AppImage`
   - Die Pakete **`.deb`** und **`.rpm`** sind digital mit GPG signiert (siehe [Paketsignatur prüfen](#-paketsignatur-prüfen-linux))
-  - **Arch Linux**: Im AUR verfügbar: `yay -S mantpro` oder `paru -S mantpro`
+  - **Arch Linux**: Im AUR verfügbar: `yay -S mantpro-bin` oder `paru -S mantpro-bin`
   - **openSUSE Tumbleweed / Slowroll**: im [OBS](https://build.opensuse.org/package/show/home:danitxu79/MantPro) verfügbar, mit dem Python und PyQt6 der Distribution kompiliert und über `zypper` aktualisiert:
     ```bash
     sudo zypper ar -f https://download.opensuse.org/repositories/home:/danitxu79/openSUSE_Tumbleweed/home:danitxu79.repo
