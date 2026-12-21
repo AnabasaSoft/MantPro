@@ -150,13 +150,19 @@ int _bytesDelCuerpo(Object? body) {
   return 0;
 }
 
+/// true si [url] apunta al host del PC vinculado (no a la nube ni a otro sitio): solo esas respuestas son latido del PC.
+bool urlEsDelPc(Uri url) => esHostDelPC(url.host, hostPC);
+
 /// Envía una petición multipart con la sesión actual (comprueba la época y, en el cambio de usuario, limita la espera).
 Future<http.StreamedResponse> enviarAuth(http.BaseRequest req) async {
   comprobarEpocaDeEnvio();
+  final alPc = urlEsDelPc(req.url);   // la ruta con la que sale la petición
   final f = req.send();
-  return EstadoEnvio.modo == ModoEnvio.normal
+  final res = EstadoEnvio.modo == ModoEnvio.normal
       ? await f
       : await f.timeout(esperaEnvio(req is http.MultipartRequest ? req.contentLength : 0));
+  if (alPc) RutasServidor.marcarRespuestaPc(exito: res.statusCode < 500);
+  return res;
 }
 
 /// t() con texto por defecto, por si la clave aún no está en i18n/strings.dart.
@@ -602,7 +608,7 @@ Future<void> comprobar401(int codigo) async {
   if (codigo == 401) {
     // El PC y la nube se pasan las sesiones con retraso: un 401 de la otra ruta justo después de entrar no es real.
     if (await RutasServidor.sesionEnGracia()) {
-      unawaited(RutasServidor.alFallar());       // esa ruta aún no me conoce: se usa la otra
+      unawaited(RutasServidor.resolver());       // esa ruta aún no me conoce: se usa la otra
       return;
     }
     // Enviando los cambios del usuario anterior con su sesión guardada: no se cierra nada, solo se apunta
@@ -623,9 +629,11 @@ void _marcarConectado(int codigo) {
 /// GET autenticado contra el PC.
 Future<http.Response> httpGetAuth(Uri url, {Map<String, String>? headers}) async {
   comprobarEpocaDeEnvio();
+  final alPc = urlEsDelPc(url);   // la ruta con la que sale la petición
   final f = http.get(url, headers: {...AuthService.cabeceras(), ...?headers});
   final res = EstadoEnvio.modo == ModoEnvio.normal ? await f : await f.timeout(esperaEnvio(0));
   comprobarEpocaDeEnvio();   // la respuesta es de otra sesión: no se usa
+  if (alPc) RutasServidor.marcarRespuestaPc(exito: res.statusCode < 500);
   if (res.statusCode < 500) alRecibirRespuestaDelPC();
   _marcarConectado(res.statusCode);
   await comprobar401(res.statusCode);
@@ -635,9 +643,11 @@ Future<http.Response> httpGetAuth(Uri url, {Map<String, String>? headers}) async
 /// POST autenticado contra el PC (mantiene el body form-urlencoded existente).
 Future<http.Response> httpPostAuth(Uri url, {Object? body, Map<String, String>? headers}) async {
   comprobarEpocaDeEnvio();
+  final alPc = urlEsDelPc(url);   // la ruta con la que sale la petición
   final f = http.post(url, body: body, headers: {...AuthService.cabeceras(), ...?headers});
   final res = EstadoEnvio.modo == ModoEnvio.normal ? await f : await f.timeout(esperaEnvio(_bytesDelCuerpo(body)));
   comprobarEpocaDeEnvio();   // la respuesta es de otra sesión: no se usa
+  if (alPc) RutasServidor.marcarRespuestaPc(exito: res.statusCode < 500);
   if (res.statusCode < 500) alRecibirRespuestaDelPC();
   _marcarConectado(res.statusCode);
   await comprobar401(res.statusCode);
@@ -1567,15 +1577,18 @@ class MaquinasCache {
     }
   }
 
-  static Future<void> sincronizar(String ip) async {
+  /// true si la lista se bajó (200) y se guardó.
+  static Future<bool> sincronizar(String ip) async {
     try {
       final res = await httpGetAuth(Uri.parse("$esquemaPC://$ip/api/maquinas")).timeout(const Duration(seconds: 5));
       if (res.statusCode == 200) {
         final prefs = await SharedPreferences.getInstance();
         await prefs.setString(_clave, res.body);
         await prefs.setBool(_claveNube, RutasServidor.enNube.value);
+        return true;
       }
     } catch (_) {}
+    return false;
   }
 
   /// Construye la lista indentada (nombre visible, id) para un desplegable.
@@ -2199,6 +2212,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     // En segundo plano la app sigue sincronizando (y el PC la ve "En línea")
     // gracias al servicio en primer plano, con su notificación permanente.
     ServicioConexion.iniciar(conectado: _conectadoPC);
+    _notificadoConectado = _conectadoPC;
     ServicioConexion.escucharCerrar(avisarDesconexionPC);
   }
 
@@ -2260,27 +2274,65 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
 
   /// Ruta (PC o nube) en la última comprobación: si cambia, se actualiza el texto de la notificación.
   bool _ultimaEnNube = false;
+  /// Estado que muestra ahora la notificación (se inicia con _conectadoPC al arrancar el servicio).
+  bool? _notificadoConectado;
+
+  bool _comprobando = false;     // una comprobación lenta no se solapa con la siguiente
+  bool _recuperando = false;     // una sincronización de recuperación no se apila sobre otra
 
   Future<void> _comprobarConexionYSincronizar() async {
+    if (_comprobando) return;
+    _comprobando = true;
+    try {
+      await _comprobarConexionEnSerie();
+    } finally {
+      _comprobando = false;
+    }
+  }
+
+  /// Al recuperar la conexión: sincroniza lo pendiente y refresca las pestañas, sin esperar la comprobación y
+  /// sin lanzar otra mientras la anterior siga. Si hubo una sincronización completa hace menos de 2 min por la
+  /// misma ruta (volvemos de un salto a la nube), no se repite la descarga entera: solo se vacían las colas.
+  Future<void> _recuperarConexion(String ip) async {
+    if (_recuperando) return;
+    _recuperando = true;
+    try {
+      try {
+        await SincronizadorGlobal.sincronizarTodo(ip, soloEnviar: SincronizadorGlobal.completaReciente());
+      } catch (_) {}
+      datosSincronizadosNotifier.value++;
+      if (mounted) unawaited(Anuncios.mostrarPendientes(context, AuthService.login));
+    } finally {
+      _recuperando = false;
+    }
+  }
+
+  Future<void> _comprobarConexionEnSerie() async {
     await RutasServidor.tictac();         // con la nube activa, vuelve a probar el PC cada minuto
     final prefs = await SharedPreferences.getInstance();
     final ip = prefs.getString('pc_ip_url');
     if (ip == null || !AuthService.autenticado) return;
     bool ok = false;
     try {
-      final res = await httpGetAuth(Uri.parse("$esquemaPC://$ip/api/dashboard")).timeout(const Duration(seconds: 4));
+      // /api/ping no comprueba la sesión: se sigue con /api/dashboard. 10 s: un PC ocupado no es un PC caído.
+      final res = await httpGetAuth(Uri.parse("$esquemaPC://$ip/api/dashboard")).timeout(const Duration(seconds: 10));
       ok = res.statusCode == 200;
     } catch (_) { ok = false; }
+    // Un PC que acaba de contestar a otra petición está ocupado, no caído: ni se avisa de «sin conexión» ni se
+    // cambia de ruta (alFallar tampoco lo haría).
+    if (!ok && !RutasServidor.enNube.value && RutasServidor.pcVivo()) ok = true;
     if (!ok) unawaited(RutasServidor.alFallar());      // las siguientes comprobaciones usan la otra ruta
-    if (ok && !_conectadoPC) {
-      // Acabamos de recuperar la conexión: sincronizamos todo lo pendiente y
-      // refrescamos todas las pestañas (la visible al momento y las demás en
-      // cuanto se entre en ellas, ya que su caché ya estará al día).
-      try { await SincronizadorGlobal.sincronizarTodo(ip); } catch (_) {}
-      datosSincronizadosNotifier.value++;
-      if (mounted) unawaited(Anuncios.mostrarPendientes(context, AuthService.login));
+    final eraConectado = _conectadoPC;
+    if (ok && !eraConectado) {
+      _conectadoPC = true;       // antes de sincronizar: la siguiente comprobación no la lanza otra vez
+      unawaited(_recuperarConexion(ip));
     }
-    if (ok != _conectadoPC || RutasServidor.enNube.value != _ultimaEnNube) ServicioConexion.actualizar(ok);
+    // Se compara con lo que muestra la notificación, no con _conectadoPC: la sincronización del arranque pone
+    // _conectadoPC a true sin tocarla y se quedaba en «Sin conexión con el PC» con la conexión ya hecha.
+    if (ok != _notificadoConectado || RutasServidor.enNube.value != _ultimaEnNube) {
+      _notificadoConectado = ok;
+      ServicioConexion.actualizar(ok);
+    }
     _ultimaEnNube = RutasServidor.enNube.value;
     _conectadoPC = ok;
     conexionNotifier.value = ok;
@@ -3937,7 +3989,7 @@ class _TabHistorialState extends State<TabHistorial> {
   }
   Future<void> _guardarCola() async { final p = await SharedPreferences.getInstance(); await p.setString('historial_cola_ediciones', json.encode(_colaEdiciones)); }
   void _aplicarCambiosVisuales() {
-    for (var e in _colaEdiciones) { int i = _registros.indexWhere((r) => r.id.toString() == e['id']); if (i != -1) { _registros[i] = Registro(id: _registros[i].id, titulo: _registros[i].titulo, detalles: e['detalles'], tags: e['tags'], serverImageName: _registros[i].serverImageName, serverImageNameDespues: _registros[i].serverImageNameDespues, imagePath: e['fotoPath'] ?? _registros[i].imagePath, imagePathDespues: e['fotoPathDespues'] ?? _registros[i].imagePathDespues, maquinaId: e.containsKey('maquinaId') ? e['maquinaId'] : _registros[i].maquinaId,
+    for (var e in _colaEdiciones) { int i = _registros.indexWhere((r) => r.id.toString() == e['id']); if (i != -1) { _registros[i] = Registro(id: _registros[i].id, titulo: _registros[i].titulo, detalles: e['detalles'], tags: e['tags'], serverImageName: _registros[i].serverImageName, serverImageNameDespues: _registros[i].serverImageNameDespues, imagePath: e['detalles'] ?? _registros[i].imagePath, imagePathDespues: e['fotoPathDespues'] ?? _registros[i].imagePathDespues, maquinaId: e.containsKey('maquinaId') ? e['maquinaId'] : _registros[i].maquinaId,
         contrataId: e.containsKey('contrata_id') ? e['contrata_id'] as int? : _registros[i].contrataId,
         contrataNombre: e.containsKey('contrata_id') ? e['contrata_nombre'] as String? : _registros[i].contrataNombre,
         contrataUuid: e.containsKey('contrata_id') ? e['contrata_id_uuid'] as String? : _registros[i].contrataUuid,
@@ -4084,6 +4136,11 @@ class _TabHistorialState extends State<TabHistorial> {
     } catch (e) { /* */ } finally { if (mounted) setState(() => _cargandoMas = false); }
   }
   Future<String> _localPath(String f) async { final d = await getApplicationDocumentsDirectory(); return path.join(d.path, f); }
+  /// Texto que abre el formulario de edición: el de la edición sin enviar si la hay; si no, la descripción original
+  /// (en el historial va en imagePath, raw_desc del PC). Nunca la ruta de una foto del móvil: con cachés antiguas
+  /// imagePath podía tener la foto de una edición anterior, y al guardar se subía la ruta como descripción.
+  String _descripcionParaEditar(Map<String, dynamic> edicion, Registro r) =>
+      descripcionParaEditar(edicion['detalles'] as String?, r.imagePath, r.detalles);
   Widget? _widgetFoto(String? localPath, String? serverName) {
     if (localPath != null && File(localPath).existsSync() && !localPath.contains("[")) {
       return Image.file(File(localPath), width: 50, height: 50, fit: BoxFit.cover);
@@ -4153,7 +4210,7 @@ class _TabHistorialState extends State<TabHistorial> {
     if (ep.isNotEmpty && ep['fotoPath'] != null) lp = ep['fotoPath']; else if (r.serverImageName != null) { final fp = await _localPath(r.serverImageName!); if (File(fp).existsSync()) lp = fp; }
     if (ep.isNotEmpty && ep['fotoPathDespues'] != null) lpD = ep['fotoPathDespues']; else if (r.serverImageNameDespues != null) { final fpD = await _localPath(r.serverImageNameDespues!); if (File(fpD).existsSync()) lpD = fpD; }
     int? maquinaIdInicial = (ep.isNotEmpty && ep.containsKey('maquinaId')) ? ep['maquinaId'] : r.maquinaId;
-    await Navigator.push(context, MaterialPageRoute(builder: (_) => FormScreen(urlPC: _urlPC, serverImageName: r.serverImageName, serverImageNameDespues: r.serverImageNameDespues, registroExistente: Registro(id: r.id, titulo: "", detalles: r.imagePath??r.detalles, tags: r.tags, imagePath: lp, imagePathDespues: lpD, maquinaId: maquinaIdInicial, contrataId: r.contrataId, contrataNombre: r.contrataNombre, contrataUuid: r.contrataUuid,
+    await Navigator.push(context, MaterialPageRoute(builder: (_) => FormScreen(urlPC: _urlPC, serverImageName: r.serverImageName, serverImageNameDespues: r.serverImageNameDespues, registroExistente: Registro(id: r.id, titulo: "", detalles: _descripcionParaEditar(ep, r), tags: r.tags, imagePath: lp, imagePathDespues: lpD, maquinaId: maquinaIdInicial, contrataId: r.contrataId, contrataNombre: r.contrataNombre, contrataUuid: r.contrataUuid,
         // Si ya había una edición sin enviar, su colección es la vigente.
         serverFotosExtra: ep.containsKey('fotosExtraMantener') ? listaTextos(ep['fotosExtraMantener']) : r.serverFotosExtra,
         fotosExtra: listaTextos(ep['fotosExtra']),
@@ -4237,6 +4294,16 @@ class _TabHistorialState extends State<TabHistorial> {
         await prefs.setString('historial_cache', json.encode(d));
       } catch (_) {}
     }
+    // Y de la caché de su máquina, para que no siga saliendo en la ficha
+    final claveMaq = r.maquinaId == null ? null : 'historial_maquina_${r.maquinaId}';
+    final cm = claveMaq == null ? null : prefs.getString(claveMaq);
+    if (claveMaq != null && cm != null) {
+      try {
+        final List<dynamic> d = json.decode(cm);
+        d.removeWhere((item) => item['id'] == r.id);
+        await prefs.setString(claveMaq, json.encode(d));
+      } catch (_) {}
+    }
 
     datosSincronizadosNotifier.value++;
 
@@ -4273,7 +4340,9 @@ class _TabHistorialState extends State<TabHistorial> {
               return const Padding(padding: EdgeInsets.symmetric(vertical: 16), child: Center(child: SizedBox(width: 24, height: 24, child: CircularProgressIndicator(strokeWidth: 2))));
             }
             final r = _registrosVisibles[i]; Widget w;
-            w = _widgetFoto(r.imagePath, r.serverImageName) ?? _widgetFoto(r.imagePathDespues, r.serverImageNameDespues)
+            // En el historial, imagePath guarda la descripción original (raw_desc); la foto nueva de una edición sin enviar está en su cola
+            final fotoEdicion = _colaEdiciones.firstWhere((e) => e['id'] == r.id.toString(), orElse: () => {})['fotoPath'] as String?;
+            w = _widgetFoto(fotoEdicion ?? r.imagePath, r.serverImageName) ?? _widgetFoto(r.imagePathDespues, r.serverImageNameDespues)
                 // Miniatura: la primera foto de la colección que no sea un vídeo.
                 ?? (r.fotosExtra.where((f) => !esVideoNombre(f)).isNotEmpty ? _widgetFoto(r.fotosExtra.firstWhere((f) => !esVideoNombre(f)), null) : null)
                 ?? (r.serverFotosExtra.where((f) => !esVideoNombre(f)).isNotEmpty ? _widgetFoto(null, r.serverFotosExtra.firstWhere((f) => !esVideoNombre(f))) : null)
@@ -5261,6 +5330,38 @@ class _ImageEditorScreenState extends State<ImageEditorScreen> {
 }
 
 class SincronizadorGlobal {
+  /// Hora de la última sincronización completa (con descarga) terminada con éxito.
+  static DateTime? _ultimaCompletaOk;
+  static bool _ultimaCompletaEnNube = false;
+  /// Lo deja _sincronizarTodo: ¿respondieron 200 las descargas principales (historial, pendientes, avisos, máquinas)?
+  static bool _principalesOk = false;
+  static const _cuantoEsReciente = Duration(minutes: 2);
+
+  /// Reloj de [completaReciente] (cambia en las pruebas).
+  @visibleForTesting
+  static DateTime Function() reloj = DateTime.now;
+
+  /// true si la última sincronización completa terminó con éxito hace menos de 2 minutos.
+  static bool completaReciente() {
+    final u = _ultimaCompletaOk;
+    // Solo vale la descarga hecha por la misma ruta (la del PC y la de la nube no tienen los mismos datos ni ids).
+    return u != null && _ultimaCompletaEnNube == RutasServidor.enNube.value && reloj().difference(u) < _cuantoEsReciente;
+  }
+
+  @visibleForTesting
+  static void marcarCompletaParaPruebas(DateTime? cuando, {bool enNube = false}) {
+    _ultimaCompletaOk = cuando;
+    _ultimaCompletaEnNube = enNube;
+  }
+
+  /// Anota una sincronización completa terminada (cuenta solo si [principalesOk] y la ruta no cambió).
+  @visibleForTesting
+  static void anotarCompleta({required bool principalesOk, required bool enNubeAlEmpezar}) {
+    if (!principalesOk || enNubeAlEmpezar != RutasServidor.enNube.value) return;
+    _ultimaCompletaOk = reloj();
+    _ultimaCompletaEnNube = enNubeAlEmpezar;
+  }
+
   /// [soloEnviar]: solo vacía las colas (sin descargar datos ni fotos): lo usa el cambio de usuario.
   /// El cerrojo de envío solo se retiene durante la fase de envío: la descarga de datos y fotos va fuera de él.
   /// Con [esperarFotos] en false (el diálogo de la vinculación por QR) la llamada termina en cuanto están los
@@ -5292,10 +5393,13 @@ class SincronizadorGlobal {
     void progreso(String texto, [double? fraccion]) =>
         progresoSincronizacion.value = ProgresoSincronizacion(texto, fraccion);
     progreso(tt('msg_sync_enviando', 'Enviando cambios al PC…'));
+    final enNubeAlEmpezar = RutasServidor.enNube.value;
     try {
+      _principalesOk = false;
       await _sincronizarTodo(ip, prefs, progreso, soloEnviar: soloEnviar, liberar: liberar, datosListos: datosListos);
       // Anuncios del operador de MantPro Cloud: los «Entendido» pendientes y los anuncios de ahora (anuncios.dart)
       if (!soloEnviar) await Anuncios.sincronizar("$esquemaPC://$ip", AuthService.cabeceras(), AuthService.login);
+      if (!soloEnviar) anotarCompleta(principalesOk: _principalesOk, enNubeAlEmpezar: enNubeAlEmpezar);
     } finally {
       progresoSincronizacion.value = null;
     }
@@ -5490,17 +5594,22 @@ class SincronizadorGlobal {
 
     // 5. DESCARGA DE DATOS, todo a la vez (son JSON pequeños)
     progreso(tt('msg_sync_descargando', 'Descargando datos…'));
-    Future<void> descargar(String ruta, String clave) async {
+    var principalesOk = true;   // pendientes, avisos, historial y máquinas respondieron 200
+    Future<void> descargar(String ruta, String clave, {bool principal = false}) async {
       try {
         final res = await httpGetAuth(Uri.parse("$esquemaPC://$ip/api/$ruta")).timeout(const Duration(seconds: 10));
-        if (res.statusCode == 200) await prefs.setString(clave, res.body);
+        if (res.statusCode == 200) {
+          await prefs.setString(clave, res.body);
+          return;
+        }
       } catch (_) {}
+      if (principal) principalesOk = false;
     }
     List<Map<String, dynamic>> nuevosH = [];
     Future<void> descargarHistorial() async {
       try {
         final resH = await httpGetAuth(Uri.parse("$esquemaPC://$ip/api/historial?q=&page=0&limit=$_historialPorPagina")).timeout(const Duration(seconds: 10));
-        if (resH.statusCode != 200) return;
+        if (resH.statusCode != 200) { principalesOk = false; return; }
         final body = json.decode(resH.body);
         final List<dynamic> dH = body is Map ? (body['items'] ?? []) : body;
         nuevosH = dH.map((i) => mapaHistorialDeApi(i as Map)).toList();
@@ -5511,7 +5620,7 @@ class SincronizadorGlobal {
         cacheH = [...nuevosH, ...cacheH];
         await prefs.setString('historial_cache', json.encode(cacheH));
         await podarHistorialCache(ip);
-      } catch (_) {}
+      } catch (_) { principalesOk = false; }
     }
     Future<void> descargarSedes() async {
       try {
@@ -5519,27 +5628,72 @@ class SincronizadorGlobal {
         if (res.statusCode == 200) await SedesCache.guardarRespuesta(res.body);
       } catch (_) {}
     }
+    // Los trabajos de todas las máquinas de mis sedes (también los de otros técnicos), para que la ficha de cada
+    // máquina los tenga ya sin conexión. Solo texto: las fotos se bajan al abrir el trabajo. Como mucho cada 30
+    // minutos y 50 por máquina; si una página falla o el servidor no es de los que entienden `con_maquina`, no se
+    // toca ninguna caché.
+    Future<void> descargarTrabajosMaquinas() async {
+      if (!AuthService.puedeHacerTrabajos || EstadoEnvio.modo != ModoEnvio.normal) return;
+      try {
+        final marca = prefs.getInt('historial_maquinas_marca') ?? 0;
+        if (DateTime.now().millisecondsSinceEpoch - marca < 30 * 60 * 1000) return;
+        final items = <Map<String, dynamic>>[];
+        var completo = false;   // false = nos paró el tope de páginas: no se sabe qué máquinas faltan
+        for (var pagina = 0; pagina < 50; pagina++) {
+          final res = await httpGetAuth(Uri.parse("$esquemaPC://$ip/api/historial?con_maquina=1&page=$pagina&limit=200"))
+              .timeout(const Duration(seconds: 15));
+          if (res.statusCode != 200) return;
+          final validos = itemsConMaquinaValidos(json.decode(res.body));
+          if (validos == null) return;
+          items.addAll(validos);
+          if (validos.length < 200) { completo = true; break; }
+        }
+        if (!envioVigente()) return;
+        final porMaquina = agruparTrabajosPorMaquina(items, maxPorMaquina: 50);
+        for (final e in porMaquina.entries) {
+          if (!envioVigente()) return;
+          final nuevo = json.encode(e.value);
+          final clave = 'historial_maquina_${e.key}';
+          if (prefs.getString(clave) != nuevo) await prefs.setString(clave, nuevo);
+        }
+        // Fuera las cachés de máquinas que ya no vienen (trabajos borrados o de sedes que ya no veo)
+        if (completo) {
+          for (final k in prefs.getKeys().toList()) {
+            if (!k.startsWith('historial_maquina_')) continue;
+            if (!envioVigente()) return;
+            if (!porMaquina.containsKey(int.tryParse(k.substring('historial_maquina_'.length)))) await prefs.remove(k);
+          }
+        }
+        if (!envioVigente()) return;
+        await prefs.setInt('historial_maquinas_marca', DateTime.now().millisecondsSinceEpoch);
+        datosSincronizadosNotifier.value++;
+      } catch (_) {}
+    }
     await Future.wait([
       descargarSedes(),
-      MaquinasCache.sincronizar(ip),
+      MaquinasCache.sincronizar(ip).then((ok) { if (!ok) principalesOk = false; }),
       if (!AuthService.esOperario) ContratasCache.sincronizar(ip),
       RepuestosCache.sincronizar(ip),
       DocumentosCache.sincronizar(ip),
-      descargar('pendientes', 'trabajos_pc'),
-      descargar('avisos', 'avisos_cache'),
+      descargar('pendientes', 'trabajos_pc', principal: true),
+      descargar('avisos', 'avisos_cache', principal: true),
       descargar('dashboard', 'dashboard_cache'),
       descargar('checklists', claveCacheChecklists),
       descargarHistorial(),
     ]);
+    _principalesOk = principalesOk;
     // Las pestañas ya pueden enseñar los datos sin esperar a las fotos.
     datosSincronizadosNotifier.value++;
     if (datosListos != null && !datosListos.isCompleted) datosListos.complete();
 
-    // 6. FOTOS DEL HISTORIAL (lo que más tarda la primera vez)
-    await cachearFotosHistorial(ip, nuevosH, alAvanzar: (hechas, total) => progreso(
-        tt('msg_sync_fotos', 'Descargando fotos {n}/{total}')
-            .replaceAll('{n}', '$hechas').replaceAll('{total}', '$total'),
-        total == 0 ? null : hechas / total));
+    // 6. FOTOS DEL HISTORIAL (lo que más tarda la primera vez), y a la vez los trabajos de todas las máquinas
+    await Future.wait([
+      cachearFotosHistorial(ip, nuevosH, alAvanzar: (hechas, total) => progreso(
+          tt('msg_sync_fotos', 'Descargando fotos {n}/{total}')
+              .replaceAll('{n}', '$hechas').replaceAll('{total}', '$total'),
+          total == 0 ? null : hechas / total)),
+      descargarTrabajosMaquinas(),
+    ]);
   }
 }
 
@@ -5604,7 +5758,10 @@ class _PantallaVerTrabajoState extends State<PantallaVerTrabajo> {
     final r = widget.registro;
     final detalles = _limpiar(r.detalles);
     final primera = detalles.split('\n').first;
-    FotoTrabajo? antes = r.imagePath != null ? FotoTrabajo(rutaLocal: r.imagePath)
+    // En los trabajos del historial imagePath lleva la descripción original (raw_desc), no una foto: solo vale como
+    // foto local si es un fichero que existe; si no, la del servidor.
+    FotoTrabajo? antes = r.imagePath != null && esRutaFicheroMovil(r.imagePath) && File(r.imagePath!).existsSync()
+        ? FotoTrabajo(rutaLocal: r.imagePath)
         : (r.serverImageName != null ? FotoTrabajo(nombreServidor: r.serverImageName) : null);
     FotoTrabajo? despues = r.imagePathDespues != null ? FotoTrabajo(rutaLocal: r.imagePathDespues)
         : (r.serverImageNameDespues != null ? FotoTrabajo(nombreServidor: r.serverImageNameDespues) : null);
@@ -5702,7 +5859,7 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
   @override
   void initState() {
     super.initState();
-    datosSincronizadosNotifier.addListener(_cargar);
+    datosSincronizadosNotifier.addListener(_alSincronizarFicha);
     _cargar();
     Nfc.estado().then((e) { if (mounted) setState(() => _estadoNfc = e); });
   }
@@ -5792,33 +5949,52 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
 
   @override
   void dispose() {
-    datosSincronizadosNotifier.removeListener(_cargar);
+    datosSincronizadosNotifier.removeListener(_alSincronizarFicha);
     super.dispose();
   }
 
+  /// Tras una sincronización solo se recarga lo guardado: la petición propia de la ficha no se repite con cada aviso.
+  void _alSincronizarFicha() => _cargar(descargar: false);
+
   bool _bajandoHistorial = false;
+  /// Mientras se piden al PC los trabajos de la máquina, y si no se ha podido (sin conexión): avisos junto al título.
+  bool _actualizandoTrabajos = false, _trabajosSinConexion = false;
 
   /// Todos los trabajos de esta máquina, también los de otros técnicos (el historial general del móvil solo
   /// trae los del propio usuario): se piden al PC y se guardan en `historial_maquina_<id>` para verlos sin conexión.
   Future<void> _bajarHistorialMaquina() async {
     if (_bajandoHistorial) return;
     _bajandoHistorial = true;
+    if (mounted) setState(() { _actualizandoTrabajos = true; _trabajosSinConexion = false; });
+    var sinConexion = false;
     try {
       final prefs = await SharedPreferences.getInstance();
       final ip = prefs.getString('pc_ip_url');
-      if (ip == null) return;
+      if (ip == null) { sinConexion = true; return; }
       final res = await httpGetAuth(Uri.parse("$esquemaPC://$ip/api/historial?maquina=${widget.maquinaId}&page=0&limit=200"))
-          .timeout(const Duration(seconds: 5));
+          .timeout(const Duration(seconds: 15));
+      // Un 401/403/otro error con respuesta no es un fallo de red: no se avisa de nada.
       if (res.statusCode != 200) return;
       final body = json.decode(res.body);
       final List<dynamic> items = body is Map ? (body['items'] ?? []) : body;
       final lista = items.map((i) => mapaHistorialDeApi(i as Map)).toList();
-      await prefs.setString('historial_maquina_${widget.maquinaId}', json.encode(lista));
+      // Se JUNTA con lo guardado (lo nuevo manda), no se sustituye: con dos rutas (PC y nube) una puede ir por
+      // detrás y quitaría trabajos que la otra sí tiene. Lo borrado de verdad lo limpia la descarga de todas las
+      // máquinas (descargarTrabajosMaquinas), que solo acepta respuestas del servidor que la entiende.
+      final clave = 'historial_maquina_${widget.maquinaId}';
+      List<Map<String, dynamic>> previa = [];
+      try { previa = List<Map<String, dynamic>>.from(json.decode(prefs.getString(clave) ?? '[]')); } catch (_) {}
+      final juntas = unirPorId(lista, previa).toList();
+      await prefs.setString(clave, json.encode(juntas));
       if (mounted) await _cargar(descargar: false);
+    } on FormatException {
+      // Respuesta que no es JSON: hubo respuesta, no se avisa.
     } catch (_) {
       // Sin conexión (o el PC no responde): se queda lo que había guardado.
+      sinConexion = true;
     } finally {
       _bajandoHistorial = false;
+      if (mounted) setState(() { _actualizandoTrabajos = false; _trabajosSinConexion = sinConexion; });
     }
   }
 
@@ -6050,6 +6226,18 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
               ],
               const SizedBox(height: 20),
               Text(tt('lbl_ultimos_trabajos_maquina', 'Últimos trabajos'), style: Theme.of(context).textTheme.titleMedium),
+              if (_actualizandoTrabajos)
+                Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: [
+                  const SizedBox(width: 16, height: 16, child: CircularProgressIndicator(strokeWidth: 2)),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(t('msg_actualizando_trabajos'), style: Theme.of(context).textTheme.bodySmall)),
+                ]))
+              else if (_trabajosSinConexion)
+                Padding(padding: const EdgeInsets.only(top: 4), child: Row(children: [
+                  const Icon(Icons.cloud_off, size: 16),
+                  const SizedBox(width: 8),
+                  Expanded(child: Text(t('msg_trabajos_sin_conexion'), style: Theme.of(context).textTheme.bodySmall)),
+                ])),
               const Divider(),
               for (final r in _locales)
                 ListTile(

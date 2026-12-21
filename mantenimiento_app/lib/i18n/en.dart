@@ -233,6 +233,8 @@ const Map<String, String> traduccionesEn = {
     "btn_registrar_en_maquina": "Log a job on this machine",
     "lbl_ultimos_trabajos_maquina": "Latest jobs",
     "msg_sin_trabajos_maquina": "No jobs for this machine are stored on the phone.",
+    "msg_actualizando_trabajos": "Updating jobs…",
+    "msg_trabajos_sin_conexion": "No connection: there may be more jobs for this machine.",
     "tooltip_reenviar_fotos": "Resend local photos to the PC",
   "lbl_prioridad": "Priority",
   "lbl_especialidad": "Specialty",

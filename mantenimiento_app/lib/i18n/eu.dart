@@ -239,6 +239,8 @@ const Map<String, String> traduccionesEu = {
     "btn_registrar_en_maquina": "Erregistratu lana makina honetan",
     "lbl_ultimos_trabajos_maquina": "Azken lanak",
     "msg_sin_trabajos_maquina": "Ez dago makina honen lanik mugikorrean gordeta.",
+    "msg_actualizando_trabajos": "Lanak eguneratzen…",
+    "msg_trabajos_sin_conexion": "Konexiorik ez: makina honek lan gehiago izan ditzake.",
     "tooltip_reenviar_fotos": "Argazki lokalak PCra berbidali",
     "lbl_coleccion_fotos": "Argazki bilduma",
     "btn_foto_coleccion_camara": "Argazkia atera",

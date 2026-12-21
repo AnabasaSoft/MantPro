@@ -240,6 +240,8 @@ const Map<String, String> traduccionesGl = {
     "btn_registrar_en_maquina": "Rexistrar traballo nesta máquina",
     "lbl_ultimos_trabajos_maquina": "Últimos traballos",
     "msg_sin_trabajos_maquina": "Non hai traballos desta máquina gardados no móbil.",
+    "msg_actualizando_trabajos": "Actualizando traballos…",
+    "msg_trabajos_sin_conexion": "Sen conexión: pode haber máis traballos desta máquina.",
     "tooltip_reenviar_fotos": "Reenviar fotos locais ao PC",
     "lbl_coleccion_fotos": "Colección de fotos",
     "btn_foto_coleccion_camara": "Facer foto",

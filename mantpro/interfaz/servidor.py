@@ -1579,9 +1579,15 @@ class ServidorSincronizacion(QThread):
                 if de_maquina is not None:
                     sql += " AND maquina_id = ?"
                     params.append(de_maquina)
-                filtro_autor, params_autor = _filtro_autor(de_maquina)
-                sql += filtro_autor
-                params.extend(params_autor)
+                # ?con_maquina=1: todos los trabajos con máquina de las sedes del usuario, sin filtro de autor
+                # (mismo criterio de solo lectura que ?maquina=<id>, para todas las máquinas). Manda ?maquina.
+                con_maquina = de_maquina is None and request.args.get('con_maquina') == '1'
+                if con_maquina:
+                    sql += " AND maquina_id IS NOT NULL"
+                else:
+                    filtro_autor, params_autor = _filtro_autor(de_maquina)
+                    sql += filtro_autor
+                    params.extend(params_autor)
 
                 if query:
                     sql += " AND (descripcion LIKE ? OR tags LIKE ?)"
@@ -1649,7 +1655,8 @@ class ServidorSincronizacion(QThread):
                         "firma_motivo": (de_firmas.get(r[0]) or {}).get("motivo", "")
                     })
                 conn.close()
-                return jsonify({"items": resultados, "has_more": hay_mas, "page": page})
+                return jsonify({"items": resultados, "has_more": hay_mas, "page": page,
+                                **({"con_maquina": True} if con_maquina else {})})
             except Exception as e: return jsonify({"error": str(e)}), 500
 
         # ---------------------------------------------------------

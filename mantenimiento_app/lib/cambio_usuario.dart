@@ -92,6 +92,7 @@ const List<String> clavesCachesUsuario = [
   'sede_elegida',
   'sede_elegida_uuid',
   'documentos_cache',
+  'historial_maquinas_marca',   // cuándo se bajaron por última vez los trabajos de todas las máquinas
   'stock_materiales_cache_busqueda',
   // Mapas ref -> fotos/etiquetas locales de los trabajos pendientes
   'fotos_locales_map',
@@ -359,6 +360,37 @@ List<Map<String, dynamic>> unirPorId(Iterable<Map<String, dynamic>> a, Iterable<
   final r = <Map<String, dynamic>>[];
   for (final m in [...a, ...b]) {
     if (vistos.add('${m['id']}')) r.add(m);
+  }
+  return r;
+}
+
+/// Valida la respuesta de `/api/historial?con_maquina=1` y devuelve sus items, o null si no hay que fiarse: un
+/// servidor viejo ignora el parámetro (y no trae `con_maquina: true`) y devolvería solo los trabajos propios, lo
+/// que borraría cachés buenas. También es null si algún item no trae `maquina_id`.
+List<Map<String, dynamic>>? itemsConMaquinaValidos(dynamic body) {
+  if (body is! Map || body['con_maquina'] != true || body['items'] is! List) return null;
+  final r = <Map<String, dynamic>>[];
+  for (final i in body['items'] as List) {
+    if (i is! Map || i['maquina_id'] == null) return null;
+    r.add(Map<String, dynamic>.from(i));
+  }
+  return r;
+}
+
+/// Agrupa los trabajos de `/api/historial?con_maquina=1` por máquina, ya convertidos con [mapaHistorialDeApi].
+/// Conserva el orden de [items] (más recientes primero), quita los repetidos por `id`, deja como mucho
+/// [maxPorMaquina] por máquina e ignora los que no traen máquina.
+Map<int, List<Map<String, dynamic>>> agruparTrabajosPorMaquina(List<Map<String, dynamic>> items,
+    {int maxPorMaquina = 200}) {
+  final r = <int, List<Map<String, dynamic>>>{};
+  final vistos = <String>{};
+  for (final i in items) {
+    final m = mapaHistorialDeApi(i);
+    final id = m['maquinaId'];
+    if (id is! int) continue;
+    if (m['id'] != null && !vistos.add('${m['id']}')) continue;
+    final lista = r.putIfAbsent(id, () => <Map<String, dynamic>>[]);
+    if (lista.length < maxPorMaquina) lista.add(m);
   }
   return r;
 }

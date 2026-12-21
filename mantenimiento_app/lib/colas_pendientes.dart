@@ -265,3 +265,19 @@ bool materialHuerfano(Map<String, dynamic> m) => m['material_id'] == null;
 /// manda lo que tiene el PC, que puede haberse cambiado allí.
 bool tieneCambiosSinEnviar(Iterable<List<Map<String, dynamic>>> colas, Object id, String? ref) => colas.any((cola) =>
     cola.any((e) => (e['id'] != null && '${e['id']}' == '$id') || (ref != null && e['ref'] != null && '${e['ref']}' == ref)));
+
+final RegExp _rutaFicheroMovil = RegExp(r'^/(data|storage|sdcard)/\S+\.\w{2,5}$');
+
+/// ¿Es [texto] la ruta de un fichero del propio móvil (p. ej. una foto en /data/user/0/…/app_flutter/)?
+bool esRutaFicheroMovil(String? texto) => texto != null && _rutaFicheroMovil.hasMatch(texto.trim());
+
+/// Descripción con la que se abre el formulario de editar un trabajo del historial: la de la edición sin enviar
+/// ([deEdicion]) si la hay; si no, la original del PC ([original], raw_desc); y si falta, la que se muestra
+/// ([mostrada]). Nunca una ruta de fichero del móvil: un fallo antiguo dejaba la ruta de la foto en ese campo y,
+/// al guardar, se subía al PC en lugar de la descripción.
+String descripcionParaEditar(String? deEdicion, String? original, String mostrada) {
+  for (final t in [deEdicion, original]) {
+    if (t != null && !esRutaFicheroMovil(t)) return t;
+  }
+  return esRutaFicheroMovil(mostrada) ? '' : mostrada;
+}

@@ -256,6 +256,8 @@ const Map<String, String> traduccionesDe = {
   "btn_registrar_en_maquina": "Arbeit an dieser Maschine erfassen",
   "lbl_ultimos_trabajos_maquina": "Letzte Arbeiten",
   "msg_sin_trabajos_maquina": "Auf dem Handy sind keine Arbeiten dieser Maschine gespeichert.",
+  "msg_actualizando_trabajos": "Arbeiten werden aktualisiert…",
+  "msg_trabajos_sin_conexion": "Keine Verbindung: Für diese Maschine gibt es möglicherweise weitere Arbeiten.",
   "tooltip_reenviar_fotos": "Lokale Fotos erneut an den PC senden",
   "lbl_coleccion_fotos": "Fotosammlung",
   "btn_foto_coleccion_camara": "Foto aufnehmen",

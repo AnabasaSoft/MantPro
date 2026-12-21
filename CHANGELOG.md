@@ -13,10 +13,13 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 ### Mejoras
 - MantPro Web se ve y se usa como el programa de PC en todas las pestañas, ventanas y menús: Máquinas con sus paneles de abajo (Repuestos, Documentación y Avisos) en pestañas y a todo el ancho de su columna; Stock de almacén con historial, foto y descripción del artículo y búsqueda al escribir; calendario con 6 semanas, fines de semana en rojo y el día elegido resaltado; listas que aprovechan el alto de la pantalla; «Aceptar / Cancelar» abajo a la derecha; botones de editar, borrar o restaurar siempre a la vista (desactivados si no hay nada), como en el PC; «Cerrar» en Instrucciones y «Aceptar» en Acerca de; en el menú Herramientas, «Papelera» antes de «Tiempo máximo de guardado»; y en el móvil los filtros ya no se salen por la derecha.
 - La ficha de máquina del móvil muestra todos los trabajos de la máquina (los de otros técnicos, en solo lectura), también sin conexión.
+- La ficha de máquina del móvil avisa con «Actualizando trabajos…» mientras pide los trabajos al servidor, y con «Sin conexión: puede haber más trabajos de esta máquina.» si no puede; la sincronización baja de antemano (como mucho cada 30 minutos, solo el texto) los trabajos de todas las máquinas, para que cualquier ficha salga completa también sin conexión.
 
 ### Correcciones
 - Una lectura de contador escrita como «nan» o «inf» ya no se acepta como número.
 - README: la instalación en Arch Linux usa el paquete de AUR correcto, `mantpro-bin` (`yay -S mantpro-bin` / `paru -S mantpro-bin`).
+- App móvil: al editar dos veces un trabajo del historial con foto, la descripción se sustituía por la ruta de la foto en el móvil y así se subía al PC; y en los trabajos abiertos desde la ficha de máquina no salía la foto de antes.
+- App móvil MantPro: con el PC encendido pero ocupado (bajando fotos o datos) la app saltaba a MantPro Cloud y volvía en bucle, y se le acumulaban sincronizaciones completas; ahora no deja un PC que acaba de contestar, necesita dos fallos seguidos para irse a la nube, no lanza otra sincronización mientras dura la anterior y, al volver al PC, no lo baja todo otra vez si acaba de hacerlo por esa misma ruta. La notificación ya no se queda en «Sin conexión con el PC» con la conexión hecha.
 
 ### Seguridad
 - Un técnico ya no puede ver fotos de otra sede escribiendo su nombre en el texto de un pendiente o un trabajo: las marcas de foto que escribe el usuario (en el PC, MantPro Web y la app MantPro) solo se guardan si esa foto ya la puede ver, y los nombres de las fotos subidas desde el móvil y la web llevan ahora una parte aleatoria imposible de adivinar. La API del móvil comprueba además que cada foto que se pide sea de algo que ese usuario puede ver.

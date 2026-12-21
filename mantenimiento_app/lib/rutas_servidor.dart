@@ -27,7 +27,7 @@
 /// `ip` (`mantpro-cloud.com/m/<empresa>`) con su propio camino.
 ///
 /// Reglas (decididas con el usuario):
-///   * Se prefiere el PC: si responde a una sonda rápida (2 s) se usa; si no, la nube.
+///   * Se prefiere el PC: si responde a una sonda (5 s) se usa; si no, la nube.
 ///   * Si la ruta activa falla (red, 5xx, licencia de la nube caducada o suspendida) se vuelve a
 ///     decidir sin que el técnico haga nada. Con la nube activa se vuelve a probar el PC cada minuto.
 ///   * Sin ruta de nube (QR antiguo o PC sin sesión de nube) NADA de esto se aplica: la app se
@@ -59,7 +59,11 @@ class RutasServidor {
   static const _claveInicioEnNube = 'ruta_inicio_en_nube';
 
   static const graciaSesion = Duration(minutes: 15);
-  static const esperaSondaPc = Duration(seconds: 2);
+  static const esperaSondaPc = Duration(seconds: 5);   // el PC ocupado sirviendo al propio móvil tarda en contestar
+  /// Si el PC contestó hace menos de esto, está ocupado, no caído: no se abandona por un fallo suelto.
+  static const pcVivoHace = Duration(seconds: 20);
+  /// Fallos seguidos (separados por [minimoEntreFallos]) que hacen falta para dejar el PC estando en él.
+  static const fallosParaDejarElPc = 2;
   static const esperaSondaNube = Duration(seconds: 10);   // la primera petición del día arranca el trabajador de la empresa
   static const volverAlPcCada = Duration(seconds: 60);
   static const minimoEntreFallos = Duration(seconds: 5);
@@ -79,6 +83,8 @@ class RutasServidor {
   static DateTime? _ultimoSondeoPc;
   static DateTime? _ultimoFallo;
   static DateTime? _noAntesDe;
+  static DateTime? _ultimaRespuestaPc;
+  static int _fallosSeguidos = 0;
   static Future<void>? _resolviendo;
 
   /// Deja el estado como recién arrancada la app (las pruebas lo necesitan entre un caso y otro).
@@ -89,6 +95,8 @@ class RutasServidor {
     _ultimoSondeoPc = null;
     _ultimoFallo = null;
     _noAntesDe = null;
+    _ultimaRespuestaPc = null;
+    _fallosSeguidos = 0;
     _resolviendo = null;
     enNube.value = false;
   }
@@ -142,6 +150,8 @@ class RutasServidor {
     _ultimoSondeoPc = null;
     _ultimoFallo = null;
     _noAntesDe = null;
+    _ultimaRespuestaPc = null;
+    _fallosSeguidos = 0;
     await p.remove(_claveInicioSesion);           // sesión nueva: se olvida dónde se entró antes
     await p.remove(_claveInicioEnNube);
   }
@@ -172,6 +182,7 @@ class RutasServidor {
     if (pc != null && !await _pcNoConoceLaSesion(p)) {
       _ultimoSondeoPc = ahora();
       if (await sonda(esquemaPC, pc, esperaSondaPc)) {
+        marcarRespuestaPc();
         await _fijar(p, pc, nube, false);
         _noAntesDe = null;
         return;
@@ -186,10 +197,11 @@ class RutasServidor {
   }
 
   static Future<void> _fijar(SharedPreferences p, String? pc, String nube, bool aNube) async {
-    if (pc != null) { await p.setString(_clavePc, pc); fijarRutaPC(pc); }
-    await p.setString(claveActiva, aNube ? nube : pc!);
+    // Primero el estado en memoria (sin hueco entre la ruta y el indicador); luego lo persistido.
     pcUrlNotifier.value = aNube ? nube : pc;
     enNube.value = aNube;
+    if (pc != null) { fijarRutaPC(pc); await p.setString(_clavePc, pc); }
+    await p.setString(claveActiva, aNube ? nube : pc!);
   }
 
   /// Llamar en cada comprobación periódica: con la nube activa, vuelve a probar el PC cada minuto.
@@ -202,12 +214,37 @@ class RutasServidor {
 
   /// Llamar cuando una petición falla por la ruta (error de red o [esFalloDeRuta]). Como mucho una vez
   /// cada 5 segundos: las peticiones siguientes ya usan la ruta nueva.
+  ///
+  /// Estando en el PC no se abandona a la primera: si contestó hace menos de [pcVivoHace] está ocupado (no
+  /// caído) y hacen falta [fallosParaDejarElPc] fallos seguidos para resolver. Un PC apagado sigue yendo a
+  /// la nube en cuanto fallan las dos comprobaciones.
   static Future<void> alFallar() async {
     final t = ahora();
     final ultimo = _ultimoFallo;
     if (ultimo != null && t.difference(ultimo) < minimoEntreFallos) return;
     _ultimoFallo = t;
+    if (!enNube.value) {
+      if (pcVivo()) return;
+      _fallosSeguidos++;
+      if (_fallosSeguidos < fallosParaDejarElPc) return;
+    }
+    // Solo se reinicia el contador si resolver llegó a actuar (no si salió por la espera tras fallar todo).
+    final bloqueado = _noAntesDe != null && ahora().isBefore(_noAntesDe!);
     await resolver();
+    if (!bloqueado) _fallosSeguidos = 0;
+  }
+
+  /// Latido del PC: llamar al recibir una respuesta HTTP (cualquier código) por la ruta del PC, no la nube.
+  /// [exito] false (p. ej. un 5xx) cuenta como latido pero no reinicia el contador de fallos seguidos.
+  static void marcarRespuestaPc({bool exito = true}) {
+    _ultimaRespuestaPc = ahora();
+    if (exito) _fallosSeguidos = 0;
+  }
+
+  /// true si el PC contestó hace menos de [pcVivoHace].
+  static bool pcVivo() {
+    final u = _ultimaRespuestaPc;
+    return u != null && ahora().difference(u) < pcVivoHace;
   }
 
   /// Códigos que significan «esta ruta no puede ahora» (no un error de la petición): licencia de la nube
