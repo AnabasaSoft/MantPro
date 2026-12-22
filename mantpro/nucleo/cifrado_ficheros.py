@@ -40,11 +40,14 @@ funciona como siempre (los ficheros se escriben en claro).
 """
 
 import atexit
+import errno
+import fcntl
 import hashlib
 import io
 import os
 import secrets
 import shutil
+import stat
 import tempfile
 import threading
 import time
@@ -145,12 +148,46 @@ def _resolver(clave):
     return _clave if clave is _POR_DEFECTO else clave
 
 
+# ------------------------------------------------- aperturas seguras (ficheros que controla otro proceso)
+
+_estricto = False        # True en la nube (servidor/cifrado_bd.py): además, nunca se sigue un enlace simbólico
+
+
+def configurar_estricto(valor=True):
+    """Modo estricto: [abrir_lectura] no sigue enlaces simbólicos y exige que lo abierto sea el mismo fichero que ve `lstat`.
+    Lo activa MantPro Cloud, donde dentro de las carpetas de cada empresa manda el trabajador de esa empresa (M8). El PC no
+    lo activa y sigue comportándose como siempre con ficheros normales."""
+    global _estricto
+    _estricto = bool(valor)
+
+
+def abrir_lectura(ruta):
+    """Abre [ruta] para leer en binario de forma segura ante lo que otro proceso haya dejado en su lugar: con O_NONBLOCK (un
+    FIFO sin escritor no bloquea el proceso), comprueba con `fstat` que es un fichero REGULAR (si no, OSError) y después quita
+    O_NONBLOCK. En modo estricto, además O_NOFOLLOW y mismo dispositivo/inodo que `lstat`. Devuelve el objeto de fichero."""
+    banderas = os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC | (os.O_NOFOLLOW if _estricto else 0)
+    fd = os.open(ruta, banderas)
+    try:
+        st = os.fstat(fd)
+        if not stat.S_ISREG(st.st_mode):
+            raise OSError(errno.EINVAL, "no es un fichero regular", os.fspath(ruta))
+        if _estricto:
+            antes = os.lstat(ruta)
+            if (antes.st_dev, antes.st_ino) != (st.st_dev, st.st_ino):
+                raise OSError(errno.ELOOP, "el fichero ha cambiado de sitio", os.fspath(ruta))
+        fcntl.fcntl(fd, fcntl.F_SETFL, fcntl.fcntl(fd, fcntl.F_GETFL) & ~os.O_NONBLOCK)
+        return os.fdopen(fd, "rb")
+    except BaseException:
+        os.close(fd)
+        raise
+
+
 # ---------------------------------------------------------------- formato
 
 def esta_cifrado(ruta):
     """True si [ruta] es un fichero cifrado por este módulo (empieza por la magia)."""
     try:
-        with open(ruta, "rb") as f:
+        with abrir_lectura(ruta) as f:
             return f.read(len(MAGIA)) == MAGIA
     except OSError:
         return False
@@ -189,7 +226,7 @@ def tamano_claro_fichero(f):
 def tamano_claro(ruta):
     """Tamaño del contenido en claro de [ruta] SIN descifrar (un fichero en
     claro: su tamaño en disco)."""
-    with open(ruta, "rb") as f:
+    with abrir_lectura(ruta) as f:
         return tamano_claro_fichero(f)
 
 
@@ -237,7 +274,7 @@ def iterar(ruta, desde=0, clave=_POR_DEFECTO):
     """Generador de trozos en claro de [ruta] (de TAM_BLOQUE bytes como mucho),
     empezando en el byte [desde] del claro. No carga el fichero en memoria. Un
     bloque se entrega solo después de verificarlo: si falla, lanza ErrorCifrado."""
-    with open(ruta, "rb") as f:
+    with abrir_lectura(ruta) as f:
         yield from iterar_fichero(f, desde, clave)
 
 
@@ -355,7 +392,7 @@ class LectorEnClaro:
     A propósito NO define tell() ni seek(): así requests no intenta rebobinarlo ni medirlo por su cuenta."""
 
     def __init__(self, ruta, clave=_POR_DEFECTO):
-        self._f = open(ruta, "rb")
+        self._f = abrir_lectura(ruta)
         try:
             self._longitud = tamano_claro_fichero(self._f)
             self._trozos = iterar_fichero(self._f, 0, clave)
@@ -465,7 +502,7 @@ def respuesta_http(ruta, clave=_POR_DEFECTO, mimetype=None, nombre_descarga=None
     from werkzeug.exceptions import NotFound
     from werkzeug.http import http_date, is_resource_modified, parse_etags, parse_range_header
     try:
-        f = open(ruta, "rb")
+        f = abrir_lectura(ruta)
     except OSError:
         raise NotFound()
     try:
@@ -546,7 +583,7 @@ def _trozos_de(origen):
         if esta_cifrado(ruta):
             yield from iterar(ruta)          # un fichero de la carpeta: se importa su claro
             return
-        with open(ruta, "rb") as f:
+        with abrir_lectura(ruta) as f:
             yield from _trozos_de(f)
     elif hasattr(origen, "read"):
         while True:
@@ -668,7 +705,7 @@ def cifrar_en_sitio(ruta, clave):
     Si ya está cifrado con otra clave, ErrorCifrado("clave_incorrecta"). El fichero se abre UNA vez: se decide
     si está cifrado y se lee sobre ese mismo descriptor, y justo antes de reemplazarlo se comprueba que nadie
     lo ha cambiado o sustituido mientras tanto (si es así, no se toca nada y devuelve False)."""
-    with open(ruta, "rb") as f:
+    with abrir_lectura(ruta) as f:
         huella = _huella_fd(f)
         if f.read(len(MAGIA)) == MAGIA:
             f.seek(0)
@@ -713,7 +750,7 @@ def _poner_fechas(ruta, fechas):
 def descifrar_en_sitio(ruta, clave):
     """Descifra [ruta] con [clave] (atómico e idempotente). True si ha cambiado. Igual que cifrar_en_sitio, abre
     el fichero una vez y no pisa lo que alguien cambie mientras tanto (entonces devuelve False)."""
-    with open(ruta, "rb") as f:
+    with abrir_lectura(ruta) as f:
         huella = _huella_fd(f)
         if f.read(len(MAGIA)) != MAGIA:
             return False
