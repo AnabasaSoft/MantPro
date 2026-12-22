@@ -595,7 +595,7 @@ def completar(db, usuario, aviso_id, fecha=None, lista=None, valor_lectura=None,
             raise ValueError("personas_no_validas")
         items = pendientes._repuestos(repuestos, usuario)
     else:
-        fecha, minutos, personas, items = pendientes._tolerante(fecha, minutos, personas, repuestos)
+        fecha, minutos, personas, items = pendientes._tolerante(fecha, minutos, personas, repuestos, usuario)
         try:
             valor_lectura = lectura(valor_lectura)
         except ValueError:

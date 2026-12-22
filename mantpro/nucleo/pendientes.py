@@ -606,10 +606,30 @@ def lista_pendiente(pendiente_id):
     return plantilla if plantilla and plantilla["puntos"] else None
 
 
-def _tolerante(fecha, minutos, personas, repuestos):
+def repuestos_tolerantes(repuestos, usuario, ya=()):
+    """Los repuestos que llegan de la cola de un móvil, sin rechazar nada (se atascaría reintentándose para siempre):
+    se quitan en silencio los artículos de almacenes que [usuario] no ve, salvo los que el trabajo ya tenía ([ya], al
+    editar), los que no traen un id numérico y los de cantidad no válida (≤ 0, inf, nan o desde 1e9)."""
+    items = [r for r in (repuestos or []) if isinstance(r, dict) and r.get("material_id") is not None]
+    if not items:
+        return []
+    elegibles = {m["id"] for m in consumos.materiales_elegibles(sedes.permitidas(usuario))} | set(ya)
+    limpios = []
+    for r in items:
+        mid = r["material_id"]
+        if isinstance(mid, bool) or not isinstance(mid, (int, float)) or mid not in elegibles:
+            continue                                    # lista/objeto/texto (unhashable o ajeno): fuera, sin excepción
+        cantidad = consumos.numero(r.get("cantidad"))
+        if cantidad is None or not 0 < cantidad < 1e9:  # inf, nan, ≤ 0: fuera (un «inf» dejaba el stock en −inf)
+            continue
+        limpios.append(r)
+    return limpios
+
+
+def _tolerante(fecha, minutos, personas, repuestos, usuario):
     """Lo que llega de la cola de un móvil no se rechaza (se quedaría atascado reintentándose para siempre):
-    una fecha que no vale es hoy, el tiempo y las personas se recortan y los repuestos se pasan tal cual
-    (registrar_consumo se salta los artículos que ya no existen)."""
+    una fecha que no vale es hoy, el tiempo y las personas se recortan y de los repuestos se quitan los de almacenes
+    que el usuario no ve (registrar_consumo se salta además los artículos que ya no existen)."""
     try:
         fecha = _fecha(fecha)
     except ValueError:
@@ -618,8 +638,7 @@ def _tolerante(fecha, minutos, personas, repuestos):
         minutos = None
     personas = personas if isinstance(personas, int) and not isinstance(personas, bool) else 1
     personas = min(max(personas, 1), MAX_PERSONAS)
-    items = [r for r in (repuestos or []) if isinstance(r, dict) and r.get("material_id") is not None]
-    return fecha, minutos, personas, items
+    return fecha, minutos, personas, repuestos_tolerantes(repuestos, usuario)
 
 
 def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=None, personas=1, lista=None,
@@ -668,7 +687,7 @@ def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=N
         if lista_pendiente(pendiente_id) is not None and not (lista and lista[0]):
             raise ValueError("lista_sin_rellenar")
     else:
-        fecha, minutos, personas, items = _tolerante(fecha, minutos, personas, repuestos)
+        fecha, minutos, personas, items = _tolerante(fecha, minutos, personas, repuestos, usuario)
     try:
         de_contrata = contratas.preparar(usuario, {}, None if contrata_id is MANTENER else contrata_id,
                                          None if contrata_importe is MANTENER else contrata_importe,

@@ -106,6 +106,22 @@ RUTAS_OPERARIO = frozenset(("/api/logout", "/api/yo", "/api/desconectar", "/api/
                             "/api/especialidades", "/api/pendientes", "/api/agregar_pendiente",
                             "/api/anuncios", "/api/anuncios/visto", "/api/novedades"))
 
+# Campos de la API con el id de un registro que comprueban los permisos (requiere_sede, *_es_suyo)
+CAMPOS_ID_API = ("id", "material_id")
+_RE_ID_CANONICO = re.compile(r"-?[0-9]{1,18}")      # 18 cifras: cabe en el INTEGER de SQLite
+
+
+def id_canonico(valor):
+    """True si [valor] es un id que int() y SQLite leen igual: vacío/ausente, un int (no bool ni float) o texto con
+    solo dígitos ASCII y, como mucho, un «-» delante. «17.0», «17e0», « 17», «+17» o dígitos no ASCII, no."""
+    if valor is None or valor == "":
+        return True
+    if isinstance(valor, bool):
+        return False
+    if isinstance(valor, int):
+        return True
+    return isinstance(valor, str) and _RE_ID_CANONICO.fullmatch(valor) is not None
+
 
 _RE_REF_SUELTA = re.compile(r"[ \n]?\[REF:.*?\]")       # una [REF:...] con el espacio o salto que la precede
 _IDIOMA_EN_AGENTE = re.compile(r"\bidioma/([a-z]{2,3})\b")
@@ -268,6 +284,23 @@ class ServidorSincronizacion(QThread):
                 return None
             return jsonify({"status": "error", "error": "https_obligatorio",
                             "message": idiomas.t("api_solo_https")}), 426
+
+        # Ids con forma de entero canónico o nada. Las comprobaciones de permisos hacen int(id) y, si falla, dejan
+        # pasar; pero SQLite compara «17.0» o «17e0» con una columna INTEGER como 17, así que la ruta encontraba
+        # el registro igual: un técnico tocaba trabajos ajenos o de otra sede. Mejor cortarlo aquí, para todas.
+        @self.app.before_request
+        def _ids_canonicos():
+            if not request.path.startswith("/api/"):
+                return None
+            cuerpo = request.get_json(silent=True) if request.is_json else None
+            for campo in CAMPOS_ID_API:
+                valores = request.args.getlist(campo) + request.form.getlist(campo)
+                if isinstance(cuerpo, dict) and campo in cuerpo:
+                    valores.append(cuerpo[campo])
+                if not all(id_canonico(v) for v in valores):
+                    return jsonify({"status": "error", "error": "id_no_valido",
+                                    "message": idiomas.t("api_registro_no_encontrado")}), 400
+            return None
 
         # Ids del móvil con su uuid (ver nucleo/ids_movil.py): se cambian por los de esta base
         # ANTES de la ruta y de sus comprobaciones de permisos, que leen request.form. Así un
@@ -505,10 +538,9 @@ class ServidorSincronizacion(QThread):
                     if permitidas is not None:
                         valor = kwargs.get(campo) or request.form.get(campo) or \
                             (request.get_json(silent=True) or {}).get(campo)
-                        try:
-                            registro_id = int(valor) if valor else None
-                        except (TypeError, ValueError):
-                            registro_id = None
+                        if not id_canonico(valor):              # «17.0»: no saltarse la comprobación
+                            return _sede_no_permitida()
+                        registro_id = int(valor) if valor else None
                         if registro_id is not None:
                             if tabla == "materiales":
                                 m = almacen.obtener_material(registro_id)
@@ -901,6 +933,17 @@ class ServidorSincronizacion(QThread):
                 valor = contadores.numero_api(request.form.get('valor'))
                 if valor is None:
                     return jsonify({"status": "error", "message": "valor"}), 400
+                # Solo contadores de máquinas de sus sedes. Si no, «ignorado» (como un contador que ya no existe):
+                # el móvil la quita de su cola en vez de reintentarla para siempre
+                permitidas = sedes.permitidas(g.usuario_mantpro)
+                if permitidas is not None:
+                    con_c = contadores._conn()
+                    try:
+                        fila_c = con_c.execute("SELECT maquina_id FROM contadores WHERE id=?", (contador_id,)).fetchone()
+                    finally:
+                        con_c.close()
+                    if fila_c and not sedes.de_la_sede(sedes.sede_de_maquina(fila_c[0]), permitidas):
+                        return jsonify({"status": "ignorado"})
                 nuevo = contadores.registrar_lectura(contador_id, valor, fecha=request.form.get('fecha'),
                                                      usuario=g.usuario_mantpro, origen="movil",
                                                      uid=request.form.get('uid') or None)
@@ -970,6 +1013,8 @@ class ServidorSincronizacion(QThread):
         def _pendiente_es_suyo(id_p):
             """False si el pendiente [id_p] existe pero no es de los que ve el usuario de la petición (asignado a otro
             técnico o de una especialidad que no tiene). Si no existe, True (lo resuelve cada ruta como siempre)."""
+            if not id_canonico(id_p):
+                return False                    # «17.0» lo encontraría SQLite: no se da por inexistente
             try:
                 id_p = int(id_p)
             except (TypeError, ValueError):
@@ -1535,6 +1580,8 @@ class ServidorSincronizacion(QThread):
         def _trabajo_es_suyo(id_t):
             """False si el trabajo [id_t] existe pero el usuario de la petición no puede modificarlo (un técnico solo
             toca los suyos). Si no existe, True (lo resuelve cada ruta como siempre)."""
+            if not id_canonico(id_t):
+                return False                    # «17.0» lo encontraría SQLite: no se da por inexistente
             try:
                 fila = self._lector.obtener_tarea_por_id(int(id_t))
             except (TypeError, ValueError):
@@ -2014,6 +2061,11 @@ class ServidorSincronizacion(QThread):
                         nuevos = json.loads(request.form.get('materiales') or '[]')
                     except (ValueError, TypeError):
                         nuevos = None
+                    if isinstance(nuevos, list):
+                        # Los nuevos, solo de almacenes que ve; los que el trabajo ya tenía se pueden corregir (como
+                        # trabajos.editar en el núcleo)
+                        ya = {m["material_id"] for m in consumos.materiales_de_trabajo(int(id_t))}
+                        nuevos = pendientes_nucleo.repuestos_tolerantes(nuevos, g.usuario_mantpro, ya)
                     if isinstance(nuevos, list) and consumos.corregir_consumo(
                             int(id_t), nuevos, g.usuario_mantpro['id'], g.usuario_mantpro['nombre'],
                             (desc_final or "").split("\n")[0]):
@@ -2031,6 +2083,7 @@ class ServidorSincronizacion(QThread):
 
         @self.app.route('/api/restaurar_foto', methods=['POST'])
         @requiere_token
+        @requiere_sede("tareas")      # un trabajo suyo de una sede a la que ya no tiene acceso tampoco vale
         @requiere_tecnico
         def api_restaurar_foto():
             # Endpoint de reparación manual: sube una foto (antes o después) para un registro
@@ -2677,6 +2730,9 @@ inp.onchange=async function(){
             materiales = json.loads(materiales_raw)
         except (ValueError, TypeError):
             return
+        # Solo artículos de almacenes que ve quien envía (el del token, también con sin_autor); los demás, fuera sin
+        # rechazar el trabajo (la cola del móvil no se atasca)
+        materiales = pendientes_nucleo.repuestos_tolerantes(materiales if isinstance(materiales, list) else [], usuario)
         autor = (None, idiomas.t("autor_movil_anterior")) if sin_autor else (usuario['id'], usuario['nombre'])
         if consumos.registrar_consumo(tarea_id, materiales, autor[0], autor[1], referencia, fecha):
             self.stock_actualizado.emit()
