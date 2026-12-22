@@ -27,6 +27,7 @@ seguridad.py — Utilidades de seguridad y de escritura segura de ficheros:
   a medias) y copia consistente de las bases de datos SQLite.
 """
 
+import re
 import os
 import tempfile
 import threading
@@ -76,6 +77,22 @@ class LimiteIntentos:
 
 # Desde los móviles (por la red): 5 fallos seguidos bloquean ese usuario 15
 # minutos, y 20 desde una misma IP la bloquean (prueba varios usuarios).
+def bloque_ip(ip):
+    """La dirección con la que cuentan los límites de intentos: una IPv4 tal cual y una IPv6 por su bloque /64 (cada
+    conexión doméstica tiene un /64 entero: contando la dirección exacta, bastaría cambiarla para seguir probando
+    contraseñas sin límite). Lo que no sea una IP se devuelve igual."""
+    import ipaddress
+    try:
+        direccion = ipaddress.ip_address((ip or "").strip())
+    except ValueError:
+        return ip
+    if direccion.version == 6:
+        if direccion.ipv4_mapped is not None:          # ::ffff:1.2.3.4 es la IPv4 1.2.3.4
+            return str(direccion.ipv4_mapped)
+        return str(ipaddress.ip_network(f"{direccion}/64", strict=False))
+    return str(direccion)
+
+
 LOGIN_RED_USUARIO = LimiteIntentos(maximo=5)
 LOGIN_RED_IP = LimiteIntentos(maximo=20)
 # En la ventana del PC se lleva aparte, para que un ataque desde la red no
@@ -84,6 +101,63 @@ LOGIN_LOCAL = LimiteIntentos(maximo=5, bloqueo=60)
 # Códigos de alta de móvil no válidos desde una IP: 10 en 15 minutos bloquean los intentos de alta de esa IP
 # (el código tiene 144 bits, esto solo frena el ruido). Ver servidor.py, _aplicar_alta.
 ALTA_MOVIL_IP = LimiteIntentos(maximo=10)
+
+
+# ---------------------------------------------------------------- claves triviales
+
+# Las más usadas en español e inglés y las relacionadas con el producto. Solo cuentan con la política de la nube
+# (usuarios.activar_politica_nube); se compara en minúsculas.
+_CLAVES_COMUNES = frozenset("""
+admin administrador administrator root usuario user test prueba demo password barcelona realmadrid madrid sevilla valencia athletic welcome letmein football futbol superman batman pokemon princesa iloveyou teamo pruebas trabajo empresa taller passw0rd p4ssword password1 password12 password123 password1234 pass1234 passw0rd1 contrasena contrasena1
+contrasena12 contrasena123 contraseña contraseña1 contraseña123 clave123 clave1234 miclave miclave123
+12345678 123456789 1234567890 12345678910 123123123 1q2w3e4r 1q2w3e4r5t 1qaz2wsx q1w2e3r4 qwerty123 qwertyui
+qwertyuiop qwerty12 qwerty1234 qwertyui1 asdfghjk asdfghjkl asdf1234 zxcvbnm1 abcd1234 abc12345 abcdefgh
+abcdefg1 iloveyou iloveyou1 iloveyou123 teamo123 tequiero tequiero1 letmein1 letmein123 welcome1 welcome123
+bienvenido bienvenido1 admin123 admin1234 administrador administrador1 admin2024 admin2025 admin2026 administrator
+mantpro mantpro1 mantpro12 mantpro123 mantpro1234 mantpro2024 mantpro2025 mantpro2026 mantprocloud mantpro.cloud
+mantenimiento mantenimiento1 mantenimiento123 taller123 fabrica123 empresa123 usuario123 tecnico123 almacen123
+operario123 11111111 00000000 88888888 99999999 11223344 12341234 12121212 12345678a a1234567 a12345678 1234qwer
+qwer1234 football1 baseball1 dragon123 monkey123 master123 sunshine1 princess1 superman1 michael123 shadow123
+trustno1 changeme changeme1 default123 test1234 test12345 prueba123 prueba1234 pruebas123 secreto123 futbol123
+barcelona1 realmadrid1 123456a 123456aa
+""".split())
+
+_SECUENCIAS = (
+    "0123456789", "abcdefghijklmnopqrstuvwxyz",
+    "qwertyuiop", "asdfghjkl", "zxcvbnm", "qwertzuiop", "azertyuiop",
+    "1234567890",
+)
+
+
+def clave_trivial(password, login=""):
+    """True si [password] es demasiado fácil de adivinar: todos sus caracteres iguales, una secuencia (de dígitos,
+    letras o de una fila del teclado, ascendente o descendente, o un trozo de ellas), el propio usuario (o una clave que
+    lo contiene, si el usuario tiene 4 o más caracteres) o una de las más usadas. Solo se aplica con la política de la nube
+    activa (usuarios.minimo_clave)."""
+    clave = (password or "").strip().lower()
+    if not clave:
+        return True
+    usuario = "".join((login or "").strip().lower().split())
+    # (contenerlo solo cuenta con un usuario de 4 o más caracteres: «tec» está dentro de media lengua)
+    if usuario and len(usuario) >= 4 and usuario in "".join(clave.split()):
+        return True
+    # Con 1, 123, ! o un año al final no deja de ser la misma clave: se mira también sin esa cola
+    candidatas = {clave}
+    for cola in ("1", "12", "123", "1234", "!", "1!", "123!", "."):
+        if clave.endswith(cola) and len(clave) > len(cola):
+            candidatas.add(clave[:-len(cola)])
+    con_anio = re.fullmatch(r"(.+?)(?:19|20)[0-9]{2}[!.]?", clave)
+    if con_anio:
+        candidatas.add(con_anio.group(1))
+    for base in candidatas:
+        sin_espacios = "".join(base.split())
+        if base in _CLAVES_COMUNES or sin_espacios == usuario:
+            return True
+        if len(base) < 4 and base != clave:
+            continue                    # lo que queda al quitar la cola es demasiado corto para juzgarlo
+        if len(set(base)) == 1 or any(base in seq or base in seq[::-1] for seq in _SECUENCIAS):
+            return True
+    return False
 
 
 # ---------------------------------------------------------------- fotos recibidas

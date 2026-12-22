@@ -422,6 +422,11 @@ class ServidorSincronizacion(QThread):
                         "message": idiomas.t("api_sesion_no_valida")
                     }), 401
                 g.usuario_mantpro = u
+                # M6: una sesión de MantPro Web obligada a cambiar la contraseña (entró con una de menos de 8) no se
+                # puede usar contra esta API para no cambiarla nunca (las de los móviles nunca llevan esa marca)
+                if usuarios.politica_nube_activa() and usuarios.sesion_exige_cambio_clave(_token_peticion()):
+                    return jsonify({"status": "error", "error": "clave_corta_nube",
+                                    "message": idiomas.t("api_clave_corta_nube")}), 403
                 # Un operario solo avisa de pendientes y ve los suyos: lo demás de la API no es para él
                 if usuarios.es_operario(u) and request.path not in RUTAS_OPERARIO:
                     return jsonify({"status": "error", "error": "sin_permiso",
@@ -657,7 +662,7 @@ class ServidorSincronizacion(QThread):
             codigo = usuarios.limpiar_codigo_alta(bruto)
             if codigo is None:
                 return {}      # no cumple el formato: se ignora
-            ip = request.remote_addr or "?"
+            ip = seguridad.bloque_ip(request.remote_addr or "?")      # IPv6: su /64
             # Sin dispositivo_id o con la IP bloqueada NO se ha mirado el código: no se dice «no válida» (la app
             # lo tomaría como definitivo y borraría un código bueno; en la nube varios móviles comparten IP).
             if not dispositivo_id or seguridad.ALTA_MOVIL_IP.segundos_bloqueo(ip):
@@ -676,8 +681,10 @@ class ServidorSincronizacion(QThread):
             dispositivo = (datos.get('dispositivo') or '')[:120]
             if not login_usuario or not password:
                 return jsonify({"status": "error", "message": idiomas.t("api_faltan_datos")}), 400
-            # Límite de intentos: por usuario y por IP (ver nucleo/seguridad.py).
-            clave_usuario, clave_ip = login_usuario.lower(), request.remote_addr or "?"
+            # Límite de intentos: por usuario DESDE cada IP (así nadie bloquea la cuenta de otro fallando a propósito
+            # desde su casa) y por IP (ver nucleo/seguridad.py).
+            clave_ip = seguridad.bloque_ip(request.remote_addr or "?")      # IPv6: su /64
+            clave_usuario = f"{login_usuario.lower()}|{clave_ip}"
             espera = max(seguridad.LOGIN_RED_USUARIO.segundos_bloqueo(clave_usuario),
                          seguridad.LOGIN_RED_IP.segundos_bloqueo(clave_ip))
             if espera:
@@ -691,7 +698,7 @@ class ServidorSincronizacion(QThread):
                     # Posible intento de adivinar contraseñas: al registro de cambios
                     usuarios.registrar_auditoria(
                         0, None, "bloquear",
-                        (f"Usuario «{login_usuario}» bloqueado {seguridad.LOGIN_RED_USUARIO.bloqueo // 60} minutos por intentos fallidos"
+                        (f"Usuario «{login_usuario}» bloqueado {seguridad.LOGIN_RED_USUARIO.bloqueo // 60} minutos desde la dirección {clave_ip} por intentos fallidos"
                          if bloquea_u else "") + ("\n" if bloquea_u and bloquea_ip else "") +
                         (f"Dirección {clave_ip} bloqueada {seguridad.LOGIN_RED_IP.bloqueo // 60} minutos por intentos fallidos"
                          if bloquea_ip else ""),
@@ -703,6 +710,11 @@ class ServidorSincronizacion(QThread):
             dispositivo_id = usuarios.limpiar_dispositivo_id(datos.get('dispositivo_id'))
             # Alta previa por QR: se aplica ANTES de comprobar el móvil
             extra_alta = _aplicar_alta(datos, dispositivo_id, dispositivo)
+            # Contraseña por debajo del mínimo de la nube (8): solo se dice DESPUÉS de autenticar (a quien no la sabe
+            # no se le revela nada) y sin crear sesión; el código de alta ya se ha aplicado arriba.
+            if usuarios.politica_nube_activa() and len(password) < usuarios.minimo_clave():
+                return jsonify({"status": "error", "error": "clave_corta_nube",
+                                "message": idiomas.t("api_clave_corta_nube"), **extra_alta}), 403
             # Móvil adjudicado a un técnico: solo entra él (o un administrador)
             permitido, adjudicado = usuarios.movil_permite_a(usuario, dispositivo_id)
             if not permitido and adjudicado is None:

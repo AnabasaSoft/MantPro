@@ -30,18 +30,24 @@ from datetime import datetime
 from .. import idiomas
 from . import sedes, usuarios
 
-CLAVE_MIN = 4
 ROLES = ("tecnico", "almacen", "operario", "admin")
 # Código de error → clave de texto (en los 8 idiomas)
 TEXTOS = {"solo_admin": "msg_solo_admin", "no_existe": "usr_err_no_existe", "obligatorios": "usr_err_obligatorios",
-          "clave_corta": "usr_err_clave_corta", "login_repetido": "usr_err_login_repetido",
+          "clave_corta": "usr_err_clave_corta", "clave_trivial": "usr_err_clave_trivial", "login_repetido": "usr_err_login_repetido",
           "ultimo_admin": "usr_err_ultimo_admin", "propio": "usr_err_propio", "admin_todas": "usuarios_sedes_admin",
           "sede_no_existe": "usr_err_sede_no_existe", "especialidad_no_existe": "especialidades_selecciona",
           "especialidad_obligatoria": "esp_err_obligatorio", "especialidad_repetida": "esp_err_repetida"}
 
 
+def clave_texto(codigo):
+    """Clave de traducción de un código de error. «clave_corta» dice 4 caracteres en el PC y 8 en MantPro Cloud."""
+    if codigo == "clave_corta" and usuarios.politica_nube_activa():
+        return "usr_err_clave_corta_nube"
+    return TEXTOS.get(codigo, "usr_err_no_existe")
+
+
 def texto_error(codigo):
-    return idiomas.t(TEXTOS.get(codigo, "usr_err_no_existe"))
+    return idiomas.t(clave_texto(codigo))
 
 
 def _admin(usuario):
@@ -121,8 +127,9 @@ def crear(admin, login, nombre, clave, roles=("tecnico",), debe_cambiar=True, es
     login, nombre = (login or "").strip(), (nombre or "").strip()
     if not login or not nombre:
         raise ValueError("obligatorios")
-    if len(clave or "") < CLAVE_MIN:
-        raise ValueError("clave_corta")
+    codigo = usuarios.error_clave(clave, login)
+    if codigo:
+        raise ValueError(codigo)
     if any(u["login"].lower() == login.lower() for u in usuarios.listar_usuarios()):
         raise ValueError("login_repetido")
     validas = {e["id"] for e in usuarios.listar_especialidades()}
@@ -174,9 +181,10 @@ def alternar_estado(admin, usuario_id):
 def restablecer_clave(admin, usuario_id, clave):
     """Contraseña temporal: tendrá que cambiarla al entrar; se cierran sus sesiones."""
     _admin(admin)
-    _usuario(usuario_id)
-    if len(clave or "") < CLAVE_MIN:
-        raise ValueError("clave_corta")
+    destino = _usuario(usuario_id)
+    codigo = usuarios.error_clave(clave, destino["login"])
+    if codigo:
+        raise ValueError(codigo)
     _resultado(usuarios.cambiar_password(usuario_id, clave, forzar=True), "no_existe")
 
 

@@ -33,6 +33,7 @@ El usuario autenticado se guarda en usuarios.SESION_ACTUAL (dict o None).
 """
 
 from .conexion_bd import sqlite3, conectar
+from . import seguridad
 import hashlib
 import logging
 import hmac
@@ -65,6 +66,44 @@ PREFIJO_WEB = "🌐 Web"
 CLAVE_DE_SERIE = "admin"
 CLAVE_DE_SERIE_BLOQUEADA = False
 HORAS_SESION_WEB = 8
+
+# Política de contraseñas. En el PC (y en cualquier uso local) el mínimo es de 4 caracteres; en MantPro Cloud (MantPro Web
+# y la API de los móviles por la nube), que está expuesta a internet, es de 8 y además se rechazan las claves triviales
+# (seguridad.clave_trivial). La activa el trabajador de la nube al arrancar; el PC nunca.
+MINIMO_CLAVE_LOCAL = 4
+MINIMO_CLAVE_NUBE = 8
+_POLITICA_NUBE = False
+
+
+def activar_politica_nube():
+    """Activa la política de contraseñas de MantPro Cloud (mínimo 8 y sin claves triviales) en este proceso."""
+    global _POLITICA_NUBE
+    _POLITICA_NUBE = True
+
+
+def politica_nube_activa():
+    return _POLITICA_NUBE
+
+
+def minimo_clave():
+    """Longitud mínima de una contraseña: 8 con la política de la nube activa, 4 si no."""
+    return MINIMO_CLAVE_NUBE if _POLITICA_NUBE else MINIMO_CLAVE_LOCAL
+
+
+def error_clave(password, login=""):
+    """Comprueba [password] contra la política: None si vale, «clave_corta» si no llega al mínimo o «clave_trivial»
+    (solo con la política de la nube activa) si es fácil de adivinar."""
+    if len(password or "") < minimo_clave():
+        return "clave_corta"
+    if _POLITICA_NUBE and seguridad.clave_trivial(password, login):
+        return "clave_trivial"
+    return None
+
+
+def _mensaje_error_clave(codigo):
+    if codigo == "clave_trivial":
+        return "La contraseña es demasiado fácil de adivinar: elige otra."
+    return f"La contraseña debe tener al menos {minimo_clave()} caracteres."
 
 
 def es_sesion_web(sesion):
@@ -220,6 +259,11 @@ def inicializar():
     # no viaja en la sincronización (ver "ignorar" de «sesiones» en sincronizacion.TABLAS).
     if "quiosco_admin" not in _columnas(con, "sesiones"):
         cur.execute("ALTER TABLE sesiones ADD COLUMN quiosco_admin INTEGER")
+    # Sesión web que entró con una contraseña por debajo del mínimo de la nube (1): hasta que la cambie, MantPro Web
+    # solo le deja ir a «Cambiar contraseña». Va ligada a la SESIÓN, no al usuario (usuarios.debe_cambiar viaja al PC,
+    # donde el mínimo sigue siendo 4). Local de cada PC/nube: no viaja en la sincronización.
+    if "cambio_clave" not in _columnas(con, "sesiones"):
+        cur.execute("ALTER TABLE sesiones ADD COLUMN cambio_clave INTEGER")
     for (token,) in cur.execute("SELECT token FROM sesiones WHERE huella IS NULL").fetchall():
         con.execute("UPDATE sesiones SET huella = ? WHERE token = ?", (huella_token(token), token))
     cur.execute("""
@@ -416,7 +460,7 @@ def reclamar_admin_de_serie(login, nombre, password):
     sin PC), se crea así. Devuelve el usuario (dict) o None si ya hay usuarios y ningún admin de serie que reclamar,
     o si el login ya lo tiene otro usuario."""
     login, nombre = (login or "").strip(), (nombre or "").strip() or "Administrador"
-    if not login or len(password or "") < 4:
+    if not login or len(password or "") < minimo_clave():
         return None
     uid = admin_de_serie()
     con = _conn()
@@ -633,8 +677,9 @@ def _crear_usuario_sin_registro(login, nombre, password, roles=("tecnico",), deb
     nombre = (nombre or "").strip()
     if not login or not nombre:
         return False, "El usuario y el nombre son obligatorios."
-    if len(password or "") < 4:
-        return False, "La contraseña debe tener al menos 4 caracteres."
+    codigo = error_clave(password, login)
+    if codigo:
+        return False, _mensaje_error_clave(codigo)
     roles = normalizar_roles(roles)
     rol_principal = "admin" if "admin" in roles else roles[0]
 
@@ -723,14 +768,18 @@ def _es_ultimo_admin(con, usuario_id):
 
 def _cambiar_password_sin_registro(usuario_id, password_nueva, password_actual=None, forzar=False):
     """Si forzar=False exige la contraseña actual (cambio por el propio usuario)."""
-    if len(password_nueva or "") < 4:
-        return False, "La contraseña debe tener al menos 4 caracteres."
+    if len(password_nueva or "") < minimo_clave():
+        return False, _mensaje_error_clave("clave_corta")
 
     con = _conn()
     fila = con.execute("SELECT * FROM usuarios WHERE id = ?", (usuario_id,)).fetchone()
     if fila is None:
         con.close()
         return False, "Usuario no encontrado."
+    codigo = error_clave(password_nueva, fila["login"])
+    if codigo:
+        con.close()
+        return False, _mensaje_error_clave(codigo)
     if not forzar and not verificar_password(password_actual or "", fila["password_hash"]):
         con.close()
         return False, "La contraseña actual no es correcta."
@@ -1062,6 +1111,25 @@ def desbloquear_quiosco(token):
     con.execute("UPDATE sesiones SET quiosco_admin = NULL WHERE token = ?", (token,))
     con.commit()
     con.close()
+
+
+def exigir_cambio_clave_sesion(token):
+    """Marca la sesión web [token] para que cambie su contraseña (entró con una por debajo del mínimo de la nube)."""
+    con = _conn()
+    con.execute("UPDATE sesiones SET cambio_clave = 1 WHERE token = ?", (token,))
+    con.commit()
+    con.close()
+
+
+def sesion_exige_cambio_clave(token):
+    """True si la sesión [token] está marcada para cambiar su contraseña (la marca se va con la sesión: cambiar la
+    contraseña cierra todas las sesiones del usuario)."""
+    if not token or token.startswith("~"):
+        return False
+    con = _conn()
+    fila = con.execute("SELECT cambio_clave FROM sesiones WHERE token = ?", (token,)).fetchone()
+    con.close()
+    return bool(fila and fila[0])
 
 
 def quiosco_de(token):
