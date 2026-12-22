@@ -66,6 +66,12 @@ def url_cuenta(idioma, seccion=""):
     idioma = idioma if idioma in IDIOMAS_WEB else "es"
     url = "https://mantpro-cloud.com/" + ("" if idioma == "es" else idioma + "/") + "cuenta/"
     return url + ("#" + seccion if seccion else "")
+
+
+def url_recuperar(idioma):
+    """Página de la web para recuperar la contraseña de MantPro Cloud (te llega un enlace por correo), en el idioma dado."""
+    idioma = idioma if idioma in IDIOMAS_WEB else "es"
+    return "https://mantpro-cloud.com/" + ("" if idioma == "es" else idioma + "/") + "recuperar/"
 TIMEOUT = 10                       # segundos por petición
 SERVICIO_LLAVERO = "MantPro Cloud"
 GRACIA_POR_DEFECTO = 7             # si el servidor no dice otra cosa

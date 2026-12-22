@@ -311,6 +311,12 @@ class DialogoNube(QDialog):
         form.addRow(tt("nube_correo", "Correo") + ":", self.campo_correo)
         form.addRow(tt("nube_password", "Contraseña") + ":", self.campo_password)
         l.addLayout(form)
+        # «¿Has olvidado la contraseña?»: abre en el navegador la página de la web que manda un enlace por correo
+        olvido = self._etiqueta(f'<a href="{nube.url_recuperar(get_idioma())}">'
+                                + tt("lbl_nube_olvido", "¿Has olvidado la contraseña?") + "</a>")
+        olvido.setTextFormat(Qt.TextFormat.RichText)
+        olvido.setOpenExternalLinks(True)
+        l.addWidget(olvido)
         self.aviso = self._etiqueta("")
         self.aviso.setStyleSheet("color: #c62828;")
         l.addWidget(self.aviso)
