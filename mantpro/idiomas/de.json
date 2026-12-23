@@ -2019,6 +2019,7 @@
   "aud_t_proveedor_linea": "Lieferant: {nombre}",
   "aud_t_resumen_tarifa": "Preise der Preisliste: {relaciones} · im Verlauf: {historial} · geänderte Artikelpreise: {cambiados} · neue Artikel: {nuevos} · Zeilen mit Hinweisen: {avisos}",
   "api_envio_grande": "Die Sendung ist zu groß.",
+  "api_error_interno": "Auf dem Server ist ein Fehler aufgetreten. Bitte versuchen Sie es erneut und wenden Sie sich an den Administrator, falls es weiterhin passiert.",
   "api_solo_https": "Der PC akzeptiert nur verschlüsselte Verbindungen: Aktualisieren Sie die App.",
   "api_sesion_no_valida": "Ungültige Sitzung. Bitte melden Sie sich erneut an.",
   "api_solo_avisar": "Ihr Benutzer kann nur offene Arbeiten melden.",

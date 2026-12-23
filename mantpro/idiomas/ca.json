@@ -2019,6 +2019,7 @@
   "aud_t_proveedor_linea": "Proveïdor: {nombre}",
   "aud_t_resumen_tarifa": "Preus de la tarifa: {relaciones} · a l'historial: {historial} · preus d'article canviats: {cambiados} · articles nous: {nuevos} · files amb avisos: {avisos}",
   "api_envio_grande": "L'enviament és massa gran.",
+  "api_error_interno": "Alguna cosa ha fallat al servidor. Torna-ho a provar i, si continua passant, avisa l'administrador.",
   "api_solo_https": "El PC només accepta connexions xifrades: actualitza l'app.",
   "api_sesion_no_valida": "Sessió no vàlida. Torna a iniciar sessió.",
   "api_solo_avisar": "El teu usuari només pot avisar de treballs pendents.",

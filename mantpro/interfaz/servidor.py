@@ -108,6 +108,7 @@ RUTAS_OPERARIO = frozenset(("/api/logout", "/api/yo", "/api/desconectar", "/api/
 
 # Campos de la API con el id de un registro que comprueban los permisos (requiere_sede, *_es_suyo)
 CAMPOS_ID_API = ("id", "material_id")
+_log = logging.getLogger(__name__)
 _RE_ID_CANONICO = re.compile(r"-?[0-9]{1,18}")      # 18 cifras: cabe en el INTEGER de SQLite
 
 
@@ -121,6 +122,22 @@ def id_canonico(valor):
     if isinstance(valor, int):
         return True
     return isinstance(valor, str) and _RE_ID_CANONICO.fullmatch(valor) is not None
+
+
+def _cuerpo_dict():
+    """El cuerpo JSON de la petición si es un objeto; si no (lista, número, texto, sin JSON…), {}."""
+    cuerpo = request.get_json(silent=True)
+    return cuerpo if isinstance(cuerpo, dict) else {}
+
+
+def _error_interno(clave="message"):
+    """500 sin detalles (el texto de la excepción puede llevar rutas o SQL): se registra aquí, dentro del `except`.
+    [clave]: «message» (con «status») o «error», según el formato que ya devolvía la ruta."""
+    _log.exception("Fallo en %s %s", request.method, request.path)
+    if clave == "error":
+        return jsonify({"error": "error_interno"}), 500
+    # Las apps enseñan «message» tal cual: va traducido al idioma de la petición
+    return jsonify({"status": "error", "message": idiomas.t("api_error_interno")}), 500
 
 
 _RE_REF_SUELTA = re.compile(r"[ \n]?\[REF:.*?\]")       # una [REF:...] con el espacio o salto que la precede
@@ -542,7 +559,7 @@ class ServidorSincronizacion(QThread):
                     permitidas = sedes.permitidas(g.usuario_mantpro)
                     if permitidas is not None:
                         valor = kwargs.get(campo) or request.form.get(campo) or \
-                            (request.get_json(silent=True) or {}).get(campo)
+                            _cuerpo_dict().get(campo)
                         if not id_canonico(valor):              # «17.0»: no saltarse la comprobación
                             return _sede_no_permitida()
                         registro_id = int(valor) if valor else None
@@ -675,7 +692,7 @@ class ServidorSincronizacion(QThread):
 
         @self.app.route('/api/login', methods=['POST'])
         def api_login():
-            datos = request.get_json(silent=True) or request.form
+            datos = _cuerpo_dict() or request.form
             login_usuario = (datos.get('login') or '').strip()
             password = datos.get('password') or ''
             dispositivo = (datos.get('dispositivo') or '')[:120]
@@ -736,7 +753,7 @@ class ServidorSincronizacion(QThread):
             # Sin sesión: la pantalla de acceso de la app pregunta a quién está
             # adjudicado el móvil para rellenar el usuario. Solo devuelve el
             # nombre y el usuario del técnico, y solo si se conoce el móvil.
-            datos = request.get_json(silent=True) or {}
+            datos = _cuerpo_dict()
             # Un código de alta (el QR es la credencial) se aplica aquí aunque no haya sesión
             extra_alta = _aplicar_alta(datos, usuarios.limpiar_dispositivo_id(datos.get('dispositivo_id')),
                                        (datos.get('dispositivo') or '')[:120])
@@ -765,7 +782,7 @@ class ServidorSincronizacion(QThread):
         @self.app.route('/api/anuncios/visto', methods=['POST'])
         @requiere_token
         def api_anuncio_visto():
-            datos = request.get_json(silent=True) or {}
+            datos = _cuerpo_dict()
             try:
                 anuncio_id = int(datos.get("id"))
             except (TypeError, ValueError):
@@ -913,7 +930,7 @@ class ServidorSincronizacion(QThread):
                 return jsonify({"status": "ok"})
             except Exception as e:
                 print(f"Error api_upload: {e}")
-                return jsonify({"status": "error", "message": str(e)}), 500
+                return _error_interno()
 
         @self.app.route('/api/maquinas', methods=['GET'])
         @requiere_token
@@ -929,8 +946,8 @@ class ServidorSincronizacion(QThread):
                 return jsonify([{**m, "sede_id": sedes.efectiva(m.get("sede_id")), "contadores": por_maquina.get(m["id"], []),
                                  "lecturas": lecturas.get(m["id"], [])}
                                 for m in maquinas.listar_maquinas() if sedes.de_la_sede(m.get("sede_id"), filtro)])
-            except Exception as e:
-                return jsonify({"error": str(e)}), 500
+            except Exception:
+                return _error_interno("error")
 
         @self.app.route('/api/lectura', methods=['POST'])
         @requiere_token
@@ -962,8 +979,8 @@ class ServidorSincronizacion(QThread):
                 if nuevo:
                     self.pendiente_actualizado.emit()
                 return jsonify({"status": "ok" if nuevo else "ignorado"})
-            except Exception as e:
-                return jsonify({"status": "error", "message": str(e)}), 500
+            except Exception:
+                return _error_interno()
 
         @self.app.route('/api/repuestos', methods=['GET'])
         @requiere_token
@@ -994,8 +1011,8 @@ class ServidorSincronizacion(QThread):
                                       "stock_actual": m["stock_actual"], "stock_minimo": m["stock_minimo"],
                                       "ubicacion": ubicaciones[m["seccion_id"]]})
                 return jsonify({"status": "ok", "repuestos": resultado})
-            except Exception as e:
-                return jsonify({"status": "error", "message": str(e)}), 500
+            except Exception:
+                return _error_interno()
 
         def _visibilidad_pendientes(u, solo_mios=False):
             """(condición SQL, parámetros) con los pendientes que el usuario [u] puede ver, o ("", ()) si ve todos (condición vacía).
@@ -1066,7 +1083,7 @@ class ServidorSincronizacion(QThread):
                           "maquina_id": r[7], "borrador": con_borrador.get(r[0]),
                           "sede_id": sedes.efectiva(sede_de_pendiente.get(r[0]))} for r in filas]
                 return jsonify(datos)
-            except Exception as e: return jsonify({"error": str(e)}), 500
+            except Exception: return _error_interno("error")
 
         @self.app.route('/api/novedades', methods=['GET'])
         @requiere_token_sin_contacto
@@ -1096,8 +1113,8 @@ class ServidorSincronizacion(QThread):
                     return [{"id": f[0], "titulo": f[1], "prioridad": f[2], "maquina": f[4]} for f in filas
                             if f[0] not in borradores and sedes.de_la_sede(f[3], filtro)]
                 return jsonify({"asignados": _lista(asignados), "urgentes": _lista(urgentes)})
-            except Exception as e:
-                return jsonify({"error": str(e)}), 500
+            except Exception:
+                return _error_interno("error")
 
         @self.app.route('/api/checklists', methods=['GET'])
         @requiere_token
@@ -1106,16 +1123,16 @@ class ServidorSincronizacion(QThread):
             # guarde y pueda rellenarlas sin conexión.
             try:
                 return jsonify({"status": "ok", "plantillas": checklists.listar_plantillas()})
-            except Exception as e:
-                return jsonify({"status": "error", "message": str(e)}), 500
+            except Exception:
+                return _error_interno()
 
         @self.app.route('/api/especialidades', methods=['GET'])
         @requiere_token
         def api_get_especialidades():
             try:
                 return jsonify(usuarios.listar_especialidades())
-            except Exception as e:
-                return jsonify({"error": str(e)}), 500
+            except Exception:
+                return _error_interno("error")
 
         @self.app.route('/api/contratas', methods=['GET'])
         @requiere_token
@@ -1125,8 +1142,8 @@ class ServidorSincronizacion(QThread):
             si tiene documentos caducados. Nunca contacto, notas, documentos ni importes."""
             try:
                 return jsonify(proveedores.contratas_para_elegir())
-            except Exception as e:
-                return jsonify({"error": str(e)}), 500
+            except Exception:
+                return _error_interno("error")
 
         def _contrata_pedida():
             """La contrata que manda el móvil en el formulario (ya traducida por uuid): MANTENER si no viene (o no se
@@ -1261,7 +1278,7 @@ class ServidorSincronizacion(QThread):
                 return jsonify({"status": "ok"})
             except Exception as e:
                 print(f"Error completar_pendiente: {e}")
-                return jsonify({"status": "error", "message": str(e)}), 500
+                return _error_interno()
 
         @self.app.route('/api/agregar_pendiente', methods=['POST'])
         @requiere_token
@@ -1347,7 +1364,7 @@ class ServidorSincronizacion(QThread):
                 return jsonify({"status": "ok"})
             except Exception as e:
                 print(f"!!! ERROR AGREGAR PENDIENTE: {e}")
-                return jsonify({"status": "error", "message": str(e)}), 500
+                return _error_interno()
 
         # --- MANTPRO OPERARIOS (tablet de avisos, el quiosco del PC y de la web en una tablet) ---------------
         # La vincula y la abre un administrador (su token). Baja la lista de quienes pueden avisar con el hash de su
@@ -1513,7 +1530,7 @@ class ServidorSincronizacion(QThread):
 
                 self.pendiente_actualizado.emit()
                 return jsonify({"status": "ok"})
-            except Exception as e: return jsonify({"status": "error", "message": str(e)}), 500
+            except Exception: return _error_interno()
 
         @self.app.route('/api/eliminar_pendiente', methods=['POST'])
         @requiere_token
@@ -1542,7 +1559,7 @@ class ServidorSincronizacion(QThread):
                         return _sede_no_permitida()
                 self.pendiente_actualizado.emit()
                 return jsonify({"status": "ok"})
-            except Exception as e: return jsonify({"status": "error", "message": str(e)}), 500
+            except Exception: return _error_interno()
 
         # ==========================================
         # --- NUEVAS RUTAS PARA EL MÓVIL ---
@@ -1576,7 +1593,7 @@ class ServidorSincronizacion(QThread):
                     "registros_mes": n_mes,
                     "avisos_total": n_avisos_total
                 })
-            except Exception as e: return jsonify({"error": str(e)}), 500
+            except Exception: return _error_interno("error")
 
         def _filtro_autor(maquina_id=None):
             """(texto SQL, parámetros) para limitar una consulta de «tareas» a lo que el usuario ve en el Historial:
@@ -1716,7 +1733,7 @@ class ServidorSincronizacion(QThread):
                 conn.close()
                 return jsonify({"items": resultados, "has_more": hay_mas, "page": page,
                                 **({"con_maquina": True} if con_maquina else {})})
-            except Exception as e: return jsonify({"error": str(e)}), 500
+            except Exception: return _error_interno("error")
 
         # ---------------------------------------------------------
         # 1. API AVISOS (Lógica corregida: Acepta retrasos)
@@ -1871,7 +1888,7 @@ class ServidorSincronizacion(QThread):
                     })
 
                 return jsonify(lista_procesada)
-            except Exception as e: return jsonify({"error": str(e)}), 500
+            except Exception: return _error_interno("error")
 
         # ---------------------------------------------------------
         # 2. API COMPLETAR (Anti-Duplicados)
@@ -1927,7 +1944,7 @@ class ServidorSincronizacion(QThread):
                 return jsonify({"status": "ok"})
             except Exception as e:
                 print(f"Error completar_aviso: {e}")
-                return jsonify({"status": "error", "message": str(e)}), 500
+                return _error_interno()
 
         @self.app.route('/api/foto/<path:filename>')
         def serve_foto(filename):
@@ -1958,8 +1975,8 @@ class ServidorSincronizacion(QThread):
                 return jsonify({"documentos": [
                     {"uuid": d["uuid"], "maquina_id": d["maquina_id"], "titulo": d["titulo"], "fichero": d["fichero"],
                      "tipo": d["tipo"], "tamano": d["tamano"], "sha256": d["sha256"], "creado": d["creado"]} for d in docs]})
-            except Exception as e:
-                return jsonify({"error": str(e)}), 500
+            except Exception:
+                return _error_interno("error")
 
         @self.app.route('/api/documento/<fichero>', methods=['GET'])
         @requiere_token
@@ -2003,7 +2020,7 @@ class ServidorSincronizacion(QThread):
                     resultados.append({"id": id_t, "foto": foto, "foto_d": foto_d, "fotos": fotos_galeria(desc)})
                 conn.close()
                 return jsonify(resultados)
-            except Exception as e: return jsonify({"error": str(e)}), 500
+            except Exception: return _error_interno("error")
 
         @self.app.route('/api/editar_historial', methods=['POST'])
         @requiere_token
@@ -2091,7 +2108,7 @@ class ServidorSincronizacion(QThread):
 
                 self.pendiente_actualizado.emit() # Para refrescar la UI de escritorio
                 return jsonify({"status": "ok"})
-            except Exception as e: return jsonify({"status": "error", "message": str(e)}), 500
+            except Exception: return _error_interno()
 
         @self.app.route('/api/restaurar_foto', methods=['POST'])
         @requiere_token
@@ -2144,7 +2161,7 @@ class ServidorSincronizacion(QThread):
 
                 self.pendiente_actualizado.emit()
                 return jsonify({"status": "ok", "filename": filename})
-            except Exception as e: return jsonify({"status": "error", "message": str(e)}), 500
+            except Exception: return _error_interno()
 
         @self.app.route('/api/descompletar_aviso', methods=['POST'])
         @requiere_token
@@ -2167,8 +2184,8 @@ class ServidorSincronizacion(QThread):
                     # cualquier otro: ya no existe, no hay nada que deshacer
                 self.pendiente_actualizado.emit()
                 return jsonify({"status": "ok"})
-            except Exception as e:
-                return jsonify({"status": "error", "message": str(e)}), 500
+            except Exception:
+                return _error_interno()
 
         @self.app.route('/api/revertir_pendiente', methods=['POST'])
         @requiere_token
@@ -2196,8 +2213,8 @@ class ServidorSincronizacion(QThread):
 
                 self.pendiente_actualizado.emit()
                 return jsonify({"status": "ok"})
-            except Exception as e:
-                return jsonify({"status": "error", "message": str(e)}), 500
+            except Exception:
+                return _error_interno()
 
         # --- API DE STOCK (app MantPro Stock) ------------------------------
         # Lectura: cualquier usuario autenticado. Alta/edición/movimientos:
@@ -2445,8 +2462,8 @@ class ServidorSincronizacion(QThread):
                 if almacen_cambiado:
                     respuesta["almacen_cambiado"] = almacen_cambiado
                 return jsonify(respuesta)
-            except Exception as e:
-                return jsonify({"status": "error", "message": str(e)}), 500
+            except Exception:
+                return _error_interno()
 
         @self.app.route('/api/stock/material/<int:material_id>', methods=['POST'])
         @requiere_token
@@ -2490,8 +2507,8 @@ class ServidorSincronizacion(QThread):
                         return jsonify({"status": "error", "error": error, "message": idiomas.t("api_proveedor_no_valido")}), 400
                 self.stock_actualizado.emit()
                 return jsonify({"status": "ok", "foto": foto_final})
-            except Exception as e:
-                return jsonify({"status": "error", "message": str(e)}), 500
+            except Exception:
+                return _error_interno()
 
         @self.app.route('/api/stock/material/<int:material_id>', methods=['DELETE'])
         @requiere_token
@@ -2505,8 +2522,8 @@ class ServidorSincronizacion(QThread):
                 almacen.borrar_material(material_id)
                 self.stock_actualizado.emit()
                 return jsonify({"status": "ok"})
-            except Exception as e:
-                return jsonify({"status": "error", "message": str(e)}), 500
+            except Exception:
+                return _error_interno()
 
         @self.app.route('/api/stock/material/<int:material_id>/movimiento', methods=['POST'])
         @requiere_token
@@ -2560,8 +2577,8 @@ class ServidorSincronizacion(QThread):
                         proveedores.fijar_precio_articulo(material_id, precio, usuario['id'], usuario['nombre'])
                 self.stock_actualizado.emit()
                 return jsonify({"status": "ok", "compra_registrada": bool(compra), "diferencias_precio": diferencias})
-            except Exception as e:
-                return jsonify({"status": "error", "message": str(e)}), 500
+            except Exception:
+                return _error_interno()
 
         @self.app.route('/api/stock/revision', methods=['POST'])
         @requiere_token
@@ -2596,9 +2613,17 @@ class ServidorSincronizacion(QThread):
                 permitidos = _almacenes_permitidos()
                 if almacenes.efectivo(alm) not in permitidos:
                     return _sede_no_permitida()
-                for linea in datos.get("lineas") or []:
-                    mid = linea.get("material_id") if isinstance(linea, dict) else None
-                    m = almacen.obtener_material(mid) if isinstance(mid, int) and mid > 0 else None
+                lineas = datos.get("lineas")
+                if not isinstance(lineas, list) or not all(isinstance(x, dict) for x in lineas):
+                    return jsonify({"status": "error", "error": "lineas_no_validas",
+                                    "message": idiomas.t("api_revision_no_valida")}), 400
+                for linea in lineas:
+                    mid = linea.get("material_id")
+                    # Solo un entero canónico: un 17.0 o true se saltaría la comprobación de sede y el núcleo lo guardaría
+                    if mid is not None and (type(mid) is not int or not id_canonico(str(mid))):
+                        return jsonify({"status": "error", "error": "id_no_valido",
+                                        "message": idiomas.t("api_registro_no_encontrado")}), 400
+                    m = almacen.obtener_material(mid) if mid is not None and mid > 0 else None
                     if m is not None and almacenes.efectivo(m.get("almacen_id")) not in permitidos:
                         return _sede_no_permitida()
                 ok, resultado = revisiones_almacen.guardar_revision(datos, usuario['id'], usuario['nombre'])
@@ -2606,8 +2631,8 @@ class ServidorSincronizacion(QThread):
                     estado = 403 if resultado == "revision_de_otro_usuario" else 400
                     return jsonify({"status": "error", "error": resultado, "message": idiomas.t("api_revision_no_valida")}), estado
                 return jsonify({"status": "ok", "id": resultado})
-            except Exception as e:
-                return jsonify({"status": "error", "message": str(e)}), 500
+            except Exception:
+                return _error_interno()
         # -------------------------------------------------------------------
 
     def _guardar_foto_recibida(self, file, filename, solo_imagen=False):

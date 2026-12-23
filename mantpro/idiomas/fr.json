@@ -2019,6 +2019,7 @@
   "aud_t_proveedor_linea": "Fournisseur : {nombre}",
   "aud_t_resumen_tarifa": "Prix du tarif : {relaciones} · dans l'historique : {historial} · prix d'articles modifiés : {cambiados} · nouveaux articles : {nuevos} · lignes avec avertissements : {avisos}",
   "api_envio_grande": "L'envoi est trop volumineux.",
+  "api_error_interno": "Une erreur s'est produite sur le serveur. Réessayez et, si cela continue, prévenez l'administrateur.",
   "api_solo_https": "Le PC n'accepte que les connexions chiffrées : mettez l'application à jour.",
   "api_sesion_no_valida": "Session non valide. Reconnectez-vous.",
   "api_solo_avisar": "Votre utilisateur peut seulement signaler des interventions en attente.",

@@ -2019,6 +2019,7 @@
   "aud_t_proveedor_linea": "Hornitzailea: {nombre}",
   "aud_t_resumen_tarifa": "Tarifako prezioak: {relaciones} · historialean: {historial} · aldatutako artikulu-prezioak: {cambiados} · artikulu berriak: {nuevos} · abisuak dituzten errenkadak: {avisos}",
   "api_envio_grande": "Bidalketa handiegia da.",
+  "api_error_interno": "Zerbaitek huts egin du zerbitzarian. Saiatu berriro eta, berriz gertatzen bada, jakinarazi administratzaileari.",
   "api_solo_https": "PCak konexio zifratuak bakarrik onartzen ditu: eguneratu aplikazioa.",
   "api_sesion_no_valida": "Saioak ez du balio. Hasi berriro saioa.",
   "api_solo_avisar": "Zure erabiltzaileak zain dauden lanen abisua bakarrik eman dezake.",

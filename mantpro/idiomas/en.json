@@ -2019,6 +2019,7 @@
   "aud_t_proveedor_linea": "Supplier: {nombre}",
   "aud_t_resumen_tarifa": "Price list prices: {relaciones} · in the history: {historial} · item prices changed: {cambiados} · new items: {nuevos} · rows with warnings: {avisos}",
   "api_envio_grande": "The upload is too large.",
+  "api_error_interno": "Something went wrong on the server. Try again and, if it keeps happening, tell your administrator.",
   "api_solo_https": "The PC only accepts encrypted connections: update the app.",
   "api_sesion_no_valida": "Invalid session. Please log in again.",
   "api_solo_avisar": "Your user can only report pending jobs.",

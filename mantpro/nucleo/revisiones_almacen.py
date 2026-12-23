@@ -119,7 +119,7 @@ def guardar_revision(datos, usuario_id, usuario_nombre):
     uid = _texto(datos.get("uid"), 80)
     fecha = _texto(datos.get("fecha"), 10)
     almacen_id = datos.get("almacen_id")
-    almacen_id = almacenes.guardable(int(almacen_id)) if isinstance(almacen_id, (int, float)) and almacen_id > 0 else None
+    almacen_id = almacenes.guardable(almacen_id) if type(almacen_id) is int and almacen_id > 0 else None
     lineas = datos.get("lineas")
     if not uid:
         return False, "falta_uid"
@@ -153,7 +153,7 @@ def guardar_revision(datos, usuario_id, usuario_nombre):
             if not isinstance(linea, dict):
                 continue
             material_id = linea.get("material_id")
-            material_id = int(material_id) if isinstance(material_id, (int, float)) and material_id > 0 else None
+            material_id = material_id if type(material_id) is int and material_id > 0 else None
             revisado = 1 if linea.get("revisado") in (True, 1, "1", "true", "True") else 0
             contada = _numero(linea.get("cantidad_contada")) if revisado else None
             con.execute("""

@@ -2019,6 +2019,7 @@
   "aud_t_proveedor_linea": "Fornecedor: {nombre}",
   "aud_t_resumen_tarifa": "Preços da tabela: {relaciones} · no histórico: {historial} · preços de itens alterados: {cambiados} · itens novos: {nuevos} · linhas com avisos: {avisos}",
   "api_envio_grande": "O envio é grande demais.",
+  "api_error_interno": "Algo deu errado no servidor. Tente de novo e, se continuar acontecendo, avise o administrador.",
   "api_solo_https": "O PC só aceita conexões criptografadas: atualize o aplicativo.",
   "api_sesion_no_valida": "Sessão inválida. Entre novamente.",
   "api_solo_avisar": "Seu usuário só pode avisar sobre serviços pendentes.",

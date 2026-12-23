@@ -417,6 +417,18 @@ def inicializar():
 
 # ---------------------------------------------------------------- autenticación
 
+_HASH_FALSO = None
+
+
+def _hash_falso():
+    """Hash de una contraseña al azar (se calcula una vez, al primer uso), para que un usuario que no existe tarde lo
+    mismo en rechazarse que uno que sí."""
+    global _HASH_FALSO
+    if _HASH_FALSO is None:
+        _HASH_FALSO = hash_password(secrets.token_urlsafe(24))
+    return _HASH_FALSO
+
+
 def autenticar(login, password):
     """Devuelve dict del usuario si las credenciales son válidas, si no None."""
     con = _conn()
@@ -426,11 +438,12 @@ def autenticar(login, password):
 
     if fila is None or not fila["activo"]:
         con.close()
+        verificar_password(password, _hash_falso())     # mismo coste: no se averigua por el tiempo si existe
         return None
     if not verificar_password(password, fila["password_hash"]):
         con.close()
         return None
-    if CLAVE_DE_SERIE_BLOQUEADA and password == CLAVE_DE_SERIE:
+    if CLAVE_DE_SERIE_BLOQUEADA and hmac.compare_digest(password.encode("utf-8"), CLAVE_DE_SERIE.encode("utf-8")):
         con.close()
         return None
 

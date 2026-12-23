@@ -2019,6 +2019,7 @@
   "aud_t_proveedor_linea": "Provedor: {nombre}",
   "aud_t_resumen_tarifa": "Prezos da tarifa: {relaciones} · no historial: {historial} · prezos de artigo cambiados: {cambiados} · artigos novos: {nuevos} · filas con avisos: {avisos}",
   "api_envio_grande": "O envío é demasiado grande.",
+  "api_error_interno": "Algo fallou no servidor. Téntao de novo e, se segue a pasar, avisa ao administrador.",
   "api_solo_https": "O PC só acepta conexións cifradas: actualiza a app.",
   "api_sesion_no_valida": "Sesión non válida. Volve iniciar sesión.",
   "api_solo_avisar": "O teu usuario só pode avisar de traballos pendentes.",
