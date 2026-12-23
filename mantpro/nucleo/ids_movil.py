@@ -108,11 +108,19 @@ class Traductor:
     def resolver(self, base, tabla, uuid, id_original):
         """El id local del registro [uuid]; sin uuid (o tabla sin uuid), [id_original] tal cual;
         uuid desconocido -> None."""
+        return self.resolver_entero(base, tabla, uuid, id_original, entero=False)
+
+    def resolver_entero(self, base, tabla, uuid, id_original, entero=True):
+        """Como `resolver`, pero el id hallado por su uuid sale como int. Sin nada que traducir, [id_original]
+        sale TAL CUAL (no se convierte): «abc», [17], true o 17.9 los valida la ruta (400), en vez de reventar
+        aquí con un 500 o de convertirse en un id válido (B27 de la auditoría)."""
         uuid = str(uuid or "").strip().lower()
         if not uuid or not self._con_uuid_de(base, tabla):
             return id_original
         fila = self.cons[base].execute(f"SELECT id FROM {tabla} WHERE lower(uuid) = ?", (uuid,)).fetchone()
-        return str(fila[0]) if fila else None
+        if not fila:
+            return None
+        return int(fila[0]) if entero else str(fila[0])
 
 
 def necesita(ruta, campos):
@@ -146,10 +154,10 @@ def traducir(ruta, campos, cons):
             for linea in lineas:
                 u = (linea.get("material_uuid") or linea.get("material_id_uuid")) if isinstance(linea, dict) else None
                 if u:
-                    local = t.resolver("alma", "materiales", u, linea.get("material_id"))
+                    local = t.resolver_entero("alma", "materiales", u, linea.get("material_id"))
                     if local is None:
                         continue        # ese artículo ya no existe aquí: no se descuenta OTRO
-                    linea = dict(linea, material_id=int(local))
+                    linea = dict(linea, material_id=local)
                 buenas.append(linea)
             nuevos["materiales"] = json.dumps(buenas)
     return nuevos
@@ -158,8 +166,8 @@ def traducir(ruta, campos, cons):
 def traducir_en_ruta(regla, view_args, uuid, cons):
     """Cambia en [view_args] el id de la dirección por el local del registro [uuid] (-1 si no existe)."""
     nombre, base, tabla = EN_RUTA[regla]
-    local = Traductor(cons).resolver(base, tabla, uuid, view_args.get(nombre))
-    view_args[nombre] = -1 if local is None else int(local)
+    local = Traductor(cons).resolver_entero(base, tabla, uuid, view_args.get(nombre))
+    view_args[nombre] = -1 if local is None else local
 
 
 def traducir_json(datos, cons):
@@ -170,16 +178,16 @@ def traducir_json(datos, cons):
     t = Traductor(cons)
     nuevos = dict(datos)
     if nuevos.get("almacen_id_uuid"):
-        local = t.resolver("alma", "almacenes", nuevos["almacen_id_uuid"], nuevos.get("almacen_id"))
-        nuevos["almacen_id"] = -1 if local is None else int(local)
+        local = t.resolver_entero("alma", "almacenes", nuevos["almacen_id_uuid"], nuevos.get("almacen_id"))
+        nuevos["almacen_id"] = -1 if local is None else local
     if isinstance(nuevos.get("lineas"), list):
         lineas = []
         for linea in nuevos["lineas"]:
             if isinstance(linea, dict) and linea.get("material_id_uuid"):
-                local = t.resolver("alma", "materiales", linea["material_id_uuid"], linea.get("material_id"))
+                local = t.resolver_entero("alma", "materiales", linea["material_id_uuid"], linea.get("material_id"))
                 if local is None:
                     continue
-                linea = dict(linea, material_id=int(local))
+                linea = dict(linea, material_id=local)
             lineas.append(linea)
         nuevos["lineas"] = lineas
     return nuevos
