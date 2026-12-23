@@ -198,7 +198,44 @@ def clave_trivial(password, login=""):
             continue                    # lo que queda al quitar la cola es demasiado corto para juzgarlo
         if len(set(base)) == 1 or any(base in seq or base in seq[::-1] for seq in _SECUENCIAS):
             return True
-    return False
+    # B19: hecha solo de trozos fáciles («abcd12345», «Ana.2026» para «ana», «Taller-2024») o la repetición de uno
+    # («20242024», «ana2026ana2026»)
+    return _solo_trozos_faciles(clave, usuario)
+
+
+def _trozo_facil(trozo, usuario):
+    if not trozo.isalnum():
+        return True                                  # separadores: «.», «-», «_», espacios…
+    if trozo == usuario or trozo in _CLAVES_COMUNES:
+        return True
+    if len(trozo) < 3:
+        return False                                 # «zx», «9»: cualquier cosa corta está dentro de una secuencia
+    if len(set(trozo)) == 1:
+        return True
+    if any(trozo in seq or trozo in seq[::-1] for seq in _SECUENCIAS):
+        return True
+    unidad = _repeticion(trozo)                      # «1212», «abab», «20242024»
+    if unidad is not None and (len(unidad) <= 4 or _trozo_facil(unidad, usuario)):
+        return True
+    return bool(re.fullmatch(r"(?:19|20)[0-9]{2}", trozo))
+
+
+def _repeticion(clave):
+    """El trozo que repetido da [clave] («2024» para «20242024»), o None."""
+    for largo in range(1, len(clave) // 2 + 1):
+        if len(clave) % largo == 0 and clave[:largo] * (len(clave) // largo) == clave:
+            return clave[:largo]
+    return None
+
+
+def _solo_trozos_faciles(clave, usuario, nivel=0):
+    unidad = _repeticion(clave)
+    if unidad is not None and nivel < 2:
+        return unidad in _CLAVES_COMUNES or unidad == usuario or _solo_trozos_faciles(unidad, usuario, nivel + 1) \
+            or bool(re.fullmatch(r"[0-9]{1,4}|[^\W\d_]{1,4}", unidad))
+    # Trozos: letras seguidas, cifras seguidas y lo demás; con un solo trozo ya lo ha juzgado clave_trivial
+    trozos = re.findall(r"[^\W\d_]+|[0-9]+|[\W_]+", clave)
+    return len(trozos) > 1 and all(_trozo_facil(t, usuario) for t in trozos)
 
 
 # ---------------------------------------------------------------- fotos recibidas

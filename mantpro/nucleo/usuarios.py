@@ -106,6 +106,63 @@ def _mensaje_error_clave(codigo):
     return f"La contraseña debe tener al menos {minimo_clave()} caracteres."
 
 
+# ---------------------------------------------------------------- B19: contraseñas comprobadas en la nube
+# Con la política de la nube, un token de móvil solo vale si la nube ha visto que la contraseña ACTUAL de su usuario
+# cumple el mínimo: al entrar con ella (móvil o web) o al ponerla en la nube. Así no valen en la nube las sesiones
+# hechas contra un PC (mínimo 4, llegan por la sincronización con la huella del token) ni las de antes de M6; el
+# móvil recibe «sesión no válida» y vuelve a entrar (lo pendiente se queda en su cola). La tabla no viaja al PC
+# (sincronizacion.TABLAS_LOCALES) y se guarda la huella del hash: si la contraseña cambia en el PC, deja de valer.
+# Al crearla se apuntan los usuarios con una sesión hecha en la nube desde que M6 está desplegado (esas entraron
+# con 8 o más: con menos, el móvil recibe 403 sin sesión y la web marca la sesión con cambio_clave).
+CORTE_M6 = "2026-12-23T00:00:00"
+_CLAVES_NUBE_LISTA = False
+
+
+def _huella_clave(password_hash):
+    return hashlib.sha256(("mantpro-clave-nube:" + (password_hash or "")).encode()).hexdigest()
+
+
+def _preparar_claves_nube(con):
+    global _CLAVES_NUBE_LISTA
+    if _CLAVES_NUBE_LISTA:
+        return
+    if not con.execute("SELECT 1 FROM sqlite_master WHERE type = 'table' AND name = 'claves_nube'").fetchone():
+        con.execute("CREATE TABLE claves_nube (usuario_id INTEGER PRIMARY KEY, huella TEXT NOT NULL)")
+        filas = con.execute(
+            "SELECT DISTINCT u.id, u.password_hash FROM sesiones s JOIN usuarios u ON u.id = s.usuario_id "
+            "WHERE s.token NOT LIKE '~%' AND s.creado >= ? AND COALESCE(s.cambio_clave, 0) = 0", (CORTE_M6,)).fetchall()
+        con.executemany("INSERT OR REPLACE INTO claves_nube (usuario_id, huella) VALUES (?, ?)",
+                        [(f[0], _huella_clave(f[1])) for f in filas])
+        con.commit()
+    _CLAVES_NUBE_LISTA = True
+
+
+def anotar_clave_nube(usuario_id, con=None):
+    """B19: la contraseña actual de [usuario_id] cumple el mínimo de la nube (se acaba de comprobar o de poner).
+    Sin la política de la nube no hace nada."""
+    if not _POLITICA_NUBE or not usuario_id:
+        return
+    propia = con is None
+    con = con or _conn()
+    try:
+        _preparar_claves_nube(con)
+        fila = con.execute("SELECT password_hash FROM usuarios WHERE id = ?", (usuario_id,)).fetchone()
+        if fila:
+            con.execute("INSERT OR REPLACE INTO claves_nube (usuario_id, huella) VALUES (?, ?)",
+                        (usuario_id, _huella_clave(fila[0])))
+            if propia:
+                con.commit()
+    finally:
+        if propia:
+            con.close()
+
+
+def _clave_comprobada_nube(con, usuario_id, password_hash):
+    _preparar_claves_nube(con)
+    fila = con.execute("SELECT huella FROM claves_nube WHERE usuario_id = ?", (usuario_id,)).fetchone()
+    return fila is not None and hmac.compare_digest(fila[0], _huella_clave(password_hash))
+
+
 def es_sesion_web(sesion):
     """True si [sesion] (fila o dict con «dispositivo») es de MantPro Web y no de un móvil."""
     return str((sesion or {}).get("dispositivo") or "").startswith(PREFIJO_WEB)
@@ -711,6 +768,7 @@ def _crear_usuario_sin_registro(login, nombre, password, roles=("tecnico",), deb
             [(usuario_id, r) for r in roles],
         )
         establecer_especialidades_usuario(usuario_id, especialidad_ids, con=con)
+        anotar_clave_nube(usuario_id, con)          # B19: puesta en la nube, ya ha pasado su política
         con.commit()
         return True, "Usuario creado."
     except sqlite3.IntegrityError:
@@ -803,6 +861,7 @@ def _cambiar_password_sin_registro(usuario_id, password_nueva, password_actual=N
     )
     # Un cambio de contraseña invalida las sesiones móviles de ese usuario
     con.execute("DELETE FROM sesiones WHERE usuario_id = ?", (usuario_id,))
+    anotar_clave_nube(usuario_id, con)              # B19: puesta en la nube, ya ha pasado su política
     con.commit()
     con.close()
     if SESION_ACTUAL and SESION_ACTUAL.get("id") == usuario_id:
@@ -950,7 +1009,7 @@ def usuario_por_token(token):
     con = _conn()
     # Por token, o por su huella: las sesiones que llegan de otro PC por la nube no traen el token.
     fila = con.execute(
-        "SELECT u.*, s.expira, s.token AS token_guardado FROM sesiones s "
+        "SELECT u.*, s.expira, s.token AS token_guardado, s.dispositivo AS sesion_dispositivo FROM sesiones s "
         "JOIN usuarios u ON u.id = s.usuario_id WHERE s.token = ? OR s.huella = ?",
         (token, huella_token(token)),
     ).fetchone()
@@ -960,6 +1019,12 @@ def usuario_por_token(token):
     if not fila["activo"] or fila["expira"] < datetime.now().isoformat(timespec="seconds"):
         con.execute("DELETE FROM sesiones WHERE token = ?", (fila["token_guardado"],))
         con.commit()
+        con.close()
+        return None
+    # B19: en la nube, una sesión de móvil solo vale si la contraseña actual de su usuario se ha comprobado allí
+    # (sin borrarla: es la misma que usa ese móvil contra el PC en la red local)
+    if _POLITICA_NUBE and not es_sesion_web({"dispositivo": fila["sesion_dispositivo"]}) \
+            and not _clave_comprobada_nube(con, fila["id"], fila["password_hash"]):
         con.close()
         return None
     usuario = _a_dict(fila, con)

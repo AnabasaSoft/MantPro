@@ -379,6 +379,7 @@ TABLAS_LOCALES = {
     "mant": {
         "cambios": "el propio registro de cambios",
         "sync_estado": "interruptor local de la sincronización",
+        "claves_nube": "contraseñas comprobadas en MantPro Cloud (B19 de la auditoría): solo valen allí",
     },
     "alma": {
         "cambios": "el propio registro de cambios",

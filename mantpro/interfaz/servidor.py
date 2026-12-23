@@ -736,6 +736,7 @@ class ServidorSincronizacion(QThread):
             if usuarios.politica_nube_activa() and len(password) < usuarios.minimo_clave():
                 return jsonify({"status": "error", "error": "clave_corta_nube",
                                 "message": idiomas.t("api_clave_corta_nube"), **extra_alta}), 403
+            usuarios.anotar_clave_nube(usuario["id"])     # B19: su contraseña cumple el mínimo (solo en la nube)
             # Móvil adjudicado a un técnico: solo entra él (o un administrador)
             permitido, adjudicado = usuarios.movil_permite_a(usuario, dispositivo_id)
             if not permitido and adjudicado is None:

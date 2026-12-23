@@ -43,6 +43,7 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 - MantPro Web: en «Cambiar contraseña», los intentos con la contraseña actual también cuentan por sesión (cambiar de dirección ya no da más intentos). Y en todos los inicios de sesión (app móvil, MantPro Web, su pantalla de entrada y la ventana de avisos) varios intentos a la vez ya no se saltan el límite de intentos fallidos.
 - API de los móviles: un inicio de sesión con el usuario, la contraseña o el nombre del móvil en un formato inesperado (un número, una lista) daba un error del servidor; ahora se rechaza con un error claro o se ignora.
 - Al editar un trabajo, un técnico ya no puede cambiar ni quitar los repuestos que el trabajo tenía de un almacén que él no ve (movía el stock de otra sede); el administrador sí. Las cantidades y lecturas de contador «infinitas» ya no se aceptan, y un preventivo no apunta lecturas en el contador de una máquina de una sede que quien lo completa no ve.
+- MantPro Cloud rechaza más contraseñas fáciles de adivinar (años repetidos como «20242024», «abcd12345» o el propio usuario con un año, como «Ana.2026»). Un móvil conectado a la nube solo sigue dentro si la nube ha comprobado la contraseña actual de su usuario: las sesiones antiguas, las hechas contra el PC o las de un usuario cuya contraseña cambió en el PC piden volver a iniciar sesión una vez, sin perder nada de lo pendiente.
 
 ## 3.10.16 — 2026-12-17
 
