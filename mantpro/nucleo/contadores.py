@@ -39,6 +39,7 @@ contadores.py — Contadores de las máquinas y preventivos por contador.
 Todo vive en mantenimiento.db.
 """
 
+import math
 from datetime import datetime, timedelta
 
 from .conexion_bd import sqlite3, conectar
@@ -117,8 +118,14 @@ def inicializar():
 # ------------------------------------------------------------------ utilidades
 
 def numero(v):
-    """Número (float) o None a partir de lo que se escriba («1.500», «6,5», «»)."""
-    if v is None:
+    """Número (float) o None a partir de lo que se escriba («1.500», «6,5», «»). Ni infinito ni «nan» (M20: «inf»
+    dejaría el contador inservible) ni True/False."""
+    n = _numero_bruto(v)
+    return n if n is not None and math.isfinite(n) else None
+
+
+def _numero_bruto(v):
+    if v is None or isinstance(v, bool):
         return None
     if isinstance(v, (int, float)):
         return float(v)
@@ -142,9 +149,10 @@ def numero_api(v):
     """Número enviado por el móvil (formato de máquina: «1530.5»); si no lo
     es, como lo escribiría una persona (ver numero)."""
     try:
-        return float(str(v).strip())
+        n = float(str(v).strip())
     except (TypeError, ValueError):
         return numero(v)
+    return n if math.isfinite(n) else None
 
 
 def cifra(v):
@@ -576,6 +584,14 @@ def registrar_completado(aviso_id, valor, fecha=None, usuario=None, origen="pc",
     con.close()
     if not fila:
         return None
+    # M20: un aviso ligado al contador de una máquina de una sede que [usuario] no ve no apunta allí la lectura (ni le
+    # pone esa máquina al trabajo); el aviso se completa igual. La interfaz no lo permite (con contador, el aviso
+    # toma la máquina y la sede del contador), pero el núcleo no se fía.
+    if usuario:
+        from . import sedes
+        permitidas = sedes.permitidas(usuario)
+        if permitidas is not None and sedes.efectiva(sedes.sede_de_maquina(fila["maquina_id"])) not in permitidas:
+            return None
     if tarea_id:
         con = _conn()
         con.execute("UPDATE tareas SET maquina_id=? WHERE id=? AND maquina_id IS NULL", (fila["maquina_id"], tarea_id))

@@ -626,6 +626,28 @@ def repuestos_tolerantes(repuestos, usuario, ya=()):
     return limpios
 
 
+def fijar_ajenos(tarea_id, items, usuario, estricto=True):
+    """M20: los repuestos que el trabajo [tarea_id] ya tenía de almacenes que [usuario] no ve se quedan como estaban
+    (moverlos tocaría el stock de un almacén ajeno). Estricto (PC y web): si [items] cambia su cantidad,
+    ValueError("material_no_existe"); tolerante (cola del móvil): lo que mande de ellos se ignora. En los dos casos,
+    si no vienen, se conservan. Devuelve la lista de repuestos que hay que dejar en el trabajo."""
+    elegibles = {m["id"] for m in consumos.materiales_elegibles(sedes.permitidas(usuario))}
+    ajenos = {}
+    for m in consumos.materiales_de_trabajo(tarea_id):
+        if m["material_id"] is not None and m["material_id"] not in elegibles:
+            ajenos[m["material_id"]] = ajenos.get(m["material_id"], 0) + m["cantidad"]
+    if not ajenos:
+        return list(items)
+    pedidos = {}
+    for r in items:
+        if r.get("material_id") in ajenos:
+            pedidos[r["material_id"]] = pedidos.get(r["material_id"], 0) + (consumos.numero(r.get("cantidad")) or 0)
+    if estricto and any(abs(pedidos[m] - ajenos[m]) > 1e-9 for m in pedidos):
+        raise ValueError("material_no_existe")
+    return [r for r in items if r.get("material_id") not in ajenos] + \
+        [{"material_id": m, "cantidad": c} for m, c in ajenos.items()]
+
+
 def _tolerante(fecha, minutos, personas, repuestos, usuario):
     """Lo que llega de la cola de un móvil no se rechaza (se quedaría atascado reintentándose para siempre):
     una fecha que no vale es hoy, el tiempo y las personas se recortan y de los repuestos se quitan los de almacenes

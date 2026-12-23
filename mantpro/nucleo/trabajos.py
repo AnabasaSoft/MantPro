@@ -21,7 +21,7 @@ import re
 from .. import idiomas
 
 from . import checklists, consumos, contratas, firmas as _firmas, fotos as _fotos, mano_obra, maquinas, papelera, sedes, usuarios
-from .pendientes import MAX_MINUTOS, MAX_PERSONAS, _fecha, _repuestos
+from .pendientes import MAX_MINUTOS, MAX_PERSONAS, _fecha, _repuestos, fijar_ajenos
 
 MAX_HORAS_PARO = 999            # como el campo de horas de parada del PC
 
@@ -251,6 +251,7 @@ def editar(db, usuario, tarea_id, fecha, texto, tags="", maquina_id=None, horas_
         ya = {m["material_id"] for m in consumos.materiales_de_trabajo(tarea_id)}
         items = _repuestos([r for r in repuestos if r.get("material_id") not in ya], usuario) + \
             [r for r in _cantidades([r for r in repuestos if r.get("material_id") in ya])]
+        items = fijar_ajenos(tarea_id, items, usuario)          # M20: los de un almacén que no ve, como estaban
     contratas.preparar(usuario, contratas.de_tarea(tarea_id), contrata_id, contrata_importe, contrata_factura, MANTENER,
                        tarea_id, estricto)
     original = fila[2] or ""
@@ -277,6 +278,10 @@ def guardar_editado(db, tarea_id, fecha, descripcion_nueva, tags, autor_id, auto
     el stock se ajusta por la diferencia). La contrata se resuelve como en `editar` (contratas.preparar)."""
     de_contrata = contratas.preparar(usuario, contratas.de_tarea(tarea_id), contrata_id, contrata_importe,
                                      contrata_factura, MANTENER, tarea_id, estricto)
+    if repuestos is not None:
+        # M20: los de un almacén que el usuario no ve, como estaban (el diálogo del PC llama aquí directamente;
+        # `editar` ya ha dado el error si se cambiaban)
+        repuestos = fijar_ajenos(tarea_id, list(repuestos), usuario or usuarios.SESION_ACTUAL, estricto=False)
     # Guarda final: pueden salir las fotos y la [REF:] que ya tenía, las de [extra] (las que sube esta edición) y las
     # que el usuario ve; nada más (tampoco lo que se forme al juntar trozos)
     con = db.conectar()

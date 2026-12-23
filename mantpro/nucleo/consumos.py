@@ -35,6 +35,7 @@ Vive en almacen.db (junto al stock); el trabajo se identifica por el id de
 tareas de mantenimiento.db.
 """
 
+import math
 from collections import OrderedDict
 
 from . import almacen
@@ -80,16 +81,19 @@ def fijar_precio(material_id, precio):
 
 
 def numero(v):
-    """Número o None a partir de lo que escriba el usuario («12,50», «», None)."""
-    if v is None:
+    """Número o None a partir de lo que escriba el usuario («12,50», «», None). Ni infinito ni «nan» (M20 de la
+    auditoría: «inf» pasaba cualquier comprobación de máximo) ni True/False."""
+    if v is None or isinstance(v, bool):
         return None
     if isinstance(v, (int, float)):
-        return float(v)
-    texto = str(v).strip().replace(" ", "").replace(",", ".")
-    try:
-        return float(texto) if texto else None
-    except ValueError:
-        return None
+        n = float(v)
+    else:
+        texto = str(v).strip().replace(" ", "").replace(",", ".")
+        try:
+            n = float(texto) if texto else None
+        except (ValueError, OverflowError):
+            return None
+    return n if n is not None and math.isfinite(n) else None
 
 
 def _agrupar(items):

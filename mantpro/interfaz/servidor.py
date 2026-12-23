@@ -2099,6 +2099,8 @@ class ServidorSincronizacion(QThread):
                         # trabajos.editar en el núcleo)
                         ya = {m["material_id"] for m in consumos.materiales_de_trabajo(int(id_t))}
                         nuevos = pendientes_nucleo.repuestos_tolerantes(nuevos, g.usuario_mantpro, ya)
+                        # M20: los de un almacén que no ve se quedan como estaban (sin rechazar: es la cola del móvil)
+                        nuevos = pendientes_nucleo.fijar_ajenos(int(id_t), nuevos, g.usuario_mantpro, estricto=False)
                     if isinstance(nuevos, list) and consumos.corregir_consumo(
                             int(id_t), nuevos, g.usuario_mantpro['id'], g.usuario_mantpro['nombre'],
                             (desc_final or "").split("\n")[0]):
