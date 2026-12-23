@@ -130,6 +130,13 @@ def _cuerpo_dict():
     return cuerpo if isinstance(cuerpo, dict) else {}
 
 
+def _texto(datos, clave):
+    """El campo [clave] de un cuerpo JSON o de un formulario si es texto; si es otra cosa (número, lista, objeto…) o
+    falta, "" (así {"login": 1} o {"dispositivo": ["a"]} dan un 400 o se ignoran en vez de un error del servidor)."""
+    valor = datos.get(clave)
+    return valor if isinstance(valor, str) else ""
+
+
 def _error_interno(clave="message"):
     """500 sin detalles (el texto de la excepción puede llevar rutas o SQL): se registra aquí, dentro del `except`.
     [clave]: «message» (con «status») o «error», según el formato que ya devolvía la ruta."""
@@ -693,9 +700,9 @@ class ServidorSincronizacion(QThread):
         @self.app.route('/api/login', methods=['POST'])
         def api_login():
             datos = _cuerpo_dict() or request.form
-            login_usuario = (datos.get('login') or '').strip()
-            password = datos.get('password') or ''
-            dispositivo = (datos.get('dispositivo') or '')[:120]
+            login_usuario = _texto(datos, 'login').strip()
+            password = _texto(datos, 'password')
+            dispositivo = _texto(datos, 'dispositivo')[:120]
             if not login_usuario or not password:
                 return jsonify({"status": "error", "message": idiomas.t("api_faltan_datos")}), 400
             # Límite de intentos: por usuario DESDE cada IP (así nadie bloquea la cuenta de otro fallando a propósito
@@ -756,7 +763,7 @@ class ServidorSincronizacion(QThread):
             datos = _cuerpo_dict()
             # Un código de alta (el QR es la credencial) se aplica aquí aunque no haya sesión
             extra_alta = _aplicar_alta(datos, usuarios.limpiar_dispositivo_id(datos.get('dispositivo_id')),
-                                       (datos.get('dispositivo') or '')[:120])
+                                       _texto(datos, 'dispositivo')[:120])
             return jsonify({"status": "ok",
                             "movil_adjudicado": usuarios.movil_adjudicado(datos.get('dispositivo_id')), **extra_alta})
 

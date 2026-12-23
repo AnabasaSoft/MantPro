@@ -69,6 +69,24 @@ class LimiteIntentos:
             self._fallos[clave] = recientes
         return bloquea
 
+    def intentar(self, clave):
+        """Para un intento que aún hay que comprobar: si [clave] está bloqueada, devuelve los segundos que le quedan
+        (y no apunta nada); si no, apunta el intento como fallo y devuelve 0. Todo bajo el mismo cerrojo y ANTES de
+        comprobar la contraseña (que tarda: PBKDF2), así varias peticiones a la vez no pasan todas el límite mientras
+        se comprueban. Si la contraseña era buena, `acierto` borra lo apuntado."""
+        ahora = time.monotonic()
+        with self._cerrojo:
+            restante = self._hasta.get(clave, 0) - ahora
+            if restante > 0:
+                return int(restante) + 1
+            self._hasta.pop(clave, None)
+            recientes = [t for t in self._fallos.get(clave, []) if ahora - t < self.ventana] + [ahora]
+            if len(recientes) >= self.maximo:
+                self._hasta[clave] = ahora + self.bloqueo
+                recientes = []
+            self._fallos[clave] = recientes
+            return 0
+
     def acierto(self, clave):
         with self._cerrojo:
             self._fallos.pop(clave, None)

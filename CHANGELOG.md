@@ -39,6 +39,8 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 - Nadie puede bloquear la cuenta de otro fallando su contraseña a propósito: los intentos fallidos cuentan por usuario y por dirección (en IPv6, por bloque /64), en la app del móvil, en MantPro Web, en la ventana de avisos y en las cuentas de MantPro Cloud. Se mantiene el límite de intentos por dirección.
 - El inicio de sesión tarda lo mismo exista o no el usuario; los errores internos de la API ya no enseñan detalles técnicos (el móvil ve un mensaje traducido); la revisión de stock del móvil rechaza artículos con un identificador mal formado, que podían saltarse la comprobación del almacén; y un cuerpo de petición mal formado ya no provoca un error del servidor.
 - API de los móviles, en un PC sin MantPro Cloud: la revisión de stock con un artículo de identificador mal formado («abc», una lista…) daba un error del servidor y otros como «true» o «17.9» se convertían en un identificador válido; ahora se rechazan con un error claro.
+- MantPro Web: en «Cambiar contraseña», los intentos con la contraseña actual también cuentan por sesión (cambiar de dirección ya no da más intentos) y varios intentos a la vez ya no se saltan el límite.
+- API de los móviles: un inicio de sesión con el usuario, la contraseña o el nombre del móvil en un formato inesperado (un número, una lista) daba un error del servidor; ahora se rechaza con un error claro o se ignora.
 
 ## 3.10.16 — 2026-12-17
 
