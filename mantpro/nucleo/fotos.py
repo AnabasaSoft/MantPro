@@ -327,6 +327,124 @@ def guardar_recibida(fichero, carpeta, nombre, solo_imagen=False):
     return nombre
 
 
+def neutralizar_nombres(texto, nombres):
+    """[texto] con las marcas de las fotos de [nombres] desactivadas, sin perder el nombre: [FOTO: x] pasa a (FOTO: x),
+    [FOTO_DESPUES: x] a (FOTO_DESPUES: x) y los de [FOTOS: a, b] salen de la colección (si no queda ninguno, se quita la
+    marca) a una línea final (FOTOS: a). Las marcas se leen como los lectores (nombres_en), todas las colecciones
+    incluidas: al quitar la primera, la segunda pasaría a leerse. Lo demás no cambia."""
+    texto = texto or ""
+    nombres = set(nombres)
+    quitados = []
+
+    def una_foto(m):
+        if m.group(3).split("]")[0].strip() not in nombres:
+            return m.group(0)
+        return f"{m.group(1)}({m.group(2)}: {m.group(3).replace('[', '(')})"
+
+    def galeria(m):
+        lista = [f.strip() for f in m.group(2).split(",") if f.strip()]
+        malos = [n for n in lista if n in nombres]
+        if not malos:
+            return m.group(0)
+        quitados.extend(malos)
+        buenos = [n for n in lista if n not in nombres]
+        return f"{m.group(1)}[FOTOS: {', '.join(buenos)}]" if buenos else ""
+
+    while True:                       # al quitar una marca pueden juntarse trozos y formar otra; cada vuelta acorta marcas
+        nuevo = _RE_MARCA_GALERIA.sub(galeria, _RE_MARCA_FOTO.sub(una_foto, texto))
+        if nuevo == texto:
+            break
+        texto = nuevo
+    if quitados:
+        linea = ", ".join(dict.fromkeys(quitados)).replace("[", "(")
+        texto += ("\n" if texto else "") + f"(FOTOS: {linea})"
+    return texto
+
+
+# Marca (en `config`, local de cada base) de que ya se ha hecho el barrido de las marcas antiguas
+CLAVE_BARRIDO = "m13_marcas_barridas"
+# False = no barrer al abrir la base (GestorBaseDatos): el trabajador de la nube descarta lo que se anota al arrancar,
+# así que llama al barrido él mismo cuando ya tiene los datos de la empresa (movil_trabajador.preparar_copia)
+BARRIDO_AL_ABRIR = True
+
+
+def barrer_marcas_antiguas(db):
+    """Barrido ÚNICO de las marcas de foto que un usuario pudo plantar antes de que se comprobaran al escribir (M13 de
+    la auditoría). Es sospechoso el nombre que (a) es la foto de una máquina o de un artículo o la firma de un trabajo,
+    o (b) sale en marcas de varios pendientes o trabajos que no son todos del mismo autor y la misma sede. Se
+    neutraliza en todos (neutralizar_nombres), se apunta en el registro de cambios y no se borra ningún fichero.
+    Devuelve cuántos registros han cambiado. Si falla, no deja la marca de hecho y se reintenta en otro arranque."""
+    from . import almacen, sedes, usuarios
+    if db.get_config(CLAVE_BARRIDO):
+        return 0
+    conx = almacen._conn()
+    try:
+        ajenas = {f[0].strip() for f in conx.execute("SELECT foto FROM materiales WHERE foto IS NOT NULL")}
+    finally:
+        conx.close()
+    principal = sedes.principal_id()
+    registros = {}                    # (tabla, id) -> [texto original, texto nuevo, (autor, sede), título]
+    con = db.conectar()
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        for sentencia in ("SELECT foto FROM maquinas WHERE foto IS NOT NULL",
+                          "SELECT firma FROM tareas WHERE firma IS NOT NULL"):
+            ajenas.update(f[0].strip() for f in con.execute(sentencia))
+        ajenas.discard("")
+        for tabla, sentencia in (
+                ("pendientes", "SELECT id, detalles, COALESCE(creado_por, asignado_a), sede_id, titulo FROM pendientes "
+                               "WHERE instr(detalles, '[FOTO') > 0"),
+                ("tareas", "SELECT id, descripcion, usuario_id, sede_id, NULL FROM tareas "
+                           "WHERE instr(descripcion, '[FOTO') > 0")):
+            for id_, texto, autor, sede, titulo in con.execute(sentencia).fetchall():
+                registros[(tabla, id_)] = [texto, texto, (autor, principal if sede is None else sede), titulo]
+        apariciones, sospechosas = {}, set()
+        # Varias vueltas: al neutralizar la primera colección de un texto puede quedar a la vista otra
+        while True:
+            for clave, r in registros.items():
+                for nombre in nombres_en(r[1]):
+                    apariciones.setdefault(nombre, set()).add(clave)
+            sospechosas.update(n for n, claves in apariciones.items()
+                               if n in ajenas or len({registros[c][2] for c in claves}) > 1)
+            cambiado = False
+            for r in registros.values():
+                nuevo = neutralizar_nombres(r[1], sospechosas)
+                cambiado = cambiado or nuevo != r[1]
+                r[1] = nuevo
+            if not cambiado:
+                break
+        cambiados = [(clave, r) for clave, r in registros.items() if r[1] != r[0]]
+        # Una base sin ningún pendiente ni trabajo (PC nuevo, copia nueva de la nube) aún no tiene sus datos: no se da
+        # por barrida, para que se barra en cuanto le lleguen
+        vacia = not con.execute("SELECT EXISTS (SELECT 1 FROM pendientes) OR EXISTS (SELECT 1 FROM tareas)").fetchone()[0]
+        for (tabla, id_), r in cambiados:
+            columna = "detalles" if tabla == "pendientes" else "descripcion"
+            con.execute(f"UPDATE {tabla} SET {columna} = ? WHERE id = ?", (r[1], id_))
+        con.commit()
+    except BaseException:
+        con.rollback()
+        raise
+    finally:
+        con.close()
+    for (tabla, id_), (antes, despues, _, titulo) in cambiados:
+        nombres = [n for n in dict.fromkeys(_nombres_de_todas(antes)) if n in sospechosas]
+        es_trabajo = tabla == "tareas"
+        usuarios.registrar_auditoria(
+            None, id_ if es_trabajo else None, "editar",
+            f"Marcas de foto neutralizadas (#{id_}): {', '.join(nombres)}",
+            "trabajos" if es_trabajo else "pendientes",
+            titulo or quitar_marcas_foto(antes).split("\n")[0],
+            [{"campo": "Descripción" if es_trabajo else "Detalles", "antes": antes[:2000], "despues": despues[:2000]}])
+    if not vacia:
+        db.set_config(CLAVE_BARRIDO, "1")
+    return len(cambiados)
+
+
+def _nombres_de_todas(texto):
+    """Como nombres_en, pero con los nombres de TODAS las colecciones [FOTOS:] (para contar lo que se ha quitado)."""
+    return nombres_en(texto) + [f.strip() for m in _RE_GALERIA.finditer(texto) for f in m.group(1).split(",") if f.strip()]
+
+
 def en_uso(db):
     """Nombres de fichero de foto que usa cualquier dato (trabajos, pendientes, fotos de máquinas y de artículos del
     almacén, que comparten la carpeta aunque vivan en almacen.db). Para saber qué foto es basura y cuál hay que

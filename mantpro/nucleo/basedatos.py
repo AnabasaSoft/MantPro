@@ -137,6 +137,13 @@ class GestorBaseDatos:
         # Papelera de reciclaje: lo borrado (trabajos, pendientes, avisos) se guarda unos días
         from . import papelera
         papelera.inicializar()
+        # Barrido único de las marcas de foto ajenas que se plantaron antes de comprobarlas (necesita todo lo anterior)
+        try:
+            from . import fotos
+            if fotos.BARRIDO_AL_ABRIR:
+                fotos.barrer_marcas_antiguas(self)
+        except Exception as e:      # noqa: BLE001  (no impide abrir la base; se reintenta en el siguiente arranque)
+            print(f"Aviso: no se han podido revisar las marcas de foto antiguas: {e}")
 
     def conectar(self):
         # timeout=20: igual que en almacen.py/usuarios.py/maquinas.py, para no

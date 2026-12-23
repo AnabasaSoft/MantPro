@@ -174,6 +174,7 @@ _PATRONES = [(re.compile(rf"^{p}$"), clave) for p, clave in (
     (r"Tarifa de (?P<proveedor>.+) \((?P<fichero>[^()]+)\)", "aud_t_tarifa_de_fichero"),
     (r"Tarifa de (?P<proveedor>.+)", "aud_t_tarifa_de"),
     (r"Proveedor: (?P<nombre>.+)", "aud_t_proveedor_linea"),
+    (r"Marcas de foto neutralizadas \(#(?P<n>\d+)\): (?P<fotos>.+)", "aud_t_marcas_fotos"),
     (r"Precios de la tarifa: (?P<relaciones>\d+) · en el historial: (?P<historial>\d+) · precios de artículo "
      r"cambiados: (?P<cambiados>\d+) · artículos nuevos: (?P<nuevos>\d+) · filas con avisos: (?P<avisos>\d+)",
      "aud_t_resumen_tarifa"),

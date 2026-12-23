@@ -2141,5 +2141,6 @@
   "aud_t_papelera_caducado": "Expired after {n} days in the recycle bin",
   "api_pendiente_reasignado": "This pending job has been assigned to another technician or is no longer in your specialty.",
   "autor_movil_anterior": "Previous phone user",
-  "aud_t_autor_generico": "Sent with a generic author"
+  "aud_t_autor_generico": "Sent with a generic author",
+  "aud_t_marcas_fotos": "Photo tags neutralised (#{n}): {fotos}"
 }

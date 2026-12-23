@@ -2141,5 +2141,6 @@
   "aud_t_papelera_caducado": "Caducado tras {n} días en la papelera",
   "api_pendiente_reasignado": "Este trabajo pendiente se ha asignado a otro técnico o ya no es de tu especialidad.",
   "autor_movil_anterior": "Usuario anterior del móvil",
-  "aud_t_autor_generico": "Enviado con autor genérico"
+  "aud_t_autor_generico": "Enviado con autor genérico",
+  "aud_t_marcas_fotos": "Marcas de foto neutralizadas (#{n}): {fotos}"
 }

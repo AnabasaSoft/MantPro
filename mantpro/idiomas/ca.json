@@ -2141,5 +2141,6 @@
   "aud_t_papelera_caducado": "Caducat després de {n} dies a la paperera",
   "api_pendiente_reasignado": "Aquest treball pendent s'ha assignat a un altre tècnic o ja no és de la teva especialitat.",
   "autor_movil_anterior": "Usuari anterior del mòbil",
-  "aud_t_autor_generico": "Enviat amb autor genèric"
+  "aud_t_autor_generico": "Enviat amb autor genèric",
+  "aud_t_marcas_fotos": "Marques de foto neutralitzades (#{n}): {fotos}"
 }

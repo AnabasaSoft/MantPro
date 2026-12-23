@@ -2141,5 +2141,6 @@
   "aud_t_papelera_caducado": "{n} egun igaro ondoren iraungi da paperontzian",
   "api_pendiente_reasignado": "Zain dagoen lan hau beste tekniko bati esleitu zaio edo ez da jada zure espezialitatekoa.",
   "autor_movil_anterior": "Telefonoaren aurreko erabiltzailea",
-  "aud_t_autor_generico": "Egile generikoarekin bidalia"
+  "aud_t_autor_generico": "Egile generikoarekin bidalia",
+  "aud_t_marcas_fotos": "Argazki-markak neutralizatuta (#{n}): {fotos}"
 }

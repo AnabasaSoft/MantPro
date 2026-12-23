@@ -2141,5 +2141,6 @@
   "aud_t_papelera_caducado": "Expirado após {n} dias na lixeira",
   "api_pendiente_reasignado": "Este serviço pendente foi atribuído a outro técnico ou não é mais da sua especialidade.",
   "autor_movil_anterior": "Usuário anterior do celular",
-  "aud_t_autor_generico": "Enviado com autor genérico"
+  "aud_t_autor_generico": "Enviado com autor genérico",
+  "aud_t_marcas_fotos": "Marcações de foto neutralizadas (#{n}): {fotos}"
 }

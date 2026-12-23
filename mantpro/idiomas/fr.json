@@ -2141,5 +2141,6 @@
   "aud_t_papelera_caducado": "Expiré après {n} jours dans la corbeille",
   "api_pendiente_reasignado": "Cette tâche en attente a été attribuée à un autre technicien ou n'est plus de votre spécialité.",
   "autor_movil_anterior": "Utilisateur précédent du téléphone",
-  "aud_t_autor_generico": "Envoyé avec un auteur générique"
+  "aud_t_autor_generico": "Envoyé avec un auteur générique",
+  "aud_t_marcas_fotos": "Marqueurs de photo neutralisés (n° {n}) : {fotos}"
 }

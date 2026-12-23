@@ -2141,5 +2141,6 @@
   "aud_t_papelera_caducado": "Abgelaufen nach {n} Tagen im Papierkorb",
   "api_pendiente_reasignado": "Diese offene Aufgabe wurde einem anderen Techniker zugewiesen oder gehört nicht mehr zu Ihrer Fachrichtung.",
   "autor_movil_anterior": "Vorheriger Benutzer des Handys",
-  "aud_t_autor_generico": "Mit generischem Autor gesendet"
+  "aud_t_autor_generico": "Mit generischem Autor gesendet",
+  "aud_t_marcas_fotos": "Fotomarkierungen entschärft (Nr. {n}): {fotos}"
 }
