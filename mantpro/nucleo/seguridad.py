@@ -74,18 +74,24 @@ class LimiteIntentos:
         (y no apunta nada); si no, apunta el intento como fallo y devuelve 0. Todo bajo el mismo cerrojo y ANTES de
         comprobar la contraseña (que tarda: PBKDF2), así varias peticiones a la vez no pasan todas el límite mientras
         se comprueban. Si la contraseña era buena, `acierto` borra lo apuntado."""
+        return self.reservar(clave)[0]
+
+    def reservar(self, clave):
+        """Como `intentar`, pero devuelve (segundos de bloqueo, bloquea): [bloquea] es True si este intento es el que
+        llega al máximo (si la contraseña resulta mala, es el momento de apuntarlo en el registro)."""
         ahora = time.monotonic()
         with self._cerrojo:
             restante = self._hasta.get(clave, 0) - ahora
             if restante > 0:
-                return int(restante) + 1
+                return int(restante) + 1, False
             self._hasta.pop(clave, None)
             recientes = [t for t in self._fallos.get(clave, []) if ahora - t < self.ventana] + [ahora]
-            if len(recientes) >= self.maximo:
+            bloquea = len(recientes) >= self.maximo
+            if bloquea:
                 self._hasta[clave] = ahora + self.bloqueo
                 recientes = []
             self._fallos[clave] = recientes
-            return 0
+            return 0, bloquea
 
     def acierto(self, clave):
         with self._cerrojo:
@@ -113,6 +119,23 @@ def bloque_ip(ip):
 
 LOGIN_RED_USUARIO = LimiteIntentos(maximo=5)
 LOGIN_RED_IP = LimiteIntentos(maximo=20)
+
+
+def reservar_login_red(clave_usuario, clave_ip):
+    """Antes de comprobar una contraseña que llega por la red: reserva el intento en LOGIN_RED_USUARIO y LOGIN_RED_IP
+    (ver `LimiteIntentos.reservar`). Devuelve (segundos de bloqueo, bloquea_usuario, bloquea_ip): con segundos > 0 no
+    se comprueba nada; si la contraseña resulta buena, `acierto_login_red` borra lo reservado."""
+    espera = max(LOGIN_RED_USUARIO.segundos_bloqueo(clave_usuario), LOGIN_RED_IP.segundos_bloqueo(clave_ip))
+    if espera:
+        return espera, False, False
+    espera_u, bloquea_u = LOGIN_RED_USUARIO.reservar(clave_usuario)
+    espera_ip, bloquea_ip = LOGIN_RED_IP.reservar(clave_ip)
+    return max(espera_u, espera_ip), bloquea_u, bloquea_ip
+
+
+def acierto_login_red(clave_usuario, clave_ip):
+    LOGIN_RED_USUARIO.acierto(clave_usuario)
+    LOGIN_RED_IP.acierto(clave_ip)
 # En la ventana del PC se lleva aparte, para que un ataque desde la red no
 # deje sin poder entrar a quien está sentado delante del ordenador.
 LOGIN_LOCAL = LimiteIntentos(maximo=5, bloqueo=60)

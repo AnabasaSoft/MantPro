@@ -709,15 +709,13 @@ class ServidorSincronizacion(QThread):
             # desde su casa) y por IP (ver nucleo/seguridad.py).
             clave_ip = seguridad.bloque_ip(request.remote_addr or "?")      # IPv6: su /64
             clave_usuario = f"{login_usuario.lower()}|{clave_ip}"
-            espera = max(seguridad.LOGIN_RED_USUARIO.segundos_bloqueo(clave_usuario),
-                         seguridad.LOGIN_RED_IP.segundos_bloqueo(clave_ip))
+            # El intento se reserva ANTES de comprobar la contraseña (B31): varias peticiones a la vez no se saltan el límite
+            espera, bloquea_u, bloquea_ip = seguridad.reservar_login_red(clave_usuario, clave_ip)
             if espera:
                 return jsonify({"status": "error", "error": "bloqueado", "minutos": (espera + 59) // 60,
                                 "message": idiomas.t("api_demasiados_intentos")}), 429
             usuario = usuarios.autenticar(login_usuario, password)
             if usuario is None:
-                bloquea_u = seguridad.LOGIN_RED_USUARIO.fallo(clave_usuario)
-                bloquea_ip = seguridad.LOGIN_RED_IP.fallo(clave_ip)
                 if bloquea_u or bloquea_ip:
                     # Posible intento de adivinar contraseñas: al registro de cambios
                     usuarios.registrar_auditoria(
@@ -729,8 +727,7 @@ class ServidorSincronizacion(QThread):
                         "seguridad", objeto=f"Inicio de sesión de «{login_usuario}»", origen=f"📱 {clave_ip}")
                 return jsonify({"status": "error", "error": "credenciales",
                                 "message": idiomas.t("api_login_incorrecto")}), 401
-            seguridad.LOGIN_RED_USUARIO.acierto(clave_usuario)
-            seguridad.LOGIN_RED_IP.acierto(clave_ip)
+            seguridad.acierto_login_red(clave_usuario, clave_ip)
             dispositivo_id = usuarios.limpiar_dispositivo_id(datos.get('dispositivo_id'))
             # Alta previa por QR: se aplica ANTES de comprobar el móvil
             extra_alta = _aplicar_alta(datos, dispositivo_id, dispositivo)
