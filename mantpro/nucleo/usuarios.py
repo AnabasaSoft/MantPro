@@ -523,6 +523,32 @@ def admin_de_serie():
     return fila["id"] if fila and verificar_password(CLAVE_DE_SERIE, fila["password_hash"]) else None
 
 
+def fijar_clave_de_cuenta(login, password):
+    """B23 (solo en la nube): el dueño ha restablecido la contraseña de su cuenta de MantPro Cloud ([login] = su correo).
+    El usuario de MantPro Web que entra con ese correo (el administrador que reclamó con la cuenta) pasa a tener esa
+    misma contraseña y se cierran todas sus sesiones (web y móvil): quien conociera la vieja queda fuera. Devuelve True
+    si había ese usuario y se ha cambiado."""
+    login = (login or "").strip()
+    if not login or error_clave(password, login):
+        return False
+    con = _conn()
+    try:
+        fila = con.execute("SELECT id FROM usuarios WHERE login = ? COLLATE NOCASE", (login,)).fetchone()
+        if not fila:
+            return False
+        usuario_id = fila[0]
+        con.execute("UPDATE usuarios SET password_hash = ?, debe_cambiar = 0 WHERE id = ?", (hash_password(password), usuario_id))
+        con.execute("DELETE FROM sesiones WHERE usuario_id = ?", (usuario_id,))
+        anotar_clave_nube(usuario_id, con)
+        con.commit()
+    finally:
+        con.close()
+    registrar_auditoria(usuario_id, None, "editar",
+                        f"Contraseña restablecida desde la cuenta de MantPro Cloud «{login}»; se cierran sus sesiones",
+                        "seguridad", objeto=f"Usuario «{login}»", origen=PREFIJO_WEB)
+    return True
+
+
 def reclamar_admin_de_serie(login, nombre, password):
     """En la nube: el dueño de la cuenta de MantPro Cloud (ya comprobada) se convierte en el primer administrador.
     Si la empresa tiene el «admin» de serie sin reclamar (llegó de un PC donde nadie cambió «admin»), pasa a ser suyo
