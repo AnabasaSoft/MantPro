@@ -41,13 +41,17 @@ funciona como siempre (los ficheros se escriben en claro).
 
 import atexit
 import errno
-import fcntl
 import hashlib
 import io
 import os
 import secrets
 import shutil
 import stat
+
+try:                     # solo en Linux/macOS; en Windows no existe (ni O_NONBLOCK ni O_NOFOLLOW)
+    import fcntl
+except ImportError:
+    fcntl = None
 import tempfile
 import threading
 import time
@@ -165,6 +169,8 @@ def abrir_lectura(ruta):
     """Abre [ruta] para leer en binario de forma segura ante lo que otro proceso haya dejado en su lugar: con O_NONBLOCK (un
     FIFO sin escritor no bloquea el proceso), comprueba con `fstat` que es un fichero REGULAR (si no, OSError) y después quita
     O_NONBLOCK. En modo estricto, además O_NOFOLLOW y mismo dispositivo/inodo que `lstat`. Devuelve el objeto de fichero."""
+    if fcntl is None:        # Windows (solo el PC): no hay FIFOs ni enlaces que temer aquí; apertura normal
+        return open(ruta, "rb")
     banderas = os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC | (os.O_NOFOLLOW if _estricto else 0)
     fd = os.open(ruta, banderas)
     try:
