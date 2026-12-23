@@ -37,12 +37,20 @@ from .dialogos.usuarios import DialogoLogin
 from ..nucleo import usuarios, conexion_bd
 from ..nucleo.basedatos import reparar_base_datos
 from ..nucleo.rutas import DATA_DIR
+from datetime import date
 
 NOMBRE_INSTANCIA = "MantPro-" + getpass.getuser()
 
 
 _ventana_principal = None
 
+
+
+def logo_anabasasoft(hoy=None):
+    """Logo de AnabasaSoft para el inicio: el de Navidad del 1 de diciembre al 6 de enero (ambos incluidos)."""
+    hoy = hoy or date.today()
+    navidad = hoy.month == 12 or (hoy.month == 1 and hoy.day <= 6)
+    return "AnabasaSoft_navidad.png" if navidad else "AnabasaSoft.png"
 
 def traer_al_frente():
     """Muestra y pone delante la ventana de esta instancia (la principal o,
@@ -242,7 +250,7 @@ def main():
     app.setOrganizationName("AnabasaSoft")
 
     ruta_icono = resource_path(os.path.join("recursos", "icono.png"))
-    ruta_logo = resource_path(os.path.join("recursos", "AnabasaSoft.png"))
+    ruta_logo = resource_path(os.path.join("recursos", logo_anabasasoft()))
 
     if os.path.exists(ruta_icono):
         app_icon = QIcon(ruta_icono)
