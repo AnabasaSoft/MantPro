@@ -114,7 +114,7 @@ def _mensaje_error_clave(codigo):
 # (sincronizacion.TABLAS_LOCALES) y se guarda la huella del hash: si la contraseña cambia en el PC, deja de valer.
 # Al crearla se apuntan los usuarios con una sesión hecha en la nube desde que M6 está desplegado (esas entraron
 # con 8 o más: con menos, el móvil recibe 403 sin sesión y la web marca la sesión con cambio_clave).
-CORTE_M6 = "2026-12-23T00:00:00"
+CORTE_M6 = "2026-12-22T22:00:00"   # M6 se desplegó el 22-12 (antes de las 22:00)
 _CLAVES_NUBE_LISTA = False
 
 
