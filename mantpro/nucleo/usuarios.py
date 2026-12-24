@@ -66,6 +66,9 @@ PREFIJO_WEB = "🌐 Web"
 CLAVE_DE_SERIE = "admin"
 CLAVE_DE_SERIE_BLOQUEADA = False
 HORAS_SESION_WEB = 8
+# Tope absoluto (B7): por mucho que se use, una sesión de MantPro Web no pasa de estos días desde que se abrió (columna
+# «creado»); después hay que volver a entrar. No se aplica mientras está en modo quiosco (decisión del usuario).
+DIAS_TOPE_SESION_WEB = 7
 
 # Política de contraseñas. En el PC (y en cualquier uso local) el mínimo es de 4 caracteres; en MantPro Cloud (MantPro Web
 # y la API de los móviles por la nube), que está expuesta a internet, es de 8 y además se rechazan las claves triviales
@@ -1199,7 +1202,8 @@ def registrar_contacto(token, cifrada=None):
 def renovar_sesion_web(token, horas=HORAS_SESION_WEB):
     """El usuario de MantPro Web acaba de hacer algo: su sesión caduca [horas] después de AHORA (caducidad por
     inactividad). Se escribe como mucho una vez por minuto; lo que la web pide sola para refrescar la pantalla
-    no debe llamar aquí, o una pestaña olvidada no caducaría nunca."""
+    no debe llamar aquí, o una pestaña olvidada no caducaría nunca.
+    Nunca pasa de DIAS_TOPE_SESION_WEB desde «creado» (B7), salvo en modo quiosco."""
     if not token or token.startswith("~"):
         return
     ahora = datetime.now()
@@ -1208,10 +1212,15 @@ def renovar_sesion_web(token, horas=HORAS_SESION_WEB):
     if ultima and (ahora - ultima).total_seconds() < 60:
         return
     _ULTIMA_ESCRITURA_CONTACTO[token] = ahora
+    nueva = (ahora + timedelta(hours=horas)).isoformat(timespec="seconds")
     try:
         con = _conn()
-        con.execute("UPDATE sesiones SET ultimo_contacto = ?, expira = ? WHERE huella = ? AND expira >= ?",
-                    (ahora.isoformat(timespec="seconds"), (ahora + timedelta(hours=horas)).isoformat(timespec="seconds"),
+        # «creado» va en ISO (AAAA-MM-DDTHH:MM:SS), que strftime de SQLite entiende; si no lo entendiera, sin tope
+        # antes que dejar la sesión con expira NULL.
+        con.execute("UPDATE sesiones SET ultimo_contacto = ?, expira = CASE WHEN quiosco_admin IS NOT NULL THEN ? "
+                    "ELSE MIN(?, COALESCE(strftime('%Y-%m-%dT%H:%M:%S', creado, ?), ?)) END "
+                    "WHERE huella = ? AND expira >= ?",
+                    (ahora.isoformat(timespec="seconds"), nueva, nueva, f"+{DIAS_TOPE_SESION_WEB} days", nueva,
                      huella, ahora.isoformat(timespec="seconds")))
         con.commit()
         con.close()
@@ -1232,8 +1241,11 @@ def bloquear_quiosco(token, admin_id):
 
 
 def desbloquear_quiosco(token):
+    """Saca la sesión del modo quiosco. Para hacerlo el administrador acaba de poner su contraseña, así que el tope
+    absoluto (DIAS_TOPE_SESION_WEB) vuelve a contar desde ahora: si no, un quiosco de semanas caducaría al momento."""
     con = _conn()
-    con.execute("UPDATE sesiones SET quiosco_admin = NULL WHERE huella = ?", (huella_token(token),))
+    con.execute("UPDATE sesiones SET quiosco_admin = NULL, creado = ? WHERE huella = ?",
+                (datetime.now().isoformat(timespec="seconds"), huella_token(token)))
     con.commit()
     con.close()
 
