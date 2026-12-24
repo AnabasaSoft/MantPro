@@ -34,6 +34,12 @@ MAX_FOTOS = 20
 # Variable de entorno solo para las pruebas: minutos (admite decimales) que vale una sesión, para poder comprobar la
 # caducidad sin esperar media hora (MantPro Web la hereda en el proceso del trabajador de cada empresa)
 MINUTOS_VALIDEZ = float(os.environ.get("MANTPRO_SUBIDAS_MINUTOS") or 30)
+# B9: por mucho que se alargue, una sesión no pasa de MINUTOS_TOPE desde que se creó (su token queda en los registros
+# de nginx). A partir de MINUTOS_RELEVO, relevar() la cambia por otra que se lleva las fotos, si en los últimos
+# MINUTOS_SIN_FOTOS no ha llegado ninguna (no cortar a quien está subiendo), o en todo caso al acercarse al tope.
+MINUTOS_TOPE = 120
+MINUTOS_RELEVO = 60
+MINUTOS_SIN_FOTOS = 5
 
 _cerrojo = threading.Lock()
 _sesiones = {}          # token -> {"caduca": time.monotonic(), "fotos": int, "nombres": [str]}
@@ -51,7 +57,8 @@ def crear(minutos=MINUTOS_VALIDEZ):
     token = secrets.token_urlsafe(24)
     with _cerrojo:
         _purgar()
-        _sesiones[token] = {"caduca": time.monotonic() + minutos * 60, "fotos": 0, "nombres": []}
+        ahora = time.monotonic()
+        _sesiones[token] = {"caduca": ahora + minutos * 60, "fotos": 0, "nombres": [], "creado": ahora, "ultima_foto": None}
     return token
 
 
@@ -66,13 +73,34 @@ def _vigente(token):
 
 def alargar(token, minutos=MINUTOS_VALIDEZ):
     """Renueva la caducidad de un token aún válido (que no caduque con el QR abierto ni mientras llegan fotos).
-    False si no existe o ya caducó: un token caducado no se resucita."""
+    False si no existe o ya caducó: un token caducado no se resucita. Nunca pasa de MINUTOS_TOPE desde que se creó."""
     with _cerrojo:
         s = _vigente(token)
         if s is None:
             return False
-        s["caduca"] = time.monotonic() + minutos * 60
+        s["caduca"] = min(time.monotonic() + minutos * 60, s["creado"] + MINUTOS_TOPE * 60)
         return True
+
+
+def relevar(token):
+    """El token que debe usar ahora la pantalla: el mismo (alargado) o, si ya tiene MINUTOS_RELEVO, uno nuevo con sus
+    fotos (el viejo deja de valer). Se releva solo si hace MINUTOS_SIN_FOTOS que no llega ninguna, salvo que falten
+    menos de esos minutos para el tope (si no, se perderían). None si [token] no existe o ya caducó."""
+    with _cerrojo:
+        s = _vigente(token)
+        if s is None:
+            return None
+        ahora = time.monotonic()
+        edad = ahora - s["creado"]
+        quieto = s["ultima_foto"] is None or ahora - s["ultima_foto"] >= MINUTOS_SIN_FOTOS * 60
+        if edad >= MINUTOS_RELEVO * 60 and (quieto or edad >= (MINUTOS_TOPE - MINUTOS_SIN_FOTOS) * 60):
+            nuevo = secrets.token_urlsafe(24)
+            _sesiones[nuevo] = {"caduca": ahora + MINUTOS_VALIDEZ * 60, "fotos": s["fotos"], "nombres": s["nombres"],
+                                "creado": ahora, "ultima_foto": s["ultima_foto"]}
+            del _sesiones[token]
+            return nuevo
+        s["caduca"] = min(ahora + MINUTOS_VALIDEZ * 60, s["creado"] + MINUTOS_TOPE * 60)
+        return token
 
 
 def valido(token):
@@ -94,6 +122,7 @@ def apuntar(token, nombre):
             return False
         s["fotos"] += 1
         s["nombres"].append(nombre)
+        s["ultima_foto"] = time.monotonic()
         return True
 
 
