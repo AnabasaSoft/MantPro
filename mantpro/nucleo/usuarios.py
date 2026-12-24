@@ -268,6 +268,7 @@ def inicializar():
     Es idempotente: se puede llamar en cada arranque sin efectos secundarios.
     Devuelve True si ha creado el admin inicial (para avisar al usuario).
     """
+    global _CLAVES_NUBE_LISTA
     con = _conn()
     cur = con.cursor()
 
@@ -323,6 +324,14 @@ def inicializar():
         cur.execute("ALTER TABLE sesiones ADD COLUMN cambio_clave INTEGER")
     for (token,) in cur.execute("SELECT token FROM sesiones WHERE huella IS NULL").fetchall():
         con.execute("UPDATE sesiones SET huella = ? WHERE token = ?", (huella_token(token), token))
+    # B6: en la base no se guarda el token de ninguna sesión, solo «~huella» (ver _clave_sesion). El orden importa: el
+    # relleno de B19 reconoce por el token sin «~» las sesiones hechas aquí, así que tiene que verlas ANTES de
+    # convertirlas (también en el PC, donde la tabla claves_nube no se usa para nada).
+    _CLAVES_NUBE_LISTA = False          # se mira en ESTA base, aunque el proceso ya haya preparado otra
+    _preparar_claves_nube(con)
+    # La que ya volvió por la nube está dos veces: se queda la de «~huella». Ambas sentencias son idempotentes.
+    con.execute("DELETE FROM sesiones WHERE token NOT LIKE '~%' AND '~' || huella IN (SELECT token FROM sesiones)")
+    con.execute("UPDATE sesiones SET token = '~' || huella WHERE token NOT LIKE '~%' AND huella IS NOT NULL")
     cur.execute("""
         CREATE TABLE IF NOT EXISTS moviles (
             dispositivo_id TEXT PRIMARY KEY,
@@ -990,6 +999,13 @@ def huella_token(token):
     return hashlib.sha256((token or "").encode("utf-8")).hexdigest()
 
 
+def _clave_sesion(token):
+    """Lo que se guarda en sesiones.token (y con lo que se indexa lo que hay en memoria): «~huella», nunca el token
+    (B6), para que una copia de la base no sirva para entrar. Admite también un valor «~huella» ya guardado."""
+    token = token or ""
+    return token if token.startswith("~") else "~" + huella_token(token)
+
+
 def crear_token(usuario_id, dispositivo=None, dispositivo_id=None, horas=None):
     """Abre una sesión y devuelve su token. [horas]: sesión de MantPro Web, que caduca tras esas horas sin uso
     (ver renovar_sesion_web) y no sustituye a otra (cada navegador es una sesión aparte, aunque se llamen igual)."""
@@ -1017,7 +1033,7 @@ def crear_token(usuario_id, dispositivo=None, dispositivo_id=None, horas=None):
     con.execute(
         "INSERT INTO sesiones (token, usuario_id, dispositivo, creado, expira, dispositivo_id, huella) "
         "VALUES (?, ?, ?, ?, ?, ?, ?)",
-        (token, usuario_id, dispositivo or "",
+        (_clave_sesion(token), usuario_id, dispositivo or "",
          ahora.isoformat(timespec="seconds"), caduca.isoformat(timespec="seconds"),
          dispositivo_id, huella_token(token)),
     )
@@ -1028,16 +1044,16 @@ def crear_token(usuario_id, dispositivo=None, dispositivo_id=None, horas=None):
 
 def usuario_por_token(token):
     """Devuelve el usuario asociado al token, o None si no existe/expiró/está inactivo."""
-    # Un token que empieza por «~» NUNCA vale: es el de sustitución de una sesión que llegó de otro PC por la
-    # nube (se guarda como «~huella» y la huella no es secreta). Los tokens reales no pueden empezar así.
+    # Un token que empieza por «~» NUNCA vale: es lo que se guarda en lugar del token («~huella», ver _clave_sesion)
+    # y la huella no es secreta. Los tokens reales no pueden empezar así.
     if not token or token.startswith("~"):
         return None
     con = _conn()
-    # Por token, o por su huella: las sesiones que llegan de otro PC por la nube no traen el token.
+    # Por la huella: el token no se guarda en ningún sitio.
     fila = con.execute(
         "SELECT u.*, s.expira, s.token AS token_guardado, s.dispositivo AS sesion_dispositivo FROM sesiones s "
-        "JOIN usuarios u ON u.id = s.usuario_id WHERE s.token = ? OR s.huella = ?",
-        (token, huella_token(token)),
+        "JOIN usuarios u ON u.id = s.usuario_id WHERE s.huella = ?",
+        (huella_token(token),),
     ).fetchone()
     if fila is None:
         con.close()
@@ -1059,8 +1075,9 @@ def usuario_por_token(token):
 
 
 def revocar_token(token):
+    """Cierra una sesión. [token]: el del cliente o el «~huella» que devuelve listar_sesiones."""
     con = _conn()
-    con.execute("DELETE FROM sesiones WHERE token = ? OR huella = ?", (token, huella_token(token)))
+    con.execute("DELETE FROM sesiones WHERE token = ? OR huella = ?", (_clave_sesion(token), huella_token(token)))
     con.commit()
     con.close()
 
@@ -1106,6 +1123,7 @@ def listar_sesiones():
 SEGUNDOS_EN_LINEA = 60
 _MARGEN_MINIMO, _MARGEN_MAXIMO = 15, 90
 
+# Todo lo de abajo va por _clave_sesion(token), que es lo que devuelve listar_sesiones.
 # token -> datetime del último contacto. En memoria porque lo actualiza cada
 # petición de los móviles; en la BD se guarda como mucho una vez por minuto.
 _ULTIMO_CONTACTO = {}
@@ -1117,7 +1135,7 @@ _CIFRADA = {}          # token -> True/False: si su último contacto fue por HTT
 
 def margen_en_linea(token):
     """Segundos sin contacto a partir de los cuales una sesión pasa a "Sin conexión"."""
-    intervalos = _INTERVALOS.get(token)
+    intervalos = _INTERVALOS.get(_clave_sesion(token))
     if not intervalos:
         return SEGUNDOS_EN_LINEA
     return min(_MARGEN_MAXIMO, max(_MARGEN_MINIMO, 2 * max(intervalos) + 5))
@@ -1125,6 +1143,7 @@ def margen_en_linea(token):
 
 def en_linea(token, activa=True):
     """True si el móvil de esta sesión está conectado ahora mismo."""
+    token = _clave_sesion(token)
     ultimo = _ULTIMO_CONTACTO.get(token)
     if not (activa and ultimo) or token in _DESCONECTADO:
         return False
@@ -1136,7 +1155,7 @@ def registrar_desconexion(token):
     línea al momento, sin esperar al margen. Su siguiente contacto la vuelve
     a poner en línea."""
     if token:
-        _DESCONECTADO[token] = datetime.now()
+        _DESCONECTADO[_clave_sesion(token)] = datetime.now()
 
 
 def registrar_contacto(token, cifrada=None):
@@ -1146,6 +1165,7 @@ def registrar_contacto(token, cifrada=None):
     if not token:
         return
     ahora = datetime.now()
+    huella, token = huella_token(token), _clave_sesion(token)
     cambio_conexion = cifrada is not None and _CIFRADA.get(token) != cifrada
     if cifrada is not None:
         _CIFRADA[token] = cifrada
@@ -1166,9 +1186,9 @@ def registrar_contacto(token, cifrada=None):
         # Cada contacto renueva la sesión: caduca tras X días SIN conectar (las de MantPro Web no: caducan por
         # horas sin uso, ver renovar_sesion_web, aunque alguien use su token contra la API de los móviles)
         con.execute("UPDATE sesiones SET ultimo_contacto = ?, cifrada = COALESCE(?, cifrada), expira = ? "
-                    "WHERE (token = ? OR huella = ?) AND COALESCE(dispositivo, '') NOT LIKE ?",
+                    "WHERE huella = ? AND COALESCE(dispositivo, '') NOT LIKE ?",
                     (ahora.isoformat(timespec="seconds"), None if cifrada is None else int(cifrada),
-                     (ahora + timedelta(days=dias_sesion())).isoformat(timespec="seconds"), token, huella_token(token),
+                     (ahora + timedelta(days=dias_sesion())).isoformat(timespec="seconds"), huella,
                      PREFIJO_WEB + "%"))
         con.commit()
         con.close()
@@ -1183,15 +1203,16 @@ def renovar_sesion_web(token, horas=HORAS_SESION_WEB):
     if not token or token.startswith("~"):
         return
     ahora = datetime.now()
+    huella, token = huella_token(token), _clave_sesion(token)
     ultima = _ULTIMA_ESCRITURA_CONTACTO.get(token)
     if ultima and (ahora - ultima).total_seconds() < 60:
         return
     _ULTIMA_ESCRITURA_CONTACTO[token] = ahora
     try:
         con = _conn()
-        con.execute("UPDATE sesiones SET ultimo_contacto = ?, expira = ? WHERE token = ? AND expira >= ?",
+        con.execute("UPDATE sesiones SET ultimo_contacto = ?, expira = ? WHERE huella = ? AND expira >= ?",
                     (ahora.isoformat(timespec="seconds"), (ahora + timedelta(hours=horas)).isoformat(timespec="seconds"),
-                     token, ahora.isoformat(timespec="seconds")))
+                     huella, ahora.isoformat(timespec="seconds")))
         con.commit()
         con.close()
     except sqlite3.Error:
@@ -1205,14 +1226,14 @@ def bloquear_quiosco(token, admin_id):
     como uso, así que quien tenga el quiosco abierto con la página tiene que seguir pidiendo algo (MantPro Web lo hace
     con un latido de la propia pantalla). Si la sesión caduca, la fila se borra y con ella el bloqueo."""
     con = _conn()
-    con.execute("UPDATE sesiones SET quiosco_admin = ? WHERE token = ?", (admin_id, token))
+    con.execute("UPDATE sesiones SET quiosco_admin = ? WHERE huella = ?", (admin_id, huella_token(token)))
     con.commit()
     con.close()
 
 
 def desbloquear_quiosco(token):
     con = _conn()
-    con.execute("UPDATE sesiones SET quiosco_admin = NULL WHERE token = ?", (token,))
+    con.execute("UPDATE sesiones SET quiosco_admin = NULL WHERE huella = ?", (huella_token(token),))
     con.commit()
     con.close()
 
@@ -1220,7 +1241,7 @@ def desbloquear_quiosco(token):
 def exigir_cambio_clave_sesion(token):
     """Marca la sesión web [token] para que cambie su contraseña (entró con una por debajo del mínimo de la nube)."""
     con = _conn()
-    con.execute("UPDATE sesiones SET cambio_clave = 1 WHERE token = ?", (token,))
+    con.execute("UPDATE sesiones SET cambio_clave = 1 WHERE huella = ?", (huella_token(token),))
     con.commit()
     con.close()
 
@@ -1231,7 +1252,7 @@ def sesion_exige_cambio_clave(token):
     if not token or token.startswith("~"):
         return False
     con = _conn()
-    fila = con.execute("SELECT cambio_clave FROM sesiones WHERE token = ?", (token,)).fetchone()
+    fila = con.execute("SELECT cambio_clave FROM sesiones WHERE huella = ?", (huella_token(token),)).fetchone()
     con.close()
     return bool(fila and fila[0])
 
@@ -1241,7 +1262,7 @@ def quiosco_de(token):
     if not token or token.startswith("~"):
         return None
     con = _conn()
-    fila = con.execute("SELECT quiosco_admin FROM sesiones WHERE token = ?", (token,)).fetchone()
+    fila = con.execute("SELECT quiosco_admin FROM sesiones WHERE huella = ?", (huella_token(token),)).fetchone()
     con.close()
     return fila[0] if fila and fila[0] is not None else None
 
@@ -1796,7 +1817,7 @@ def aplicar_alta_movil(codigo, dispositivo_id, modelo=None):
 def dispositivo_id_de_token(token):
     try:
         con = _conn()
-        fila = con.execute("SELECT dispositivo_id FROM sesiones WHERE token = ?", (token,)).fetchone()
+        fila = con.execute("SELECT dispositivo_id FROM sesiones WHERE huella = ?", (huella_token(token),)).fetchone()
         con.close()
         return (fila[0] or None) if fila else None
     except sqlite3.Error:
@@ -1807,7 +1828,7 @@ def dispositivo_de_token(token):
     """Modelo del móvil de una sesión («OPPO CPH2781»), o None."""
     try:
         con = _conn()
-        fila = con.execute("SELECT dispositivo FROM sesiones WHERE token = ?", (token,)).fetchone()
+        fila = con.execute("SELECT dispositivo FROM sesiones WHERE huella = ?", (huella_token(token),)).fetchone()
         con.close()
         return fila[0] if fila else None
     except sqlite3.Error:
