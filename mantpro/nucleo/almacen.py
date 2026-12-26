@@ -535,6 +535,17 @@ def almacen_de_seccion(seccion_id):
     return almacenes.efectivo(fila[0]) if fila else None
 
 
+def almacen_de_balda(balda_id):
+    """Almacén (efectivo) en el que está una balda, o None si no existe."""
+    from . import almacenes
+    con = _conn()
+    fila = con.execute("""
+        SELECT z.almacen_id FROM baldas b JOIN estanterias e ON b.estanteria_id = e.id
+        JOIN zonas z ON e.zona_id = z.id WHERE b.id = ?""", (balda_id,)).fetchone()
+    con.close()
+    return almacenes.efectivo(fila[0]) if fila else None
+
+
 def listar_estructura(zona_id=None, almacen_ids=None):
     """Devuelve la estructura completa anidada:
     [{id, nombre, tiene_hueco_suelo, zona_id, baldas: [{id, numero, secciones: [{id, nombre}, ...]}, ...]}, ...]

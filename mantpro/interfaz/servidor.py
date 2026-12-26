@@ -863,16 +863,15 @@ class ServidorSincronizacion(QThread):
         def api_upload():
             try:
                 usuario = g.usuario_mantpro
-                titulo = _sin_marcas(request.form.get('titulo', 'Sin Título'))
-                detalles = _sin_marcas(request.form.get('detalles', ''))
-                tags = request.form.get('tags', 'General')
+                titulo = pendientes_nucleo.recortar_texto(_sin_marcas(request.form.get('titulo', 'Sin Título')),
+                                                          pendientes_nucleo.MAX_TITULO)
+                detalles = pendientes_nucleo.recortar_texto(_sin_marcas(request.form.get('detalles', '')),
+                                                            pendientes_nucleo.MAX_DETALLES)
+                tags = pendientes_nucleo.recortar_texto(request.form.get('tags', 'General'), pendientes_nucleo.MAX_TAGS)
 
                 # --- LEER FECHA DEL MÓVIL ---
-                fecha_movil = request.form.get('fecha')
-                if fecha_movil:
-                    fecha_final = fecha_movil
-                else:
-                    fecha_final = datetime.now().strftime("%Y-%m-%d")
+                # Sin fecha, o si no es una fecha válida, la de hoy (como el núcleo con la cola del móvil)
+                fecha_final = pendientes_nucleo.fecha_o_hoy(request.form.get('fecha'))
                 # -----------------------------
 
                 filename, ruta_local = self._procesar_foto(request, 'foto')
@@ -1194,9 +1193,11 @@ class ServidorSincronizacion(QThread):
             try:
                 usuario = g.usuario_mantpro
                 id_pend = request.form.get('id')
-                titulo = _sin_marcas(request.form.get('titulo') or "Sin Título")
-                detalles = _sin_marcas(request.form.get('detalles', ''))
-                tags = request.form.get('tags', '')
+                titulo = pendientes_nucleo.recortar_texto(_sin_marcas(request.form.get('titulo') or "Sin Título"),
+                                                          pendientes_nucleo.MAX_TITULO)
+                detalles = pendientes_nucleo.recortar_texto(_sin_marcas(request.form.get('detalles', '')),
+                                                            pendientes_nucleo.MAX_DETALLES)
+                tags = pendientes_nucleo.recortar_texto(request.form.get('tags', ''), pendientes_nucleo.MAX_TAGS)
 
                 # --- LEER FECHA DEL MÓVIL ---
                 fecha_movil = request.form.get('fecha')
@@ -1263,7 +1264,7 @@ class ServidorSincronizacion(QThread):
                     tarea_nueva = pendientes_nucleo.completar(
                         self._lector, usuario, int(id_pend), fecha_final, tags,
                         repuestos=materiales if isinstance(materiales, list) else [],
-                        minutos=mano_obra.leer_duracion(minutos_txt + " min") if minutos_txt else None,
+                        minutos=self._leer_minutos(minutos_txt),
                         personas=personas, lista=(lista, request.form.get('checklist_plantilla', '')) if lista else None,
                         foto=filename or None, foto_despues=filename_d or None, fotos=galeria,
                         texto=(titulo, detalles), estricto=False, conservar_ref=True,
@@ -1298,9 +1299,9 @@ class ServidorSincronizacion(QThread):
             """El id de máquina del formulario si es un entero y existe en esta base; si no, None."""
             try:
                 mid = int(valor)
-            except (TypeError, ValueError):
+                return mid if conn.execute("SELECT 1 FROM maquinas WHERE id = ?", (mid,)).fetchone() else None
+            except (TypeError, ValueError, OverflowError):
                 return None
-            return mid if conn.execute("SELECT 1 FROM maquinas WHERE id = ?", (mid,)).fetchone() else None
 
         def _maquina_de_otra_sede(maquina_id):
             """True si [maquina_id] es de una sede que el técnico no ve (como en /api/upload)."""
@@ -1310,9 +1311,13 @@ class ServidorSincronizacion(QThread):
 
         def _agregar_pendiente_unico():
             try:
-                titulo = _sin_marcas(request.form.get('titulo'))
-                detalles = _sin_marcas(request.form.get('detalles'))
-                prioridad = request.form.get('prioridad') or 'Media'
+                titulo = pendientes_nucleo.recortar_texto(_sin_marcas(request.form.get('titulo')),
+                                                          pendientes_nucleo.MAX_TITULO)
+                detalles = pendientes_nucleo.recortar_texto(_sin_marcas(request.form.get('detalles')),
+                                                            pendientes_nucleo.MAX_DETALLES)
+                prioridad = request.form.get('prioridad')
+                if prioridad not in pendientes_nucleo.PRIORIDADES:
+                    prioridad = 'Media'
                 especialidad_id = request.form.get('especialidad_id') or None
                 if especialidad_id is not None:
                     especialidad_id = int(especialidad_id)
@@ -1408,12 +1413,16 @@ class ServidorSincronizacion(QThread):
             if trabajador is None or not usuarios.puede_avisar_pendientes(trabajador):
                 return jsonify({"status": "error", "error": "sin_permiso",
                                 "message": idiomas.t("api_usuario_no_avisa")}), 403
-            titulo = _sin_marcas(request.form.get('titulo') or '', trabajador).strip()
+            titulo = pendientes_nucleo.recortar_texto(
+                _sin_marcas(request.form.get('titulo') or '', trabajador).strip(), pendientes_nucleo.MAX_TITULO)
             if not titulo:
                 return jsonify({"status": "error", "error": "titulo_obligatorio",
                                 "message": idiomas.t("api_falta_titulo")}), 400
-            detalles = _sin_marcas(request.form.get('detalles') or '', trabajador)
-            prioridad = request.form.get('prioridad') or 'Media'
+            detalles = pendientes_nucleo.recortar_texto(
+                _sin_marcas(request.form.get('detalles') or '', trabajador), pendientes_nucleo.MAX_DETALLES)
+            prioridad = request.form.get('prioridad')
+            if prioridad not in pendientes_nucleo.PRIORIDADES:
+                prioridad = 'Media'
             try:
                 especialidad_id = int(request.form.get('especialidad_id') or 0) or None
                 sede = int(request.form.get('sede_id') or 0) or None
@@ -1474,9 +1483,13 @@ class ServidorSincronizacion(QThread):
                     # estaba sin conexión): 403 = el móvil lo quita de su cola y avisa, no se queda reintentando
                     return jsonify({"status": "error", "error": "pendiente_de_otro",
                                     "message": idiomas.t("api_pendiente_reasignado")}), 403
-                titulo = _sin_marcas(request.form.get('titulo'))
-                detalles = _sin_marcas(request.form.get('detalles'))
+                titulo = pendientes_nucleo.recortar_texto(_sin_marcas(request.form.get('titulo')),
+                                                          pendientes_nucleo.MAX_TITULO)
+                detalles = pendientes_nucleo.recortar_texto(_sin_marcas(request.form.get('detalles')),
+                                                            pendientes_nucleo.MAX_DETALLES)
                 prioridad = request.form.get('prioridad')
+                if prioridad not in pendientes_nucleo.PRIORIDADES:
+                    prioridad = None            # no se toca la que tenía
 
                 # Gestión de foto nueva si la hubiera
                 filename, ruta = self._procesar_foto(request, 'foto')
@@ -1938,7 +1951,7 @@ class ServidorSincronizacion(QThread):
                     lista=(lista, request.form.get('checklist_plantilla', '')) if lista else None,
                     valor_lectura=contadores.numero_api(lectura) if lectura else None,
                     repuestos=materiales,
-                    minutos=mano_obra.leer_duracion(minutos_txt + " min") if minutos_txt else None, personas=personas,
+                    minutos=self._leer_minutos(minutos_txt), personas=personas,
                     titulo=request.form.get('titulo') or "Sin Título", lectura_fecha=request.form.get('lectura_fecha') or None,
                     lectura_uid=request.form.get('lectura_uid') or None, origen="movil", estricto=False,
                     firma=firma_f or None, firma_nombre=firma_n, firma_motivo=firma_m, sin_autor=sin_autor)
@@ -2037,8 +2050,11 @@ class ServidorSincronizacion(QThread):
                 id_t = request.form.get('id')
                 if not _trabajo_es_suyo(id_t):
                     return _sin_permiso_trabajo()        # 403: el móvil lo quita de su cola y avisa
-                desc_final = _sin_marcas(request.form.get('detalles')) # Ya viene formateada desde el móvil (sin tags FOTO)
-                tags = request.form.get('tags')
+                # Ya viene formateada desde el móvil (sin tags FOTO), con el título en la primera línea: caben los dos topes
+                desc_final = pendientes_nucleo.recortar_texto(
+                    _sin_marcas(request.form.get('detalles')),
+                    pendientes_nucleo.MAX_TITULO + 1 + pendientes_nucleo.MAX_DETALLES)
+                tags = pendientes_nucleo.recortar_texto(request.form.get('tags'), pendientes_nucleo.MAX_TAGS)
                 antes_auditoria = foto_tarea(self._lector, id_t)
 
                 conn = self._conn()
@@ -2080,12 +2096,10 @@ class ServidorSincronizacion(QThread):
                 desc_final = _segura(desc_final, extra=[filename, filename_d, *nuevas_galeria, *fotos_nucleo.nombres_canonicos(desc_actual)],
                                      refs=fotos_nucleo.refs_en(desc_actual) + fotos_nucleo.refs_en(request.form.get('detalles') or ""))
 
-                if 'maquina_id' in request.form:
-                    maquina_id_raw = request.form.get('maquina_id')
-                    try:
-                        maquina_id = int(maquina_id_raw) if maquina_id_raw else None
-                    except (TypeError, ValueError):
-                        maquina_id = None
+                # Máquina: vacía la quita; una que no existe o de una sede que no ve se ignora (el resto se aplica)
+                maquina_raw = request.form.get('maquina_id')
+                maquina_id = _maquina_valida(conn, maquina_raw)
+                if maquina_raw == "" or (maquina_id is not None and not _maquina_de_otra_sede(maquina_id)):
                     c.execute("UPDATE tareas SET descripcion=?, tags=?, maquina_id=? WHERE id=?", (desc_final, tags, maquina_id, id_t))
                 else:
                     c.execute("UPDATE tareas SET descripcion=?, tags=? WHERE id=?", (desc_final, tags, id_t))
@@ -2253,6 +2267,22 @@ class ServidorSincronizacion(QThread):
                 elegido = almacenes.principal_id()
             return [elegido] if elegido in _almacenes_permitidos() else []
 
+        def _seccion_pedida(datos, almacen_id):
+            """La sección pedida (seccion_id o, sin ella, la implícita de balda_id) si está en el almacén de destino
+            [almacen_id], que ya es uno de los que ve el usuario; si no, None: se ignora sin rechazar la petición (la
+            cola del móvil no se atasca) y no se crea ninguna sección en una balda de otro almacén."""
+            try:
+                seccion_id = datos.get('seccion_id')
+                if seccion_id:
+                    seccion_id = int(seccion_id)
+                    return seccion_id if almacen.almacen_de_seccion(seccion_id) == almacen_id else None
+                balda_id = datos.get('balda_id')
+                if balda_id and almacen.almacen_de_balda(int(balda_id)) == almacen_id:
+                    return almacen.seccion_para_balda(int(balda_id))
+            except (TypeError, ValueError, OverflowError):      # no es un id
+                pass
+            return None
+
         @self.app.route('/api/stock/almacenes', methods=['GET'])
         @requiere_token
         def api_stock_almacenes():
@@ -2311,6 +2341,7 @@ class ServidorSincronizacion(QThread):
 
         @self.app.route('/api/stock/material/<int:material_id>', methods=['GET'])
         @requiere_token
+        @requiere_sede("materiales", "material_id")
         def api_stock_material(material_id):
             material = almacen.obtener_material(material_id)
             if material is None:
@@ -2446,14 +2477,8 @@ class ServidorSincronizacion(QThread):
                 nombre = (datos.get('nombre') or '').strip()
                 if not nombre:
                     return jsonify({"status": "error", "message": idiomas.t("api_material_sin_nombre")}), 400
-                seccion_id = datos.get('seccion_id')
-                seccion_id = int(seccion_id) if seccion_id else None
-                if seccion_id is None:
-                    balda_id = datos.get('balda_id')
-                    if balda_id:
-                        seccion_id = almacen.seccion_para_balda(int(balda_id))
-                if almacen_cambiado:
-                    seccion_id = None     # su ubicación era del almacén que ya no está
+                # Si el almacén ha cambiado, su ubicación era del que ya no está
+                seccion_id = None if almacen_cambiado else _seccion_pedida(datos, almacen_ids[0])
                 filename, _ = self._procesar_foto(request, 'foto')
                 material_id = almacen.crear_material(
                     datos.get('codigo', ''), nombre, datos.get('descripcion', ''),
@@ -2486,12 +2511,11 @@ class ServidorSincronizacion(QThread):
                 nombre = (datos.get('nombre') or '').strip()
                 if not nombre:
                     return jsonify({"status": "error", "message": idiomas.t("api_material_sin_nombre")}), 400
-                seccion_id = datos.get('seccion_id')
-                seccion_id = int(seccion_id) if seccion_id else None
-                if seccion_id is None:
-                    balda_id = datos.get('balda_id')
-                    if balda_id:
-                        seccion_id = almacen.seccion_para_balda(int(balda_id))
+                seccion_id = _seccion_pedida(datos, almacenes.efectivo(material.get('almacen_id')))
+                # La app manda el formulario entero: sin seccion_id ni balda_id, se quita la ubicación; si llega una
+                # que no vale, se conserva la que tenía
+                if seccion_id is None and (datos.get('seccion_id') or datos.get('balda_id')):
+                    seccion_id = material.get('seccion_id')
 
                 foto_final = material.get('foto')
                 filename, _ = self._procesar_foto(request, 'foto')
@@ -2749,6 +2773,15 @@ inp.onchange=async function(){
                 nombres.append(filename)
         return nombres
 
+    @staticmethod
+    def _leer_minutos(texto):
+        """Los minutos del campo 'minutos_trabajo' del móvil, con el tope del núcleo; None si no hay o no se entiende."""
+        try:
+            minutos = mano_obra.leer_duracion(texto + " min") if texto else None
+        except OverflowError:       # cientos de cifras: infinito
+            return pendientes_nucleo.MAX_MINUTOS
+        return None if minutos is None else min(minutos, pendientes_nucleo.MAX_MINUTOS)
+
     def _tiempo_trabajo(self, req, tarea_id, registrar=False):
         """Campos 'minutos_trabajo' y 'personas' del móvil (tiempo trabajado,
         apuntado después, sin cronómetro). Solo si la app los envía."""
@@ -2758,9 +2791,9 @@ inp.onchange=async function(){
             personas = int(req.form.get('personas') or 1)
         except ValueError:
             personas = 1
-        mano_obra.fijar_tiempo(tarea_id, mano_obra.leer_duracion(req.form.get('minutos_trabajo') + " min")
-                               if (req.form.get('minutos_trabajo') or "").strip() else None,
-                               personas, registrar=registrar)
+        personas = min(max(personas, 1), pendientes_nucleo.MAX_PERSONAS)
+        minutos = self._leer_minutos((req.form.get('minutos_trabajo') or "").strip())
+        mano_obra.fijar_tiempo(tarea_id, minutos, personas, registrar=registrar)
 
     def _descontar_materiales_trabajo(self, req, usuario, referencia, tarea_id=None, fecha=None, sin_autor=False):
         """Lee el campo 'materiales' (JSON: [{"material_id":.., "cantidad":..}, ...])

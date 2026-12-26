@@ -56,6 +56,7 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 - Al restablecer la contraseña de la cuenta de MantPro Cloud («he olvidado mi contraseña»), el administrador de MantPro Web que entra con ese mismo correo pasa a tener la contraseña nueva y se cierran todas sus sesiones, en la web y en el móvil: quien conociera la contraseña vieja queda fuera.
 - App móvil MantPro: la lista de documentos de una máquina se actualiza al deslizar hacia abajo en su ficha (también al abrirla por QR) y al actualizar las pestañas, sin tener que cerrar la app; un documento borrado o añadido en el PC aparece o desaparece enseguida.
 - PC: un documento o una foto añadidos mientras otra subida a MantPro Cloud estaba en marcha ya no esperan hasta 10 minutos a subirse; se suben en cuanto termina la que estaba en marcha.
+- Seguridad (API del PC y MantPro Cloud): un técnico o un usuario de almacén ya no puede ver, crear ni mover artículos en almacenes de una sede que no ve, ni pasar un trabajo a una máquina de otra sede; los textos, fechas, prioridades y tiempos que llegan desde los móviles se comprueban y se acotan.
 
 ## 3.10.16 — 2026-12-17
 

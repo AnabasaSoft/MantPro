@@ -546,6 +546,20 @@ ETIQUETAS_RAPIDAS = (("Urgente", "tag_urgente"), ("Eléctrico", "tag_electrico")
 ETIQUETAS_REGISTRAR = ETIQUETAS_RAPIDAS + (("Avería", "tag_averia"),)
 MAX_PERSONAS = 50                 # como el campo de personas del PC
 MAX_MINUTOS = 60 * 24 * 366
+# Topes de los textos que llegan por la API: lo que se pasa se recorta, no se rechaza
+MAX_TITULO = 200
+MAX_DETALLES = 20000
+MAX_TAGS = 500
+_RE_MARCA_TEXTO = re.compile(r"\[(?:REF:[0-9A-Za-z_-]{1,40}|FOTO(?:_DESPUES|S)?:[^\[\]]{1,5000})\]")
+
+
+def recortar_texto(texto, maximo):
+    """[texto] recortado a [maximo] caracteres, sin perder las marcas de referencia y de fotos (van detrás del texto
+    recortado). None o un texto que cabe se quedan como estaban."""
+    if texto is None or len(texto) <= maximo:
+        return texto
+    marcas = list(dict.fromkeys(_RE_MARCA_TEXTO.findall(texto)))[:20]
+    return "\n".join([_RE_MARCA_TEXTO.sub("", texto)[:maximo].rstrip(), *marcas])
 
 
 def etiquetas(rapidas=(), otras="", opciones=ETIQUETAS_RAPIDAS):
@@ -580,6 +594,14 @@ def _fecha(fecha):
     if not 2000 <= dia.year <= 2100:
         raise ValueError("fecha_no_valida")
     return dia.strftime("%Y-%m-%d")
+
+
+def fecha_o_hoy(fecha):
+    """[fecha] (AAAA-MM-DD) si vale; si no, la de hoy."""
+    try:
+        return _fecha(fecha)
+    except ValueError:
+        return datetime.now().strftime("%Y-%m-%d")
 
 
 def _repuestos(repuestos, usuario):
@@ -652,10 +674,7 @@ def _tolerante(fecha, minutos, personas, repuestos, usuario):
     """Lo que llega de la cola de un móvil no se rechaza (se quedaría atascado reintentándose para siempre):
     una fecha que no vale es hoy, el tiempo y las personas se recortan y de los repuestos se quitan los de almacenes
     que el usuario no ve (registrar_consumo se salta además los artículos que ya no existen)."""
-    try:
-        fecha = _fecha(fecha)
-    except ValueError:
-        fecha = datetime.now().strftime("%Y-%m-%d")
+    fecha = fecha_o_hoy(fecha)
     if isinstance(minutos, bool) or not isinstance(minutos, int) or not 0 < minutos <= MAX_MINUTOS:
         minutos = None
     personas = personas if isinstance(personas, int) and not isinstance(personas, bool) else 1
