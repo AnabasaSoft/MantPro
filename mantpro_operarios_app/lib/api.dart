@@ -135,7 +135,7 @@ class AuthService {
             await http.post(Uri.parse('$esquemaPC://$ip/api/logout'),
                 headers: {'Authorization': 'Bearer ${datos['token']}'}).timeout(const Duration(seconds: 5));
           } catch (_) {}
-          await _borrarSesion();
+          // La sesión anterior, si la había (quiosco que se vuelve a vincular), se conserva.
           return t('vinc_solo_admin');
         }
         final prefs = await SharedPreferences.getInstance();

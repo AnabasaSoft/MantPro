@@ -39,7 +39,7 @@ except ImportError:      # servidor de MantPro Cloud: sin escritorio ni Qt, solo
 
 from .. import idiomas
 from ..nucleo import operaciones_movil, frecuencias, ids_movil
-from ..nucleo import certificado, usuarios, almacen, almacenes, sedes, maquinas, seguridad, checklists, consumos, mano_obra, contadores, revisiones_almacen, proveedores, compras, firmas, documentos
+from ..nucleo import certificado, usuarios, almacen, almacenes, sedes, maquinas, seguridad, checklists, consumos, mano_obra, contadores, revisiones_almacen, proveedores, compras, firmas, documentos, ficha_stock
 from ..nucleo.basedatos import get_db_connection, LectorBD, foto_tarea, foto_pendiente, ETIQ_TAREA, ETIQ_PENDIENTE
 from ..nucleo.fotos import con_fotos_galeria, fotos_galeria
 from ..nucleo import fotos as fotos_nucleo
@@ -105,6 +105,15 @@ def _quitar_datos_de_compras(material):
 RUTAS_OPERARIO = frozenset(("/api/logout", "/api/yo", "/api/desconectar", "/api/tls", "/api/ping", "/api/sedes",
                             "/api/especialidades", "/api/pendientes", "/api/agregar_pendiente",
                             "/api/anuncios", "/api/anuncios/visto", "/api/novedades"))
+
+# Lista blanca de un usuario solo de almacén (usuarios.es_solo_almacen): su sesión, las sedes (para elegir almacén)
+# y el stock. Todo lo demás, 403. Se compara con la regla de la ruta (no con la dirección pedida); una ruta nueva
+# queda cerrada para él hasta que se añada aquí. Las fotos (/api/foto) las filtra fotos.visible_para.
+RUTAS_ALMACEN = frozenset(("/api/logout", "/api/yo", "/api/desconectar", "/api/tls", "/api/ping", "/api/sedes",
+                           "/api/anuncios", "/api/anuncios/visto",
+                           "/api/stock/almacenes", "/api/stock/estructura", "/api/stock/zonas", "/api/stock/materiales",
+                           "/api/stock/bajo_minimo", "/api/stock/material", "/api/stock/material/<int:material_id>",
+                           "/api/stock/material/<int:material_id>/movimiento", "/api/stock/revision"))
 
 # Campos de la API con el id de un registro que comprueban los permisos (requiere_sede, *_es_suyo)
 CAMPOS_ID_API = ("id", "material_id")
@@ -202,6 +211,28 @@ _FAVICON = ('<link rel="icon" type="image/png" sizes="32x32" href="data:image/pn
             "aRrQSDcrMyIJhSTJkP1WPRKLVFfv6QNiECE5p/+8UlxedfBXLMMAL3IawzAUERrGLOPEBDE6gZDIQ7LI8X5CDLOiG8Bg0kUNlMwh"
             "rtlAymDDMGw8zxPdMPyUkDjDMBBCSKca8iEEVozBxvNMd25u7pGL1YUrvin/H/Q/r/8C/U11B1cOFTEAAAAASUVORK5CYII="
             '">')
+
+
+class _LimiteTablet(seguridad.LimiteIntentos):
+    """Los fallos de todos los operarios de una tablet: un acierto NO borra los anteriores (con un PIN conocido se
+    pondría la cuenta a cero), solo devuelve la reserva de ese intento."""
+
+    def devolver(self, clave, bloqueaba):
+        """Deshace un `reservar` cuya contraseña era buena; [bloqueaba]: el segundo valor que devolvió."""
+        with self._cerrojo:
+            if bloqueaba:
+                self._hasta.pop(clave, None)
+                self._fallos[clave] = [time.monotonic()] * (self.maximo - 1)
+            elif self._fallos.get(clave):
+                self._fallos[clave].pop()
+
+
+# Intentos de la tablet de MantPro Operarios, con contadores PROPIOS (no los del login: detrás de la misma IP está
+# toda la fábrica). Claves con la huella del token de la tablet: por operario, por tablet (todos sus operarios) y
+# para cerrarla. 15 minutos de ventana y de bloqueo.
+QUIOSCO_USUARIO = seguridad.LimiteIntentos(maximo=5)
+QUIOSCO_TABLET = _LimiteTablet(maximo=20)
+QUIOSCO_CERRAR = seguridad.LimiteIntentos(maximo=5)
 
 
 class ServidorSincronizacion(QThread):
@@ -455,6 +486,10 @@ class ServidorSincronizacion(QThread):
                 if usuarios.es_operario(u) and request.path not in RUTAS_OPERARIO:
                     return jsonify({"status": "error", "error": "sin_permiso",
                                     "message": idiomas.t("api_solo_avisar")}), 403
+                # Un usuario solo de almacén solo añade, consulta y quita artículos
+                if usuarios.es_solo_almacen(u) and (request.url_rule is None or request.url_rule.rule not in RUTAS_ALMACEN):
+                    return jsonify({"status": "error", "error": "sin_permiso",
+                                    "message": idiomas.t("api_sin_permiso_trabajos")}), 403
                 # Para el registro de cambios: lo que se haga en esta petición
                 # lo ha hecho este usuario desde este móvil.
                 usuarios.fijar_actor_peticion(u, usuarios.dispositivo_de_token(_token_peticion()))
@@ -731,9 +766,9 @@ class ServidorSincronizacion(QThread):
             dispositivo_id = usuarios.limpiar_dispositivo_id(datos.get('dispositivo_id'))
             # Alta previa por QR: se aplica ANTES de comprobar el móvil
             extra_alta = _aplicar_alta(datos, dispositivo_id, dispositivo)
-            # Contraseña por debajo del mínimo de la nube (8): solo se dice DESPUÉS de autenticar (a quien no la sabe
+            # Contraseña por debajo del mínimo de la nube (8; a un operario le vale un PIN): solo se dice DESPUÉS de autenticar (a quien no la sabe
             # no se le revela nada) y sin crear sesión; el código de alta ya se ha aplicado arriba.
-            if usuarios.politica_nube_activa() and len(password) < usuarios.minimo_clave():
+            if usuarios.politica_nube_activa() and usuarios.clave_corta(password, usuarios.roles_de(usuario)):
                 return jsonify({"status": "error", "error": "clave_corta_nube",
                                 "message": idiomas.t("api_clave_corta_nube"), **extra_alta}), 403
             usuarios.anotar_clave_nube(usuario["id"])     # B19: su contraseña cumple el mínimo (solo en la nube)
@@ -1060,6 +1095,11 @@ class ServidorSincronizacion(QThread):
                 conn.close()
             return f is None or usuarios.asignacion_visible(g.usuario_mantpro, f[0], f[1])
 
+        def _pendiente_de_otro():
+            """403 = el móvil lo quita de su cola y avisa, no se queda reintentando."""
+            return jsonify({"status": "error", "error": "pendiente_de_otro",
+                            "message": idiomas.t("api_pendiente_reasignado")}), 403
+
         @self.app.route('/api/pendientes', methods=['GET'])
         @requiere_token
         def api_get_pendientes():
@@ -1223,6 +1263,11 @@ class ServidorSincronizacion(QThread):
                                for (d,) in c.fetchall()):
                             return jsonify({"status": "ok", "ya_completado": True})
 
+                # De otro técnico o libre de otra especialidad (p. ej. reasignado con el móvil sin conexión): no lo
+                # completa. Se mira antes de guardar fotos y firma
+                if not _pendiente_es_suyo(id_pend):
+                    return _pendiente_de_otro()
+
                 filename, _ = self._procesar_foto(request, 'foto')
                 filename_d, _ = self._procesar_foto(request, 'foto_despues')
                 firma_f, firma_n, firma_m = self._procesar_firma(request)
@@ -1378,8 +1423,8 @@ class ServidorSincronizacion(QThread):
                 return _error_interno()
 
         # --- MANTPRO OPERARIOS (tablet de avisos, el quiosco del PC y de la web en una tablet) ---------------
-        # La vincula y la abre un administrador (su token). Baja la lista de quienes pueden avisar con el hash de su
-        # contraseña para comprobarla SIN conexión, y manda cada aviso a nombre de quien lo puso.
+        # La vincula y la abre un administrador (su token) y siempre está conectada: baja la lista de operarios (sin
+        # contraseñas ni hashes), aquí se comprueba lo que se teclea y cada aviso va a nombre de quien lo puso.
         def _solo_admin():
             return jsonify({"status": "error", "error": "solo_admin",
                             "message": idiomas.t("api_solo_admin_tablet")}), 403
@@ -1389,8 +1434,86 @@ class ServidorSincronizacion(QThread):
         def api_quiosco_usuarios():
             if not usuarios.es_admin(g.usuario_mantpro):
                 return _solo_admin()
-            return jsonify({"status": "ok", "usuarios": usuarios.usuarios_para_quiosco(),
-                            "clave_serie_bloqueada": bool(usuarios.CLAVE_DE_SERIE_BLOQUEADA)})
+            return jsonify({"status": "ok", "usuarios": usuarios.usuarios_para_quiosco()})
+
+        @self.app.route('/api/quiosco/comprobar', methods=['POST'])
+        @requiere_token
+        def api_quiosco_comprobar():
+            """El PIN de un operario (para=avisar) o la contraseña de un administrador (para=cerrar) tecleados en la
+            tablet. No crea sesión. Ni la contraseña ni el hash van a ningún registro."""
+            if not usuarios.es_admin(g.usuario_mantpro):
+                return _solo_admin()
+            datos = _cuerpo_dict() or request.form
+            para = _texto(datos, 'para')
+            contrasena = _texto(datos, 'contrasena')
+            try:
+                usuario_id = int(datos.get('usuario_id') or 0)
+            except (TypeError, ValueError):
+                usuario_id = 0
+            if para not in ('avisar', 'cerrar') or not contrasena:
+                return jsonify({"status": "error", "message": idiomas.t("api_faltan_datos")}), 400
+            login = _texto(datos, 'login').strip()
+            candidatos = usuarios.candidatos_quiosco(para, usuario_id, login)
+            # Límites propios de la tablet (no los del login), reservando el intento ANTES de comprobar (B31) y
+            # antes de decir si quien se pide vale: así preguntar por usuarios cuesta intentos.
+            tablet = usuarios.huella_token(_token_peticion())
+            quien = ", ".join(u["login"] for u in candidatos) or login or str(usuario_id)
+
+            def bloqueado(alcance, espera):
+                return (jsonify({"status": "error", "ok": False, "error": "demasiados_intentos", "alcance": alcance,
+                                 "message": idiomas.t("api_demasiados_intentos")}), 429,
+                        {"Retry-After": str(espera)})
+            bloquea_tablet = False
+            if para == 'cerrar':
+                limite, clave, alcance = QUIOSCO_CERRAR, tablet, "cerrar"      # uno, aunque haya varios admins
+                espera, bloquea = limite.reservar(clave)
+                if espera:
+                    return bloqueado(alcance, espera)
+            else:
+                limite, alcance = QUIOSCO_USUARIO, "usuario"
+                clave = f"{(candidatos[0]['login'] if candidatos else quien).lower()}|{tablet}"
+                for a, lim, c in (("tablet", QUIOSCO_TABLET, tablet), (alcance, limite, clave)):
+                    espera = lim.segundos_bloqueo(c)
+                    if espera:
+                        return bloqueado(a, espera)
+                espera, bloquea = limite.reservar(clave)
+                if espera:
+                    return bloqueado(alcance, espera)
+                espera, bloquea_tablet = QUIOSCO_TABLET.reservar(tablet)
+                if espera:
+                    return bloqueado("tablet", espera)
+            conocido = None
+            for u in candidatos:
+                conocido = usuarios.autenticar(u["login"], contrasena)     # la misma comprobación que el login
+                if conocido is not None:
+                    break
+            if not candidatos:
+                usuarios.autenticar("", contrasena)     # hash falso: tarda lo mismo que un intento fallido
+            if conocido is None:
+                if bloquea or bloquea_tablet:
+                    origen = seguridad.bloque_ip(request.remote_addr or "?")      # IPv6: su /64
+                    usuarios.registrar_auditoria(
+                        0, None, "bloquear",
+                        (f"Usuario «{quien}» bloqueado {limite.bloqueo // 60} minutos desde la dirección {origen} por intentos fallidos"
+                         if bloquea else "") + ("\n" if bloquea and bloquea_tablet else "") +
+                        (f"Dirección {origen} bloqueada {QUIOSCO_TABLET.bloqueo // 60} minutos por intentos fallidos"
+                         if bloquea_tablet else ""),
+                        "seguridad", objeto=f"Inicio de sesión de «{quien}»", origen=f"📱 {origen}")
+                if not candidatos:
+                    return jsonify({"status": "error", "ok": False, "error": "sin_permiso",
+                                    "message": idiomas.t("api_usuario_no_avisa" if para == 'avisar'
+                                                         else "api_solo_admin_tablet")}), 403
+                return jsonify({"status": "error", "ok": False, "error": "clave_incorrecta",
+                                "message": idiomas.t("api_login_incorrecto")}), 401
+            limite.acierto(clave)
+            if para == 'avisar':
+                QUIOSCO_TABLET.devolver(tablet, bloquea_tablet)
+            # Como el login: en la nube, una contraseña de administrador más corta que el mínimo no vale
+            if para == 'cerrar' and usuarios.politica_nube_activa() \
+                    and usuarios.clave_corta(contrasena, usuarios.roles_de(conocido)):
+                return jsonify({"status": "error", "ok": False, "error": "clave_corta_nube",
+                                "message": idiomas.t("api_clave_corta_nube")}), 403
+            return jsonify({"status": "ok", "ok": True, "usuario_id": conocido["id"], "nombre": conocido["nombre"]})
 
         @self.app.route('/api/quiosco/aviso', methods=['POST'])
         @requiere_token
@@ -1407,10 +1530,10 @@ class ServidorSincronizacion(QThread):
                 # nube, o al revés): la tablet lo deja en su cola y lo reintenta, no lo descarta.
                 return jsonify({"status": "error", "error": "usuario_no_sincronizado",
                                 "message": idiomas.t("api_usuario_no_llegado")}), 409
-            # Quien avisa tiene que seguir existiendo, activo y con permiso (pudo cambiar desde que la tablet
-            # bajó la lista): si no, 403 y la tablet descarta el aviso, como las otras apps.
-            trabajador = next((u for u in usuarios.listar_usuarios(incluir_inactivos=False) if u["id"] == usuario_id), None)
-            if trabajador is None or not usuarios.puede_avisar_pendientes(trabajador):
+            # Quien avisa tiene que seguir siendo un operario activo (pudo cambiar desde que la tablet bajó la
+            # lista): si no, 403 y la tablet descarta el aviso, como las otras apps.
+            trabajador = next(iter(usuarios.candidatos_quiosco("avisar", usuario_id)), None) if usuario_id > 0 else None
+            if trabajador is None:
                 return jsonify({"status": "error", "error": "sin_permiso",
                                 "message": idiomas.t("api_usuario_no_avisa")}), 403
             titulo = pendientes_nucleo.recortar_texto(
@@ -1481,8 +1604,7 @@ class ServidorSincronizacion(QThread):
                 if not _pendiente_es_suyo(id_p):
                     # asignado a otro técnico o de una especialidad que no tiene (p. ej. reasignado mientras el móvil
                     # estaba sin conexión): 403 = el móvil lo quita de su cola y avisa, no se queda reintentando
-                    return jsonify({"status": "error", "error": "pendiente_de_otro",
-                                    "message": idiomas.t("api_pendiente_reasignado")}), 403
+                    return _pendiente_de_otro()
                 titulo = pendientes_nucleo.recortar_texto(_sin_marcas(request.form.get('titulo')),
                                                           pendientes_nucleo.MAX_TITULO)
                 detalles = pendientes_nucleo.recortar_texto(_sin_marcas(request.form.get('detalles')),
@@ -1570,8 +1692,7 @@ class ServidorSincronizacion(QThread):
                     conn.close()
                 if existe:           # ya borrado (un reintento de la cola del móvil): sigue siendo «ok», como antes
                     if not _pendiente_es_suyo(id_p):      # de otro técnico (p. ej. reasignado con el móvil sin conexión)
-                        return jsonify({"status": "error", "error": "pendiente_de_otro",
-                                        "message": idiomas.t("api_pendiente_reasignado")}), 403
+                        return _pendiente_de_otro()
                     try:
                         pendientes_nucleo.borrar(self._lector, g.usuario_mantpro, [id_p])
                     except ValueError:
@@ -1937,6 +2058,10 @@ class ServidorSincronizacion(QThread):
                     personas = 1
                 lista = checklists.normalizar_items(request.form.get('checklist', ''))
                 lectura = request.form.get('lectura')
+                # De otro técnico o libre de otra especialidad: no lo completa (antes de guardar la firma)
+                if avisos_nucleo.fuera_de_su_bolsa(self._lector, g.usuario_mantpro, id_aviso,
+                                                 request.form.get('fecha_custom'), _autor_generico()):
+                    return _pendiente_de_otro()
                 firma_f, firma_n, firma_m = self._procesar_firma(request)
                 sin_autor = _autor_generico()
                 ultima_antes = 0
@@ -2347,7 +2472,8 @@ class ServidorSincronizacion(QThread):
             if material is None:
                 return jsonify({"status": "error", "message": idiomas.t("api_material_no_encontrado")}), 404
             material["ubicacion"] = almacen.obtener_ubicacion_texto(material.get("seccion_id"))
-            material["movimientos"] = almacen.obtener_movimientos(material_id, limite=20)
+            material["movimientos"] = [{**mv, "motivo": ficha_stock.motivo_para(g.usuario_mantpro, mv.get("motivo"))}
+                                       for mv in almacen.obtener_movimientos(material_id, limite=20)]
             # Proveedores, precios por proveedor y datos de pedido: solo para administradores
             if usuarios.es_admin(g.usuario_mantpro):
                 habitual = proveedores.proveedor_habitual(material_id)

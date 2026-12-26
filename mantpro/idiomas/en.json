@@ -1772,6 +1772,8 @@
   "usr_err_clave_corta": "The password must be at least 4 characters long.",
   "usr_err_clave_corta_nube": "The password must be at least 8 characters long.",
   "usr_err_clave_trivial": "The password is too easy to guess (sequences, repeated characters, the username or very common passwords). Choose another one.",
+  "usr_err_clave_corta_operario": "A 4-digit PIN or a password of at least {n} characters is enough.",
+  "usr_err_pin_trivial": "PIN too easy (0000, 1234, repeated or consecutive digits are not allowed).",
   "usr_err_login_repetido": "A user with that username already exists.",
   "usr_err_ultimo_admin": "At least one active administrator must remain.",
   "usr_err_propio": "You cannot delete your own user.",

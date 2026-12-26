@@ -530,12 +530,28 @@ def lectura(texto):
 def _del_usuario(db, usuario, aviso_id, estricto):
     """La fila de un aviso que el usuario puede marcar. Estricto (PC y web): uno de los que ve. Si no (lo que llega
     de la cola de un móvil, que no se puede quedar atascado): basta con que exista y que el usuario sea técnico (la
-    sede la comprueba la API); no se mira la asignación, que pudo cambiar mientras el móvil estaba sin conexión."""
+    sede la comprueba la API); aquí no se mira la asignación (completar la comprueba con fuera_de_su_bolsa)."""
     if estricto:
         return _accesibles(db, usuario, [aviso_id])[0]
     if not usuarios.puede_hacer_trabajos(usuario):
         raise ValueError("sin_permiso")
     return next((a for a in db.obtener_avisos() if a[0] == aviso_id), None)
+
+
+def fuera_de_su_bolsa(db, usuario, aviso_id, fecha, sin_autor=False):
+    """¿Está el aviso asignado a otro técnico, o libre pero de una especialidad que [usuario] no tiene, de modo que no
+    puede completarlo (usuarios.asignacion_visible)? No, si él ya apuntó ese preventivo en [fecha]: es el reintento de
+    un envío que ya se hizo antes de que lo reasignaran (con [sin_autor], el trabajo se apuntó sin autor)."""
+    fila = next((a for a in db.obtener_avisos() if a[0] == aviso_id), None)
+    if fila is None or usuarios.asignacion_visible(usuario, fila[6], fila[8]):
+        return False
+    con = db.conectar()
+    try:
+        autor = None if sin_autor else (usuario or usuarios.SESION_ACTUAL)["id"]
+        return con.execute("SELECT 1 FROM tareas WHERE aviso_id=? AND fecha=? AND usuario_id IS ?",
+                           (aviso_id, pendientes.fecha_o_hoy(fecha), autor)).fetchone() is None
+    finally:
+        con.close()
 
 
 def _ids_trabajos(con, aviso_id, fecha, desc, maquina_id):
@@ -577,6 +593,8 @@ def completar(db, usuario, aviso_id, fecha=None, lista=None, valor_lectura=None,
     [sin_autor]: el trabajo (y su consumo) queda sin autor (usuario_id NULL) con el nombre genérico «usuario anterior del
     móvil»; los permisos se comprueban igual con [usuario]."""
     fila = _del_usuario(db, usuario, aviso_id, estricto)
+    if fila and fuera_de_su_bolsa(db, usuario, aviso_id, fecha, sin_autor):    # tampoco desde la cola del móvil
+        raise ValueError("pendiente_de_otro")
     firma, firma_nombre, firma_motivo = _firmas.comprobar(sedes.sede_de("avisos_recurrentes", aviso_id) if fila else None,
                                                           firma, firma_nombre, firma_motivo, estricto=estricto)
     hoy = date.today().isoformat()

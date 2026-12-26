@@ -28,6 +28,7 @@ import 'anuncios.dart';
 import 'api.dart' show AuthService;
 import 'aviso_certificado.dart';
 import 'conexion_segura.dart' show certificadoCambiado;
+import 'dialogo_codigo.dart';
 import 'formatos.dart';
 import 'i18n/strings.dart';
 import 'main.dart' show kAppVersion, comprobarActualizacionGitHub;
@@ -37,7 +38,9 @@ import 'sincronizador.dart';
 import 'tema.dart';
 
 class PantallaAdmin extends StatefulWidget {
-  const PantallaAdmin({super.key});
+  /// Se ha entrado con el código de cierre, sin que un servidor comprobara nada: para cambiarlo se pide el actual.
+  final bool porCodigo;
+  const PantallaAdmin({super.key, this.porCodigo = false});
   @override
   State<PantallaAdmin> createState() => _PantallaAdminState();
 }
@@ -111,7 +114,6 @@ class _PantallaAdminState extends State<PantallaAdmin> {
         null => sedeDesaparecida ? 'adm_sede_desaparecida' : 'adm_sync_ok',
         'sin_conexion' => certificadoCambiado.value != null ? 'cert_cambiado_titulo' : 'op_sin_conexion',
         'sesion_caducada' => 'op_sesion_caducada',
-        'sin_usuarios' => 'vinc_fallo_sin_usuarios',
         _ => 'adm_sync_error',
       };
     });
@@ -334,6 +336,12 @@ class _PantallaAdminState extends State<PantallaAdmin> {
                     Text(t('adm_licencia'), style: TextStyle(color: k.textoSuave)),
                   ]),
                   const SizedBox(height: 4),
+                  OutlinedButton.icon(
+                    onPressed: () => pedirCodigoCierre(context, obligatorio: false, pideActual: widget.porCodigo),
+                    icon: const Icon(Icons.pin),
+                    label: Padding(padding: const EdgeInsets.symmetric(vertical: 10), child: Text(t('codigo_cambiar'))),
+                  ),
+                  const SizedBox(height: 10),
                   OutlinedButton.icon(
                     onPressed: _desvincular,
                     icon: Icon(Icons.link_off, color: k.error),

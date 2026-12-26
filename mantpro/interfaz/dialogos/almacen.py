@@ -672,6 +672,9 @@ class DialogoEditarMaterial(QDialog):
 
         # Máquinas que llevan este artículo como repuesto (lo mismo que se
         # gestiona desde la pestaña Máquinas, pero desde el lado del artículo).
+        # Un usuario solo de almacén no ve máquinas: la zona va en un contenedor que se le oculta
+        self.zona_repuestos = QWidget()
+        v_rep = QVBoxLayout(self.zona_repuestos); v_rep.setContentsMargins(0, 0, 0, 0)
         h_rep = QHBoxLayout()
         h_rep.addWidget(QLabel(tt("lbl_maquinas_del_material", "🔩 Se usa en las máquinas")), 1)
         for texto, tip, accion in (("➕", tt("btn_anadir_maquina_material", "Añadir máquina"), self._repuesto_anadir),
@@ -680,10 +683,12 @@ class DialogoEditarMaterial(QDialog):
             b_rep = QPushButton(texto); b_rep.setFixedWidth(36); b_rep.setStyleSheet("padding: 0;")
             b_rep.setToolTip(tip); b_rep.clicked.connect(accion)
             h_rep.addWidget(b_rep)
-        l.addLayout(h_rep)
+        v_rep.addLayout(h_rep)
         self.lista_repuestos = QListWidget(); self.lista_repuestos.setMaximumHeight(90)
         self.lista_repuestos.itemDoubleClicked.connect(lambda _: self._repuesto_editar())
-        l.addWidget(self.lista_repuestos)
+        v_rep.addWidget(self.lista_repuestos)
+        l.addWidget(self.zona_repuestos)
+        self.zona_repuestos.setVisible(not usuarios.es_solo_almacen())
         self._rutas_maquinas = maquinas.mapa_rutas_completas()
         self.repuestos = {mid: v for mid, v in (almacen.repuestos_de_material(material["id"]) if material else {}).items()
                           if mid in self._rutas_maquinas}

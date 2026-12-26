@@ -28,7 +28,7 @@ apunta un administrador. Los errores son códigos (ValueError), nunca texto."""
 import re
 
 from .. import idiomas
-from . import almacen, almacenes, compras, maquinas, proveedores, sedes, usuarios
+from . import almacen, almacenes, compras, consumos, maquinas, proveedores, sedes, usuarios
 
 CANTIDAD_MIN, CANTIDAD_MAX = 0.01, 999999            # los del campo «Cantidad» del diálogo de movimiento del PC
 TIPOS_MOVIMIENTO = ("entrada", "salida")
@@ -70,6 +70,16 @@ def motivo_visible(motivo):
         return t("motivo_traspaso_a").format(almacen=motivo[len(almacenes.PREFIJO_TRASPASO_A):])
     if motivo.startswith(almacenes.PREFIJO_TRASPASO_DESDE):
         return t("motivo_traspaso_desde").format(almacen=motivo[len(almacenes.PREFIJO_TRASPASO_DESDE):])
+    return motivo
+
+
+def motivo_para(usuario, motivo):
+    """El motivo de un movimiento tal como puede verlo [usuario]: a un usuario solo de almacén no se le dice en qué
+    trabajo se gastó (no ve trabajos), así que ese motivo va vacío."""
+    motivo = motivo or ""
+    de_trabajo = (almacen.PREFIJO_MOTIVO_USADO_EN_TRABAJO, consumos.PREFIJO_CORRECCION)
+    if motivo.startswith(de_trabajo) and usuarios.es_solo_almacen(usuario):
+        return ""
     return motivo
 
 
@@ -122,16 +132,19 @@ def bajo_minimo(sede):
     return filas, sum(1 for f in filas if f["bajo_minimo"])
 
 
-def detalle(material_id, limite=20):
+def detalle(material_id, limite=20, usuario=None):
     """El panel de debajo de la tabla: {nombre, usado_en (texto o ""), otros_almacenes (texto o ""), movimientos:
     [{tipo, icono, texto}], foto, descripcion} con los [limite] últimos movimientos (a la derecha, la foto y la
-    descripción del artículo, como en el PC)."""
+    descripción del artículo, como en el PC). [usuario] (None = el del PC): un usuario solo de almacén no ve ni las
+    máquinas que lo llevan ni los trabajos en que se gastó."""
     t = idiomas.t
     m = almacen.obtener_material(material_id) or {}
     nombre = m.get("nombre") or ""
     rutas = maquinas.mapa_rutas_completas()
     usado = sorted((f"{rutas[mid]} ({cant:g})" for mid, cant in almacen.maquinas_de_material(material_id) if mid in rutas),
                    key=str.lower)
+    if usuarios.es_solo_almacen(usuario):
+        usado = []
     otros = ""
     if almacenes.hay_varios():
         lista_otros = [f"{n}: {st:g}" for n, st, mid in almacenes.stock_por_almacen(material_id) if mid != material_id]
@@ -143,8 +156,9 @@ def detalle(material_id, limite=20):
         else:
             icono = "📥" if mov["tipo"] == "entrada" else "📤"
             texto = f"{icono} {mov['fecha']}   {mov['cantidad']:g}   —   {mov.get('usuario_nombre') or ''}"
-            if mov.get("motivo"):
-                texto += f"   ({motivo_visible(mov['motivo'])})"
+            motivo = motivo_para(usuario, mov.get("motivo"))
+            if motivo:
+                texto += f"   ({motivo_visible(motivo)})"
         movimientos.append({"tipo": mov["tipo"], "texto": texto})
     return {"nombre": nombre, "titulo": t("lbl_historial_de").format(nombre=nombre),
             "usado_en": t("lbl_usado_en").format(maquinas=", ".join(usado)) if usado else "",
@@ -307,7 +321,9 @@ def guardar_material(usuario, material_id, datos, almacen_id=None, confirmar_par
         almacen_id = almacen_visible(usuario, almacen_id)
     minimo = _numero(datos.get("stock_minimo"), "minimo_no_valido")
     inicial = _numero(datos.get("stock_inicial"), "cantidad_no_valida") if actual is None else 0
-    repuestos = _maquinas(usuario, datos.get("repuestos"))
+    # Un usuario solo de almacén no ve máquinas: ni pone ni quita los vínculos que ya tenga el artículo
+    vincula = not usuarios.es_solo_almacen(usuario)
+    repuestos = _maquinas(usuario, datos.get("repuestos") if vincula else None)
     precio = proveedor = None
     if admin:
         precio = _numero(datos.get("precio"), "precio_no_valido", 0, 1e9, vacio=None)
@@ -333,7 +349,8 @@ def guardar_material(usuario, material_id, datos, almacen_id=None, confirmar_par
         foto = datos["foto"] if "foto" in datos else actual.get("foto")
         almacen.actualizar_material(material_id, codigo, nombre, descripcion, unidad, minimo, datos.get("seccion_id"), foto,
                                     uid, unombre, precio=precio, cambiar_precio=admin)
-    almacen.fijar_maquinas_de_material(material_id, repuestos)
+    if vincula:
+        almacen.fijar_maquinas_de_material(material_id, repuestos)
     if admin:
         proveedores.fijar_proveedor_habitual(material_id, proveedor)
         pedidos.fijar_parametros(material_id, (datos.get("stock_objetivo") or "").strip(), (datos.get("multiplo_pedido") or "").strip())
@@ -398,7 +415,7 @@ def traspasar(usuario, material_id, destino, cantidad):
 TIPOS_HISTORIAL = (("filtro_todos", None), ("txt_entradas", "entrada"), ("txt_salidas", "salida"), ("txt_traslados", "traslado"))
 
 
-def historial_almacen(sede, tipo=None, buscar=""):
+def historial_almacen(sede, tipo=None, buscar="", usuario=None):
     """«📜 Historial de movimientos del almacén»: los movimientos de los almacenes que se ven desde [sede], del más
     reciente al más antiguo, de [tipo] (entrada, salida, traslado o None) y que contengan [buscar] (artículo, usuario o
     motivo). Cada fila: {material_id, tipo, fecha, codigo, material, movimiento, cantidad, detalle, usuario}."""
@@ -413,7 +430,7 @@ def historial_almacen(sede, tipo=None, buscar=""):
         else:
             movimiento = t("btn_entrada_stock") if mv["tipo"] == "entrada" else t("btn_salida_stock")
             cantidad = f"{'+' if mv['tipo'] == 'entrada' else '−'}{mv['cantidad']:g}"
-            detalle = motivo_visible(mv.get("motivo") or "")
+            detalle = motivo_visible(motivo_para(usuario, mv.get("motivo")))
         fecha, _, hora = (mv["fecha"] or "").partition(" ")
         fila = {"material_id": mv["material_id"], "tipo": mv["tipo"],
                 "fecha": f"{idiomas.formato_fecha_localizada(fecha)} {hora[:5]}".strip(),

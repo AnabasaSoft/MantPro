@@ -227,9 +227,12 @@ class DialogoCambioPassword(QDialog):
         clave = {"Contraseña actualizada.": "usr_clave_actualizada",
                  "La contraseña debe tener al menos 4 caracteres.": "usr_err_clave_corta",
                  "La contraseña actual no es correcta.": "usr_err_clave_actual",
+                 "PIN demasiado fácil (no valen 0000, 1234, números repetidos ni seguidos).": "usr_err_pin_trivial",
+                 f"Basta un PIN de 4 cifras o una contraseña de al menos {usuarios.minimo_clave()} caracteres.":
+                     "usr_err_clave_corta_operario",
                  "Usuario no encontrado.": "usr_err_no_existe"}.get(mensaje)
         if clave:
-            mensaje = t(clave, mensaje)
+            mensaje = t(clave, mensaje).replace("{n}", str(usuarios.minimo_clave()))
         if not ok:
             QMessageBox.warning(self, t("aviso", "Aviso"), mensaje)
             return

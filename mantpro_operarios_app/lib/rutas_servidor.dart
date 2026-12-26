@@ -110,6 +110,20 @@ class RutasServidor {
     }
   }
 
+  static const esperaSondaRapida = Duration(seconds: 3);
+
+  /// true si contesta ahora alguna de las dos rutas (PC o nube). No cambia la ruta activa.
+  static Future<bool> hayConexion() async {
+    final p = await SharedPreferences.getInstance();
+    final pc = _rutaPc(p);
+    final nube = p.getString(_claveNube);
+    final respuestas = await Future.wait([
+      if (pc != null) sonda(esquemaPC, pc, esperaSondaRapida),
+      if (nube != null) sonda('https', nube, esperaSondaRapida),
+    ]);
+    return respuestas.contains(true);
+  }
+
   /// Al arrancar la app: recuerda qué ruta estaba activa.
   static Future<void> cargar() async {
     final p = await SharedPreferences.getInstance();

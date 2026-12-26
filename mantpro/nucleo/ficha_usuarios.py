@@ -34,6 +34,7 @@ ROLES = ("tecnico", "almacen", "operario", "admin")
 # Código de error → clave de texto (en los 8 idiomas)
 TEXTOS = {"solo_admin": "msg_solo_admin", "no_existe": "usr_err_no_existe", "obligatorios": "usr_err_obligatorios",
           "clave_corta": "usr_err_clave_corta", "clave_trivial": "usr_err_clave_trivial", "login_repetido": "usr_err_login_repetido",
+          "clave_corta_operario": "usr_err_clave_corta_operario", "pin_trivial": "usr_err_pin_trivial",
           "ultimo_admin": "usr_err_ultimo_admin", "propio": "usr_err_propio", "admin_todas": "usuarios_sedes_admin",
           "sede_no_existe": "usr_err_sede_no_existe", "especialidad_no_existe": "especialidades_selecciona",
           "especialidad_obligatoria": "esp_err_obligatorio", "especialidad_repetida": "esp_err_repetida"}
@@ -47,7 +48,7 @@ def clave_texto(codigo):
 
 
 def texto_error(codigo):
-    return idiomas.t(clave_texto(codigo))
+    return idiomas.t(clave_texto(codigo)).replace("{n}", str(usuarios.minimo_clave()))
 
 
 def _admin(usuario):
@@ -127,7 +128,7 @@ def crear(admin, login, nombre, clave, roles=("tecnico",), debe_cambiar=True, es
     login, nombre = (login or "").strip(), (nombre or "").strip()
     if not login or not nombre:
         raise ValueError("obligatorios")
-    codigo = usuarios.error_clave(clave, login)
+    codigo = usuarios.error_clave(clave, login, roles_validos(roles))
     if codigo:
         raise ValueError(codigo)
     if any(u["login"].lower() == login.lower() for u in usuarios.listar_usuarios()):
@@ -182,7 +183,7 @@ def restablecer_clave(admin, usuario_id, clave):
     """Contraseña temporal: tendrá que cambiarla al entrar; se cierran sus sesiones."""
     _admin(admin)
     destino = _usuario(usuario_id)
-    codigo = usuarios.error_clave(clave, destino["login"])
+    codigo = usuarios.error_clave(clave, destino["login"], usuarios.roles_de(destino))
     if codigo:
         raise ValueError(codigo)
     _resultado(usuarios.cambiar_password(usuario_id, clave, forzar=True), "no_existe")

@@ -280,6 +280,8 @@ class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistra
         # ELIMINADO EL GUARDADO DUPLICADO (self.db.agregar_tarea).
         # La BD ya se actualizó en la API, así que solo refrescamos la vista:
         self.refresh_all()
+        if usuarios.es_solo_almacen() or usuarios.es_operario():
+            return              # no ven trabajos: tampoco el título del que ha llegado de un móvil
         self.statusBar().showMessage(tt("msg_movil_recibido", "📲 Recibido: {titulo}").format(titulo=titulo), 4000)
 
     def _servidor_no_arranca(self, detalle):

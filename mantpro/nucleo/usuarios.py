@@ -40,6 +40,7 @@ import hmac
 import secrets
 import base64
 import json
+import re
 import threading
 from collections import deque
 from datetime import datetime, timedelta, timezone
@@ -93,11 +94,43 @@ def minimo_clave():
     return MINIMO_CLAVE_NUBE if _POLITICA_NUBE else MINIMO_CLAVE_LOCAL
 
 
-def error_clave(password, login=""):
+def minimo_clave_de(usuario):
+    """El «minlength» de los formularios: 4 para un operario (PIN), el de la política para los demás."""
+    return MINIMO_CLAVE_LOCAL if usuario and es_operario(usuario) else minimo_clave()
+
+
+def _solo_operario(roles):
+    return bool(roles) and es_operario({"roles": normalizar_roles(roles)})
+
+
+def es_pin_operario(password, roles):
+    """¿Es [password] un PIN válido (4 dígitos o más) de un usuario con [roles] SOLO de operario? Los operarios entran
+    con él aunque el mínimo sea mayor (MantPro Cloud). Los intentos siguen limitados (seguridad.LOGIN_RED_*)."""
+    return _solo_operario(roles) \
+        and re.fullmatch(r"[0-9]{%d,}" % MINIMO_CLAVE_LOCAL, password or "") is not None
+
+
+def pin_trivial(pin):
+    """¿Es [pin] (solo cifras) demasiado fácil: todas iguales o seguidas, hacia arriba o hacia abajo (0000, 1234,
+    4321...)? Solo se mira al PONER un PIN, no al entrar."""
+    if re.fullmatch(r"[0-9]{%d,}" % MINIMO_CLAVE_LOCAL, pin or "") is None:
+        return False
+    return {int(b) - int(a) for a, b in zip(pin, pin[1:])} in ({0}, {1}, {-1})
+
+
+def clave_corta(password, roles=None):
+    """True si [password] no llega al mínimo para un usuario con [roles]."""
+    return len(password or "") < minimo_clave() and not es_pin_operario(password, roles)
+
+
+def error_clave(password, login="", roles=None):
     """Comprueba [password] contra la política: None si vale, «clave_corta» si no llega al mínimo o «clave_trivial»
-    (solo con la política de la nube activa) si es fácil de adivinar."""
+    (solo con la política de la nube activa) si es fácil de adivinar. Con [roles] de operario vale un PIN que no sea
+    trivial («pin_trivial») y la que no llega es «clave_corta_operario»."""
+    if es_pin_operario(password, roles):
+        return "pin_trivial" if pin_trivial(password) else None
     if len(password or "") < minimo_clave():
-        return "clave_corta"
+        return "clave_corta_operario" if _solo_operario(roles) else "clave_corta"
     if _POLITICA_NUBE and seguridad.clave_trivial(password, login):
         return "clave_trivial"
     return None
@@ -106,6 +139,10 @@ def error_clave(password, login=""):
 def _mensaje_error_clave(codigo):
     if codigo == "clave_trivial":
         return "La contraseña es demasiado fácil de adivinar: elige otra."
+    if codigo == "pin_trivial":
+        return "PIN demasiado fácil (no valen 0000, 1234, números repetidos ni seguidos)."
+    if codigo == "clave_corta_operario":
+        return f"Basta un PIN de 4 cifras o una contraseña de al menos {minimo_clave()} caracteres."
     return f"La contraseña debe tener al menos {minimo_clave()} caracteres."
 
 
@@ -119,6 +156,14 @@ def _mensaje_error_clave(codigo):
 # con 8 o más: con menos, el móvil recibe 403 sin sesión y la web marca la sesión con cambio_clave).
 CORTE_M6 = "2026-12-22T22:00:00"   # M6 se desplegó el 22-12 (antes de las 22:00)
 _CLAVES_NUBE_LISTA = False
+
+
+def _roles_en(con, usuario_id):
+    """Los roles guardados de [usuario_id] (con el rol antiguo si no tiene la lista)."""
+    roles = [f[0] for f in con.execute("SELECT rol FROM usuario_roles WHERE usuario_id = ?", (usuario_id,))]
+    if not roles:
+        roles = [f[0] for f in con.execute("SELECT rol FROM usuarios WHERE id = ?", (usuario_id,))]
+    return roles
 
 
 def _huella_clave(password_hash):
@@ -151,8 +196,10 @@ def anotar_clave_nube(usuario_id, con=None):
         _preparar_claves_nube(con)
         fila = con.execute("SELECT password_hash FROM usuarios WHERE id = ?", (usuario_id,)).fetchone()
         if fila:
+            # La de un operario (quizá un PIN) solo vale mientras siga siendo solo operario
+            marca = "operario:" if es_operario({"roles": _roles_en(con, usuario_id)}) else ""
             con.execute("INSERT OR REPLACE INTO claves_nube (usuario_id, huella) VALUES (?, ?)",
-                        (usuario_id, _huella_clave(fila[0])))
+                        (usuario_id, marca + _huella_clave(fila[0])))
             if propia:
                 con.commit()
     finally:
@@ -163,7 +210,14 @@ def anotar_clave_nube(usuario_id, con=None):
 def _clave_comprobada_nube(con, usuario_id, password_hash):
     _preparar_claves_nube(con)
     fila = con.execute("SELECT huella FROM claves_nube WHERE usuario_id = ?", (usuario_id,)).fetchone()
-    return fila is not None and hmac.compare_digest(fila[0], _huella_clave(password_hash))
+    if fila is None:
+        return False
+    guardada = fila[0]
+    if guardada.startswith("operario:"):
+        if not es_operario({"roles": _roles_en(con, usuario_id)}):
+            return False
+        guardada = guardada.removeprefix("operario:")
+    return hmac.compare_digest(guardada, _huella_clave(password_hash))
 
 
 def es_sesion_web(sesion):
@@ -325,6 +379,10 @@ def inicializar():
     # donde el mínimo sigue siendo 4). Local de cada PC/nube: no viaja en la sincronización.
     if "cambio_clave" not in _columnas(con, "sesiones"):
         cur.execute("ALTER TABLE sesiones ADD COLUMN cambio_clave INTEGER")
+    # Sesión web abierta por alguien que era SOLO operario (quizá con un PIN): deja de valer si ya no lo es (como la
+    # marca «operario:» de claves_nube con los móviles). Local: no viaja en la sincronización.
+    if "de_operario" not in _columnas(con, "sesiones"):
+        cur.execute("ALTER TABLE sesiones ADD COLUMN de_operario INTEGER")
     for (token,) in cur.execute("SELECT token FROM sesiones WHERE huella IS NULL").fetchall():
         con.execute("UPDATE sesiones SET huella = ? WHERE token = ?", (huella_token(token), token))
     # B6: en la base no se guarda el token de ninguna sesión, solo «~huella» (ver _clave_sesion). El orden importa: el
@@ -733,21 +791,22 @@ def listar_usuarios(incluir_inactivos=True):
 
 
 def usuarios_para_quiosco():
-    """Usuarios activos que pueden avisar de pendientes, para la tablet de MantPro Operarios: id, login,
-    nombre, si es administrador y su hash de contraseña (pbkdf2, NUNCA la contraseña), para que la tablet
-    compruebe sin conexión quién avisa y quién la cierra. Solo se manda a un administrador vinculado."""
-    con = _conn()
-    try:
-        filas = con.execute("SELECT * FROM usuarios WHERE activo = 1 ORDER BY nombre COLLATE NOCASE").fetchall()
-        lista = []
-        for f in filas:
-            u = _a_dict(f, con)
-            if puede_avisar_pendientes(u):
-                lista.append({"id": u["id"], "login": u["login"], "nombre": u["nombre"],
-                              "admin": es_admin(u), "hash": f["password_hash"] or ""})
-        return lista
-    finally:
-        con.close()
+    """Operarios activos (la lista «¿Quién eres?» de la tablet de MantPro Operarios): id, login y nombre. Ni
+    contraseñas ni hashes: lo que se teclea en la tablet lo comprueba el servidor (/api/quiosco/comprobar)."""
+    return [{"id": u["id"], "login": u["login"], "nombre": u["nombre"]} for u in candidatos_quiosco("avisar", todos=True)]
+
+
+def candidatos_quiosco(para, usuario_id=0, login="", todos=False):
+    """Usuarios activos cuya contraseña puede valer en la tablet: para «avisar», solo los operarios; para «cerrar», solo
+    los administradores. Con [usuario_id] o [login], ese si cumple (si no, lista vacía). Sin ninguno de los dos, todos
+    los administradores al cerrar y nadie al avisar (salvo [todos])."""
+    regla = es_admin if para == "cerrar" else es_operario
+    lista = [u for u in listar_usuarios(incluir_inactivos=False) if regla(u)]
+    if usuario_id:
+        return [u for u in lista if u["id"] == usuario_id]
+    if login:
+        return [u for u in lista if u["login"].lower() == login.lower()]
+    return lista if todos or para == "cerrar" else []
 
 
 def guardar_ultimo_usuario(login):
@@ -785,7 +844,7 @@ def _crear_usuario_sin_registro(login, nombre, password, roles=("tecnico",), deb
     nombre = (nombre or "").strip()
     if not login or not nombre:
         return False, "El usuario y el nombre son obligatorios."
-    codigo = error_clave(password, login)
+    codigo = error_clave(password, login, roles)
     if codigo:
         return False, _mensaje_error_clave(codigo)
     roles = normalizar_roles(roles)
@@ -844,6 +903,11 @@ def _actualizar_usuario_sin_registro(usuario_id, nombre=None, roles=None, activo
         valores.append(usuario_id)
         con.execute(f"UPDATE usuarios SET {', '.join(campos)} WHERE id = ?", valores)
     if roles_validos is not None:
+        # En la nube, quien deja de ser solo operario quizá tiene un PIN: se cierran sus sesiones y al volver a entrar
+        # se le exige el mínimo de su rol nuevo
+        if _POLITICA_NUBE and es_operario({"roles": _roles_en(con, usuario_id)}) \
+                and not es_operario({"roles": roles_validos}):
+            con.execute("DELETE FROM sesiones WHERE usuario_id = ?", (usuario_id,))
         con.execute("DELETE FROM usuario_roles WHERE usuario_id = ?", (usuario_id,))
         con.executemany(
             "INSERT INTO usuario_roles (usuario_id, rol) VALUES (?, ?)",
@@ -877,15 +941,12 @@ def _es_ultimo_admin(con, usuario_id):
 
 def _cambiar_password_sin_registro(usuario_id, password_nueva, password_actual=None, forzar=False):
     """Si forzar=False exige la contraseña actual (cambio por el propio usuario)."""
-    if len(password_nueva or "") < minimo_clave():
-        return False, _mensaje_error_clave("clave_corta")
-
     con = _conn()
     fila = con.execute("SELECT * FROM usuarios WHERE id = ?", (usuario_id,)).fetchone()
     if fila is None:
         con.close()
         return False, "Usuario no encontrado."
-    codigo = error_clave(password_nueva, fila["login"])
+    codigo = error_clave(password_nueva, fila["login"], _roles_en(con, usuario_id))
     if codigo:
         con.close()
         return False, _mensaje_error_clave(codigo)
@@ -1040,6 +1101,8 @@ def crear_token(usuario_id, dispositivo=None, dispositivo_id=None, horas=None):
          ahora.isoformat(timespec="seconds"), caduca.isoformat(timespec="seconds"),
          dispositivo_id, huella_token(token)),
     )
+    if horas and es_operario({"roles": _roles_en(con, usuario_id)}):
+        con.execute("UPDATE sesiones SET de_operario = 1 WHERE huella = ?", (huella_token(token),))
     con.commit()
     con.close()
     return token
@@ -1054,7 +1117,8 @@ def usuario_por_token(token):
     con = _conn()
     # Por la huella: el token no se guarda en ningún sitio.
     fila = con.execute(
-        "SELECT u.*, s.expira, s.token AS token_guardado, s.dispositivo AS sesion_dispositivo FROM sesiones s "
+        "SELECT u.*, s.expira, s.token AS token_guardado, s.dispositivo AS sesion_dispositivo, "
+        "s.de_operario AS sesion_de_operario FROM sesiones s "
         "JOIN usuarios u ON u.id = s.usuario_id WHERE s.huella = ?",
         (huella_token(token),),
     ).fetchone()
@@ -1070,6 +1134,10 @@ def usuario_por_token(token):
     # (sin borrarla: es la misma que usa ese móvil contra el PC en la red local)
     if _POLITICA_NUBE and not es_sesion_web({"dispositivo": fila["sesion_dispositivo"]}) \
             and not _clave_comprobada_nube(con, fila["id"], fila["password_hash"]):
+        con.close()
+        return None
+    # Lo mismo en la web: el cambio de rol puede llegar por la sincronización, sin cerrar la sesión
+    if _POLITICA_NUBE and fila["sesion_de_operario"] and not es_operario({"roles": _roles_en(con, fila["id"])}):
         con.close()
         return None
     usuario = _a_dict(fila, con)

@@ -195,7 +195,7 @@ class MyApp extends StatelessWidget {
   }
 }
 
-/// Sin token, la vinculación; con token, el quiosco (que funciona sin red con lo guardado).
+/// Sin token, la vinculación; con token, el quiosco.
 class PuertaEntrada extends StatelessWidget {
   const PuertaEntrada({super.key});
 

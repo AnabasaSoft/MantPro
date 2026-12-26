@@ -33,7 +33,9 @@ import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'anuncios.dart';
 import 'api.dart';
+import 'codigo_cierre.dart';
 import 'cola.dart';
+import 'contrasenas.dart';
 import 'conexion_segura.dart';
 import 'modelos.dart';
 import 'rutas_servidor.dart';
@@ -73,7 +75,6 @@ class Sincronizador {
   static const _claveCola = 'cola_avisos';
   static const _claveDescartados = 'avisos_descartados';
   static const _claveUsuarios = 'quiosco_usuarios';
-  static const _claveSerie = 'clave_serie_bloqueada';
   static const _claveEspecialidades = 'especialidades_cache';
   static const _claveSedes = 'sedes_cache';
   static const _claveUltima = 'ultima_sincronizacion';
@@ -86,7 +87,6 @@ class Sincronizador {
   static final ValueNotifier<List<Map<String, dynamic>>> descartados = ValueNotifier([]);
 
   static final ValueNotifier<List<UsuarioQuiosco>> usuarios = ValueNotifier([]);
-  static final ValueNotifier<bool> claveSerieBloqueada = ValueNotifier(false);
   static final ValueNotifier<List<ElementoCatalogo>> especialidades = ValueNotifier([]);
   static final ValueNotifier<List<ElementoCatalogo>> sedes = ValueNotifier([]);
 
@@ -108,8 +108,10 @@ class Sincronizador {
     } catch (_) {
       descartados.value = [];
     }
+    // Las versiones anteriores guardaban aquí los hashes de las contraseñas: esa caché se borra.
+    if (prefs.getString(_claveUsuarios)?.contains('"hash"') ?? false) await prefs.remove(_claveUsuarios);
+    await prefs.remove('clave_serie_bloqueada');
     usuarios.value = UsuarioQuiosco.listaDeTexto(prefs.getString(_claveUsuarios));
-    claveSerieBloqueada.value = prefs.getBool(_claveSerie) ?? false;
     especialidades.value = ElementoCatalogo.listaDeTexto(prefs.getString(_claveEspecialidades));
     sedes.value = ElementoCatalogo.listaDeTexto(prefs.getString(_claveSedes));
     final ultima = DateTime.tryParse(prefs.getString(_claveUltima) ?? '');
@@ -193,11 +195,11 @@ class Sincronizador {
     await prefs.setString('vinculacion_anterior',
         json.encode({'huella': prefs.getString('pc_huella') ?? '', 'nube': prefs.getString('ruta_nube') ?? ''}));
     await AuthService.cerrarSesion(ip: ip);
-    for (final c in [_claveUsuarios, _claveSerie, _claveEspecialidades, _claveSedes, _claveUltima, 'sede_id', 'sede_uuid']) {
+    await CodigoCierre.borrar();
+    for (final c in [_claveUsuarios, _claveEspecialidades, _claveSedes, _claveUltima, 'sede_id', 'sede_uuid']) {
       await prefs.remove(c);
     }
     usuarios.value = [];
-    claveSerieBloqueada.value = false;
     especialidades.value = [];
     sedes.value = [];
     ultimaCorrecta.value = null;
@@ -230,7 +232,8 @@ class Sincronizador {
   }
 
   /// Una sola sincronización a la vez: si ya hay una en curso, se espera a esa. Devuelve null si todo ha ido
-  /// bien o un código de error: 'sin_ruta', 'sin_conexion', 'sesion_caducada', 'servidor' o 'sin_usuarios'.
+  /// bien o un código de error: 'sin_ruta', 'sin_conexion', 'sesion_caducada' o 'servidor'.
+  /// Una lista de operarios vacía no es un error.
   /// [manual] (botón, vinculación) vuelve a decidir entre el PC y la nube antes de empezar.
   static Future<String?> sincronizar({bool manual = false, bool soloDescargar = false}) {
     return _enCurso ??= _sincronizar(manual, soloDescargar).whenComplete(() {
@@ -299,7 +302,7 @@ class Sincronizador {
       ultimaCorrecta.value = ahora;
       await prefs.setString(_claveUltima, ahora.toIso8601String());
       _marcarConectado();
-      return usuarios.value.isEmpty ? 'sin_usuarios' : null;
+      return null;
     }
     if (error == 'sesion_caducada') {
       estado.value = EstadoConexion.sesionCaducada;
@@ -326,6 +329,49 @@ class Sincronizador {
       return false;
     }
     return true;
+  }
+
+  /// Plazo de la comprobación de una contraseña: hay alguien esperando delante de la tablet.
+  static const plazoComprobar = Duration(seconds: 8);
+
+  /// Pregunta al servidor (por la ruta activa, PC o nube) si [contrasena] vale: [para] 'avisar' (el operario
+  /// [login]) o 'cerrar' (el administrador [login]; vacío = cualquiera). Si la ruta no responde, se vuelve a
+  /// decidir entre el PC y la nube y se repite por la otra.
+  static Future<RespuestaClave> comprobarClave(
+      {required String contrasena, required String para, String login = ''}) async {
+    empezarIntentoPC();
+    final prefs = await SharedPreferences.getInstance();
+    await RutasServidor.tictac();
+    final ip = prefs.getString(RutasServidor.claveActiva);
+    if (ip == null || ip.isEmpty) return const RespuestaClave(ComprobacionClave.sinConexion);
+    final cuerpo = {'para': para, 'contrasena': contrasena, if (login.isNotEmpty) 'login': login};
+    var r = await _preguntarClave(ip, cuerpo);
+    // Un 401 recién iniciada la sesión, por la otra ruta, puede ser solo que esa ruta aún no la conoce.
+    final enGracia = r.resultado == ComprobacionClave.sesionCaducada && await RutasServidor.sesionEnGracia();
+    final sinRuta = r.resultado == ComprobacionClave.sinConexion && (RutasServidor.enNube.value || !RutasServidor.pcVivo());
+    if (enGracia || sinRuta) {
+      await RutasServidor.resolver(forzar: true);
+      final otra = prefs.getString(RutasServidor.claveActiva);
+      if (otra != null && otra.isNotEmpty && otra != ip) r = await _preguntarClave(otra, cuerpo);
+    }
+    if (r.resultado == ComprobacionClave.sesionCaducada) {
+      if (await RutasServidor.sesionEnGracia()) return const RespuestaClave(ComprobacionClave.sinConexion);
+      estado.value = EstadoConexion.sesionCaducada;
+    }
+    return r;
+  }
+
+  static Future<RespuestaClave> _preguntarClave(String ip, Map<String, String> cuerpo) async {
+    try {
+      final res = await http
+          .post(Uri.parse('$esquemaPC://$ip/api/quiosco/comprobar'), headers: AuthService.cabeceras(), body: cuerpo)
+          .timeout(plazoComprobar);
+      marcarLatidoSiEsDelPc(res.request?.url ?? Uri.parse('$esquemaPC://$ip'), res.statusCode);
+      if (RutasServidor.esFalloDeRuta(res.statusCode)) unawaited(RutasServidor.alFallar());
+      return clasificarRespuestaClave(res.statusCode, res.body, retryAfter: res.headers['retry-after']);
+    } catch (_) {
+      return const RespuestaClave(ComprobacionClave.sinConexion);
+    }
   }
 
   static Future<_Envio> _enviar(String ip, AvisoPendiente aviso) async {
@@ -396,9 +442,7 @@ class Sincronizador {
       if (du['status'] != 'ok') return 'servidor';
       final listaUsuarios = (du['usuarios'] as List).map((e) => UsuarioQuiosco.fromJson(Map<String, dynamic>.from(e as Map))).toList();
       await prefs.setString(_claveUsuarios, json.encode(listaUsuarios.map((u) => u.toJson()).toList()));
-      await prefs.setBool(_claveSerie, du['clave_serie_bloqueada'] == true);
       usuarios.value = listaUsuarios;
-      claveSerieBloqueada.value = du['clave_serie_bloqueada'] == true;
 
       final re = await http.get(Uri.parse('$base/especialidades'), headers: AuthService.cabeceras())
           .timeout(const Duration(seconds: 15));

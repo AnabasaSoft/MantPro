@@ -177,8 +177,8 @@ def _prioridad(prioridad):
 def _accesibles(db, usuario, ids, estricto=True):
     """Las filas de [ids] si [usuario] puede verlas todas (las de las sedes que ve y, si es técnico, las suyas o
     sin asignar de sus especialidades); si no, ValueError("no_encontrado"). Sin el rol de técnico o administrador,
-    ValueError("sin_permiso"). [estricto]=False (cola del móvil, que no se puede atascar): no se mira la asignación,
-    que pudo cambiar mientras el móvil estaba sin conexión."""
+    ValueError("sin_permiso"). [estricto]=False (cola del móvil): aquí no se mira la asignación
+    (editar la comprueba la API y completar, completar)."""
     if not usuarios.puede_hacer_trabajos(usuario):
         raise ValueError("sin_permiso")
     vistas = {f[0]: f for f in db.obtener_pendientes(sede=sedes.permitidas(usuario))}
@@ -708,6 +708,9 @@ def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=N
     [sin_autor]: el trabajo (y su consumo) queda sin autor (usuario_id NULL) con el nombre genérico «usuario anterior del
     móvil»; los permisos se comprueban igual con [usuario]."""
     fila = _accesibles(db, usuario, [pendiente_id], estricto)[0]
+    # Ni el de otro técnico ni el libre de otra especialidad, tampoco desde la cola del móvil (estricto=False)
+    if not usuarios.asignacion_visible(usuario, fila[3], fila[6]):
+        raise ValueError("pendiente_de_otro")
     sede_trabajo = sedes.sede_de("pendientes", pendiente_id)
     actual = maquina_de(pendiente_id)
     if maquina_id is MANTENER:

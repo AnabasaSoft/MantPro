@@ -28,6 +28,7 @@ import 'api.dart';
 import 'aviso_certificado.dart';
 import 'boton_idioma.dart';
 import 'conexion_segura.dart';
+import 'dialogo_codigo.dart';
 import 'i18n/strings.dart';
 import 'pantalla_qr.dart';
 import 'sincronizador.dart';
@@ -113,7 +114,6 @@ class _PantallaVincularState extends State<PantallaVincular> {
       final detalle = switch (fallo) {
         'sin_conexion' => t('vinc_fallo_sin_conexion'),
         'sesion_caducada' => t('op_sesion_caducada'),
-        'sin_usuarios' => t('vinc_fallo_sin_usuarios'),
         _ => t('vinc_fallo_servidor'),
       };
       setState(() { _trabajando = false; _error = t('vinc_error_sync').replaceAll('{error}', detalle); });
@@ -142,6 +142,8 @@ class _PantallaVincularState extends State<PantallaVincular> {
       if (enviar == false) await Sincronizador.borrarCola();
     }
     await Sincronizador.olvidarVinculacionAnterior();
+    if (!mounted) return;
+    await pedirCodigoCierre(context, obligatorio: true);
     AuthService.confirmarVinculacion();
     unawaited(Sincronizador.sincronizar());
   }

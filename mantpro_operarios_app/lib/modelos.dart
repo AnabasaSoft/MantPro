@@ -18,38 +18,26 @@
 // Deberías haber recibido una copia de la Licencia Pública General Affero de
 // GNU junto con este programa. Si no, consulta <https://www.gnu.org/licenses/>.
 
-// Datos que la tablet descarga del servidor y guarda en caché para trabajar sin conexión.
+// Datos que la tablet descarga del servidor y guarda en caché.
 import 'dart:convert';
 
-/// Un usuario de la lista «¿Quién eres?», con el hash de su contraseña para comprobarla en local.
+/// Un operario de la lista «¿Quién eres?». Sin contraseña ni hash: la comprueba el servidor.
 class UsuarioQuiosco {
   final int id;
   final String login;
   final String nombre;
-  final bool admin;
-  final String hash;
   final String uuid;
 
-  const UsuarioQuiosco({
-    required this.id,
-    required this.login,
-    required this.nombre,
-    required this.admin,
-    required this.hash,
-    this.uuid = '',
-  });
+  const UsuarioQuiosco({required this.id, required this.login, required this.nombre, this.uuid = ''});
 
   factory UsuarioQuiosco.fromJson(Map<String, dynamic> j) => UsuarioQuiosco(
         id: (j['id'] as num).toInt(),
         login: (j['login'] ?? '').toString(),
         nombre: (j['nombre'] ?? j['login'] ?? '').toString(),
-        admin: j['admin'] == true,
-        hash: (j['hash'] ?? '').toString(),
         uuid: (j['uuid'] ?? '').toString(),
       );
 
-  Map<String, dynamic> toJson() =>
-      {'id': id, 'login': login, 'nombre': nombre, 'admin': admin, 'hash': hash, if (uuid.isNotEmpty) 'uuid': uuid};
+  Map<String, dynamic> toJson() => {'id': id, 'login': login, 'nombre': nombre, if (uuid.isNotEmpty) 'uuid': uuid};
 
   static List<UsuarioQuiosco> listaDeTexto(String? texto) {
     if (texto == null || texto.isEmpty) return [];

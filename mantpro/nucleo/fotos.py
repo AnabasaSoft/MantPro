@@ -86,6 +86,8 @@ def visible_para(db, usuario, nombre):
         return False
     if usuarios.es_admin(usuario):
         return True
+    if usuarios.es_solo_almacen(usuario):           # almacén: solo las fotos de los artículos de sus almacenes
+        return _foto_de_articulo(nombre, sedes.permitidas(usuario))
     patron = "%" + _escapar_like(nombre) + "%"
     actual = usuario or usuarios.SESION_ACTUAL
     operario = usuarios.es_operario(usuario)
@@ -118,6 +120,12 @@ def visible_para(db, usuario, nombre):
             return True
     finally:
         con.close()
+    return _foto_de_articulo(nombre, permitidas)
+
+
+def _foto_de_articulo(nombre, permitidas):
+    """True si [nombre] es la foto de un artículo de un almacén de las sedes [permitidas]."""
+    from . import almacen, almacenes
     ids = almacenes.ids_de_sede(permitidas)
     conx = almacen._conn()
     try:

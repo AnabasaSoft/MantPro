@@ -20,9 +20,9 @@
 
 // La «ventana de avisos» de la tablet: réplica de la página /quiosco de la
 // web (MantPro-Cloud/app_web/plantillas/web/quiosco.html). Cada operario
-// elige su nombre, rellena el aviso, pone SU contraseña (se comprueba en
-// local contra el hash descargado) y pulsa «Añadir»: el aviso queda en la
-// cola local y se envía en cuanto hay conexión. Todo funciona sin red.
+// elige su nombre, rellena el aviso, pulsa «Añadir» y pone SU PIN, que
+// comprueba el servidor (para entrar hace falta conexión): el aviso queda en
+// la cola local y se envía en cuanto se puede.
 import 'dart:async';
 import 'dart:io';
 import 'package:flutter/material.dart';
@@ -34,9 +34,11 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'anuncios.dart';
 import 'api.dart';
 import 'boton_idioma.dart';
-import 'conexion_segura.dart' show certificadoCambiado;
+import 'codigo_cierre.dart';
+import 'conexion_segura.dart' show certificadoCambiado, kErrorCertificadoCambiado;
 import 'cola.dart';
 import 'contrasenas.dart';
+import 'dialogo_codigo.dart';
 import 'i18n/strings.dart';
 import 'modelos.dart';
 import 'pantalla_admin.dart';
@@ -65,16 +67,18 @@ const List<(String, String)> _prioridades = [
 class _Mensaje {
   final String clave;
   final Map<String, String> params;
-  const _Mensaje(this.clave, [this.params = const {}]);
+  /// Texto ya traducido por el servidor (con él, [clave] no se usa).
+  final String literal;
+  const _Mensaje(this.clave, [this.params = const {}]) : literal = '';
+  const _Mensaje.delServidor(this.literal) : clave = '', params = const {};
 
   String texto() {
+    if (literal.isNotEmpty) return literal;
     var s = t(clave);
     params.forEach((k, v) => s = s.replaceAll('{$k}', v));
     return s;
   }
 }
-
-enum _ResultadoClave { ok, mal, bloqueado }
 
 class PantallaQuiosco extends StatefulWidget {
   const PantallaQuiosco({super.key});
@@ -86,7 +90,7 @@ class _PantallaQuioscoState extends State<PantallaQuiosco> {
   final _titulo = TextEditingController();
   final _detalles = TextEditingController();
   final _scrollLista = ScrollController();
-  final _limite = LimiteIntentos();
+  final _bloqueos = Bloqueos();
 
   int? _usuarioId;
   int? _especialidadId;
@@ -131,7 +135,7 @@ class _PantallaQuioscoState extends State<PantallaQuiosco> {
     Sincronizador.ultimaCorrecta.removeListener(_mostrarAnuncios);
     _temporizadorExito?.cancel();
     _relojInactividad?.cancel();
-    _limite.dispose();
+    _bloqueos.dispose();
     _titulo.dispose();
     _detalles.dispose();
     _scrollLista.dispose();
@@ -350,20 +354,13 @@ class _PantallaQuioscoState extends State<PantallaQuiosco> {
 
   // ---------------------------------------------------------------- añadir
 
-  Future<_ResultadoClave> _comprobar(String contrasena, List<String> hashes) async {
-    var correcta = false;
-    for (final h in hashes) {
-      if (await comprobarContrasena(contrasena, h, claveSerieBloqueada: Sincronizador.claveSerieBloqueada.value)) {
-        correcta = true;
-        break;
-      }
+  /// Comprueba en el servidor lo tecleado y apunta el bloqueo si lo manda.
+  Future<RespuestaClave> _comprobar(String contrasena, {required String para, required String login}) async {
+    final r = await Sincronizador.comprobarClave(contrasena: contrasena, para: para, login: login);
+    if (mounted && r.resultado == ComprobacionClave.bloqueada) {
+      _bloqueos.bloquear(claveDeBloqueo(r.alcance, para: para, login: login), r.segundos);
     }
-    if (correcta) {
-      _limite.registrarAcierto();
-      return _ResultadoClave.ok;
-    }
-    _limite.registrarFallo();
-    return _limite.bloqueado ? _ResultadoClave.bloqueado : _ResultadoClave.mal;
+    return r;
   }
 
   Future<AvisoPendiente> _construirAviso(UsuarioQuiosco u) async {
@@ -391,8 +388,8 @@ class _PantallaQuioscoState extends State<PantallaQuiosco> {
   }
 
   Future<void> _anadir() async {
-    if (_limite.bloqueado) return;
     final u = _usuario;
+    if (_bloqueos.anadir(u?.login) > 0) return;
     if (u == null) {
       setState(() => _mensaje = const _Mensaje('quiosco_sin_usuario'));
       return;
@@ -407,17 +404,25 @@ class _PantallaQuioscoState extends State<PantallaQuiosco> {
     });
     final aviso = await _construirAviso(u);
     if (!mounted) return;
-    final correcta = await _conDialogo(() => showDialog<bool>(
+    final r = await _conDialogo(() => showDialog<RespuestaClave>(
           context: context,
           barrierColor: colorFondoDialogo,
-          builder: (_) => _DialogoContrasena(
+          builder: (_) => DialogoContrasena(
             titulo: t('quiosco_pide_contrasena').replaceAll('{nombre}', u.nombre),
             textoBoton: t('btn_aceptar'),
             colorBoton: colorVerde,
-            verificar: (c) => _comprobar(c, [u.hash]),
+            verificar: (c) => _comprobar(c, para: 'avisar', login: u.login),
           ),
         ));
-    if (correcta != true || !mounted) return;
+    if (r == null || !mounted) return;
+    if (r.resultado == ComprobacionClave.sinPermiso) {
+      // Ya no es operario (o la tablet ya no es de un administrador): se enseña y se baja la lista de nuevo.
+      setState(() => _mensaje = _Mensaje.delServidor(r.mensaje));
+      unawaited(Sincronizador.sincronizar());
+    } else if (r.resultado == ComprobacionClave.sesionCaducada) {
+      setState(() => _mensaje = const _Mensaje('op_sesion_caducada'));
+    }
+    if (r.resultado != ComprobacionClave.correcta) return;
     // Aplicar en local al instante: el aviso entra en la cola persistida y se limpia el formulario.
     await Sincronizador.agregar(aviso);
     await _limpiar(borrarFotos: false);
@@ -428,61 +433,53 @@ class _PantallaQuioscoState extends State<PantallaQuiosco> {
 
   // ---------------------------------------------------------------- cerrar (administrador)
 
-  /// Hash del administrador que vinculó la tablet (se busca por login, sin distinguir mayúsculas, porque los ids
-  /// cambian entre el PC y la nube) y siempre siendo administrador; si no está, los de todos los administradores.
-  List<String> _hashesAdmin() {
-    final lista = Sincronizador.usuarios.value.where((u) => u.admin && u.hash.isNotEmpty).toList();
-    final login = (AuthService.login ?? '').toLowerCase();
-    if (login.isNotEmpty) {
-      for (final u in lista) {
-        if (u.login.toLowerCase() == login) return [u.hash];
-      }
-    }
-    return lista.map((u) => u.hash).toList();
-  }
-
-  /// Sin lista de usuarios no hay contraseña que pedir: se ofrece sincronizar o volver a vincular.
-  Future<void> _avisarSinLista() async {
-    final accion = await _conDialogo(() => showDialog<String>(
+  /// Con la sesión caducada (o de quien ya no es administrador) el servidor no puede comprobar nada: se pide
+  /// usuario y contraseña de un administrador (/api/login, sin token) para volver a vincular. true si acierta.
+  /// Mientras tanto la pantalla sigue fijada.
+  Future<bool> _revincular(String motivo) async {
+    final ok = await _conDialogo(() => showDialog<bool>(
           context: context,
           barrierColor: colorFondoDialogo,
-          builder: (ctx) => AlertDialog(
-            content: Text(t('op_sin_lista_cerrar')),
-            actions: [
-              ElevatedButton(onPressed: () => Navigator.pop(ctx, 'sincronizar'), child: Text(t('adm_sincronizar'))),
-              ElevatedButton(onPressed: () => Navigator.pop(ctx, 'vincular'), child: Text(t('op_volver_vincular'))),
-              TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('btn_cancelar'))),
-            ],
-          ),
+          builder: (_) => _DialogoAdmin(motivo: motivo),
         ));
-    if (accion == 'sincronizar') {
-      unawaited(Sincronizador.sincronizar(manual: true));
-    } else if (accion == 'vincular') {
-      await Sincronizador.desvincularTablet();
-    }
+    if (ok != true) return false;
+    unawaited(Sincronizador.sincronizar(manual: true));
+    return true;
   }
 
   Future<void> _cerrar() async {
-    if (_limite.bloqueado) return;
-    final hashes = _hashesAdmin();
-    if (hashes.isEmpty) {
-      await _avisarSinLista();
-      return;
-    }
-    final correcta = await _conDialogo(() => showDialog<bool>(
+    if (_bloqueos.cerrar > 0) return;
+    final r = await _conDialogo(() => showDialog<RespuestaClave>(
           context: context,
           barrierColor: colorFondoDialogo,
-          builder: (_) => _DialogoContrasena(
+          builder: (_) => DialogoContrasena(
+            cierreLocal: true,
             titulo: t('quiosco_pide_contrasena_admin').replaceAll('{nombre}', AuthService.nombre ?? ''),
             textoBoton: t('quiosco_btn_cerrar'),
             colorBoton: colorRojo,
-            verificar: (c) => _comprobar(c, hashes),
+            verificar: (c) => _comprobar(c, para: 'cerrar', login: AuthService.login ?? ''),
           ),
         ));
-    if (correcta != true || !mounted) return;
+    if (r == null || !mounted) return;
+    switch (accionTrasComprobarCerrar(r.resultado)) {
+      case AccionCerrar.nada:
+        return;
+      case AccionCerrar.pedirAdmin:
+        final motivo = r.resultado == ComprobacionClave.sinPermiso ? r.mensaje : t('op_sesion_caducada');
+        if (!await _revincular(motivo) || !mounted) return;
+      case AccionCerrar.abrir:
+        break;
+    }
+    // Aquí, sin código guardado, se ha entrado con conexión (la vía local lo exige): se pide antes de seguir.
+    await CodigoCierre.reiniciarFallos();
+    if (!await CodigoCierre.hay()) {
+      if (!mounted) return;
+      await _conDialogo(() => pedirCodigoCierre(context, obligatorio: true));
+    }
+    if (!mounted) return;
     await _desbloquear();
     if (!mounted) return;
-    await _conDialogo(() => Navigator.push(context, MaterialPageRoute(builder: (_) => const PantallaAdmin())));
+    await _conDialogo(() => Navigator.push(context, MaterialPageRoute(builder: (_) => PantallaAdmin(porCodigo: r.local))));
     // Si se ha desvinculado, esta pantalla ya no existe; si no, se vuelve a fijar la pantalla.
     if (!mounted || !AuthService.autenticado) return;
     await _bloquear();
@@ -567,10 +564,10 @@ class _PantallaQuioscoState extends State<PantallaQuiosco> {
       Text(t('quiosco_ayuda'), style: TextStyle(fontSize: tamBase, color: k.textoSuave)),
     ]);
     final cerrar = ListenableBuilder(
-      listenable: _limite,
+      listenable: _bloqueos,
       builder: (context, _) => Opacity(
         opacity: 0.7,
-        child: _boton(k, t('quiosco_btn_cerrar'), _limite.bloqueado ? null : _cerrar,
+        child: _boton(k, t('quiosco_btn_cerrar'), _bloqueos.cerrar > 0 ? null : _cerrar,
             tamano: 0.85 * rem, relleno: const EdgeInsets.symmetric(horizontal: 10, vertical: 3)),
       ),
     );
@@ -695,7 +692,7 @@ class _PantallaQuioscoState extends State<PantallaQuiosco> {
 
   Widget _mensajes(TokensTema k) {
     return ListenableBuilder(
-      listenable: _limite,
+      listenable: _bloqueos,
       builder: (context, _) {
         final widgets = <Widget>[];
         if (_exito) {
@@ -708,8 +705,11 @@ class _PantallaQuioscoState extends State<PantallaQuiosco> {
           ));
         }
         String? error;
-        if (_limite.bloqueado) {
-          error = t('quiosco_demasiados_intentos').replaceAll('{segundos}', '${_limite.segundosRestantes}');
+        // El del operario elegido (o la tablet) y, si no, el de Cerrar
+        var espera = _bloqueos.anadir(_usuario?.login);
+        if (espera == 0) espera = _bloqueos.cerrar;
+        if (espera > 0) {
+          error = t('quiosco_demasiados_intentos').replaceAll('{segundos}', '$espera');
         } else if (_mensaje != null) {
           error = _mensaje!.texto();
         }
@@ -837,8 +837,8 @@ class _PantallaQuioscoState extends State<PantallaQuiosco> {
         Align(
           alignment: Alignment.centerRight,
           child: ListenableBuilder(
-            listenable: _limite,
-            builder: (context, _) => _boton(k, t('btn_anadir'), _limite.bloqueado ? null : _anadir,
+            listenable: _bloqueos,
+            builder: (context, _) => _boton(k, t('btn_anadir'), _bloqueos.anadir(usuario?.login) > 0 ? null : _anadir,
                 fondo: colorVerde,
                 colorTexto: Colors.white,
                 tamano: 1.15 * rem,
@@ -917,29 +917,43 @@ class _PantallaQuioscoState extends State<PantallaQuiosco> {
   }
 }
 
-/// Diálogo de contraseña (la de quien avisa o la del administrador). La comprobación se hace aquí dentro,
-/// en un isolate y con un indicador de espera. Se cierra con true si es correcta, con false si hay bloqueo.
-class _DialogoContrasena extends StatefulWidget {
+/// Diálogo de contraseña (la de quien avisa o la del administrador). La comprobación (en el servidor) se hace
+/// aquí dentro, con un indicador de espera. Con la contraseña mala o sin conexión sigue abierto; si no, se
+/// cierra devolviendo la respuesta (null si se cancela).
+///
+/// Con [cierreLocal] (solo «Cerrar»), si el servidor no responde el mismo diálogo pasa a pedir el código de
+/// cierre de la tablet, que se comprueba sin conexión. Con conexión el código no sirve: antes de cada envío se
+/// sondean el PC y la nube y, si contestan, se vuelve a pedir la contraseña.
+class DialogoContrasena extends StatefulWidget {
   final String titulo;
   final String textoBoton;
   final Color colorBoton;
-  final Future<_ResultadoClave> Function(String contrasena) verificar;
+  final Future<RespuestaClave> Function(String contrasena) verificar;
+  final bool cierreLocal;
 
-  const _DialogoContrasena({
+  const DialogoContrasena({
+    super.key,
     required this.titulo,
     required this.textoBoton,
     required this.colorBoton,
     required this.verificar,
+    this.cierreLocal = false,
   });
 
   @override
-  State<_DialogoContrasena> createState() => _DialogoContrasenaState();
+  State<DialogoContrasena> createState() => _DialogoContrasenaState();
 }
 
-class _DialogoContrasenaState extends State<_DialogoContrasena> {
+class _DialogoContrasenaState extends State<DialogoContrasena> {
   final _campo = TextEditingController();
   final _foco = FocusNode();
   bool _verificando = false;
+  bool _pideCodigo = false;
+  // Se volvió a la contraseña porque el sondeo contestó.
+  bool _volvioPorSondeo = false;
+  // El sondeo contesta pero la contraseña no se puede comprobar (402, 5xx, portal cautivo): no se vuelve a hacer caso,
+  // o la tablet no se podría cerrar nunca.
+  bool _sondeoNoFiable = false;
   String? _error;
 
   @override
@@ -956,21 +970,92 @@ class _DialogoContrasenaState extends State<_DialogoContrasena> {
       _verificando = true;
       _error = null;
     });
+    if (_pideCodigo) return _aceptarCodigo(contrasena);
     final r = await widget.verificar(contrasena);
     if (!mounted) return;
-    switch (r) {
-      case _ResultadoClave.ok:
-        Navigator.pop(context, true);
-      case _ResultadoClave.bloqueado:
-        Navigator.pop(context, false);
-      case _ResultadoClave.mal:
+    if (widget.cierreLocal && r.resultado == ComprobacionClave.sinConexion) {
+      if (_volvioPorSondeo) _sondeoNoFiable = true;
+      final hayCodigo = await CodigoCierre.hay();
+      final espera = hayCodigo ? await CodigoCierre.segundosBloqueado() : 0;
+      if (!mounted) return;
+      setState(() {
+        _verificando = false;
+        _pideCodigo = hayCodigo;
+        _error = !hayCodigo
+            ? t('codigo_sin_codigo')
+            : espera > 0
+                ? _textoEspera(espera)
+                : null;
+        if (hayCodigo) _campo.clear();
+      });
+      _enfocar();
+      return;
+    }
+    switch (r.resultado) {
+      case ComprobacionClave.correcta:
+      case ComprobacionClave.bloqueada:
+      case ComprobacionClave.sinPermiso:
+      case ComprobacionClave.sesionCaducada:
+        Navigator.pop(context, r);
+      case ComprobacionClave.claveCorta:
         setState(() {
           _verificando = false;
-          _error = t('quiosco_contrasena_mal');
+          _error = r.mensaje;
           _campo.clear();
         });
-        _foco.requestFocus();
+      case ComprobacionClave.incorrecta:
+      case ComprobacionClave.sinConexion:
+        // Sin conexión se conserva lo tecleado para reintentar.
+        final sinConexion = r.resultado == ComprobacionClave.sinConexion;
+        setState(() {
+          _verificando = false;
+          _error = t(sinConexion ? 'op_sin_conexion' : 'quiosco_contrasena_mal');
+          if (!sinConexion) _campo.clear();
+        });
+        _enfocar();
     }
+  }
+
+  String _textoEspera(int segundos) => t('quiosco_demasiados_intentos').replaceAll('{segundos}', '$segundos');
+
+  Future<void> _aceptarCodigo(String codigo) async {
+    if (!_sondeoNoFiable && await RutasServidor.hayConexion()) {
+      if (!mounted) return;
+      _volvioPorSondeo = true;
+      _seguirAbierto(t('codigo_hay_conexion'), pideCodigo: false);
+      return;
+    }
+    if (!formatoDeCodigo(codigo)) {
+      if (mounted) _seguirAbierto(t('codigo_no_valido'), borrar: false);
+      return;
+    }
+    final r = await CodigoCierre.comprobar(codigo);
+    if (!mounted) return;
+    switch (r.resultado) {
+      case ComprobacionClave.correcta:
+        Navigator.pop(context, r);
+      case ComprobacionClave.bloqueada:
+        _seguirAbierto(_textoEspera(r.segundos ?? segundosBloqueoCodigo));
+      default:
+        _seguirAbierto(t('codigo_incorrecto'));
+    }
+  }
+
+  void _seguirAbierto(String error, {bool pideCodigo = true, bool borrar = true}) {
+    setState(() {
+      _verificando = false;
+      _pideCodigo = pideCodigo;
+      _error = error;
+      if (borrar) _campo.clear();
+    });
+    _enfocar();
+  }
+
+  // El campo está desactivado hasta que se repinta: el foco se pide después.
+  void _enfocar() {
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _foco.requestFocus();
+    });
   }
 
   @override
@@ -980,10 +1065,11 @@ class _DialogoContrasenaState extends State<_DialogoContrasena> {
       content: SizedBox(
         width: 26 * rem,
         child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
-          Text(widget.titulo, style: TextStyle(fontSize: tamBase, color: k.texto)),
+          Text(_pideCodigo ? t('codigo_pedir') : widget.titulo, style: TextStyle(fontSize: tamBase, color: k.texto)),
           const SizedBox(height: 9.6),
           TextField(
             controller: _campo,
+            keyboardType: _pideCodigo ? TextInputType.number : null,
             focusNode: _foco,
             autofocus: true,
             obscureText: true,
@@ -993,7 +1079,7 @@ class _DialogoContrasenaState extends State<_DialogoContrasena> {
             onSubmitted: (_) => _aceptar(),
             style: TextStyle(fontSize: 16 * 96 / 72, color: k.texto),
             decoration: InputDecoration(
-              hintText: t('login_password'),
+              hintText: t(_pideCodigo ? 'codigo_pedir_campo' : 'login_password'),
               filled: true,
               fillColor: k.campo,
               isDense: true,
@@ -1030,6 +1116,95 @@ class _DialogoContrasenaState extends State<_DialogoContrasena> {
           onPressed: _verificando ? null : () => Navigator.pop(context, null),
           child: Text(t('btn_cancelar')),
         ),
+      ],
+    );
+  }
+}
+
+/// Usuario y contraseña de un administrador para volver a vincular la tablet sin salir del quiosco. Se cierra
+/// con true si entra (queda el token nuevo) y con null si se cancela.
+class _DialogoAdmin extends StatefulWidget {
+  final String motivo;
+  const _DialogoAdmin({required this.motivo});
+
+  @override
+  State<_DialogoAdmin> createState() => _DialogoAdminState();
+}
+
+class _DialogoAdminState extends State<_DialogoAdmin> {
+  final _usuario = TextEditingController();
+  final _contrasena = TextEditingController();
+  bool _verificando = false;
+  String? _error;
+
+  @override
+  void dispose() {
+    _usuario.dispose();
+    _contrasena.dispose();
+    super.dispose();
+  }
+
+  Future<void> _entrar() async {
+    if (_verificando) return;
+    if (_usuario.text.trim().isEmpty || _contrasena.text.isEmpty) {
+      setState(() => _error = t('login_vacio'));
+      return;
+    }
+    setState(() {
+      _verificando = true;
+      _error = null;
+    });
+    final prefs = await SharedPreferences.getInstance();
+    final error = await AuthService.iniciarSesion(
+        prefs.getString(RutasServidor.claveActiva) ?? '', _usuario.text.trim(), _contrasena.text);
+    if (!mounted) return;
+    if (error == null) {
+      Navigator.pop(context, true);
+      return;
+    }
+    setState(() {
+      _verificando = false;
+      _error = error == kErrorCertificadoCambiado ? t('cert_cambiado_titulo') : error;
+      _contrasena.clear();
+    });
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final k = TokensTema.de(context);
+    return AlertDialog(
+      scrollable: true,
+      content: SizedBox(
+        width: 26 * rem,
+        child: Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.stretch, children: [
+          Text(widget.motivo, style: TextStyle(fontSize: tamBase, color: k.texto)),
+          const SizedBox(height: 9.6),
+          TextField(
+            controller: _usuario,
+            autofocus: true,
+            enabled: !_verificando,
+            enableSuggestions: false,
+            autocorrect: false,
+            textInputAction: TextInputAction.next,
+            decoration: InputDecoration(hintText: t('login_usuario')),
+          ),
+          const SizedBox(height: 9.6),
+          TextField(
+            controller: _contrasena,
+            obscureText: true,
+            enabled: !_verificando,
+            enableSuggestions: false,
+            autocorrect: false,
+            onSubmitted: (_) => _entrar(),
+            decoration: InputDecoration(hintText: t('login_password')),
+          ),
+          if (_error != null)
+            Padding(padding: const EdgeInsets.only(top: 10), child: Text(_error!, style: TextStyle(color: k.error))),
+        ]),
+      ),
+      actions: [
+        ElevatedButton(onPressed: _verificando ? null : _entrar, child: Text(t('op_volver_vincular'))),
+        TextButton(onPressed: _verificando ? null : () => Navigator.pop(context), child: Text(t('btn_cancelar'))),
       ],
     );
   }
