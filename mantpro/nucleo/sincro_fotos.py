@@ -82,6 +82,9 @@ class TipoFichero:
         self.sincronizable, self.en_uso, self.tamano_maximo, self.valido = sincronizable, en_uso, tamano_maximo, valido
         self.no_existe, self.descartan, self.limpia_sin_uso = no_existe, descartan, limpia_sin_uso
         self.cerrojo = threading.Lock()
+        # Alguien pidió una pasada mientras otra estaba en marcha; la siguiente sincronización de datos la lanza
+        # (hace_falta) en vez de esperar 10 minutos
+        self.otra_pasada = threading.Event()
         self.en_curso = None                         # progreso de la pasada en marcha (solo en memoria)
 
 
@@ -410,8 +413,11 @@ def sincronizar(carpeta=None, nube_fotos=None, progreso=None, parar=None, tipo=F
     """Una pasada completa. Devuelve (resumen, None) o (resumen_parcial, código de error). [parar]: función que
     devuelve True si hay que dejarlo (MantPro se cierra). [progreso](texto, hecho, total): para el diálogo."""
     if not tipo.cerrojo.acquire(blocking=False):
+        tipo.otra_pasada.set()
         return None, "ocupado"
     try:
+        # Antes de leer nada: lo que se pida a partir de aquí vuelve a poner la marca y no se pierde
+        tipo.otra_pasada.clear()
         if nube_fotos is None:
             tk = nube.token(carpeta)
             if not nube.sesion(carpeta) or not tk:
@@ -596,7 +602,10 @@ def _bajar_foto(carpeta, nombre, nube_fotos, esperado, tipo=FOTOS):
 
 def hace_falta(resumen, carpeta=None, tipo=FOTOS):
     """True si conviene una pasada de fotos tras una sincronización de datos: cuando ha subido o bajado algo
-    (puede haber fotos nuevas en un lado o en otro), nunca se ha hecho una pasada o hace más de 10 minutos."""
+    (puede haber fotos nuevas en un lado o en otro), se pidió una pasada mientras otra estaba en marcha, nunca se ha
+    hecho una pasada o hace más de 10 minutos."""
+    if tipo.otra_pasada.is_set():
+        return True
     if resumen and (resumen.get("enviados") or resumen.get("aplicados")):
         return True
     ultima = estado(carpeta, tipo).get("ultima")
@@ -614,6 +623,7 @@ def hace_falta(resumen, carpeta=None, tipo=FOTOS):
 def lanzar_en_segundo_plano(carpeta=None, al_terminar=None, tipo=FOTOS):
     """Una pasada en un hilo propio «demonio». Devuelve el hilo, o None si ya hay una en marcha."""
     if tipo.cerrojo.locked():
+        tipo.otra_pasada.set()
         return None
 
     def tarea():

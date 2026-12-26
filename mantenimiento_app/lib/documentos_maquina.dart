@@ -127,6 +127,17 @@ String tamanoLegible(int bytes) {
   return '${(bytes / (1024 * 1024)).toStringAsFixed(1)} MB';
 }
 
+/// Tiempo mínimo entre dos peticiones de la lista de documentos sin forzar.
+const Duration kRefrescoMinimoDocumentos = Duration(seconds: 20);
+
+/// ¿Hay que volver a pedir la lista? Sí si se fuerza, si nunca se ha bajado o
+/// si ya han pasado [kRefrescoMinimoDocumentos] desde la [ultima] vez.
+bool debeRefrescarListaDocumentos(DateTime? ultima, DateTime ahora, {bool forzar = false}) =>
+    forzar || ultima == null || ahora.difference(ultima) >= kRefrescoMinimoDocumentos;
+
+/// ¿Ha cambiado la lista guardada ([antes]) respecto a la [nueva]?
+bool listaDocumentosCambio(String? antes, String nueva) => antes != nueva;
+
 class DocumentosCache {
   static const _clave = 'documentos_cache';
   static const _claveHuellas = 'documentos_huellas';
@@ -178,9 +189,25 @@ class DocumentosCache {
     return lista;
   }
 
+  /// Cuándo se bajó bien la lista por última vez (solo en memoria).
+  static DateTime? _ultimaListaBajada;
+
   /// Baja la lista (rápido) y lanza en segundo plano la descarga de ficheros,
-  /// sin retener la sincronización general aunque pesen varios MB.
-  static Future<void> sincronizar(String ip) async {
+  /// sin retener la sincronización general aunque pesen varios MB. Sin [forzar],
+  /// no repite la petición antes de [kRefrescoMinimoDocumentos].
+  static Future<void> sincronizar(String ip, {bool forzar = false}) {
+    // Si ya hay una petición de la lista en curso, se espera a esa en vez de lanzar otra
+    final enVuelo = _listaEnVuelo;
+    if (enVuelo != null) return enVuelo;
+    if (!debeRefrescarListaDocumentos(_ultimaListaBajada, DateTime.now(), forzar: forzar)) return Future.value();
+    final f = _bajarLista(ip);
+    _listaEnVuelo = f;
+    return f.whenComplete(() { if (identical(_listaEnVuelo, f)) _listaEnVuelo = null; });
+  }
+
+  static Future<void>? _listaEnVuelo;
+
+  static Future<void> _bajarLista(String ip) async {
     try {
       final res = await httpGetAuth(Uri.parse("$esquemaPC://$ip/api/documentos")).timeout(const Duration(seconds: 8));
       List<Map<String, dynamic>> docs;
@@ -194,7 +221,12 @@ class DocumentosCache {
         return;
       }
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_clave, json.encode(docs));
+      final nueva = json.encode(docs);
+      final cambio = listaDocumentosCambio(prefs.getString(_clave), nueva);
+      await prefs.setString(_clave, nueva);
+      _ultimaListaBajada = DateTime.now();
+      // Las pantallas se repintan aunque no haya ficheros que bajar ni borrar
+      if (cambio) datosSincronizadosNotifier.value++;
       unawaited(_trabajar(ip, docs));
     } catch (_) {}
   }

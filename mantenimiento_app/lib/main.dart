@@ -3028,6 +3028,10 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
     List<Map<String, dynamic>> rv = []; for (var t in _colaRevertir) { if (await _apiPost('revertir_pendiente', {'id': t['id'].toString(), ...camposUuid(t)}, descripcion: tt('lbl_revertir_trabajo', 'Revertir trabajo'), op: t['op'])) rv.add(t); }
     if (rv.isNotEmpty) setState(() { for (var t in rv) _colaRevertir.remove(t); });
 
+    // Lista de documentos de las máquinas: al momento si es manual, con límite si es silenciosa
+    final urlDocs = _urlPC;   // puede quedarse a null si se desvincula a mitad de los envíos
+    if (urlDocs != null) unawaited(DocumentosCache.sincronizar(urlDocs, forzar: !silencioso));
+
     if (mounted && envioVigente()) await _guardarCache();
 
     // --- NUEVO: Descargar el nuevo historial en segundo plano al subir algo ---
@@ -5674,7 +5678,7 @@ class SincronizadorGlobal {
       MaquinasCache.sincronizar(ip).then((ok) { if (!ok) principalesOk = false; }),
       if (!AuthService.esOperario) ContratasCache.sincronizar(ip),
       RepuestosCache.sincronizar(ip),
-      DocumentosCache.sincronizar(ip),
+      DocumentosCache.sincronizar(ip, forzar: true),
       descargar('pendientes', 'trabajos_pc', principal: true),
       descargar('avisos', 'avisos_cache', principal: true),
       descargar('dashboard', 'dashboard_cache'),
@@ -5971,6 +5975,7 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
       final prefs = await SharedPreferences.getInstance();
       final ip = prefs.getString('pc_ip_url');
       if (ip == null) { sinConexion = true; return; }
+      unawaited(DocumentosCache.sincronizar(ip));
       final res = await httpGetAuth(Uri.parse("$esquemaPC://$ip/api/historial?maquina=${widget.maquinaId}&page=0&limit=200"))
           .timeout(const Duration(seconds: 15));
       // Un 401/403/otro error con respuesta no es un fallo de red: no se avisa de nada.
@@ -5996,6 +6001,15 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
       _bajandoHistorial = false;
       if (mounted) setState(() { _actualizandoTrabajos = false; _trabajosSinConexion = sinConexion; });
     }
+  }
+
+  /// Deslizar hacia abajo en la ficha: vuelve a pedir los trabajos y los documentos.
+  /// Sin vínculo con el PC no hace nada: se siguen viendo las cachés.
+  Future<void> _refrescarFicha() async {
+    final prefs = await SharedPreferences.getInstance();
+    final ip = prefs.getString('pc_ip_url');
+    if (ip == null) return;
+    await Future.wait([_bajarHistorialMaquina(), DocumentosCache.sincronizar(ip, forzar: true)]);
   }
 
   Future<void> _cargar({bool descargar = true}) async {
@@ -6176,7 +6190,8 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
       ),
       body: m == null
           ? const Center(child: CircularProgressIndicator())
-          : ListView(padding: const EdgeInsets.all(16), children: [
+          : RefreshIndicator(onRefresh: _refrescarFicha, child: ListView(
+              physics: const AlwaysScrollableScrollPhysics(), padding: const EdgeInsets.all(16), children: [
               Text(m['nombre'].toString(), style: Theme.of(context).textTheme.headlineSmall),
               if (_superior.isNotEmpty) Padding(padding: const EdgeInsets.only(top: 4),
                   child: Text(_superior, style: Theme.of(context).textTheme.bodyMedium)),
@@ -6258,7 +6273,7 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
               if (_locales.isEmpty && _trabajos.isEmpty)
                 Padding(padding: const EdgeInsets.symmetric(vertical: 12),
                     child: Text(tt('msg_sin_trabajos_maquina', 'No hay trabajos de esta máquina guardados en el móvil.'))),
-            ]),
+            ])),
     );
   }
 }
