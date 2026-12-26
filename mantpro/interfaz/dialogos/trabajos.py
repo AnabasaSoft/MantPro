@@ -35,7 +35,7 @@ from ...idiomas import t
 from ..comun import (pixmap_de, _crear_checks_etiquetas, _estilo_label_dialogo, _estilo_zona_arrastre,
                      _poblar_combo_maquinas, _tags_desde_checks, tt, combo_frecuencias)
 from ..widgets.fotos import DialogoSelectorFoto, GaleriaFotosWidget, LabelArrastrable, VisorFoto, dibujar_y_usar
-from ...nucleo import cifrado_ficheros, maquinas, sedes, usuarios
+from ...nucleo import maquinas, sedes, usuarios
 from ...nucleo.avisos import MANTENER
 
 
@@ -52,7 +52,7 @@ def _combo_sede(dialogo, sede_id):
     combo.setCurrentIndex(max(0, combo.findData(sedes.efectiva(sede_id))))
     dialogo._combo_sede = combo
     return combo
-from ...nucleo.fotos import con_fotos_galeria, fotos_galeria, quitar_marcas_foto
+from ...nucleo.fotos import con_fotos_galeria, fotos_galeria, importar_elegida, quitar_marcas_foto, FotoNoValida
 
 def _montar_con_desplazamiento(dialogo, contenido, botones):
     """Pone el formulario [contenido] (un layout) dentro de una zona con barra
@@ -254,7 +254,8 @@ class EditDialog(QDialog):
     def procesar_nueva_foto(self, ruta_origen):
         try:
             nuevo = f"pc_drag_{datetime.now().strftime('%Y%m%d_%H%M%S')}{os.path.splitext(ruta_origen)[1]}"; destino = os.path.join(self.carpeta_fotos, nuevo)
-            cifrado_ficheros.importar(ruta_origen, destino); self.foto_filename = nuevo; self.actualizar_vista_foto()
+            self.foto_filename = importar_elegida(ruta_origen, destino); self.actualizar_vista_foto()
+        except FotoNoValida: QMessageBox.warning(self, t("title_error"), t("msg_no_imagen_valida"))
         except Exception as e: QMessageBox.critical(self, t("title_error"), str(e))
 
     def abrir_o_buscar_d(self, event):
@@ -266,7 +267,8 @@ class EditDialog(QDialog):
     def procesar_nueva_foto_d(self, ruta_origen):
         try:
             nuevo = f"pc_drag_d_{datetime.now().strftime('%Y%m%d_%H%M%S')}{os.path.splitext(ruta_origen)[1]}"; destino = os.path.join(self.carpeta_fotos, nuevo)
-            cifrado_ficheros.importar(ruta_origen, destino); self.foto_despues_filename = nuevo; self.actualizar_vista_foto()
+            self.foto_despues_filename = importar_elegida(ruta_origen, destino); self.actualizar_vista_foto()
+        except FotoNoValida: QMessageBox.warning(self, t("title_error"), t("msg_no_imagen_valida"))
         except Exception as e: QMessageBox.critical(self, t("title_error"), str(e))
     def borrar_foto_antes(self):
         self.foto_filename = None; self.actualizar_vista_foto()
@@ -492,9 +494,10 @@ class CompleteDialog(QDialog):
         try:
             ts = datetime.now().strftime("%Y%m%d_%H%M%S"); ext = os.path.splitext(ruta)[1]
             nuevo = f"pc_complete_{ts}{ext}"; dest = os.path.join(self.carpeta_fotos, nuevo)
-            cifrado_ficheros.importar(ruta, dest); self.foto_filename = nuevo
+            self.foto_filename = importar_elegida(ruta, dest); dest = os.path.join(self.carpeta_fotos, self.foto_filename)
             self.lbl_foto.setPixmap(pixmap_de(dest).scaled(self.lbl_foto.size(), Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
             self.lbl_foto.setStyleSheet("border: 2px solid #3daee9;")
+        except FotoNoValida: QMessageBox.warning(self, t("title_error"), t("msg_no_imagen_valida"))
         except Exception as e: QMessageBox.critical(self, t("title_error"), str(e))
     def get_data(self):
         from ...nucleo import pendientes as pendientes_nucleo

@@ -842,7 +842,8 @@ class ServidorSincronizacion(QThread):
             if not file or file.filename == '':
                 return jsonify({"status": "error", "error": "foto_no_valida"}), 400
             timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")
-            nombre = self._guardar_foto_recibida(file, f"quiosco_{timestamp}_{secrets.token_hex(8)}_{file.filename}", solo_imagen=True)
+            nombre = self._guardar_foto_recibida(file, f"quiosco_{timestamp}_{secrets.token_hex(8)}_{file.filename}", solo_imagen=True,
+                                                 preparar=True, solo_jpeg=True)      # desde un navegador (entrada remota), como la web
             if not nombre:
                 return jsonify({"status": "error", "error": "foto_no_valida"}), 400
             if not subidas_temporales.apuntar(token, nombre):
@@ -2642,13 +2643,14 @@ class ServidorSincronizacion(QThread):
                 return _error_interno()
         # -------------------------------------------------------------------
 
-    def _guardar_foto_recibida(self, file, filename, solo_imagen=False):
+    def _guardar_foto_recibida(self, file, filename, solo_imagen=False, preparar=False, solo_jpeg=False):
         """Guarda una foto (o un vídeo de la colección) llegada del móvil, con un
         nombre ya saneado, y la comprueba (extensión, tamaño y que sea de verdad
         lo que dice; ver nucleo/seguridad.py). Con [solo_imagen] (fotos de antes
         y después) un vídeo no vale. Si no vale, la borra y devuelve None. Lo hace
         el núcleo (nucleo/fotos.guardar_recibida), igual que para MantPro Web."""
-        guardado = fotos_nucleo.guardar_recibida(file, self.carpeta_destino, filename, solo_imagen=solo_imagen)
+        guardado = fotos_nucleo.guardar_recibida(file, self.carpeta_destino, filename, solo_imagen=solo_imagen,
+                                                 preparar=preparar, solo_jpeg=solo_jpeg)
         if guardado is None:
             print(f"Foto rechazada (no es una imagen válida, es demasiado grande o es un vídeo como foto): {filename}")
         return guardado

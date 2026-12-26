@@ -20,8 +20,11 @@
 
 """Marcas de fotos dentro de la descripción de un trabajo ([FOTOS: ...])."""
 
+import math
 import os
 import re
+import struct
+import tempfile
 
 # --- Colección de fotos de un trabajo -------------------------------------
 # Además de la foto de antes ([FOTO: x]) y la de después ([FOTO_DESPUES: y]),
@@ -300,11 +303,162 @@ def ruta_en(carpeta, nombre):
     return ruta if os.path.dirname(ruta) == carpeta else None
 
 
-def guardar_recibida(fichero, carpeta, nombre, solo_imagen=False):
+# --- Fotos que añade una persona (PC y MantPro Web): las grandes se reducen en vez de rechazarse ---------------
+# Va aquí y no en seguridad.py porque transforma la foto; allí quedan los topes y la validación. La API del móvil y
+# la sincronización no pasan por aquí.
+MAXIMO_PIXELES_REDUCIBLE = 400_000_000       # por encima no se intenta (memoria)
+MAXIMO_PIXELES_REDUCIBLE_WEB = 205_000_000   # el de las entradas remotas (solo_jpeg): cabe 16384x12288
+MAXIMO_BYTES_REDUCIBLE = 200 * 1024 * 1024   # fichero más grande que se reduce de los que elige el usuario del PC
+_MARGEN_REDUCCION = 0.98
+_CALIDADES_JPEG = (92, 88, 84, 80)
+_EXTENSION_DE_FORMATO = {"JPEG": ".jpg", "PNG": ".png", "WEBP": ".webp", "GIF": ".gif", "BMP": ".bmp"}
+
+
+def _abrir_sin_tope(flujo, formato):
+    """La imagen de [flujo] si es de [formato]; si no, None. Llama al plugin de Pillow directamente porque Image.open
+    aplica Image.MAX_IMAGE_PIXELS, que es global y compartido entre hilos: así no hay que tocarlo. Quien llama comprueba
+    el tamaño ANTES de decodificar."""
+    from PIL import Image
+    Image.init()
+    fabrica, acepta = Image.OPEN[formato]
+    flujo.seek(0)
+    if acepta(flujo.read(16)) is not True:
+        return None
+    flujo.seek(0)
+    try:
+        return fabrica(flujo, "")
+    except (SyntaxError, IndexError, TypeError, struct.error, OSError, ValueError):     # las de Image.open
+        return None
+
+
+def _reducir(imagen, formato, por_partes, carpeta, por_filas=False):
+    """Escribe en un temporal de [carpeta] la foto reducida para caber en los topes, con su EXIF (la orientación va en
+    él: los píxeles no se giran) y su perfil de color. Devuelve su ruta, o None si ni así cabe. [por_partes] (solo
+    JPEG): Pillow la decodifica ya a 1/2, 1/4 u 1/8, sin tener nunca la foto entera en memoria. [por_filas] (JPEG del PC
+    que libjpeg decodifica por filas): a 1/2 solo si así no baja del tope, para no perder resolución."""
+    from PIL import Image
+    from . import seguridad
+    ancho, alto = imagen.size
+    tope = seguridad.MAXIMO_PIXELES_FOTO * _MARGEN_REDUCCION
+    if por_partes and ancho * alto > seguridad.MAXIMO_PIXELES_FOTO:
+        divisor = next(d for d in (2, 4, 8) if math.ceil(ancho / d) * math.ceil(alto / d) <= tope)
+        imagen.draft("RGB", (ancho // divisor, alto // divisor))
+    elif por_filas and math.ceil(ancho / 2) * math.ceil(alto / 2) >= tope:
+        imagen.draft("RGB", (ancho // 2, alto // 2))
+    imagen.load()
+    extras = {clave: imagen.info[clave] for clave in ("exif", "icc_profile") if imagen.info.get(clave)}
+    if formato == "BMP":                     # un BMP de foto no cabe en 30 MB ni reducido: pasa a JPEG
+        formato = "JPEG"
+    elif formato == "GIF":                   # solo el primer fotograma, sin pérdida
+        formato = "PNG"
+    if imagen.mode == "P":
+        imagen = imagen.convert("RGBA" if "transparency" in imagen.info else "RGB")
+    elif imagen.mode == "1":
+        imagen = imagen.convert("L")
+    if formato == "JPEG" and imagen.mode not in ("RGB", "L", "CMYK"):
+        imagen = imagen.convert("RGB")
+    escala = math.sqrt(tope / (imagen.width * imagen.height))
+    if escala < 1 and imagen.width * imagen.height > seguridad.MAXIMO_PIXELES_FOTO:
+        imagen = imagen.resize((max(1, int(imagen.width * escala)), max(1, int(imagen.height * escala))),
+                               Image.Resampling.LANCZOS)
+    descriptor, ruta = tempfile.mkstemp(prefix=".bajando-", suffix=_EXTENSION_DE_FORMATO[formato], dir=carpeta)
+    os.close(descriptor)
+    hecho = False
+    try:
+        for calidad in (_CALIDADES_JPEG if formato == "JPEG" else (92,)):
+            opciones = {"optimize": True} if formato == "PNG" else {"quality": calidad}
+            imagen.save(ruta, formato, **opciones, **extras)
+            if os.path.getsize(ruta) <= seguridad.TAMANO_MAXIMO_FOTO:
+                hecho = True
+                return ruta
+        return None
+    finally:
+        if not hecho:
+            os.remove(ruta)
+
+
+def preparar_foto(ruta_origen, nombre_original, solo_jpeg=False, carpeta_temporal=None):
+    """Deja lista la foto que una persona quiere añadir, antes de validarla. Devuelve (ruta_lista, nombre_final) o None
+    si no vale:
+    - vídeos y HEIC/HEIF, tal cual;
+    - si el contenido es de otro formato admitido que el de su extensión, [nombre_final] lleva la correcta;
+    - si pasa de los topes de píxeles o de tamaño, [ruta_lista] es un temporal reducido en [carpeta_temporal] (por
+      defecto, la del sistema), que borra quien llama. Con [solo_jpeg] (entradas remotas: la web y la subida por QR)
+      solo se reducen los JPEG secuenciales de un escaneo, hasta MAXIMO_PIXELES_REDUCIBLE_WEB.
+    Un fichero de más de TAMANO_MAXIMO_FOTO ni se abre con [solo_jpeg]; sin él, solo si es JPEG o BMP y no pasa de
+    MAXIMO_BYTES_REDUCIBLE. Un JPEG con la cabecera excesiva o sin escaneo (ver seguridad.cabecera_jpeg) tampoco, ni un GIF con la suya
+    excesiva o sin imagen (cabecera_gif).
+    Si [ruta_lista] es [ruta_origen] no se ha recomprimido nada."""
+    from . import seguridad
+    base, extension = os.path.splitext(str(nombre_original or ""))
+    extension = extension.lower()
+    if extension in seguridad.EXTENSIONES_VIDEO or extension in (".heic", ".heif"):
+        return ruta_origen, nombre_original
+    propio = seguridad.FORMATOS_PILLOW.get(extension)
+    try:
+        tamano = os.path.getsize(ruta_origen)
+        if tamano > seguridad.TAMANO_MAXIMO_FOTO and (solo_jpeg or tamano > MAXIMO_BYTES_REDUCIBLE):
+            return None
+        with open(ruta_origen, "rb") as flujo:
+            # Antes de darle nada a Pillow: algún plugin (WEBP) lee el fichero entero al abrirlo y el de JPEG se
+            # atasca con una cabecera enorme
+            inicio = flujo.read(3)
+            cabecera = seguridad.cabecera_jpeg(flujo) if inicio == b"\xff\xd8\xff" else None
+            if cabecera in ("excesiva", "sin_escaneo"):
+                return None
+            if inicio == b"GIF" and seguridad.cabecera_gif(flujo) != "bien":
+                return None
+            if tamano > seguridad.TAMANO_MAXIMO_FOTO and cabecera is None and inicio[:2] != b"BM":
+                return None
+            for formato in dict.fromkeys([propio, *seguridad.FORMATOS_PILLOW.values()]):
+                imagen = _abrir_sin_tope(flujo, formato) if formato else None
+                if imagen is not None:
+                    break
+            else:
+                return None
+            nombre = nombre_original if formato == propio else base + _EXTENSION_DE_FORMATO[formato]
+            pixeles = imagen.width * imagen.height
+            if pixeles <= seguridad.MAXIMO_PIXELES_FOTO and tamano <= seguridad.TAMANO_MAXIMO_FOTO:
+                return ruta_origen, nombre
+            if pixeles > (MAXIMO_PIXELES_REDUCIBLE_WEB if solo_jpeg else MAXIMO_PIXELES_REDUCIBLE):
+                return None
+            if solo_jpeg and (formato != "JPEG" or cabecera != "por_filas"):
+                return None
+            ruta = _reducir(imagen, formato, solo_jpeg, carpeta_temporal, cabecera == "por_filas")
+        if ruta is None:
+            return None
+        return ruta, os.path.splitext(nombre)[0] + os.path.splitext(ruta)[1] if formato in ("BMP", "GIF") else nombre
+    except Exception:
+        return None
+
+
+class FotoNoValida(ValueError):
+    """La foto elegida no se puede preparar (no es una imagen admitida o es demasiado grande)."""
+
+
+def importar_elegida(ruta_origen, destino):
+    """Mete en la carpeta de fotos la foto elegida en el PC (reducida o con la extensión corregida si hace falta; ver
+    preparar_foto) y devuelve el nombre con el que queda. FotoNoValida si no se puede preparar: no copia nada."""
+    from . import cifrado_ficheros
+    carpeta = os.path.dirname(os.path.abspath(destino))
+    preparada = preparar_foto(ruta_origen, os.path.basename(destino), carpeta_temporal=carpeta)
+    if preparada is None:
+        raise FotoNoValida(ruta_origen)
+    lista, nombre = preparada
+    try:
+        cifrado_ficheros.importar(lista, os.path.join(carpeta, nombre))
+    finally:
+        if lista != ruta_origen:
+            os.remove(lista)
+    return nombre
+
+
+def guardar_recibida(fichero, carpeta, nombre, solo_imagen=False, preparar=False, solo_jpeg=False):
     """Guarda una foto o un vídeo recibido ([fichero]: lo que tenga .save(ruta), como los de Flask) en [carpeta]
     con [nombre] saneado, y la comprueba (extensión, tamaño y que sea de verdad lo que dice; ver seguridad.py).
     Con [solo_imagen] (fotos de antes y de después) un vídeo no vale. Devuelve el nombre guardado, o None si no
-    vale (y entonces no deja nada en la carpeta)."""
+    vale (y entonces no deja nada en la carpeta).
+    Con [preparar] (una persona en el navegador, no las apps) pasa antes por preparar_foto ([solo_jpeg]: entradas remotas)."""
     from . import cifrado_ficheros, seguridad
     nombre = nombre_seguro(nombre)
     ruta = ruta_en(carpeta, nombre)
@@ -312,18 +466,37 @@ def guardar_recibida(fichero, carpeta, nombre, solo_imagen=False):
         return None
     # Se guarda en claro en un temporal, se valida y solo entonces se publica (cifrada si hay clave)
     temporal = cifrado_ficheros.ruta_temporal_clara(ruta)
+    temporales = [temporal]
     try:
         fichero.save(temporal)
-        if not seguridad.foto_valida(temporal):
+        lista = temporal
+        if preparar:
+            preparada = preparar_foto(temporal, nombre, solo_jpeg, carpeta_temporal=carpeta)
+            if preparada is None:
+                return None
+            lista, final = preparada
+            temporales.append(lista)
+            if final != nombre:
+                nombre = nombre_seguro(final)
+                ruta = ruta_en(carpeta, nombre)
+                if ruta is None:
+                    return None
+                # foto_valida juzga por la extensión: el temporal tiene que llevar la nueva
+                corregido = cifrado_ficheros.ruta_temporal_clara(ruta)
+                os.replace(lista, corregido)
+                lista = corregido
+                temporales.append(lista)
+        if not seguridad.foto_valida(lista, cabecera_amplia=not preparar):      # sin preparar: la API de las apps
             return None
-        cifrado_ficheros.publicar(temporal, ruta)
+        cifrado_ficheros.publicar(lista, ruta)
     except (OSError, cifrado_ficheros.ErrorCifrado):
         return None
     finally:
-        try:
-            os.remove(temporal)
-        except OSError:
-            pass
+        for sobra in temporales:
+            try:
+                os.remove(sobra)
+            except OSError:
+                pass
     return nombre
 
 

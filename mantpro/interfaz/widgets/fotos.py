@@ -33,6 +33,7 @@ from PyQt6.QtGui import (QIcon, QPixmap, QFileSystemModel, QDesktopServices, QIm
 from ...idiomas import t
 from ...nucleo.seguridad import EXTENSIONES_VIDEO, es_video, foto_valida
 from ...nucleo import cifrado_ficheros
+from ...nucleo.fotos import preparar_foto
 from ..comun import _estilo_zona_arrastre, abrir_fichero_local, imagen_de, pixmap_de, tt
 
 class VisorFoto(QDialog):
@@ -165,6 +166,7 @@ class GaleriaFotosWidget(QWidget):
 
     def anadir_rutas(self, rutas):
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
+        no_validas = []                                   # un solo aviso por lote
         for i, origen in enumerate(rutas):
             if es_video(origen):
                 # Mismo límite y comprobación que los que llegan del móvil.
@@ -173,13 +175,28 @@ class GaleriaFotosWidget(QWidget):
                         "msg_video_no_valido", "No se puede añadir «{nombre}»: pasa de 100 MB o no es un vídeo válido."
                     ).format(nombre=os.path.basename(origen)))
                     continue
-            elif QPixmap(origen).isNull(): continue
             nuevo = f"pc_galeria_{ts}_{i}{os.path.splitext(origen)[1].lower()}"
+            lista = origen
             try:
-                cifrado_ficheros.importar(origen, self._ruta(nuevo))
+                if not es_video(origen):          # las grandes se reducen y la extensión equivocada se corrige
+                    carpeta = os.path.dirname(self._ruta(nuevo))
+                    preparada = preparar_foto(origen, origen, carpeta_temporal=carpeta)
+                    if preparada is not None:
+                        lista, final = preparada
+                    if preparada is None or QPixmap(lista).isNull():
+                        no_validas.append(os.path.basename(origen))
+                        continue
+                    nuevo = f"pc_galeria_{ts}_{i}{os.path.splitext(final)[1].lower()}"
+                cifrado_ficheros.importar(lista, self._ruta(nuevo))
                 self._anadir_item(nuevo)
             except Exception as e:
                 QMessageBox.critical(self, t("title_error"), str(e))
+            finally:
+                if lista != origen:
+                    os.remove(lista)
+        if no_validas:
+            QMessageBox.warning(self, t("title_error"), t("msg_no_imagen_valida") + "\n\n"
+                                + t("lbl_error_foto").format(nombre=", ".join(no_validas)))
         self._actualizar_titulo()
 
     def elegir_fotos(self):

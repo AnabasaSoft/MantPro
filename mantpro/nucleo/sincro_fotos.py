@@ -99,7 +99,8 @@ def _es_documento(nombre):
 
 
 FOTOS = TipoFichero("fotos", CARPETA_FOTOS, ARCHIVO_ESTADO, "/sync/fotos", "fotos", _es_foto,
-                    lambda carpeta: fotos_en_uso(carpeta), tamano_maximo, foto_valida, "foto_no_existe",
+                    lambda carpeta: fotos_en_uso(carpeta), tamano_maximo,
+                    lambda ruta: foto_valida(ruta, cabecera_amplia=True), "foto_no_existe",
                     {"foto_no_valida", "foto_demasiado_grande", "tipo_no_permitido", "nombre_invalido", "foto_vacia"})
 DOCUMENTOS = TipoFichero("documentos", "documentos_maquinas", "sync_documentos.json", "/sync/documentos", "documentos",
                          _es_documento, lambda carpeta: documentos_en_uso(carpeta), lambda nombre: TAMANO_MAXIMO_DOCUMENTO,
@@ -107,6 +108,7 @@ DOCUMENTOS = TipoFichero("documentos", "documentos_maquinas", "sync_documentos.j
                          {"documento_no_valido", "documento_demasiado_grande", "tipo_no_permitido", "nombre_invalido",
                           "documento_vacio"}, limpia_sin_uso=True)
 _cerrojo = FOTOS.cerrojo                             # una sola pasada de fotos a la vez (nombre de siempre)
+SEGUNDOS_RECHAZO_BAJADA = 7 * 24 * 3600              # una bajada rechazada se reintenta pasado este tiempo
 SEGUNDOS_LIMPIEZA = 3600                             # un documento sin uso no se borra hasta que lleva así una hora
 
 
@@ -498,7 +500,14 @@ def sincronizar(carpeta=None, nube_fotos=None, progreso=None, parar=None, tipo=F
             e["sin_subir"] = None              # volvió a poder subir (o no había nada que subir)
 
         # --- bajar lo que usan los datos de este PC y falta aquí
-        necesarias = sorted(n for n in usadas if n not in locales and n in en_nube) if usadas_conocidas else []
+        necesarias = []
+        for n in sorted(usadas) if usadas_conocidas else []:
+            if n in locales or n not in en_nube:
+                continue
+            if _rechazo_vigente(e["rechazadas"].get(n), en_nube[n]):          # ya se bajó y no valía
+                resumen["rechazadas"] += 1
+                continue
+            necesarias.append(n)
         for i, n in enumerate(necesarias):
             if parado():
                 return resumen, "parado"
@@ -514,7 +523,11 @@ def sincronizar(carpeta=None, nube_fotos=None, progreso=None, parar=None, tipo=F
                 continue
             if resultado == "guardada":
                 resumen["bajadas"] += 1
+                e["rechazadas"].pop(n, None)
             else:
+                if resultado == "no_valida":
+                    e["rechazadas"][n] = {"bytes": en_nube[n], "fecha": nube._ahora_iso(),
+                                          "motivo": "foto_no_valida" if tipo is FOTOS else "documento_no_valido"}
                 resumen["rechazadas"] += 1
 
         e["ultima"] = nube._ahora_iso()
@@ -526,10 +539,23 @@ def sincronizar(carpeta=None, nube_fotos=None, progreso=None, parar=None, tipo=F
         tipo.cerrojo.release()
 
 
+def _rechazo_vigente(rechazo, tamano):
+    """True si [rechazo] (un apunte de `rechazadas`) sigue valiendo para no volver a bajar ese fichero: mismo tamaño y
+    de hace menos de SEGUNDOS_RECHAZO_BAJADA (un fallo pasajero no lo deja sin bajar para siempre). Sin fecha, caducado."""
+    if not rechazo or rechazo.get("bytes") != tamano:
+        return False
+    try:
+        desde = datetime.fromisoformat(rechazo["fecha"])
+        pasado = (datetime.now(timezone.utc).replace(tzinfo=None) - desde).total_seconds()
+    except (KeyError, ValueError, TypeError):
+        return False
+    return 0 <= pasado < SEGUNDOS_RECHAZO_BAJADA
+
+
 def _bajar_foto(carpeta, nombre, nube_fotos, esperado, tipo=FOTOS):
     """Baja un fichero de la nube directamente a un temporal (por trozos, nunca entero en memoria), comprobando que
     de verdad es lo que dice su extensión (lo que llega de fuera no es de fiar), y lo publica de golpe.
-    Devuelve (estado, error): estado "guardada", "rechazada" o "cortada" (el tamaño no es el que dice la nube:
+    Devuelve (estado, error): estado "guardada", "rechazada", "no_valida" (no es lo que dice su extensión) o "cortada" (el tamaño no es el que dice la nube:
     no se guarda y se reintenta en la próxima pasada); con error de la nube, (None, error)."""
     if not es_sincronizable(nombre, tipo):
         return "rechazada", None
@@ -554,7 +580,7 @@ def _bajar_foto(carpeta, nombre, nube_fotos, esperado, tipo=FOTOS):
             print(f"Sincro: {nombre} ha llegado con {escritos} bytes y la nube dice {esperado}: no se guarda")
             return "cortada", None
         if not escritos or not tipo.valido(temporal):          # la validación se hace sobre el claro, antes de cifrar
-            return "rechazada", None
+            return "no_valida", None
         cifrado_ficheros.publicar(temporal, destino)      # cifra si toca, permisos configurados y os.replace
         return "guardada", None
     except (OSError, cifrado_ficheros.ErrorCifrado):

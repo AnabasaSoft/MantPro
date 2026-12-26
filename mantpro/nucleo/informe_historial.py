@@ -25,7 +25,7 @@ from .. import idiomas
 from . import checklists as _checklists, consumos, contratas as _contratas, firmas as _firmas, graficos_pdf, mano_obra, usuarios
 from . import cifrado_ficheros
 from .fotos import _RE_GALERIA, fotos_galeria
-from .seguridad import es_video
+from .seguridad import FORMATOS_PILLOW, MAXIMO_CABECERA_JPEG_AMPLIA, MAXIMO_PIXELES_FOTO, cabecera_gif, cabecera_jpeg, es_video
 
 
 def _tt(clave, defecto):
@@ -178,10 +178,23 @@ def generar_csv(datos, salida, mapa_maquinas, admin=None):
 
 
 def _abrir_foto(ruta):
-    """Imagen de Pillow de la foto [ruta], descifrándola si está cifrada (Image.open(ruta) no sabe leerlas)."""
+    """Imagen de Pillow de la foto [ruta], descifrándola si está cifrada (Image.open(ruta) no sabe leerlas).
+    Solo en el formato de su extensión y sin pasar de MAXIMO_PIXELES_FOTO (puede haber fotos guardadas de antes de
+    comprobarlo); si no, ValueError y la foto no entra en el informe."""
     from io import BytesIO
     from PIL import Image as ImagenPIL
-    return ImagenPIL.open(BytesIO(cifrado_ficheros.leer(ruta)))
+    formato = FORMATOS_PILLOW.get(os.path.splitext(ruta)[1].lower())
+    if formato is None:
+        raise ValueError("foto_no_valida")
+    flujo = BytesIO(cifrado_ficheros.leer(ruta))
+    recorrido = {"JPEG": lambda f: cabecera_jpeg(f, tope_bytes=MAXIMO_CABECERA_JPEG_AMPLIA), "GIF": cabecera_gif}.get(formato)
+    if recorrido and recorrido(flujo) == "excesiva":            # puede haber fotos de antes de comprobarlo
+        raise ValueError("foto_no_valida")
+    imagen = ImagenPIL.open(flujo, formats=[formato])
+    if imagen.width * imagen.height > MAXIMO_PIXELES_FOTO:     # solo se ha leído la cabecera: aún sin decodificar
+        imagen.close()
+        raise ValueError("foto_demasiado_grande")
+    return imagen
 
 
 def _medidas(ruta_img):

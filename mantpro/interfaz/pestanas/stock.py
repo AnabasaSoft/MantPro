@@ -36,7 +36,8 @@ from ..dialogos.almacen import (DialogoHistorialAlmacen, DialogoConfigurarAlmace
                                 DialogoSeleccionarUbicacion)
 from ..widgets.ordenables import _ItemTablaOrdenable
 from ..widgets.fotos import VistaPreviaFoto
-from ...nucleo import cifrado_ficheros, usuarios, almacen, almacenes, consumos, ficha_stock, informe_stock
+from ...nucleo import usuarios, almacen, almacenes, consumos, ficha_stock, informe_stock
+from ...nucleo.fotos import importar_elegida, FotoNoValida
 
 # En QSettings (cada PC el suyo): posición de los divisores de la pestaña de stock.
 CLAVE_DIVISOR_STOCK = "stock_divisor_tabla"          # tabla ↕ historial
@@ -540,14 +541,17 @@ class PestanaStock:
         except Exception as e:
             QMessageBox.critical(self, t("title_error"), str(e))
 
-    def _guardar_foto_material(self, ruta_origen):
+    def _guardar_foto_material(self, ruta_origen, anterior=None):
+        """El nombre con el que queda la foto elegida; si no vale, avisa y se queda [anterior]."""
         if not ruta_origen: return None
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
         nuevo = f"almacen_{ts}{os.path.splitext(ruta_origen)[1]}"
         destino = os.path.join(self.carpeta_fotos, nuevo)
         try:
-            cifrado_ficheros.importar(ruta_origen, destino)
-            return nuevo
+            return importar_elegida(ruta_origen, destino)
+        except FotoNoValida:
+            QMessageBox.warning(self, t("title_error"), t("msg_no_imagen_valida"))
+            return anterior
         except Exception:
             return None
 
@@ -585,7 +589,7 @@ class PestanaStock:
             elif os.path.dirname(os.path.abspath(d["ruta_foto_seleccionada"])) == os.path.abspath(self.carpeta_fotos):
                 foto_final = os.path.basename(d["ruta_foto_seleccionada"])
             else:
-                foto_final = self._guardar_foto_material(d["ruta_foto_seleccionada"])
+                foto_final = self._guardar_foto_material(d["ruta_foto_seleccionada"], material.get("foto"))
             d["foto"] = foto_final
             self._guardar_material(material_id, d)
 

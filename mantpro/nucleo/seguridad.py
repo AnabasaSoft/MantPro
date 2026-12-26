@@ -245,13 +245,21 @@ def _solo_trozos_faciles(clave, usuario, nivel=0):
 # EXTENSIONES_FOTO; donde haga falta distinguirlos (para enseñarlos), es_video().
 EXTENSIONES_VIDEO = {".mp4", ".m4v", ".mov", ".3gp", ".webm"}
 EXTENSIONES_FOTO = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp", ".heic", ".heif"} | EXTENSIONES_VIDEO
-# Formatos que Pillow sabe abrir; HEIC/HEIF no, y se aceptan solo por extensión.
-_COMPROBABLES = {".jpg", ".jpeg", ".png", ".webp", ".gif", ".bmp"}
+# Formatos que Pillow sabe abrir, por extensión; HEIC/HEIF no, y se comprueban por su cabecera (_heif_valido).
+# Se abre SIEMPRE con `formats=` el de la extensión: Pillow reconoce el formato por el contenido y un «.jpg» que sea
+# PostScript acabaría ejecutando Ghostscript al cargarlo.
+FORMATOS_PILLOW = {".jpg": "JPEG", ".jpeg": "JPEG", ".png": "PNG", ".webp": "WEBP", ".gif": "GIF", ".bmp": "BMP"}
 TAMANO_MAXIMO_FOTO = 30 * 1024 * 1024      # 30 MB por foto
 TAMANO_MAXIMO_VIDEO = 100 * 1024 * 1024    # 100 MB por vídeo (el móvil graba como mucho 30 s)
 # Por envío: una colección con varios vídeos y fotos. Flask guarda en disco lo que recibe,
 # así que esto no se queda entero en memoria.
 TAMANO_MAXIMO_PETICION = 1024 * 1024 * 1024
+# Tope de píxeles de una foto: el umbral de aviso por defecto de Pillow (Image.MAX_IMAGE_PIXELS), fijo aquí para que
+# no cambie con su versión. El tamaño en bytes no basta: una imagen muy comprimible (un PNG de un color) cabe de
+# sobra en 30 MB y luego se descomprime a cientos de MB al hacer el PDF del historial.
+MAXIMO_PIXELES_FOTO = 89_478_485
+# Marcas principales de la caja «ftyp» de HEIC/HEIF (también las usa MantPro Cloud, servidor/fotos.py)
+MARCAS_HEIF = {b"heic", b"heix", b"hevc", b"hevx", b"heim", b"heis", b"hevm", b"hevs", b"mif1", b"msf1"}
 
 
 def es_video(nombre):
@@ -273,10 +281,158 @@ def _video_valido(extension, cabecera):
     return cabecera[4:8] == b"ftyp"
 
 
-def foto_valida(ruta):
+def _heif_valido(cabecera):
+    """Comprobación ligera de HEIC/HEIF: caja «ftyp» en los bytes 4-8 con una marca principal (8-12) de HEIF."""
+    return cabecera[4:8] == b"ftyp" and cabecera[8:12] in MARCAS_HEIF
+
+
+# Cabecera de un JPEG (lo que va antes del primer escaneo). Pillow la lee en Python y junta los APP1 «Exif» con coste
+# cuadrático, así que se acota ANTES de dársela. Una foto real (EXIF, ICC, XMP extendido, MPF) queda muy por debajo;
+# las imágenes añadidas de MPF/Ultra HDR van tras el final de la primera y no cuentan.
+MAXIMO_CABECERA_JPEG = 4 * 1024 * 1024
+MAXIMO_SEGMENTOS_JPEG = 1000
+# Tope aparte, siempre (también con la cabecera amplia), para lo que a Pillow le cuesta procesar, sumado: APP1 «Exif»
+# (los concatena, cuadrático), DQT (cuadrático dentro del segmento) y SOF y APP13 (bucles en Python)
+MAXIMO_COSTOSOS_JPEG = 4 * 1024 * 1024
+# Para lo que llega de las apps y de la sincronización (y el informe que lo enseña): las fotos «Lens Blur» guardan más
+# de 4 MB de XMP extendido, en trozos de ~64 KB (~250 segmentos en 16 MB)
+MAXIMO_CABECERA_JPEG_AMPLIA = 16 * 1024 * 1024
+# Siguiente marcador con longitud (o desconocido). El relleno (FF FF), los FF00 y los que Pillow toma sin longitud
+# (C8, D0-D9, F0-FD) se saltan aquí, en C
+_RE_MARCADOR_JPEG = re.compile(rb"\xff[^\x00\xc8\xd0-\xd9\xf0-\xfd\xff]")
+
+
+def cabecera_jpeg(flujo, bloque=1 << 16, tope_bytes=MAXIMO_CABECERA_JPEG, tope_segmentos=MAXIMO_SEGMENTOS_JPEG):
+    """Recorre los marcadores del JPEG de [flujo] desde el SOI hasta el primer SOS, como Pillow, por bloques y sin leer
+    el contenido de los segmentos; no mira nada más allá del SOS. Devuelve:
+    - «excesiva»: antes del SOS hay más de [tope_bytes] bytes o de [tope_segmentos] segmentos,
+      o más de MAXIMO_COSTOSOS_JPEG bytes de segmentos costosos (ver arriba);
+    - «sin_escaneo»: no es un JPEG o no se llega a un SOS;
+    - «por_filas»: secuencial (SOF0/SOF1) y el primer escaneo lleva todos los componentes: libjpeg lo decodifica por
+      filas. Lo decide al leer ese SOS; un segundo escaneo sería un error, no un búfer con la imagen entera;
+    - «entera»: cualquier otro: libjpeg guarda los coeficientes de la imagen entera, aunque se pida reducida."""
+    flujo.seek(0)
+    if flujo.read(3) != b"\xff\xd8\xff":
+        return "sin_escaneo"
+    flujo.seek(2)                                # tras el SOI
+    datos, pos, base = b"", 0, 2                 # base: posición de datos[0] en el fichero
+
+    def hay(cuantos):
+        nonlocal datos, pos, base
+        while len(datos) - pos < cuantos:
+            mas = flujo.read(bloque)
+            if not mas:
+                return False
+            base += pos
+            datos, pos = datos[pos:] + mas, 0
+        return True
+
+    marcos, secuencial, componentes, segmentos, costosos = 0, False, None, 0, 0
+    while True:
+        marcador = _RE_MARCADOR_JPEG.search(datos, pos)
+        if marcador is None:
+            pos = max(pos, len(datos) - 1)       # el último byte puede ser el FF del siguiente
+            if base + pos > tope_bytes:
+                return "excesiva"
+            if not hay(len(datos) - pos + 1):
+                return "sin_escaneo"
+            continue
+        pos = marcador.start()
+        if base + pos > tope_bytes:
+            return "excesiva"
+        codigo = datos[pos + 1]
+        if codigo < 0xC0 or not hay(4):          # con un marcador desconocido Pillow también se para
+            return "sin_escaneo"
+        if codigo == 0xDA:                       # SOS
+            if marcos == 1 and secuencial and hay(5) and datos[pos + 4] == componentes:
+                return "por_filas"
+            return "entera"
+        segmentos += 1
+        largo = 2 + max(2, int.from_bytes(datos[pos + 2:pos + 4], "big"))      # con el marcador
+        if segmentos > tope_segmentos:
+            return "excesiva"
+        sof = 0xC0 <= codigo <= 0xCF and codigo not in (0xC4, 0xCC) or codigo == 0xDE
+        # De un APP1 solo se miran sus 6 primeros bytes
+        if sof or codigo in (0xDB, 0xED) or codigo == 0xE1 and hay(10) and datos[pos + 4:pos + 10] == b"Exif\0\0":
+            costosos += largo
+            if costosos > MAXIMO_COSTOSOS_JPEG:
+                return "excesiva"
+        if sof:
+            marcos += 1
+            secuencial = codigo in (0xC0, 0xC1)
+            componentes = datos[pos + 9] if hay(10) else None
+        if len(datos) - pos >= largo:
+            pos += largo
+        else:
+            salto = largo - (len(datos) - pos)
+            flujo.seek(salto, 1)
+            base += len(datos) + salto
+            datos, pos = b"", 0
+
+
+# Cabecera de un GIF (lo que va antes de la primera imagen). Al abrirlo, Pillow concatena los sub-bloques de comentario
+# con coste cuadrático. Los fotogramas siguientes solo los lee si se le piden (seek), y aquí no se le piden.
+MAXIMO_CABECERA_GIF = 1024 * 1024
+MAXIMO_BLOQUES_GIF = 1000                    # extensiones y sub-bloques juntos
+
+
+def cabecera_gif(flujo):
+    """Recorre el GIF de [flujo] hasta el primer descriptor de imagen, leyendo como Pillow al abrirlo y saltando el
+    contenido de los sub-bloques. Devuelve «bien»; «excesiva» (antes de la primera imagen, las extensiones pasan de
+    MAXIMO_CABECERA_GIF bytes o de MAXIMO_BLOQUES_GIF bloques) o «sin_imagen» (no es un GIF, está cortado o no tiene).
+    Cada vuelta consume al menos un byte: termina siempre."""
+    flujo.seek(0)
+    pantalla = flujo.read(13)
+    if len(pantalla) < 13 or pantalla[:6] not in (b"GIF87a", b"GIF89a"):
+        return "sin_imagen"
+    if pantalla[10] & 128:                       # paleta global
+        flujo.seek(3 << ((pantalla[10] & 7) + 1), 1)
+    total, bloques = 0, 0
+
+    def sub_bloque():
+        """El tamaño del sub-bloque saltado; 0 si es el terminador o el fichero se acaba."""
+        nonlocal total, bloques
+        tamano = flujo.read(1)
+        if not tamano or not tamano[0]:
+            return 0
+        total += tamano[0] + 1
+        bloques += 1
+        flujo.seek(tamano[0], 1)
+        return tamano[0]
+
+    while total <= MAXIMO_CABECERA_GIF and bloques <= MAXIMO_BLOQUES_GIF:
+        marca = flujo.read(1)
+        if marca == b",":
+            return "bien"
+        if not marca or marca == b";":
+            return "sin_imagen"
+        if marca != b"!":                        # byte suelto: Pillow también lo salta, de uno en uno
+            total += 1
+            continue
+        bloques += 1
+        etiqueta = flujo.read(1)
+        if not etiqueta:
+            return "sin_imagen"
+        if etiqueta == b"\xff":                  # aplicación: la de NETSCAPE lleva un sub-bloque más antes del resto
+            inicio = flujo.tell()
+            netscape = flujo.read(12)[1:] == b"NETSCAPE2.0"
+            flujo.seek(inicio)
+            if sub_bloque() and netscape:
+                sub_bloque()
+        elif not sub_bloque() and etiqueta == b"\xfe":
+            continue                             # comentario vacío: ahí acaba
+        # fuera de los comentarios Pillow sigue leyendo aunque el primero fuera ya el terminador
+        while sub_bloque() and total <= MAXIMO_CABECERA_GIF and bloques <= MAXIMO_BLOQUES_GIF:
+            pass
+    return "excesiva"
+
+
+def foto_valida(ruta, cabecera_amplia=False):
     """True si el fichero tiene extensión de imagen o de vídeo, no pasa del tamaño
     máximo de su tipo y es de verdad lo que dice su extensión (las imágenes que
-    Pillow conoce, abriéndolas; los vídeos, por su cabecera)."""
+    Pillow conoce, abriéndolas y sin pasar de MAXIMO_PIXELES_FOTO; los vídeos y
+    HEIC/HEIF, por su cabecera). [cabecera_amplia]: admite la cabecera de un JPEG hasta
+    MAXIMO_CABECERA_JPEG_AMPLIA (lo que mandan las apps y la sincronización)."""
     extension = os.path.splitext(ruta)[1].lower()
     if extension not in EXTENSIONES_FOTO:
         return False
@@ -292,11 +448,27 @@ def foto_valida(ruta):
                 return _video_valido(extension, f.read(16))
         except OSError:
             return False
-    if extension not in _COMPROBABLES:
-        return True
+    if extension not in FORMATOS_PILLOW:          # solo quedan .heic y .heif
+        try:
+            with open(ruta, "rb") as f:
+                return _heif_valido(f.read(16))
+        except OSError:
+            return False
     try:
         from PIL import Image
-        with Image.open(ruta) as imagen:
+        if FORMATOS_PILLOW[extension] == "JPEG":      # antes de Pillow; si no llega a un SOS, que decida él
+            with open(ruta, "rb") as f:
+                tope = MAXIMO_CABECERA_JPEG_AMPLIA if cabecera_amplia else MAXIMO_CABECERA_JPEG
+                if cabecera_jpeg(f, tope_bytes=tope) == "excesiva":
+                    return False
+        elif FORMATOS_PILLOW[extension] == "GIF":
+            with open(ruta, "rb") as f:
+                if cabecera_gif(f) != "bien":
+                    return False
+        with Image.open(ruta, formats=[FORMATOS_PILLOW[extension]]) as imagen:
+            ancho, alto = imagen.size
+            if ancho * alto > MAXIMO_PIXELES_FOTO:
+                return False
             imagen.verify()
         return True
     except Exception:
@@ -346,7 +518,11 @@ def comprobar_documento(ruta, nombre=None):
     # cabecera): un PNG llamado .jpg se rechaza aquí, con un mensaje claro, y no se queda bloqueado al subirlo.
     try:
         from PIL import Image
-        with Image.open(ruta) as imagen:
+        if _FORMATO_DE_EXTENSION[extension] == "JPEG":
+            with open(ruta, "rb") as f:
+                if cabecera_jpeg(f) == "excesiva":
+                    return "documento_no_valido"
+        with Image.open(ruta, formats=[_FORMATO_DE_EXTENSION[extension]]) as imagen:
             if imagen.format != _FORMATO_DE_EXTENSION[extension]:
                 return "documento_no_valido"
             imagen.verify()

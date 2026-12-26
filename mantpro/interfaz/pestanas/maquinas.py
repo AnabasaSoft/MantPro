@@ -38,6 +38,7 @@ from ..widgets.fotos import VisorFoto
 from ..widgets.graficos import GraficoCircularTrabajos
 from ..widgets.ordenables import _ItemArbolOrdenable, _ItemTablaOrdenable
 from ...nucleo import almacen, cifrado_ficheros, documentos, etiquetas, ficha_maquinas, historial, informe_repuestos, maquinas, seguridad, sedes, usuarios
+from ...nucleo.fotos import importar_elegida, FotoNoValida
 
 class PestanaMaquinas:
     """Pestaña «Máquinas»: árbol, fotos e indicadores.
@@ -756,23 +757,26 @@ class PestanaMaquinas:
         QMessageBox.information(self, t("tab_historial"),
                                 f"{d['fecha']}  ·  {d['autor']}\n\n{d['texto']}" + (f"\n\n{etiquetas}" if etiquetas else ""))
 
-    def _guardar_foto_maquina(self, ruta_origen):
+    def _guardar_foto_maquina(self, ruta_origen, anterior=None):
+        """El nombre con el que queda la foto elegida; si no vale, avisa y se queda [anterior]."""
         if not ruta_origen: return None
         ts = datetime.now().strftime("%Y%m%d_%H%M%S")
         nuevo = f"maquina_{ts}{os.path.splitext(ruta_origen)[1]}"
         destino = os.path.join(self.carpeta_fotos, nuevo)
         try:
-            cifrado_ficheros.importar(ruta_origen, destino)
-            return nuevo
+            return importar_elegida(ruta_origen, destino)
+        except FotoNoValida:
+            QMessageBox.warning(self, t("title_error"), t("msg_no_imagen_valida"))
+            return anterior
         except Exception:
             return None
 
-    def _resolver_foto_maquina(self, datos):
+    def _resolver_foto_maquina(self, datos, anterior=None):
         if not datos["ruta_foto_seleccionada"]:
             return None
         if os.path.dirname(os.path.abspath(datos["ruta_foto_seleccionada"])) == os.path.abspath(self.carpeta_fotos):
             return os.path.basename(datos["ruta_foto_seleccionada"])
-        return self._guardar_foto_maquina(datos["ruta_foto_seleccionada"])
+        return self._guardar_foto_maquina(datos["ruta_foto_seleccionada"], anterior)
 
     def _maquina_nueva(self):
         if not usuarios.es_admin(): return
@@ -814,7 +818,7 @@ class PestanaMaquinas:
         dlg = DialogoEditarMaquina(self, maquina=maquina, excluir_ids=excluir)
         if dlg.exec():
             datos = dlg.get_data()
-            foto = self._resolver_foto_maquina(datos)
+            foto = self._resolver_foto_maquina(datos, maquina.get("foto"))
             # Lo hace el núcleo, igual que MantPro Web; una máquina raíz puede cambiar de sede (con sus submáquinas
             # y sus trabajos)
             try:

@@ -35,10 +35,10 @@ from ..dialogos.trabajos import CompleteDialog, DialogoEditarPendiente
 from ..widgets.deshacer import avisar_error_borrado, mostrar_deshacer, texto_confirmar
 from ..dialogos.firma import firma_para_cierre
 from ..widgets.fotos import GaleriaFotosWidget
-from ...nucleo import cifrado_ficheros, usuarios, checklists, sedes, contratas
+from ...nucleo import usuarios, checklists, sedes, contratas
 from ...nucleo import pendientes as pendientes_nucleo
 from ..dialogos.checklists import llenar_combo_plantillas, rellenar_para
-from ...nucleo.fotos import fotos_galeria
+from ...nucleo.fotos import fotos_galeria, importar_elegida, FotoNoValida
 
 class PestanaPendientes:
     """Pestaña «Pendientes»: trabajos por hacer.
@@ -459,7 +459,10 @@ class PestanaPendientes:
                     ts = datetime.now().strftime('%Y%m%d_%H%M%S')
                     nombre_final = f"pc_edit_{ts}_{nombre_final}"
                     destino = os.path.join(self.carpeta_fotos, nombre_final)
-                    try: cifrado_ficheros.importar(nueva_foto, destino)
+                    try: nombre_final = importar_elegida(nueva_foto, destino)
+                    except FotoNoValida:
+                        QMessageBox.warning(self, t("title_error"), t("msg_no_imagen_valida"))
+                        nombre_final = os.path.basename(ruta_foto_actual) if ruta_foto_actual else None
                     except: pass
             try:
                 guardado = pendientes_nucleo.editar(

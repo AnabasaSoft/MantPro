@@ -25,10 +25,14 @@ import sys
 import os
 from PyQt6.QtWidgets import QCheckBox
 from PyQt6.QtCore import QSettings, QTranslator, QLibraryInfo
+from PyQt6.QtGui import QImageReader
 from .qt_traducciones_extra import COMPLEMENTOS, TRADUCCIONES, TraductorQtExtra
 
 from ..idiomas import t
 from ..nucleo import maquinas, frecuencias, cifrado_ficheros
+
+# Qt no carga imágenes de más de 256 MB ya decodificadas (unos 64 MP): menos que MAXIMO_PIXELES_FOTO (4 bytes por píxel)
+QImageReader.setAllocationLimit(384)
 
 def tt(clave, defecto):
     """t() con texto por defecto: si la clave aún no está en idiomas.py,
