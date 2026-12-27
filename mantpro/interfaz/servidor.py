@@ -2071,17 +2071,20 @@ class ServidorSincronizacion(QThread):
                         ultima_antes = con_ult.execute("SELECT COALESCE(MAX(id), 0) FROM tareas").fetchone()[0]
                     finally:
                         con_ult.close()
+                # El título, con el mismo tope y sin marcas de foto, como en las demás rutas de los móviles
+                titulo = pendientes_nucleo.recortar_texto(_sin_marcas(request.form.get('titulo') or "Sin Título"),
+                                                          pendientes_nucleo.MAX_TITULO)
                 tarea_nueva = avisos_nucleo.completar(
                     self._lector, g.usuario_mantpro, id_aviso, fecha=request.form.get('fecha_custom') or None,
                     lista=(lista, request.form.get('checklist_plantilla', '')) if lista else None,
                     valor_lectura=contadores.numero_api(lectura) if lectura else None,
                     repuestos=materiales,
                     minutos=self._leer_minutos(minutos_txt), personas=personas,
-                    titulo=request.form.get('titulo') or "Sin Título", lectura_fecha=request.form.get('lectura_fecha') or None,
+                    titulo=titulo, lectura_fecha=request.form.get('lectura_fecha') or None,
                     lectura_uid=request.form.get('lectura_uid') or None, origen="movil", estricto=False,
                     firma=firma_f or None, firma_nombre=firma_n, firma_motivo=firma_m, sin_autor=sin_autor)
                 if sin_autor and tarea_nueva > ultima_antes:      # un reintento reutiliza el trabajo ya creado: no se vuelve a apuntar
-                    _auditar_autor_generico(request.form.get('titulo') or "", tarea_nueva)
+                    _auditar_autor_generico(titulo, tarea_nueva)
                 if materiales:
                     self.stock_actualizado.emit()
                 self.pendiente_actualizado.emit()
