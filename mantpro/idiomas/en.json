@@ -2166,5 +2166,17 @@
   "aud_f_ficha_tecnica": "Technical data sheet",
   "imp_aviso_ficha_limite": "The technical data sheet holds at most {n} rows: the extra ones are not imported.",
   "imp_aviso_ficha_repetida": "There are repeated columns ({nombres}): each one is a separate row of the technical data sheet.",
-  "msg_ficha_no_guardada": "The machine has been saved, but its technical data sheet has not. Edit the machine to try again."
+  "msg_ficha_no_guardada": "The machine has been saved, but its technical data sheet has not. Edit the machine to try again.",
+  "adj_grupo": "📎 Attachments",
+  "adj_btn_anadir": "➕ Add…",
+  "adj_msg_confirmar_quitar": "Remove “{titulo}”?",
+  "adj_msg_confirmar_quitar_varios": "Remove {n} attachments?\n\n{lista}",
+  "adj_msg_no_cambiados": "These attachments could not be changed:",
+  "adj_msg_pedido_y_sus": "Its {n} attachments will also be deleted.",
+  "adj_err_solo_admin": "Only an administrator can view or change attachments.",
+  "adj_err_max": "At most {n} attachments per job, pending task or order.",
+  "adj_err_destino": "The job, pending task or order no longer exists.",
+  "aud_f_adjunto_anadido": "Attachment added",
+  "aud_f_adjunto_quitado": "Attachment removed",
+  "aud_f_adjunto_renombrado": "Attachment renamed"
 }

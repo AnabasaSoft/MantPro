@@ -33,7 +33,7 @@ from ..comun import _estilo_check_etiqueta, traducir_tags_bd, tt
 from ..widgets.deshacer import avisar_error_borrado, mostrar_deshacer, texto_confirmar
 from ..dialogos.firma import mostrar_firma
 from ..dialogos.trabajos import EditDialog
-from ...nucleo import usuarios, checklists, consumos, contratas, firmas, mano_obra, historial, trabajos, maquinas
+from ...nucleo import adjuntos, usuarios, checklists, consumos, contratas, firmas, mano_obra, historial, trabajos, maquinas
 from ..dialogos.checklists import DialogoRellenarChecklist, resumen_texto, texto_tiempo_export
 
 # Colores de las filas por tipo (historial.clase): ((fondo, letra) en tema oscuro, (fondo, letra) en claro)
@@ -60,6 +60,7 @@ class PestanaHistorial:
         tiempos = mano_obra.tiempos_de([f[0] for f in data])
         de_firmas = firmas.de_trabajos(self.db, [f[0] for f in data])
         de_contratas = contratas.de_tareas([f[0] for f in data])
+        de_adjuntos = adjuntos.contar(usuarios.SESION_ACTUAL, "trabajo", [f[0] for f in data])     # {} si no es admin
         es_admin = usuarios.es_admin()
         moneda = consumos.moneda()
         rutas = maquinas.mapa_rutas_completas() if any(len(f) > 5 and f[5] for f in data) else {}
@@ -114,6 +115,8 @@ class PestanaHistorial:
                 desc_limpia += "\n\n✍️ " + texto_firma
                 if (de_firmas.get(id_t) or {}).get("firma"):      # firmado: se ve también sin pasar el ratón
                     desc_visual = "✍️ " + desc_visual
+            if de_adjuntos.get(id_t):
+                desc_visual += f"  📎 {de_adjuntos[id_t]}"
             oscuro = self._tema_actual == "oscuro"
             color_bg = color_fg = None
             colores = COLORES_FILA.get(historial.clase(tags))      # el tipo de fila lo decide el núcleo (también la web)
@@ -366,6 +369,7 @@ class PestanaHistorial:
                         QMessageBox.warning(self, t("aviso"), contratas.texto_error(str(e)))
                     return
                 dlg.contrata.aplicar_adjuntos(i)          # altas y bajas de adjuntos de contrata
+                dlg.adjuntos.aplicar("trabajo", i)
                 self.refresh_all()
                 if hasattr(self, 'arbol_maquinas'):
                     self.refrescar_arbol_maquinas()

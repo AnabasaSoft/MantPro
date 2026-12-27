@@ -34,13 +34,13 @@ si no, la referencia se guarda como «id:N» (el id local, estable porque entonc
 mientras la tabla siga sin uuid: con la sincronización ya activa se ignora (NULL), porque ese id no vale en otro PC. El hijo no repite la columna que lo une con su padre (`tarea_id`, `aviso_id`, `pendiente_id`).
 Hijos por tipo:
   trabajo   -> "checklist_resultados", "materiales" (trabajo_materiales, almacen.db), "adjuntos" (trabajo_adjuntos_contrata),
-               "lecturas" [{"uuid", "aviso_uuid"}] (lecturas de contador que apuntaban a él) y "aviso"
+               "adjuntos_trabajo" (trabajo_adjuntos), "lecturas" [{"uuid", "aviso_uuid"}] (lecturas de contador que apuntaban a él) y "aviso"
                {"aviso_uuid", "ultima_completada_anterior"} si al borrarlo dejó un aviso sin completar.
-  pendiente -> "borrador" (checklist_borradores, si había).
+  pendiente -> "borrador" (checklist_borradores, si había) y "adjuntos_trabajo" (trabajo_adjuntos).
   aviso     -> "borrador", "tareas" [uuid] y "lecturas" [uuid] que apuntaban a él (borrar_aviso les quita el aviso).
 "incompleto": true si, para no pasar de ~60 KB (la nube rechaza registros de más de 64 KB), se han quitado hijos.
 
-Mientras algo está en la papelera NINGÚN fichero suyo (fotos, firma, adjuntos de contrata) se borra del disco ni cuenta
+Mientras algo está en la papelera NINGÚN fichero suyo (fotos, firma, adjuntos) se borra del disco ni cuenta
 como huérfano: `fotos_en_uso`, `adjuntos_en_uso` y `textos_en_uso` lo dicen a las limpiezas (fotos.en_uso,
 contratas.en_uso, sincro_fotos…). Al restaurar se reinserta con id local y uuid NUEVOS (la nube guarda la baja del
 borrado: con uuid nuevo es un alta más).
@@ -334,6 +334,7 @@ def _instantanea(cons, tipo, id_local, extra):
     if tipo == "trabajo":
         datos["checklist_resultados"] = _filas_de(cons, "mant", "checklist_resultados", "tarea_id", id_local, ("tarea_id",))
         datos["adjuntos"] = _filas_de(cons, "mant", "trabajo_adjuntos_contrata", "tarea_id", id_local, ("tarea_id",))
+        datos["adjuntos_trabajo"] = _filas_de(cons, "mant", "trabajo_adjuntos", "tarea_id", id_local, ("tarea_id", "pendiente_id"))
         datos["materiales"] = _filas_de(cons, "alma", "trabajo_materiales", "tarea_id", id_local, ("tarea_id",))
         datos["lecturas"] = [{"uuid": _clave(cons, "mant", "lecturas_contador", f[0]),
                               "aviso_uuid": _uuid_de(cons, "mant.avisos_recurrentes", f[1])}
@@ -344,6 +345,8 @@ def _instantanea(cons, tipo, id_local, extra):
     elif tipo == "pendiente":
         datos["borrador"] = (_filas_de(cons, "mant", "checklist_borradores", "pendiente_id", id_local,
                                        ("aviso_id", "pendiente_id")) or [None])[0]
+        datos["adjuntos_trabajo"] = _filas_de(cons, "mant", "trabajo_adjuntos", "pendiente_id", id_local,
+                                              ("tarea_id", "pendiente_id"))
     else:
         datos["borrador"] = (_filas_de(cons, "mant", "checklist_borradores", "aviso_id", id_local,
                                        ("aviso_id", "pendiente_id")) or [None])[0]
@@ -362,7 +365,8 @@ def _tamano_registro(tipo, titulo, nombre, texto):
 
 def _a_texto(datos, tipo="", titulo="", nombre=""):
     """El JSON de [datos]; si el registro completo (ver `_tamano_registro`) pasa de MAX_BYTES, sin los hijos que más
-    ocupen (primero lo menos importante) y con "incompleto": true. Nunca falla (un trabajo enorme se guarda igual)."""
+    ocupen (primero lo menos importante) y con "incompleto": true. Nunca falla (un trabajo enorme se guarda igual).
+    "adjuntos_trabajo" no se quita nunca: sin él, sus ficheros dejarían de estar en uso y se borrarían."""
     texto = json.dumps(datos, ensure_ascii=False, separators=(",", ":"))
     for hijo in ("checklist_resultados", "borrador", "materiales", "lecturas", "tareas", "adjuntos"):
         if _tamano_registro(tipo, titulo, nombre, texto) <= MAX_BYTES:
@@ -490,6 +494,8 @@ def _reinsertar(cons, tipo, datos, uuid_papelera, creados):
             _insertar(cons, "mant", "checklist_resultados", h, {"tarea_id": nuevo}, u("checklist_resultados", i), creados)
         for i, h in enumerate(datos.get("adjuntos") or []):
             _insertar(cons, "mant", "trabajo_adjuntos_contrata", h, {"tarea_id": nuevo}, u("trabajo_adjuntos_contrata", i), creados)
+        for i, h in enumerate(datos.get("adjuntos_trabajo") or []):
+            _insertar(cons, "mant", "trabajo_adjuntos", h, {"tarea_id": nuevo, "pendiente_id": None}, u("trabajo_adjuntos", i), creados)
         for i, h in enumerate(datos.get("materiales") or []):
             _insertar(cons, "alma", "trabajo_materiales", h, {"tarea_id": nuevo}, u("trabajo_materiales", i), creados)
         for lec in datos.get("lecturas") or []:
@@ -502,6 +508,8 @@ def _reinsertar(cons, tipo, datos, uuid_papelera, creados):
         nuevo = _insertar(cons, "mant", "pendientes", datos["fila"], uuid_fijo=u("pendientes", 0), creados=creados)
         if datos.get("borrador"):
             _insertar(cons, "mant", "checklist_borradores", datos["borrador"], {"pendiente_id": nuevo}, u("checklist_borradores", 0), creados)
+        for i, h in enumerate(datos.get("adjuntos_trabajo") or []):
+            _insertar(cons, "mant", "trabajo_adjuntos", h, {"pendiente_id": nuevo, "tarea_id": None}, u("trabajo_adjuntos", i), creados)
         return nuevo
     nuevo = _insertar(cons, "mant", "avisos_recurrentes", datos["fila"], uuid_fijo=u("avisos_recurrentes", 0), creados=creados)
     if datos.get("borrador"):
@@ -701,6 +709,8 @@ def _migrar_datos(cons, tipo, d):
         fila("mant", "checklist_resultados", h)
     for h in d.get("adjuntos") or []:
         fila("mant", "trabajo_adjuntos_contrata", h)
+    for h in d.get("adjuntos_trabajo") or []:
+        fila("mant", "trabajo_adjuntos", h)
     for h in d.get("materiales") or []:
         fila("alma", "trabajo_materiales", h)
     fila("mant", "checklist_borradores", d.get("borrador"))
@@ -752,12 +762,13 @@ def _ficheros_de_adjuntos(datos_texto):
         datos = json.loads(datos_texto)
     except (TypeError, ValueError):
         return set()
-    return {a.get("fichero") for a in (datos.get("adjuntos") or []) if isinstance(a, dict) and a.get("fichero")}
+    return {a.get("fichero") for clave in ("adjuntos", "adjuntos_trabajo") for a in (datos.get(clave) or [])
+            if isinstance(a, dict) and a.get("fichero")}
 
 
 def _eliminar_filas(ids=None, antes_de=None):
     """Borra de la papelera las entradas [ids] (None = todas) o las de antes de [antes_de] y, ya fuera, los ficheros
-    de adjuntos de contrata que nadie más usa. Devuelve [(tipo, título)] de lo borrado."""
+    de adjuntos que nadie más usa. Devuelve [(tipo, título)] de lo borrado."""
     from . import contratas
     con = _con_mant()
     try:
@@ -875,7 +886,7 @@ def fotos_en_uso(con=None):
 
 
 def adjuntos_en_uso(con=None):
-    """Ficheros de adjuntos de contrata que guarda lo que hay en la papelera."""
+    """Ficheros de adjuntos (de contrata y de trabajos o pendientes) que guarda lo que hay en la papelera."""
     usados = set()
     for texto in textos_en_uso(con=con):
         usados |= _ficheros_de_adjuntos(texto)

@@ -2166,5 +2166,17 @@
   "aud_f_ficha_tecnica": "Fiche technique",
   "imp_aviso_ficha_limite": "La fiche technique accepte au maximum {n} lignes : les lignes en trop ne sont pas importées.",
   "imp_aviso_ficha_repetida": "Des colonnes sont répétées ({nombres}) : chacune est une ligne distincte de la fiche technique.",
-  "msg_ficha_no_guardada": "La machine a été enregistrée, mais pas sa fiche technique. Modifiez la machine pour réessayer."
+  "msg_ficha_no_guardada": "La machine a été enregistrée, mais pas sa fiche technique. Modifiez la machine pour réessayer.",
+  "adj_grupo": "📎 Pièces jointes",
+  "adj_btn_anadir": "➕ Ajouter…",
+  "adj_msg_confirmar_quitar": "Retirer « {titulo} » ?",
+  "adj_msg_confirmar_quitar_varios": "Retirer {n} pièces jointes ?\n\n{lista}",
+  "adj_msg_no_cambiados": "Impossible de modifier ces pièces jointes :",
+  "adj_msg_pedido_y_sus": "Ses {n} pièces jointes seront aussi supprimées.",
+  "adj_err_solo_admin": "Seul un administrateur peut voir ou modifier les pièces jointes.",
+  "adj_err_max": "Au maximum {n} pièces jointes par intervention, tâche en attente ou commande.",
+  "adj_err_destino": "L'intervention, la tâche en attente ou la commande n'existe plus.",
+  "aud_f_adjunto_anadido": "Pièce jointe ajoutée",
+  "aud_f_adjunto_quitado": "Pièce jointe retirée",
+  "aud_f_adjunto_renombrado": "Pièce jointe renommée"
 }

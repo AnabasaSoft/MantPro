@@ -648,6 +648,7 @@ on each piece of equipment over time.
 - **📸 Machine photo**: each machine or sub-machine can have an attached
   photo, shown in a box next to the tree when it is selected
 - **📋 Technical data sheet**: each machine's technical data as free "field: value" rows (manufacturer, serial number, year, max Ø…), with suggestions and copying from another machine; shown under the photo next to the latest counter values, in MantPro Web and in the app (offline), and importable from Excel.
+- **📎 Attachments**: quotes, invoices and photos saved on each job, pending job or purchase order (PDF and images, up to 100 MB), on the PC and in MantPro Web; they pass from the pending job to the job when it is completed, go to the trash with it and are included in backups. Administrators only.
 - **🔗 Link from each job**: when logging a new job (PC or phone) or editing
   an existing one, you can choose which machine/sub-machine it belongs to
 - **📊 In exports**: the linked machine or sub-machine appears as an extra

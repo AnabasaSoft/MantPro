@@ -2166,5 +2166,17 @@
   "aud_f_ficha_tecnica": "Fitxa tècnica",
   "imp_aviso_ficha_limite": "La fitxa tècnica admet com a màxim {n} files: les que sobren no s'importen.",
   "imp_aviso_ficha_repetida": "Hi ha columnes repetides ({nombres}): cadascuna és una fila diferent de la fitxa tècnica.",
-  "msg_ficha_no_guardada": "La màquina s'ha desat, però la seva fitxa tècnica no. Edita la màquina per tornar-ho a provar."
+  "msg_ficha_no_guardada": "La màquina s'ha desat, però la seva fitxa tècnica no. Edita la màquina per tornar-ho a provar.",
+  "adj_grupo": "📎 Adjunts",
+  "adj_btn_anadir": "➕ Afegeix…",
+  "adj_msg_confirmar_quitar": "Vols treure «{titulo}»?",
+  "adj_msg_confirmar_quitar_varios": "Vols treure {n} adjunts?\n\n{lista}",
+  "adj_msg_no_cambiados": "No s'han pogut canviar aquests adjunts:",
+  "adj_msg_pedido_y_sus": "També s'esborraran els seus {n} adjunts.",
+  "adj_err_solo_admin": "Només un administrador pot veure o canviar els adjunts.",
+  "adj_err_max": "Com a màxim {n} adjunts en cada treball, pendent o comanda.",
+  "adj_err_destino": "El treball, el pendent o la comanda ja no existeix.",
+  "aud_f_adjunto_anadido": "Adjunt afegit",
+  "aud_f_adjunto_quitado": "Adjunt tret",
+  "aud_f_adjunto_renombrado": "Adjunt reanomenat"
 }

@@ -667,6 +667,7 @@ interventions de chaque équipement dans le temps.
   photo jointe, visible dans un cadre à côté de l'arborescence en la
   sélectionnant
 - **📋 Fiche technique** : les données techniques de chaque machine sous forme de lignes « champ : valeur » libres (fabricant, n° de série, année, Ø max…), avec suggestions et copie depuis une autre machine ; elles s'affichent sous la photo avec la dernière valeur des compteurs, dans MantPro Web et dans l'application (hors connexion), et peuvent être importées depuis Excel.
+- **📎 Pièces jointes** : devis, factures et photos enregistrés dans chaque intervention, intervention en attente ou commande d'achat (PDF et images, jusqu'à 100 Mo), dans le PC et dans MantPro Web ; ils passent de l'intervention en attente à l'intervention à sa clôture, suivent celle-ci dans la corbeille et entrent dans les sauvegardes. Administrateurs uniquement.
 - **🔗 Association depuis chaque intervention** : en enregistrant une nouvelle
   intervention (PC ou mobile) ou en modifiant une intervention existante, on
   peut choisir à quelle machine/sous-machine elle appartient

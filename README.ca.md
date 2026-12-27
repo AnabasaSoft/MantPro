@@ -656,6 +656,7 @@ intervencions de cada equip al llarg del temps.
 - **📸 Foto de la màquina**: cada màquina o submàquina pot tenir una foto
   adjunta, visible en un requadre al costat de l'arbre en seleccionar-la
 - **📋 Fitxa tècnica**: les dades tècniques de cada màquina com a files «camp: valor» lliures (fabricant, nº de sèrie, any, Ø màx.…), amb suggeriments i còpia des d'una altra màquina; es veuen sota la foto juntament amb l'últim valor dels comptadors, a MantPro Web i a l'app (sense connexió), i es poden importar des d'Excel.
+- **📎 Adjunts**: ofertes, factures i fotos desades a cada treball, pendent o comanda de compra (PDF i imatges, fins a 100 MB), al PC i a MantPro Web; passen del pendent al treball en completar-lo, van amb ell a la paperera i entren a les còpies. Només per a administradors.
 - **🔗 Vincle des de cada treball**: en registrar un treball nou (PC o mòbil) o
   editar-ne un d'existent es pot triar a quina màquina/submàquina pertany
 - **📊 A les exportacions**: la màquina o submàquina vinculada apareix com a

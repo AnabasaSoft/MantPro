@@ -35,7 +35,7 @@ import re
 from datetime import datetime
 
 from .. import idiomas
-from . import almacen, checklists, consumos, contratas, firmas as _firmas, fotos as _fotos, mano_obra, maquinas, papelera, sedes, usuarios
+from . import adjuntos, almacen, checklists, consumos, contratas, firmas as _firmas, fotos as _fotos, mano_obra, maquinas, papelera, sedes, usuarios
 
 PRIORIDADES = ("Baja", "Media", "Alta", "Crítica")          # en el orden de los desplegables
 _ORDEN = {"Crítica": 0, "Alta": 1, "Media": 2, "Baja": 3}
@@ -507,10 +507,13 @@ def borrar_con_papelera(db, usuario, ids):
     """Como `borrar`, pero devuelve (cuántos, ids de la papelera creados): el «Deshacer» del PC los usa."""
     ids = list(ids)
     _accesibles(db, usuario, ids)
+    for i in ids:               # con adjuntos solo los borra un administrador (antes de tocar nada)
+        adjuntos.exigir_admin_si_tiene(usuario, "pendiente", i)
     n, en_papelera = 0, []
     for i in ids:
         pid = papelera.guardar(db, usuario, "pendiente", i)
         if db.borrar_pendiente(i):
+            adjuntos.borrar_de("pendiente", [i], conservar_ficheros=True)      # los ficheros siguen en la papelera
             n += 1
             if pid:
                 en_papelera.append(pid)
@@ -785,5 +788,6 @@ def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=N
         detalle = f"Lista de comprobación: {lista[1]} — " + ", ".join(
             f"{v} {k}" for k, v in checklists.recuento(checklists.normalizar_items(lista[0])).items() if v)
     checklists.borrar_borrador(checklists.clave_borrador("pendiente", pendiente_id))   # ya no hay lista a medias
+    adjuntos.pasar_a_trabajo(pendiente_id, tarea_id)        # sus adjuntos, al trabajo (antes de borrar el pendiente)
     db.borrar_pendiente(pendiente_id, motivo="completar", detalle=detalle)
     return tarea_id

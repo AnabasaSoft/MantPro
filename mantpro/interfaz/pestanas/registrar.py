@@ -39,6 +39,7 @@ from ...nucleo.fotos import importar_elegida, FotoNoValida
 from ..widgets.repuestos import RepuestosUsadosWidget
 from ..dialogos.firma import firma_para_cierre
 from ..widgets.tiempo import CampoTiempoTrabajo
+from ..widgets.adjuntos import CampoAdjuntos
 from ..widgets.contrata import CampoContrata
 from ...nucleo import contratas
 
@@ -109,6 +110,8 @@ class PestanaRegistrar:
         # Contrata externa que lo hizo (el importe, la factura y los adjuntos, solo para administradores)
         self.contrata_entry = CampoContrata(self, self.db)
         l.addWidget(self.contrata_entry)
+        self.adjuntos_entry = CampoAdjuntos(self, "trabajo")        # solo administradores
+        l.addWidget(self.adjuntos_entry)
         b_save =QPushButton(t("btn_guardar_registro")); b_save.setMinimumHeight(45); b_save.setStyleSheet("font-weight: bold; font-size: 14px; background-color: #2980b9; color: white;"); b_save.clicked.connect(self.save_entry); l.addWidget(b_save); l.addStretch()
         # Dentro de una zona con desplazamiento: en pantallas bajas (o al sacar
         # la ventana de maximizada) el formulario no cabe y, sin ella, Qt lo
@@ -190,6 +193,7 @@ class PestanaRegistrar:
         if tarea_id:
             self.contrata_entry.aplicar_adjuntos(tarea_id)     # los adjuntos, ya con el trabajo creado
             self.contrata_entry.vaciar()
+            self.adjuntos_entry.aplicar("trabajo", tarea_id); self.adjuntos_entry.vaciar()
             self.repuestos_entry.vaciar(); self.tiempo_entry.vaciar()
             self.statusBar().showMessage(t("msg_registro_guardado"), 4000)
             self.ire.clear(); self.idet.clear(); self.itag.clear()

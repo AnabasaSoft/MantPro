@@ -655,6 +655,7 @@ Einsätze jeder Anlage über die Zeit im Blick zu behalten.
 - **📸 Foto der Maschine**: Jede Maschine oder Untermaschine kann ein Foto
   haben, das beim Auswählen in einem Feld neben dem Baum erscheint
 - **📋 Technisches Datenblatt**: Die technischen Daten jeder Maschine als freie Zeilen „Feld: Wert“ (Hersteller, Seriennummer, Baujahr, max. Ø…), mit Vorschlägen und Kopieren von einer anderen Maschine; sie erscheinen unter dem Foto zusammen mit dem letzten Wert der Zähler, in MantPro Web und in der App (offline), und lassen sich aus Excel importieren.
+- **📎 Anhänge**: Angebote, Rechnungen und Fotos, die in jeder Arbeit, offenen Arbeit oder Einkaufsbestellung gespeichert werden (PDF und Bilder, bis 100 MB), im PC und in MantPro Web; sie gehen beim Abschluss der offenen Arbeit auf die Arbeit über, wandern mit ihr in den Papierkorb und fließen in die Sicherungen ein. Nur für Administratoren.
 - **🔗 Verknüpfung aus jeder Arbeit**: Beim Erfassen einer neuen Arbeit (PC oder Handy)
   oder beim Bearbeiten einer vorhandenen lässt sich wählen, zu welcher Maschine/Untermaschine sie gehört
 - **📊 In den Exporten**: Die verknüpfte Maschine oder Untermaschine erscheint als

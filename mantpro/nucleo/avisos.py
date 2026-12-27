@@ -686,12 +686,13 @@ def descompletar(db, usuario, aviso_id, estricto=True):
     try:
         if ultima:
             ids = _ids_trabajos(con, aviso_id, ultima, desc, maquina_id)
-            from . import contratas, trabajos
+            from . import adjuntos, contratas, trabajos
             for tarea_id in ids:       # un técnico solo borra del historial lo que hizo él (no lo de otro ni lo «Histórico»)
                 if not trabajos.puede_modificar(usuario, db.obtener_tarea_por_id(tarea_id)):
                     raise ValueError("solo_tus_trabajos")
             for tarea_id in ids:       # con datos de contrata (importe, factura, adjuntos) solo un administrador lo deshace
                 contratas.exigir_admin_si_tiene_datos(usuario, tarea_id)
+                adjuntos.exigir_admin_si_tiene(usuario, "trabajo", tarea_id)
             for tarea_id in ids:
                 consumos.olvidar_trabajo(tarea_id)
             con.executemany("DELETE FROM checklist_resultados WHERE tarea_id=?", [(i,) for i in ids])
@@ -703,6 +704,8 @@ def descompletar(db, usuario, aviso_id, estricto=True):
     if ultima and ids:
         from . import contratas
         contratas.borrar_de_trabajos(ids)      # sus adjuntos de contrata (filas y ficheros)
+        from . import adjuntos
+        adjuntos.borrar_de("trabajo", ids)     # y los demás adjuntos
     db.marcar_aviso_completado(aviso_id, anterior, anterior is not None, deshacer=True,
                                detalle="Se borra del historial el preventivo apuntado")
     contadores.deshacer_completado(aviso_id)

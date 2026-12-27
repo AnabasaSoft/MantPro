@@ -32,6 +32,8 @@ from PyQt6.QtGui import QColor, QDesktopServices
 
 from ...idiomas import t
 from ..comun import tt
+from ..widgets.adjuntos import CampoAdjuntos
+from ...nucleo import adjuntos as nucleo_adjuntos
 from ...nucleo import almacenes, compras, consumos, ficha_pedidos, proveedores, usuarios
 from ...nucleo.rutas import DATA_DIR
 
@@ -382,6 +384,10 @@ class DialogoPedidos(QDialog):
         self.lbl_precio_real = QLabel()
         self.lbl_precio_real.setWordWrap(True)
         l.addWidget(self.lbl_precio_real)
+        # Adjuntos del pedido elegido (ofertas, confirmaciones, facturas): aquí cada cambio se hace al momento
+        self.adjuntos = CampoAdjuntos(self, "pedido", inmediato=True)
+        self.adjuntos.cambiado.connect(lambda: self.refrescar())
+        l.addWidget(self.adjuntos)
 
         h2 = QHBoxLayout()
         for texto, clave, accion in (("✉️ Correo", "cmp_btn_correo", self.enviar_correo), ("💬 WhatsApp", "cmp_btn_whatsapp", self.enviar_whatsapp),
@@ -407,9 +413,12 @@ class DialogoPedidos(QDialog):
                                             almacen_ids=ids)
         self.tabla.blockSignals(True)
         self.tabla.setRowCount(len(self._pedidos))
+        cuantos = nucleo_adjuntos.contar(usuarios.SESION_ACTUAL, "pedido", [p["id"] for p in self._pedidos])
         for fila, p in enumerate(self._pedidos):
             for col, valor in enumerate((str(p["id"]), p["fecha"], p["proveedor"], str(p["lineas"]), p["estado_txt"], p["enviado"],
                                          p["importe"], p["almacen"])):
+                if col == 2 and cuantos.get(p["id"]):
+                    valor = f"{valor}  📎 {cuantos[p['id']]}"
                 item = QTableWidgetItem(valor)
                 if col == 0:
                     item.setData(Qt.ItemDataRole.UserRole, p["id"])
@@ -438,6 +447,7 @@ class DialogoPedidos(QDialog):
 
     def _pintar_lineas(self):
         pid = self._pedido_id()
+        self.adjuntos.fijar_destino("pedido", pid)
         p = compras.obtener_pedido(pid) if pid is not None else None
         lineas = ficha_pedidos.lineas(p) if p else []
         self.tabla_lineas.setRowCount(len(lineas))
@@ -545,8 +555,11 @@ class DialogoPedidos(QDialog):
         p = self._pedido()
         if p is None:
             return
-        if QMessageBox.question(self, tt("aviso", "Aviso"), tt(
-                "cmp_msg_confirmar_borrar", "¿Borrar este pedido? Desaparece de la lista y deja de contar como pendiente.")) != QMessageBox.StandardButton.Yes:
+        pregunta = tt("cmp_msg_confirmar_borrar", "¿Borrar este pedido? Desaparece de la lista y deja de contar como pendiente.")
+        n = nucleo_adjuntos.contar(usuarios.SESION_ACTUAL, "pedido", [p["id"]]).get(p["id"])
+        if n:
+            pregunta += "\n\n" + t("adj_msg_pedido_y_sus").format(n=n)
+        if QMessageBox.question(self, tt("aviso", "Aviso"), pregunta) != QMessageBox.StandardButton.Yes:
             return
         ficha_pedidos.borrar(usuarios.SESION_ACTUAL, p["id"])
         self.refrescar()

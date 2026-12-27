@@ -655,6 +655,7 @@ cada equipamento ao longo do tempo.
 - **📸 Foto da máquina**: cada máquina ou submáquina pode ter uma foto anexada,
   visível em um quadro ao lado da árvore ao selecioná-la
 - **📋 Ficha técnica**: os dados técnicos de cada máquina como linhas «campo: valor» livres (fabricante, número de série, ano, Ø máx.…), com sugestões e cópia de outra máquina; aparecem embaixo da foto junto com o último valor dos contadores, no MantPro Web e no aplicativo (sem conexão), e podem ser importados do Excel.
+- **📎 Anexos**: orçamentos, notas fiscais e fotos guardados em cada serviço, pendente ou pedido de compra (PDF e imagens, até 100 MB), no PC e no MantPro Web; passam do pendente para o serviço ao concluí-lo, vão junto com ele para a lixeira e entram nos backups. Somente para administradores.
 - **🔗 Vínculo a partir de cada serviço**: ao registrar um serviço novo (PC ou
   celular) ou editar um existente, é possível escolher a qual
   máquina/submáquina ele pertence

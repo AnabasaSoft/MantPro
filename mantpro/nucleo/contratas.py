@@ -206,9 +206,10 @@ def _avisar_borrado(nombres, ficheros):
 
 
 def _borrar_ficheros(ficheros, nombres):
-    """Borra los ficheros [nombres] de [ficheros] si ya no los usa nada: ni las contratas ni los documentos de
-    máquina (comparten carpeta)."""
-    usados = en_uso()
+    """Borra los ficheros [nombres] de [ficheros] si ya no los usa nada: ni las contratas, ni los documentos de
+    máquina, ni los adjuntos de trabajos, pendientes y pedidos (comparten carpeta)."""
+    from . import adjuntos
+    usados = en_uso() | adjuntos.en_uso()
     con = _con_mant()
     try:
         usados |= {f[0] for f in con.execute("SELECT fichero FROM maquina_documentos")}

@@ -659,6 +659,7 @@ denboran zehar eramateko pentsatua.
 - **📸 Makinaren argazkia**: makina edo azpimakina bakoitzak argazki bat izan
   dezake erantsita, zuhaitzaren ondoko koadro batean ikusgai hautatzean
 - **📋 Fitxa teknikoa**: makina bakoitzaren datu teknikoak «eremua: balioa» formako lerro libre gisa (fabrikatzailea, serie-zenbakia, urtea, gehienezko Ø…), iradokizunekin eta beste makina batetik kopiatuz; argazkiaren azpian ikusten dira, konteagailu bakoitzaren azken balioarekin batera, MantPro Web-en eta aplikazioan (konexiorik gabe), eta Excel-etik inporta daitezke.
+- **📎 Eranskinak**: lan, zain dagoen lan edo erosketa-eskaera bakoitzean gordetako eskaintzak, fakturak eta argazkiak (PDF eta irudiak, 100 MB arte), PCan eta MantPro Web-en; zain dagoen lana osatzean lanera pasatzen dira, lanarekin batera zakarontzira doaz eta babes-kopietan sartzen dira. Administratzaileentzat bakarrik.
 - **🔗 Lan bakoitzetik lotura**: lan berri bat erregistratzean (PCan edo
   mugikorrean) edo lehendik dagoen bat editatzean, zein makina/azpimakinari
   dagokion aukera daiteke

@@ -8,6 +8,7 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 
 ### Novedades
 - **Ficha técnica de cada máquina** (petición de un usuario): en «Editar máquina» (PC y MantPro Web) el administrador añade los datos técnicos que quiera como filas «campo: valor» (fabricante, modelo, nº de serie, año, Ø máx., HD1…), con sugerencias de los nombres ya usados, orden con ▲ ▼ y «Copiar ficha de otra máquina…». Debajo de la foto de la máquina salen la ficha y el último valor de cada contador (por ejemplo, las horas de funcionamiento). La app MantPro la muestra en la ficha de la máquina, también sin conexión. Se sincroniza con MantPro Cloud, queda en el registro de cambios, y en la importación de Excel de máquinas las columnas extra pasan a la ficha técnica.
+- **📎 Adjuntos en trabajos, pendientes y pedidos de compra** (petición de un usuario): el administrador guarda en cada trabajo, pendiente o pedido sus ofertas, facturas, confirmaciones y fotos (PDF, JPG, PNG o WEBP, hasta 100 MB cada uno), en el PC y en MantPro Web: añadir varios a la vez o arrastrándolos, abrir, cambiar el título y quitar. Al completar un pendiente sus adjuntos pasan al trabajo realizado (y vuelven si se revierte), van y vuelven con él en la papelera, entran en las copias de seguridad y se sincronizan con MantPro Cloud. Las listas marcan con «📎 N» lo que tiene adjuntos. Solo los ven los administradores; un técnico no puede borrar un trabajo que los tenga. **Hay que actualizar MantPro Cloud antes que los PC.**
 
 ## 3.10.17 — 2026-12-27
 

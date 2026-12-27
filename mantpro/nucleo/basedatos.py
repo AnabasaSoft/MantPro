@@ -129,6 +129,9 @@ class GestorBaseDatos:
         # Contratas externas: documentos con vencimiento, adjuntos de trabajo y columnas de tareas (idempotente)
         from . import contratas
         contratas.inicializar()
+        # Adjuntos (PDF o imagen) de trabajos, pendientes y pedidos de compra
+        from . import adjuntos
+        adjuntos.inicializar()
         # Varias sedes: sede_id en máquinas, trabajos, pendientes y avisos + sede principal
         # (al final: necesita que ya existan esas tablas)
         from . import sedes

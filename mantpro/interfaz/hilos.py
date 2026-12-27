@@ -326,16 +326,17 @@ class RestoreManualThread(QThread):
 
 
 def _documentos_de_bd(ruta_bd):
-    """Ficheros que usan los documentos de máquina y los de contratas (documentos de la contrata y adjuntos de
-    trabajos; misma carpeta) de las bases de datos restauradas; None si no se puede leer alguna."""
+    """Ficheros que usan los documentos de máquina, los de contratas (documentos de la contrata y adjuntos de
+    trabajos) y los adjuntos de trabajos, pendientes y pedidos (misma carpeta) de las bases de datos restauradas; None si no se puede leer alguna."""
     try:
         con = conexion_bd.conectar(ruta_bd, timeout=10)
         try:
             usados = {f[0] for f in con.execute("SELECT fichero FROM maquina_documentos")}
         finally:
             con.close()
-        from ..nucleo import contratas
-        return usados | contratas.ficheros_vivos_en(os.path.dirname(os.path.abspath(ruta_bd)))
+        from ..nucleo import adjuntos, contratas
+        carpeta = os.path.dirname(os.path.abspath(ruta_bd))
+        return usados | contratas.ficheros_vivos_en(carpeta) | adjuntos.ficheros_vivos_en(carpeta)
     except Exception:
         return None
 

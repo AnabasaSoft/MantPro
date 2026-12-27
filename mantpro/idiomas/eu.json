@@ -2166,5 +2166,17 @@
   "aud_f_ficha_tecnica": "Fitxa teknikoa",
   "imp_aviso_ficha_limite": "Fitxa teknikoak {n} errenkada onartzen ditu gehienez: soberakoak ez dira inportatzen.",
   "imp_aviso_ficha_repetida": "Zutabe errepikatuak daude ({nombres}): bakoitza fitxa teknikoaren errenkada bat da.",
-  "msg_ficha_no_guardada": "Makina gorde da, baina haren fitxa teknikoa ez. Editatu makina berriro saiatzeko."
+  "msg_ficha_no_guardada": "Makina gorde da, baina haren fitxa teknikoa ez. Editatu makina berriro saiatzeko.",
+  "adj_grupo": "📎 Eranskinak",
+  "adj_btn_anadir": "➕ Gehitu…",
+  "adj_msg_confirmar_quitar": "«{titulo}» kendu?",
+  "adj_msg_confirmar_quitar_varios": "{n} eranskin kendu?\n\n{lista}",
+  "adj_msg_no_cambiados": "Ezin izan dira eranskin hauek aldatu:",
+  "adj_msg_pedido_y_sus": "Bere {n} eranskinak ere ezabatuko dira.",
+  "adj_err_solo_admin": "Administratzaile batek bakarrik ikus edo alda ditzake eranskinak.",
+  "adj_err_max": "Gehienez {n} eranskin lan, egiteke dagoen lan edo eskaera bakoitzean.",
+  "adj_err_destino": "Lana, egiteke dagoen lana edo eskaera jada ez da existitzen.",
+  "aud_f_adjunto_anadido": "Eranskina gehituta",
+  "aud_f_adjunto_quitado": "Eranskina kenduta",
+  "aud_f_adjunto_renombrado": "Eranskinaren izena aldatuta"
 }

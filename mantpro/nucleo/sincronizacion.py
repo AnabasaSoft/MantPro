@@ -318,6 +318,9 @@ TABLAS = {
                                                    "especialidad_id": "mant.especialidades",
                                                    "checklist_id": "mant.checklist_plantillas", "sede_id": "mant.sedes",
                                                    "maquina_id": "mant.maquinas"}},
+        # Adjuntos (PDF o imagen) de un trabajo o de un pendiente (una u otra columna): sus FICHEROS viajan con el
+        # tipo «documentos» de nucleo/sincro_fotos.py (ver adjuntos.ficheros_vivos_en)
+        "trabajo_adjuntos": {"tipo": "entidad", "refs": {"tarea_id": "mant.tareas", "pendiente_id": "mant.pendientes"}},
         "avisos_recurrentes": {"tipo": "entidad", "refs": {"asignado_a": "mant.usuarios", "especialidad_id": "mant.especialidades",
                                                            "checklist_id": "mant.checklist_plantillas", "contador_id": "mant.contadores",
                                                            "sede_id": "mant.sedes", "maquina_id": "mant.maquinas"}},
@@ -367,6 +370,7 @@ TABLAS = {
         "pedidos": {"tipo": "entidad", "refs": {"proveedor_id": "alma.proveedores", "almacen_id": "alma.almacenes"}},
         "pedidos_lineas": {"tipo": "entidad", "refs": {"pedido_id": "alma.pedidos", "material_id": "alma.materiales",
                                                      "almacen_id": "alma.almacenes"}},
+        "pedido_adjuntos": {"tipo": "entidad", "refs": {"pedido_id": "alma.pedidos"}},
         "revisiones_stock": {"tipo": "entidad", "uuid_desde": "uid", "refs": {"usuario_id": "mant.usuarios",
                                                                                 "almacen_id": "alma.almacenes"}},
         "revisiones_stock_lineas": {"tipo": "entidad", "refs": {"revision_id": "alma.revisiones_stock",

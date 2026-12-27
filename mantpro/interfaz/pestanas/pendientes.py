@@ -24,7 +24,7 @@ import os
 import shutil
 import re
 from datetime import datetime
-from PyQt6.QtWidgets import (QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QTextEdit, QPushButton,
+from PyQt6.QtWidgets import (QScrollArea, QFrame, QVBoxLayout, QHBoxLayout, QLabel, QLineEdit, QTextEdit, QPushButton,
                              QListWidget, QMessageBox, QDialog, QDialogButtonBox, QAbstractItemView,
                              QListWidgetItem, QComboBox, QGroupBox, QCheckBox, QMenu)
 from PyQt6.QtCore import Qt
@@ -35,7 +35,7 @@ from ..dialogos.trabajos import CompleteDialog, DialogoEditarPendiente
 from ..widgets.deshacer import avisar_error_borrado, mostrar_deshacer, texto_confirmar
 from ..dialogos.firma import firma_para_cierre
 from ..widgets.fotos import GaleriaFotosWidget
-from ...nucleo import usuarios, checklists, sedes, contratas
+from ...nucleo import adjuntos, usuarios, checklists, sedes, contratas
 from ...nucleo import pendientes as pendientes_nucleo
 from ..dialogos.checklists import llenar_combo_plantillas, rellenar_para
 from ...nucleo.fotos import fotos_galeria, importar_elegida, FotoNoValida
@@ -97,8 +97,16 @@ class PestanaPendientes:
         f.addLayout(fila_maquina_todo)
         self.galeria_todo = GaleriaFotosWidget(self.carpeta_fotos, self)
         f.addWidget(self.galeria_todo)
-        f.addWidget(QPushButton(t("btn_anadir"), clicked=self.add_todo)); g.setLayout(f); rl.addWidget(g)
-        self.grupo_nuevo_todo = g          # sin él para un usuario solo de almacén (no crea pendientes)
+        from ..widgets.adjuntos import CampoAdjuntos
+        self.adjuntos_todo = CampoAdjuntos(self, "pendiente")    # solo administradores; se aplican al crearlo
+        f.addWidget(self.adjuntos_todo)
+        f.addWidget(QPushButton(t("btn_anadir"), clicked=self.add_todo)); g.setLayout(f)
+        # Con desplazamiento: en pantallas bajas el formulario no cabe y Qt aplastaba la galería y los adjuntos
+        desplaza_nuevo = QScrollArea(); desplaza_nuevo.setWidgetResizable(True)
+        desplaza_nuevo.setFrameShape(QFrame.Shape.NoFrame); desplaza_nuevo.setWidget(g)
+        desplaza_nuevo.setHorizontalScrollBarPolicy(Qt.ScrollBarPolicy.ScrollBarAlwaysOff)
+        rl.addWidget(desplaza_nuevo, 1)
+        self.grupo_nuevo_todo = desplaza_nuevo   # sin él para un usuario solo de almacén (no crea pendientes)
         ga = QGroupBox(t("lbl_acciones")); fa = QVBoxLayout()
         b_ok = QPushButton(t("btn_completar"), clicked=self.complete_todo); b_ok.setStyleSheet("background-color:#27ae60; color: white;"); fa.addWidget(b_ok)
         b_edit = QPushButton(t("btn_editar"), clicked=self.edit_todo); b_edit.setStyleSheet("background-color:#2980b9; color: white;"); fa.addWidget(b_edit)
@@ -129,6 +137,7 @@ class PestanaPendientes:
         except ValueError:
             nuevo_id = None
         if nuevo_id:
+            self.adjuntos_todo.aplicar("pendiente", nuevo_id); self.adjuntos_todo.vaciar()
             self.combo_checklist_todo.setCurrentIndex(0); self.combo_maquina_todo.setCurrentIndex(0)
             self.in_todo_t.clear(); self.in_todo_d.clear(); self.galeria_todo.set_nombres([]); self.combo_prioridad_todo.setCurrentIndex(1); self.refresh_todos()
 
@@ -220,8 +229,10 @@ class PestanaPendientes:
         if msg.clickedButton() == btn_si:
             try:
                 _n, en_papelera = pendientes_nucleo.borrar_con_papelera(self.db, usuarios.SESION_ACTUAL, ids)
-            except ValueError:
+            except ValueError as e:
                 en_papelera = []
+                if str(e) == "contrata_solo_admin":
+                    QMessageBox.warning(self, t("aviso"), contratas.texto_error(str(e)))
             except Exception as e:      # noqa: BLE001  (lo ya movido sigue en la papelera)
                 self.refresh_todos()
                 avisar_error_borrado(self, e)
@@ -313,8 +324,10 @@ class PestanaPendientes:
             llenar_combo_plantillas(self.combo_checklist_todo, self.combo_checklist_todo.currentData())
         if hasattr(self, 'combo_maquina_todo'):            # sigue la sede y las máquinas nuevas
             _poblar_combo_maquinas(self.combo_maquina_todo, self.combo_maquina_todo.currentData(), self.sede_filtro())
+        cuantos = adjuntos.contar(usuarios.SESION_ACTUAL, "pendiente", [f["id"] for f in filas])
         for fila in filas:
-            it = QListWidgetItem(pendientes_nucleo.texto(fila))
+            n = cuantos.get(fila["id"])
+            it = QListWidgetItem(pendientes_nucleo.texto(fila) + (f"  📎 {n}" if n else ""))
             # Los datos originales (con las marcas de foto y referencia) van por debajo, para la lógica
             it.setData(Qt.ItemDataRole.UserRole, fila["id"])
             it.setData(Qt.ItemDataRole.UserRole + 1, fila["titulo"])
@@ -348,8 +361,10 @@ class PestanaPendientes:
                 if msg.clickedButton() == btn_si:
                     try:
                         _n, en_papelera = pendientes_nucleo.borrar_con_papelera(self.db, usuarios.SESION_ACTUAL, [i])
-                    except ValueError:
+                    except ValueError as e:
                         en_papelera = []
+                        if str(e) == "contrata_solo_admin":
+                            QMessageBox.warning(self, t("aviso"), contratas.texto_error(str(e)))
                     except Exception as e:      # noqa: BLE001  (lo ya movido sigue en la papelera)
                         self.refresh_todos()
                         avisar_error_borrado(self, e)
@@ -371,7 +386,7 @@ class PestanaPendientes:
         # Usamos la nueva clase de diálogo
         dialogo = CompleteDialog(self, titulo, detalles_originales, borrador=pendientes_nucleo.datos_borrador(id_pendiente),
                                  maquina_id=pendientes_nucleo.maquina_de(id_pendiente),
-                                 sede_id=sedes.sede_de("pendientes", id_pendiente))
+                                 sede_id=sedes.sede_de("pendientes", id_pendiente), pendiente_id=id_pendiente)
 
         if dialogo.exec():
             fecha, tags, foto_nueva, fotos_coleccion = dialogo.get_data()
@@ -407,6 +422,7 @@ class PestanaPendientes:
                     QMessageBox.warning(self, t("aviso"), contratas.texto_error(str(e)))
             if tarea_id:
                 dialogo.contrata.aplicar_adjuntos(tarea_id)     # los adjuntos, ya con el trabajo creado
+                dialogo.adjuntos.aplicar("trabajo", tarea_id)   # los del pendiente ya han pasado al trabajo
                 self.refresh_todos()
                 self.refresh_all()
                 self.statusBar().showMessage(t("msg_tarea_completada").format(titulo=titulo), 5000)
@@ -445,7 +461,8 @@ class PestanaPendientes:
         dlg = DialogoEditarPendiente(self, titulo_actual, texto_limpio, ruta_foto_actual, prioridad_actual, asignado_actual_id, especialidad_actual_id,
                                      fotos_coleccion=fotos_galeria(detalles_raw),
                                      checklist_id=checklists.checklist_de("pendiente", pid),
-                                     sede_id=sedes.sede_de("pendientes", pid), maquina_id=pendientes_nucleo.maquina_de(pid))
+                                     sede_id=sedes.sede_de("pendientes", pid), maquina_id=pendientes_nucleo.maquina_de(pid),
+                                     pendiente_id=pid)
 
         if dlg.exec():
             nuevo_t, nuevo_d, nueva_foto, nueva_prioridad, nuevo_asignado_id, nuevo_asignado_nombre, nueva_especialidad_id, fotos_coleccion = dlg.get_data()
@@ -472,5 +489,6 @@ class PestanaPendientes:
             except ValueError:
                 guardado = False
             if guardado:
+                dlg.adjuntos.aplicar("pendiente", pid)
                 self.refresh_todos()
                 self.statusBar().showMessage(t("msg_pendiente_actualizado"), 3000)

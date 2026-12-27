@@ -2166,5 +2166,17 @@
   "aud_f_ficha_tecnica": "Technisches Datenblatt",
   "imp_aviso_ficha_limite": "Das technische Datenblatt fasst höchstens {n} Zeilen: Die überzähligen werden nicht importiert.",
   "imp_aviso_ficha_repetida": "Einige Spalten sind doppelt ({nombres}): Jede ist eine eigene Zeile im technischen Datenblatt.",
-  "msg_ficha_no_guardada": "Die Maschine wurde gespeichert, ihr technisches Datenblatt jedoch nicht. Bearbeiten Sie die Maschine, um es erneut zu versuchen."
+  "msg_ficha_no_guardada": "Die Maschine wurde gespeichert, ihr technisches Datenblatt jedoch nicht. Bearbeiten Sie die Maschine, um es erneut zu versuchen.",
+  "adj_grupo": "📎 Anhänge",
+  "adj_btn_anadir": "➕ Hinzufügen…",
+  "adj_msg_confirmar_quitar": "„{titulo}“ entfernen?",
+  "adj_msg_confirmar_quitar_varios": "{n} Anhänge entfernen?\n\n{lista}",
+  "adj_msg_no_cambiados": "Diese Anhänge konnten nicht geändert werden:",
+  "adj_msg_pedido_y_sus": "Die {n} zugehörigen Anhänge werden ebenfalls gelöscht.",
+  "adj_err_solo_admin": "Nur ein Administrator kann Anhänge ansehen oder ändern.",
+  "adj_err_max": "Höchstens {n} Anhänge je Arbeit, offener Aufgabe oder Bestellung.",
+  "adj_err_destino": "Die Arbeit, offene Aufgabe oder Bestellung existiert nicht mehr.",
+  "aud_f_adjunto_anadido": "Anhang hinzugefügt",
+  "aud_f_adjunto_quitado": "Anhang entfernt",
+  "aud_f_adjunto_renombrado": "Anhang umbenannt"
 }

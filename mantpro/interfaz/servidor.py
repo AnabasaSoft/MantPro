@@ -1712,7 +1712,10 @@ class ServidorSincronizacion(QThread):
                         return _pendiente_de_otro()
                     try:
                         pendientes_nucleo.borrar(self._lector, g.usuario_mantpro, [id_p])
-                    except ValueError:
+                    except ValueError as e:
+                        if str(e) == "contrata_solo_admin":       # 403: el móvil lo quita de su cola, no lo reintenta
+                            return jsonify({"status": "error", "error": "contrata_solo_admin",
+                                            "message": idiomas.t("contrata_err_solo_admin_datos")}), 403
                         return _sede_no_permitida()
                 self.pendiente_actualizado.emit()
                 return jsonify({"status": "ok"})

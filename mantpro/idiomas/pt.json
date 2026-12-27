@@ -2166,5 +2166,17 @@
   "aud_f_ficha_tecnica": "Ficha técnica",
   "imp_aviso_ficha_limite": "A ficha técnica aceita no máximo {n} linhas: as excedentes não são importadas.",
   "imp_aviso_ficha_repetida": "Há colunas repetidas ({nombres}): cada uma é uma linha diferente da ficha técnica.",
-  "msg_ficha_no_guardada": "A máquina foi salva, mas a ficha técnica não. Edite a máquina para tentar novamente."
+  "msg_ficha_no_guardada": "A máquina foi salva, mas a ficha técnica não. Edite a máquina para tentar novamente.",
+  "adj_grupo": "📎 Anexos",
+  "adj_btn_anadir": "➕ Adicionar…",
+  "adj_msg_confirmar_quitar": "Remover “{titulo}”?",
+  "adj_msg_confirmar_quitar_varios": "Remover {n} anexos?\n\n{lista}",
+  "adj_msg_no_cambiados": "Não foi possível alterar estes anexos:",
+  "adj_msg_pedido_y_sus": "Os {n} anexos dele também serão excluídos.",
+  "adj_err_solo_admin": "Somente um administrador pode ver ou alterar os anexos.",
+  "adj_err_max": "No máximo {n} anexos em cada serviço, pendência ou pedido.",
+  "adj_err_destino": "O serviço, a pendência ou o pedido não existe mais.",
+  "aud_f_adjunto_anadido": "Anexo adicionado",
+  "aud_f_adjunto_quitado": "Anexo removido",
+  "aud_f_adjunto_renombrado": "Anexo renomeado"
 }

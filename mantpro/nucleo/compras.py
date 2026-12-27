@@ -481,6 +481,8 @@ def borrar_pedido(pedido_id):
     con.execute("DELETE FROM pedidos WHERE id = ?", (pedido_id,))
     con.commit()
     con.close()
+    from . import adjuntos
+    adjuntos.borrar_de("pedido", [pedido_id])      # sus adjuntos (filas y ficheros)
     _usuarios.auditar("almacen", "borrar", f"Pedido {pedido_id} a {p['proveedor_nombre']}",
                       detalle=f"Estado: {p['estado']}")
     return True, None

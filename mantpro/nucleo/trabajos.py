@@ -20,7 +20,7 @@ import re
 
 from .. import idiomas
 
-from . import checklists, consumos, contratas, firmas as _firmas, fotos as _fotos, mano_obra, maquinas, papelera, sedes, usuarios
+from . import adjuntos, checklists, consumos, contratas, firmas as _firmas, fotos as _fotos, mano_obra, maquinas, papelera, sedes, usuarios
 from .pendientes import MAX_MINUTOS, MAX_PERSONAS, _fecha, _repuestos, fijar_ajenos
 
 MAX_HORAS_PARO = 999            # como el campo de horas de parada del PC
@@ -325,9 +325,11 @@ def borrar(db, usuario, ids, carpeta_fotos=None):
 def borrar_con_papelera(db, usuario, ids):
     """Como `borrar`, pero devuelve (borrados, saltados, ids de la papelera creados): el «Deshacer» del PC los usa."""
     filas = [_visible(db, usuario, i) for i in ids]
-    # los trabajos con datos de contrata (importe, factura, adjuntos) solo los borra un administrador: se saltan
+    # los trabajos con datos de contrata (importe, factura, adjuntos) o con adjuntos solo los borra un administrador:
+    # se saltan
     permitidas = [f for f in filas if puede_modificar(usuario, f)
-                  and (usuarios.es_admin(usuario) or not contratas.tiene_datos(f[0]))]
+                  and (usuarios.es_admin(usuario)
+                       or not (contratas.tiene_datos(f[0]) or adjuntos.tiene("trabajo", f[0])))]
     en_papelera, borrados, no_borrados = [], [], 0
     try:
         for fila in permitidas:
@@ -352,6 +354,7 @@ def borrar_con_papelera(db, usuario, ids):
         # sus adjuntos de contrata (solo las filas; los ficheros siguen en la papelera), también de los ya borrados
         # si falla uno a mitad
         contratas.borrar_de_trabajos(borrados, conservar_ficheros=True)
+        adjuntos.borrar_de("trabajo", borrados, conservar_ficheros=True)
     return len(borrados), len(filas) - len(permitidas) + no_borrados, en_papelera
 
 
@@ -376,6 +379,7 @@ def revertir(db, usuario, tarea_id):
                                  sede_id=sedes.sede_de("tareas", tid))
     if not nuevo:
         raise ValueError("no_guardado")
+    adjuntos.pasar_a_pendiente(tid, nuevo)   # los demás vuelven al pendiente (antes de borrar el trabajo)
     con = db.conectar()
     try:
         # el pendiente conserva la máquina del trabajo (al volver a completarlo, la tarea la lleva otra vez)

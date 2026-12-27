@@ -235,7 +235,8 @@ def fotos_en_uso(carpeta=None):
 def documentos_en_uso(carpeta=None):
     """Nombres de fichero que usan los documentos de máquina de este PC (tabla `maquina_documentos`), solo de
     máquinas que existen, más los de contratas (`contrata_documentos` de proveedores que existen y
-    `trabajo_adjuntos_contrata` de trabajos que existen; misma carpeta). None si no se ha podido leer la base de datos (clave no disponible, base bloqueada, falta la
+    `trabajo_adjuntos_contrata` de trabajos que existen) y los adjuntos de trabajos, pendientes y pedidos (`trabajo_adjuntos`
+    y `pedido_adjuntos`; misma carpeta). None si no se ha podido leer la base de datos (clave no disponible, base bloqueada, falta la
     tabla…): quien lo use no debe borrar ni bajar nada en ese caso, un «nadie usa nada» falso borraría documentos."""
     for base in ("mantenimiento.db", "almacen.db"):         # conectar() crearía una base que falta: no se toca nada
         if not os.path.isfile(os.path.join(nube._carpeta(carpeta), base)):
@@ -252,8 +253,9 @@ def documentos_en_uso(carpeta=None):
     finally:
         con.close()
     try:
-        from . import contratas
+        from . import adjuntos, contratas
         usados |= {n for n in contratas.ficheros_vivos_en(nube._carpeta(carpeta)) if _es_documento(n)}
+        usados |= {n for n in adjuntos.ficheros_vivos_en(nube._carpeta(carpeta)) if _es_documento(n)}
     except Exception:      # noqa: BLE001  (sin poder leer las contratas, no se sabe qué hay vivo: ni borrar ni bajar)
         return None
     return usados

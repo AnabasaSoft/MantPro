@@ -2166,5 +2166,17 @@
   "aud_f_ficha_tecnica": "Ficha técnica",
   "imp_aviso_ficha_limite": "La ficha técnica admite como mucho {n} filas: las que sobran no se importan.",
   "imp_aviso_ficha_repetida": "Hay columnas repetidas ({nombres}): cada una es una fila distinta de la ficha técnica.",
-  "msg_ficha_no_guardada": "La máquina se ha guardado, pero su ficha técnica no. Edita la máquina para intentarlo de nuevo."
+  "msg_ficha_no_guardada": "La máquina se ha guardado, pero su ficha técnica no. Edita la máquina para intentarlo de nuevo.",
+  "adj_grupo": "📎 Adjuntos",
+  "adj_btn_anadir": "➕ Añadir…",
+  "adj_msg_confirmar_quitar": "¿Quitar «{titulo}»?",
+  "adj_msg_confirmar_quitar_varios": "¿Quitar {n} adjuntos?\n\n{lista}",
+  "adj_msg_no_cambiados": "No se han podido cambiar estos adjuntos:",
+  "adj_msg_pedido_y_sus": "También se borrarán sus {n} adjuntos.",
+  "adj_err_solo_admin": "Solo un administrador puede ver o cambiar los adjuntos.",
+  "adj_err_max": "Como mucho {n} adjuntos en cada trabajo, pendiente o pedido.",
+  "adj_err_destino": "El trabajo, pendiente o pedido ya no existe.",
+  "aud_f_adjunto_anadido": "Adjunto añadido",
+  "aud_f_adjunto_quitado": "Adjunto quitado",
+  "aud_f_adjunto_renombrado": "Adjunto renombrado"
 }

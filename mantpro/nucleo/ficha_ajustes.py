@@ -147,6 +147,8 @@ def borrar_anteriores(admin, db, corte, carpeta_fotos):
         conn.close()
     from . import contratas
     contratas.borrar_de_trabajos([f[0] for f in filas])      # sus adjuntos de contrata (filas y ficheros)
+    from . import adjuntos
+    adjuntos.borrar_de("trabajo", [f[0] for f in filas])     # y los demás adjuntos
     usuarios.registrar_auditoria(None, None, "borrar",
                                  f"Borrado por tiempo máximo de guardado: {borrados} registros del {filas[0][1]} al {filas[-1][1]}")
     usadas = fotos_en_uso(db)

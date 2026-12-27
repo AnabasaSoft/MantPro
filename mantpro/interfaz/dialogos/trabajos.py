@@ -197,6 +197,9 @@ class EditDialog(QDialog):
         from ..widgets.contrata import CampoContrata
         self.contrata = CampoContrata(self, getattr(parent, "db", None), tarea_id, contrata)
         l.addWidget(self.contrata)
+        from ..widgets.adjuntos import CampoAdjuntos
+        self.adjuntos = CampoAdjuntos(self, "trabajo", tarea_id)        # solo administradores
+        l.addWidget(self.adjuntos)
 
         if ver_lista:
             btn_lista = QPushButton(tt("btn_ver_checklist_trabajo", "☑️ Ver lista de comprobación (imprimir / exportar)"))
@@ -291,7 +294,7 @@ class EditDialog(QDialog):
 
 
 class DialogoEditarPendiente(QDialog):
-    def __init__(self, parent=None, titulo="", detalles="", ruta_foto="", prioridad="Media", asignado_a=None, especialidad_id=None, fotos_coleccion=None, checklist_id=None, sede_id=None, maquina_id=None):
+    def __init__(self, parent=None, titulo="", detalles="", ruta_foto="", prioridad="Media", asignado_a=None, especialidad_id=None, fotos_coleccion=None, checklist_id=None, sede_id=None, maquina_id=None, pendiente_id=None):
         super().__init__(parent)
         self.setWindowTitle(t("title_editar_tarea_pendiente"))
         self.fotos_coleccion_iniciales = fotos_coleccion or []
@@ -367,6 +370,9 @@ class DialogoEditarPendiente(QDialog):
         self.actualizar_vista_foto()
         self.galeria = GaleriaFotosWidget(parent.carpeta_fotos if parent is not None else "", self, self.fotos_coleccion_iniciales)
         l.addWidget(self.galeria)
+        from ..widgets.adjuntos import CampoAdjuntos
+        self.adjuntos = CampoAdjuntos(self, "pendiente", pendiente_id)  # solo administradores
+        l.addWidget(self.adjuntos)
         b = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel); b.button(QDialogButtonBox.StandardButton.Ok).setText(t("btn_aceptar")); b.button(QDialogButtonBox.StandardButton.Cancel).setText(t("btn_cancelar")); b.accepted.connect(self.accept); b.rejected.connect(self.reject); _montar_con_desplazamiento(self, l, b)
     def actualizar_vista_foto(self):
         if self.ruta_foto_seleccionada and os.path.exists(self.ruta_foto_seleccionada):
@@ -412,7 +418,7 @@ class DialogoEditarPendiente(QDialog):
 
 
 class CompleteDialog(QDialog):
-    def __init__(self, parent=None, titulo="", detalles="", borrador=None, maquina_id=None, sede_id=None):
+    def __init__(self, parent=None, titulo="", detalles="", borrador=None, maquina_id=None, sede_id=None, pendiente_id=None):
         """[borrador]: datos de un trabajo empezado en el móvil (nucleo.pendientes.datos_borrador); precargan
         etiquetas, tiempo, personas y repuestos, que se pueden cambiar antes de aceptar. [maquina_id]: la del
         pendiente, que se puede cambiar o quitar; se eligen las de [sede_id], la sede del pendiente."""
@@ -478,6 +484,9 @@ class CompleteDialog(QDialog):
         self.contrata = CampoContrata(self, getattr(parent, "db", None))
         self.contrata.preseleccionar(borrador.get("contrata_id"))
         l.addWidget(self.contrata)
+        from ..widgets.adjuntos import CampoAdjuntos
+        self.adjuntos = CampoAdjuntos(self, "pendiente", pendiente_id)  # los que ya trae el pendiente (solo admin)
+        l.addWidget(self.adjuntos)
         b = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel); b.button(QDialogButtonBox.StandardButton.Ok).setText(t("btn_aceptar")); b.button(QDialogButtonBox.StandardButton.Cancel).setText(t("btn_cancelar")); b.accepted.connect(self.accept); b.rejected.connect(self.reject); _montar_con_desplazamiento(self, l, b)
     def accept(self):
         if self.contrata.validar(self):          # un importe de contrata que no vale no deja cerrar
