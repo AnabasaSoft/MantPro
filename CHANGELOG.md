@@ -63,6 +63,7 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 - MantPro Operarios: código de cierre propio de cada tablet, que elige el administrador al vincularla, para cerrarla cuando no hay conexión con el PC ni con MantPro Cloud (con conexión se sigue cerrando con la contraseña de un administrador). Debe tener 6 cifras o más, no puede ser una misma cifra repetida ni una serie seguida. Tras 5 códigos fallidos, la tablet se bloquea 15 minutos (también tras reiniciar la app), sin impedir cerrarla con la contraseña del administrador si vuelve la conexión. Las tablets ya vinculadas lo piden la primera vez que se cierran con conexión, y el administrador lo cambia en el panel de administración («Cambiar el código de cierre»).
 - MantPro Operarios: si la empresa no tiene operarios, la tablet lo dice y explica cómo crear uno con su PIN, en vez de pedir que se sincronice.
 - PC: los anuncios de MantPro Cloud (avisos del equipo, como un mantenimiento programado) llegan como mucho en 30 minutos con el programa abierto, en vez de 6 horas.
+- Seguridad (PC en red local): el PC comprueba la sesión antes de leer un envío del móvil, así que nadie sin sesión puede hacerle recibir y guardar en disco envíos enormes (hasta 1 GB) que luego se rechazaban.
 
 ## 3.10.16 — 2026-12-17
 

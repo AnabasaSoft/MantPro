@@ -117,6 +117,8 @@ RUTAS_ALMACEN = frozenset(("/api/logout", "/api/yo", "/api/desconectar", "/api/t
 
 # Campos de la API con el id de un registro que comprueban los permisos (requiere_sede, *_es_suyo)
 CAMPOS_ID_API = ("id", "material_id")
+# Rutas de la API que se usan sin sesión (B-b: las demás no leen el cuerpo hasta comprobar la sesión)
+RUTAS_SIN_SESION = frozenset(("/api/login", "/api/movil/adjudicado", "/api/tls", "/api/ping"))
 _log = logging.getLogger(__name__)
 _RE_ID_CANONICO = re.compile(r"-?[0-9]{1,18}")      # 18 cifras: cabe en el INTEGER de SQLite
 
@@ -339,6 +341,20 @@ class ServidorSincronizacion(QThread):
                 return None
             return jsonify({"status": "error", "error": "https_obligatorio",
                             "message": idiomas.t("api_solo_https")}), 426
+
+        # B-b: la sesión se comprueba ANTES de leer el cuerpo. Los ganchos de abajo leen el formulario o el JSON (hasta
+        # TAMANO_MAXIMO_PETICION) y, sin esto, cualquiera de la red local hacía al PC leer y guardar en disco un envío
+        # enorme sin sesión, que la ruta rechazaba después con 401. Solo las rutas sin sesión pasan sin ella.
+        @self.app.before_request
+        def _sesion_antes_del_cuerpo():
+            if not request.path.startswith("/api/") or request.path in RUTAS_SIN_SESION:
+                return None
+            con_cuerpo = (request.content_length or 0) > 0 \
+                or "chunked" in request.headers.get("Transfer-Encoding", "").lower()
+            if con_cuerpo and _usuario_peticion(contacto=False) is None:
+                return jsonify({"status": "error", "error": "token_invalido",
+                                "message": idiomas.t("api_sesion_no_valida")}), 401
+            return None
 
         # Ids con forma de entero canónico o nada. Las comprobaciones de permisos hacen int(id) y, si falla, dejan
         # pasar; pero SQLite compara «17.0» o «17e0» con una columna INTEGER como 17, así que la ruta encontraba
