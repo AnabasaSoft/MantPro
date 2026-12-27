@@ -4,7 +4,7 @@ Registro de los cambios de cada versión. Lo nuevo se va apuntando en **Sin publ
 
 Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pre-release* y no tienen sección propia: lo que llevan está en **Sin publicar** hasta que sale la versión final.
 
-## Sin publicar
+## 3.10.17 — 2026-12-27
 
 ### Novedades
 - **Ruso (Русский), noveno idioma**, en el programa de PC, MantPro Web, las apps MantPro, MantPro Stock y MantPro Operarios, la ayuda, los correos de MantPro Cloud, la web pública y el README. Fechas DD.MM.AAAA. Los informes PDF usan ahora la fuente DejaVu Sans, incluida en el programa, para que el cirílico (y cualquier nombre escrito en otro alfabeto) salga bien en todos los idiomas. La importación desde Excel reconoce las cabeceras y los valores en ruso, y ya no confunde textos que no estén en alfabeto latino. En la app MantPro Operarios, el alemán también escribe la fecha como DD.MM.AAAA.
