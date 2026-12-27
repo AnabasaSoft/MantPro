@@ -7,6 +7,7 @@
   <a href="README.pt.md"><img src="https://img.shields.io/badge/Portugu%C3%AAs-6e7781?style=for-the-badge" alt="Português"></a>
   <a href="README.fr.md"><img src="https://img.shields.io/badge/Fran%C3%A7ais-6e7781?style=for-the-badge" alt="Français"></a>
   <a href="README.de.md"><img src="https://img.shields.io/badge/Deutsch-6e7781?style=for-the-badge" alt="Deutsch"></a>
+  <a href="README.ru.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-6e7781?style=for-the-badge" alt="Русский"></a>
 </p>
 
 # MantPro
@@ -208,7 +209,7 @@ The changes in each version are listed in [CHANGELOG.md](CHANGELOG.md).
 - **📥 Import from Excel/CSV**: `File > Import from Excel/CSV…` (administrators only) brings in machines, warehouse items, recurring reminders, users, pending jobs and old work history from a downloadable template or from your own Excel (one sheet or the whole workbook at once), with automatic column matching, a row-by-row preview and a backup made beforehand. Missing locations (zones, shelving units, shelves) and parent machines are created automatically, and users get a temporary password they must change on first login
 - **🏭 Machinery Control**: Tree of machines and sub-machines with an attached photo, job counter per year and month, and a direct link from every job logged or edited (see [Machinery](#-machinery))
 - **📊 Export**: To PDF, CSV and Excel, with an optional technician filter and showing each job's machine/sub-machine, if it has one
-- **📖 Built-in Help**: `Help > 📖 Instructions` opens a full manual by section (getting started, users, each tab, menus, mobile apps and common problems), with an index and search box, in all 8 languages. **F1** opens it directly at the section of the tab you are on
+- **📖 Built-in Help**: `Help > 📖 Instructions` opens a full manual by section (getting started, users, each tab, menus, mobile apps and common problems), with an index and search box, in all 9 languages. **F1** opens it directly at the section of the tab you are on
 - **👥 Statistics by Technician**: button on the Dashboard showing each technician's jobs by year and month, breakdowns, preventive jobs, downtime hours and pending jobs assigned right now, with a bar chart; can be filtered by type (all, work orders and breakdowns, or preventive maintenance) and exported to PDF (with logo) and Excel
 - **🔩 Spare Parts per Machine**: which warehouse items each machine has fitted and how many, with their stock and location, and which machines use each item (see [Machinery](#-machinery))
 - **💶 Spare Parts Used and Cost**: when logging, completing or editing a job you note the spare parts used (the machine's own parts are offered first); they come out of stock and are saved with the job and the price at that moment, so the cost does not change if the price changes later. Correcting them adjusts the stock. Each item can have a unit price (configurable currency). `Machines > 💶 Spare parts cost` shows the cost per machine, including sub-machines, by year, exportable to Excel; the history, PDF, Excel and CSV include them Costs are only visible to administrators.
@@ -287,7 +288,7 @@ MantPro from the browser, nothing to install, at [app.mantpro-cloud.com](https:/
 - **🛠️ Administration**: users, device sessions, change log, sites, warehouses, checklists, suppliers, orders and import from Excel/CSV (administrators only)
 - **🔄 Refreshes itself** when someone changes something from another PC, phone or browser
 - **📱 Works on tablets**: also designed for touch screens (long press instead of right-click)
-- **🌍 8 languages** and dark or light theme
+- **🌍 9 languages** and dark or light theme
 - **🛡️ Secure**: HTTPS only, «🌐 Web» sessions that expire after inactivity and can be closed from «Device sessions»; with an expired licence you can view and export, but not modify
 - **📲 Sync App (QR)** also in MantPro Web: links the apps with MantPro Cloud without needing a PC.
 - **🔧 External contractors**: the same as on the PC: contractors and their documentation with expiry dates, "Done by contractor" when logging, completing and editing, the dashboard card, costs per machine and exports

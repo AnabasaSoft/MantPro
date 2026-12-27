@@ -108,7 +108,7 @@ def texto_espacio(esp):
         if mb < 1024:
             return f"{mb:.0f} MB"
         gb = mb / 1024
-        return (f"{gb:.1f}" if gb < 100 else f"{gb:.0f}").replace(".", "," if get_idioma() in ("es", "eu", "ca", "gl", "pt", "fr", "de") else ".") + " GB"
+        return (f"{gb:.1f}" if gb < 100 else f"{gb:.0f}").replace(".", "," if get_idioma() in ("es", "eu", "ca", "gl", "pt", "fr", "de", "ru") else ".") + " GB"
     return tt("nube_espacio_uso", "{usado} de {maximo} ({pct} %)").format(
         usado=tam(esp["uso_mb"]), maximo=tam(esp["maximo_mb"]), pct=round(esp["fraccion"] * 100))
 

@@ -43,7 +43,7 @@ COLOR_CADUCADO, COLOR_POR_VENCER = "#c0392b", "#e67e22"
 
 def formato_qdate():
     """El formato corto de fecha del idioma para un QDateEdit (AAAA/MM/DD en euskera, DD.MM.AAAA en alemán)."""
-    return {"eu": "yyyy/MM/dd", "de": "dd.MM.yyyy"}.get(idiomas.get_idioma(), "dd/MM/yyyy")
+    return {"eu": "yyyy/MM/dd", "de": "dd.MM.yyyy", "ru": "dd.MM.yyyy"}.get(idiomas.get_idioma(), "dd/MM/yyyy")
 
 
 def texto_vencimiento(dias_restantes, dias_aviso=None):

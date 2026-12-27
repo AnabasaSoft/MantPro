@@ -7,6 +7,7 @@
   <a href="README.pt.md"><img src="https://img.shields.io/badge/Portugu%C3%AAs-6e7781?style=for-the-badge" alt="Português"></a>
   <a href="README.fr.md"><img src="https://img.shields.io/badge/Fran%C3%A7ais-6e7781?style=for-the-badge" alt="Français"></a>
   <a href="README.de.md"><img src="https://img.shields.io/badge/Deutsch-6e7781?style=for-the-badge" alt="Deutsch"></a>
+  <a href="README.ru.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-6e7781?style=for-the-badge" alt="Русский"></a>
 </p>
 
 # MantPro
@@ -210,7 +211,7 @@ Os cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 - **📥 Importar dende Excel/CSV**: `Ficheiro > Importar dende Excel/CSV…` (só administradores) trae máquinas, artigos do almacén, avisos recorrentes, usuarios, pendentes e historial de traballos antigo dende un modelo descargable ou dende o teu propio Excel (unha folla ou todo o libro dunha vez), emparellando soas as columnas, con vista previa fila a fila e copia de seguranza previa. As localizacións (zonas, andeis, baldas) e máquinas superiores que non existan créanse soas, e os usuarios reciben un contrasinal temporal que terán que cambiar ao entrar
 - **🏭 Control de maquinaria**: árbore de máquinas e submáquinas con foto achegada, contador de traballos por ano e mes, e vínculo directo dende cada traballo rexistrado ou editado (ver [Maquinaria](#-maquinaria))
 - **📊 Exportación**: a PDF, CSV e Excel, con filtro opcional por técnico e indicando a máquina/submáquina de cada traballo, se a ten
-- **📖 Axuda integrada**: `Axuda > 📖 Instrucións` abre un manual completo por apartados (primeiros pasos, usuarios, cada lapela, menús, apps do móbil e problemas frecuentes), con índice e buscador, nos 8 idiomas. Con **F1** ábrese directamente no apartado da lapela na que esteas
+- **📖 Axuda integrada**: `Axuda > 📖 Instrucións` abre un manual completo por apartados (primeiros pasos, usuarios, cada lapela, menús, apps do móbil e problemas frecuentes), con índice e buscador, nos 9 idiomas. Con **F1** ábrese directamente no apartado da lapela na que esteas
 - **👥 Estatísticas por técnico**: botón no Dashboard cos traballos de cada técnico por ano e mes, avarías, preventivos, horas de parada e pendentes asignados agora mesmo, con gráfico de barras; filtrable por tipo (todos, traballos e avarías ou mantemento preventivo) e exportable a PDF (con logotipo) e Excel
 - **🔩 Recambios por máquina**: que artigos do almacén leva cada máquina e cantos, co seu stock e localización, e en que máquinas se usa cada artigo (ver [Maquinaria](#-maquinaria))
 - **💶 Recambios usados e o seu custo**: ao rexistrar, completar ou editar un traballo apúntanse os recambios usados (propóñense primeiro os da máquina); saen do stock e quedan gardados co traballo e o prezo dese momento, así que o custo non cambia aínda que despois cambie o prezo. Ao corrixilos axústase o stock. Cada artigo pode ter prezo unitario (moeda configurable). `Máquinas > 💶 Custo de recambios` mostra o custo por máquina, coas súas submáquinas, por ano e exportable a Excel; o historial, o PDF, o Excel e o CSV inclúenos Os custos só os ven os administradores.
@@ -289,7 +290,7 @@ MantPro dende o navegador, sen instalar nada, en [app.mantpro-cloud.com](https:/
 - **🛠️ Administración**: usuarios, sesións de dispositivos, rexistro de cambios, sedes, almacéns, listas de comprobación, provedores, pedidos e importación dende Excel/CSV (só administradores)
 - **🔄 Actualízase soa** cando alguén cambia algo dende outro PC, móbil ou navegador
 - **📱 Funciona en tableta**: pensada tamén para pantallas táctiles (pulsación longa en vez do botón dereito)
-- **🌍 8 idiomas** e tema escuro ou claro
+- **🌍 9 idiomas** e tema escuro ou claro
 - **🛡️ Segura**: só por HTTPS, sesións «🌐 Web» que caducan por inactividade e que se poden pechar dende «Sesións de dispositivos»; coa licenza caducada pódese consultar e exportar, pero non modificar
 - **📲 Sincronizar App (QR)** tamén en MantPro Web: vincula as apps con MantPro Cloud sen necesidade de PC.
 - **🔧 Contratas externas**: igual ca no PC: contratas e a súa documentación con vencemento, «Feito por contrata» ao rexistrar, completar e editar, a tarxeta do panel, custos por máquina e exportacións

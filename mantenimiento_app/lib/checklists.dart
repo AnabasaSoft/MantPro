@@ -280,10 +280,10 @@ String _fechaBorrador(String? iso) {
   final f = DateTime.tryParse(iso ?? '');
   if (f == null) return '';
   String dd(int n) => n.toString().padLeft(2, '0');
-  // Fecha corta como en el PC: AAAA/MM/DD en euskera, DD.MM.AAAA en alemán, DD/MM/AAAA en el resto.
+  // Fecha corta como en el PC: AAAA/MM/DD en euskera, DD.MM.AAAA en alemán y ruso, DD/MM/AAAA en el resto.
   final fecha = switch (idiomaNotifier.value) {
     'eu' => '${f.year}/${dd(f.month)}/${dd(f.day)}',
-    'de' => '${dd(f.day)}.${dd(f.month)}.${f.year}',
+    'de' || 'ru' => '${dd(f.day)}.${dd(f.month)}.${f.year}',
     _ => '${dd(f.day)}/${dd(f.month)}/${f.year}',
   };
   return '$fecha ${dd(f.hour)}:${dd(f.minute)}';

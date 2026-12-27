@@ -51,7 +51,7 @@ from . import conexion_bd
 
 URL_POR_DEFECTO = "https://mantpro-cloud.com/api/v1"
 URL_WEB = "https://www.mantpro-cloud.com"     # web de MantPro Cloud (se abre en el navegador)
-IDIOMAS_WEB = ("es", "en", "eu", "ca", "gl", "pt", "fr", "de")   # idiomas de la web (el castellano, en la raíz)
+IDIOMAS_WEB = ("es", "en", "eu", "ca", "gl", "pt", "fr", "de", "ru")   # idiomas de la web (el castellano, en la raíz)
 
 
 def url_registro(idioma):

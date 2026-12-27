@@ -122,7 +122,7 @@ _SINONIMOS_FRECUENCIA = {
     "freq_semestral": ["half yearly", "semiannual", "semi annual", "seihileko"],
     "freq_anual": ["annual", "yearly", "year", "annually", "urtero", "urtekoa", "annuel"],
 }
-# Varios años: «cada 5 años», «5 años», «every 5 years», «5 urtean behin»… en los 8 idiomas, y los nombres
+# Varios años: «cada 5 años», «5 años», «every 5 years», «5 urtean behin»… en todos los idiomas, y los nombres
 # de siempre (bienal, quinquenal…). Ya normalizado: minúsculas, sin tildes ni signos.
 _NOMBRES_ANIOS = {2: ["bienal", "bianual", "biennial", "biennal", "bisannuel", "zweijahrlich"],
                   3: ["trienal", "triennial", "triennal", "dreijahrlich"],
@@ -191,6 +191,59 @@ _SINONIMOS_ROLES["tecnico"] = _SINONIMOS_ROLES["tecnico"] + ["techniker"]
 _SINONIMOS_ROLES["almacen"] = _SINONIMOS_ROLES["almacen"] + ["lager", "lagerist"]
 _PALABRAS_SUELO = _PALABRAS_SUELO + ["boden", "bodenplatz"]
 
+# Ruso: lo que suele llamarse así en un Excel en ruso (además de las traducciones de ru.json). Se escriben tal
+# cual: al comparar se normalizan, igual que lo leído del fichero.
+for _clave, _palabras in {
+    ("maquinas", "nombre"): ["оборудование", "машина", "станок", "агрегат", "название оборудования",
+                             "наименование оборудования"],
+    ("maquinas", "padre"): ["родительское оборудование", "линия", "входит в"],
+    ("articulos", "nombre"): ["позиция", "запчасть", "материал", "товар", "наименование", "название"],
+    ("articulos", "codigo"): ["код", "артикул", "обозначение"],
+    ("articulos", "stock"): ["количество", "остаток", "остатки", "в наличии"],
+    ("articulos", "minimo"): ["минимум", "минимальный остаток", "мин остаток"],
+    ("articulos", "unidad"): ["ед", "единица", "ед изм", "единица измерения"],
+    ("articulos", "estanteria"): ["стеллаж"],
+    ("articulos", "balda"): ["полка", "ярус", "уровень"],
+    ("avisos", "titulo"): ["напоминание", "задача", "обслуживание"],
+    ("avisos", "fecha_inicio"): ["начало", "дата начала", "дата"],
+    ("avisos", "frecuencia"): ["периодичность", "частота", "интервал"],
+    ("avisos", "margen"): ["дни", "запас", "срок в днях"],
+    ("avisos", "tecnico"): ["техник", "исполнитель", "ответственный"],
+    ("avisos", "ultima"): ["последний раз", "последнее выполнение", "выполнено"],
+    ("usuarios", "login"): ["логин", "пользователь", "имя пользователя"],
+    ("usuarios", "nombre"): ["имя", "полное имя", "фио"],
+    ("usuarios", "roles"): ["роль", "роли", "профиль"],
+    ("pendientes", "titulo"): ["задача", "работа", "название"],
+    ("pendientes", "detalles"): ["описание", "подробности", "примечания", "комментарии"],
+    ("pendientes", "prioridad"): ["приоритет", "срочность"],
+    ("pendientes", "tecnico"): ["техник", "исполнитель", "ответственный", "назначено"],
+    ("historial", "fecha"): ["дата", "день"],
+    ("historial", "titulo"): ["работа", "задача", "название", "выполненная работа"],
+    ("historial", "detalles"): ["описание", "подробности", "примечания", "комментарии"],
+    ("historial", "etiquetas"): ["метки", "теги", "тип", "категория"],
+    ("historial", "maquina"): ["оборудование", "машина", "станок"],
+    ("historial", "tecnico"): ["техник", "исполнитель", "кто выполнил"],
+    ("historial", "horas_paro"): ["простой", "часы простоя"],
+    ("historial", "minutos_trabajo"): ["минуты", "затраченное время", "время работы"],
+}.items():
+    _SINONIMOS[_clave] = _SINONIMOS[_clave] + _palabras
+for _clave, _palabras in {"freq_diario": ["ежедневно", "ежедневная", "ежедневное", "каждый день"],
+                          "freq_semanal": ["еженедельно", "еженедельная", "еженедельное", "каждую неделю"],
+                          "freq_mensual": ["ежемесячно", "ежемесячная", "ежемесячное", "каждый месяц"],
+                          "freq_trimestral": ["ежеквартально", "ежеквартальная", "ежеквартальное",
+                                              "раз в квартал"],
+                          "freq_semestral": ["раз в полгода", "полугодовая", "полугодовое", "каждые полгода"],
+                          "freq_anual": ["ежегодно", "ежегодная", "ежегодное", "годовая", "раз в год"]}.items():
+    _SINONIMOS_FRECUENCIA[_clave] = _SINONIMOS_FRECUENCIA[_clave] + _palabras
+for _n in _NOMBRES_ANIOS:
+    _SINONIMOS_FRECUENCIA[f"freq_cada_{_n}_anios"] += [p.format(n=_n) for p in (
+        "каждые {n} года", "каждые {n} лет", "раз в {n} года", "раз в {n} лет", "{n} года", "{n} лет")]
+_SINONIMOS_ROLES["admin"] = _SINONIMOS_ROLES["admin"] + ["администратор", "админ"]
+_SINONIMOS_ROLES["tecnico"] = _SINONIMOS_ROLES["tecnico"] + ["техник"]
+_SINONIMOS_ROLES["almacen"] = _SINONIMOS_ROLES["almacen"] + ["склад", "кладовщик"]
+_SINONIMOS_ROLES["operario"] = _SINONIMOS_ROLES["operario"] + ["оператор"]
+_PALABRAS_SUELO = _PALABRAS_SUELO + ["напольное место", "пол", "на полу", "место на полу"]
+
 
 class ErrorLectura(Exception):
     """El fichero no se puede leer (formato no soportado, dañado...). El
@@ -205,7 +258,7 @@ def normalizar(texto):
     texto = re.sub(r"\(.*?\)", " ", str(texto or ""))
     texto = unicodedata.normalize("NFKD", texto)
     texto = "".join(c for c in texto if not unicodedata.combining(c)).lower()
-    texto = re.sub(r"[^a-z0-9]+", " ", texto)
+    texto = re.sub(r"[\W_]+", " ", texto)          # letras y números de cualquier alfabeto (también cirílico)
     return " ".join(texto.split())
 
 
@@ -260,7 +313,7 @@ def _numero(v):
 def _fecha(v):
     """Fecha en formato AAAA-MM-DD o None si la celda está vacía. Acepta
     celdas de fecha del Excel, AAAA-MM-DD, AAAA/MM/DD (euskera) y DD/MM/AAAA
-    (resto de idiomas de la app), también con puntos (DD.MM.AAAA, alemán). Lanza
+    (resto de idiomas de la app), también con puntos (DD.MM.AAAA, alemán y ruso). Lanza
     ValueError si no se entiende."""
     if v is None or (isinstance(v, str) and not v.strip()):
         return None
@@ -290,8 +343,10 @@ def _frecuencia(v):
     """Forma canónica (en español, como se guarda en la BD) de una frecuencia
     escrita en cualquier idioma, o None si no se reconoce."""
     n = normalizar(texto_celda(v))
+    if not n:
+        return None
     for clave in _CLAVES_FRECUENCIA:
-        candidatos = {normalizar(x) for x in _traducciones_de(clave)} | set(_SINONIMOS_FRECUENCIA[clave])
+        candidatos = {normalizar(x) for x in _traducciones_de(clave) + _SINONIMOS_FRECUENCIA[clave]}
         if n in candidatos:
             return idiomas.TRADUCCIONES["es"][clave]
     return None
@@ -307,15 +362,21 @@ _SINONIMOS_PRIORIDAD["Baja"] += ["niedrig"]          # alemán
 _SINONIMOS_PRIORIDAD["Media"] += ["mittel"]
 _SINONIMOS_PRIORIDAD["Alta"] += ["hoch"]
 _SINONIMOS_PRIORIDAD["Crítica"] += ["kritisch", "dringend"]
+_SINONIMOS_PRIORIDAD["Baja"] += ["низкий", "низкая"]          # ruso
+_SINONIMOS_PRIORIDAD["Media"] += ["средний", "средняя", "обычный"]
+_SINONIMOS_PRIORIDAD["Alta"] += ["высокий", "высокая"]
+_SINONIMOS_PRIORIDAD["Crítica"] += ["критический", "критическая", "срочный", "срочная"]
 
 
 def _prioridad(v):
     """Prioridad canónica ('Baja', 'Media', 'Alta' o 'Crítica', como se guarda
     en la BD) de lo escrito en cualquier idioma, o None si no se reconoce."""
     n = normalizar(texto_celda(v))
+    if not n:
+        return None
     for canonica, sinonimos in _SINONIMOS_PRIORIDAD.items():
         clave = {"Baja": "baja", "Media": "media", "Alta": "alta", "Crítica": "critica"}[canonica]
-        if n in {normalizar(x) for x in _traducciones_de(f"prioridad_{clave}")} | set(sinonimos):
+        if n in {normalizar(x) for x in _traducciones_de(f"prioridad_{clave}") + sinonimos}:
             return canonica
     return None
 
@@ -329,7 +390,7 @@ def _roles(v):
         if not n:
             continue
         for rol, sinonimos in _SINONIMOS_ROLES.items():
-            if n in {normalizar(x) for x in _traducciones_de(f"rol_{rol}")} | set(sinonimos):
+            if n in {normalizar(x) for x in _traducciones_de(f"rol_{rol}") + sinonimos}:
                 if rol not in reconocidos:
                     reconocidos.append(rol)
                 break
@@ -346,6 +407,10 @@ def _indice_letras(letras):
     return n
 
 
+# Letras cirílicas que se ven igual que una latina (en un teclado ruso se escriben sin notarlo)
+_HOMOGLIFOS = str.maketrans("авсенкмортх", "abcehkmoptx")
+
+
 def _balda(v):
     """(número, se_dio_como_letra) de una balda: '3', 'B', 'Balda 3', 'Suelo'...
     El hueco de suelo es la balda 0. Lanza ValueError si no se entiende."""
@@ -353,13 +418,14 @@ def _balda(v):
     if not s:
         return None
     n = normalizar(s)
-    suelo = set(_PALABRAS_SUELO) | {normalizar(x) for x in _traducciones_de("txt_hueco_suelo_corto")}
-    if n in suelo or n == "0":
+    suelo = {normalizar(x) for x in _PALABRAS_SUELO + _traducciones_de("txt_hueco_suelo_corto")}
+    if (n and n in suelo) or n == "0":
         return 0, False
     ultimo = n.split(" ")[-1] if n else ""
     if ultimo.isdigit():
         return int(ultimo), False
-    if ultimo.isalpha() and len(ultimo) <= 3:
+    ultimo = ultimo.translate(_HOMOGLIFOS)
+    if ultimo.isascii() and ultimo.isalpha() and len(ultimo) <= 3:   # baldas: letras latinas
         return _indice_letras(ultimo), True
     raise ValueError
 
@@ -492,7 +558,8 @@ def detectar_tipo(nombre_hoja, cabeceras):
 
 def es_hoja_instrucciones(nombre_hoja):
     """True para la hoja de instrucciones de la plantilla (en cualquier idioma)."""
-    return normalizar(nombre_hoja) in {normalizar(x) for x in _traducciones_de("imp_hoja_instrucciones")}
+    nombre = normalizar(nombre_hoja)
+    return bool(nombre) and nombre in {normalizar(x) for x in _traducciones_de("imp_hoja_instrucciones")}
 
 
 def leer_libro(ruta):

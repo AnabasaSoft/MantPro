@@ -7,6 +7,7 @@
   <a href="README.pt.md"><img src="https://img.shields.io/badge/Portugu%C3%AAs-6e7781?style=for-the-badge" alt="Português"></a>
   <a href="README.fr.md"><img src="https://img.shields.io/badge/Fran%C3%A7ais-6e7781?style=for-the-badge" alt="Français"></a>
   <a href="README.de.md"><img src="https://img.shields.io/badge/Deutsch-0969da?style=for-the-badge" alt="Deutsch"></a>
+  <a href="README.ru.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-6e7781?style=for-the-badge" alt="Русский"></a>
 </p>
 
 # MantPro
@@ -211,7 +212,7 @@ Hinweise auf stabile Versionen. Die Änderungen jeder Version stehen in
 - **📥 Aus Excel/CSV importieren**: `Datei > Aus Excel/CSV importieren…` (nur Administratoren) übernimmt Maschinen, Lagerartikel, wiederkehrende Erinnerungen, Benutzer, offene Arbeiten und alte Arbeitsverläufe aus einer herunterladbaren Vorlage oder aus Ihrer eigenen Excel-Datei (ein Blatt oder die ganze Arbeitsmappe auf einmal), ordnet die Spalten selbst zu, mit Vorschau Zeile für Zeile und vorheriger Sicherung. Nicht vorhandene Lagerorte (Zonen, Regale, Fachböden) und übergeordnete Maschinen werden automatisch angelegt, und die Benutzer erhalten ein vorläufiges Passwort, das sie bei der Anmeldung ändern müssen
 - **🏭 Maschinenverwaltung**: Baum aus Maschinen und Untermaschinen mit Foto, Zähler der Arbeiten pro Jahr und Monat und direkter Verknüpfung aus jeder erfassten oder bearbeiteten Arbeit (siehe [Maschinen](#-maschinen))
 - **📊 Export**: Als PDF, CSV und Excel, mit optionalem Filter nach Techniker und Angabe der Maschine/Untermaschine jeder Arbeit, falls vorhanden
-- **📖 Integrierte Hilfe**: `Hilfe > 📖 Anleitung` öffnet ein vollständiges Handbuch nach Abschnitten (erste Schritte, Benutzer, jeder Reiter, Menüs, Handy-Apps und häufige Probleme), mit Inhaltsverzeichnis und Suche, in 8 Sprachen. Mit **F1** öffnet es sich direkt beim Abschnitt des Reiters, in dem Sie sich befinden
+- **📖 Integrierte Hilfe**: `Hilfe > 📖 Anleitung` öffnet ein vollständiges Handbuch nach Abschnitten (erste Schritte, Benutzer, jeder Reiter, Menüs, Handy-Apps und häufige Probleme), mit Inhaltsverzeichnis und Suche, in 9 Sprachen. Mit **F1** öffnet es sich direkt beim Abschnitt des Reiters, in dem Sie sich befinden
 - **👥 Statistik pro Techniker**: Schaltfläche im Dashboard mit den Arbeiten jedes Technikers pro Jahr und Monat, Störungen, vorbeugenden Wartungen, Stillstandsstunden und aktuell zugewiesenen offenen Arbeiten, mit Balkendiagramm; filterbar nach Art (alle, Arbeiten und Störungen oder vorbeugende Wartung) und exportierbar als PDF (mit Logo) und Excel
 - **🔩 Ersatzteile pro Maschine**: welche Lagerartikel in jeder Maschine verbaut sind und wie viele, mit Bestand und Lagerort, und in welchen Maschinen jeder Artikel verwendet wird (siehe [Maschinen](#-maschinen))
 - **💶 Verbrauchte Ersatzteile und ihre Kosten**: Beim Erfassen, Erledigen oder Bearbeiten einer Arbeit werden die verbrauchten Ersatzteile eingetragen (die der Maschine werden zuerst vorgeschlagen); sie werden vom Bestand abgebucht und mit der Arbeit und dem damaligen Preis gespeichert, sodass sich die Kosten nicht ändern, auch wenn sich der Preis später ändert. Beim Korrigieren passt sich der Bestand an. Jeder Artikel kann einen Stückpreis haben (Währung einstellbar). `Maschinen > 💶 Ersatzteilkosten` zeigt die Kosten pro Maschine, mit ihren Untermaschinen, pro Jahr und als Excel exportierbar; Verlauf, PDF, Excel und CSV enthalten sie. Die Kosten sehen nur Administratoren.
@@ -290,7 +291,7 @@ MantPro im Browser, ohne Installation, unter [app.mantpro-cloud.com](https://app
 - **🛠️ Verwaltung**: Benutzer, Gerätesitzungen, Änderungsprotokoll, Standorte, Lager, Checklisten, Lieferanten, Bestellungen und Import aus Excel/CSV (nur Administratoren)
 - **🔄 Aktualisiert sich selbst**, wenn jemand an einem anderen PC, Smartphone oder Browser etwas ändert
 - **📱 Funktioniert auf Tablets**: auch für Touchscreens gedacht (langes Drücken statt Rechtsklick)
-- **🌍 8 Sprachen** und dunkles oder helles Design
+- **🌍 9 Sprachen** und dunkles oder helles Design
 - **🛡️ Sicher**: nur über HTTPS, «🌐 Web»-Sitzungen laufen bei Inaktivität ab und lassen sich unter «Gerätesitzungen» beenden; mit abgelaufener Lizenz kann man ansehen und exportieren, aber nichts ändern
 - **📲 App synchronisieren (QR)** auch in MantPro Web: verknüpft die Apps ohne PC direkt mit MantPro Cloud.
 - **🔧 Fremdfirmen**: wie am PC: Fremdfirmen und ihre Unterlagen mit Ablaufdatum, „Von Fremdfirma ausgeführt“ beim Erfassen, Abschließen und Bearbeiten, die Dashboard-Karte, Kosten je Maschine und Exporte

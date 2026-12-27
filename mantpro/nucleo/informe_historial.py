@@ -22,7 +22,7 @@ import re
 from xml.sax.saxutils import escape
 
 from .. import idiomas
-from . import checklists as _checklists, consumos, contratas as _contratas, firmas as _firmas, graficos_pdf, mano_obra, usuarios
+from . import checklists as _checklists, consumos, contratas as _contratas, firmas as _firmas, fuentes_pdf, graficos_pdf, mano_obra, usuarios
 from . import cifrado_ficheros
 from .fotos import _RE_GALERIA, fotos_galeria
 from .seguridad import FORMATOS_PILLOW, MAXIMO_CABECERA_JPEG_AMPLIA, MAXIMO_PIXELES_FOTO, cabecera_gif, cabecera_jpeg, es_video
@@ -386,15 +386,16 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
     comprobación, tiempo, repuestos y colección de cada trabajo. Lo usan el PC (en un hilo) y MantPro Web."""
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import cm
     from reportlab.platypus import (Image as PDFImage, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table,
                                     TableStyle)
     mapa_maquinas = mapa_maquinas or {}
-    styles = getSampleStyleSheet()
+    styles = fuentes_pdf.estilos()
 
     for trabajo in lista_trabajos:
-        doc = SimpleDocTemplate(trabajo["archivo"], pagesize=A4, rightMargin=30, leftMargin=30, topMargin=30, bottomMargin=18)
+        doc = SimpleDocTemplate(trabajo["archivo"], pagesize=A4, rightMargin=30, leftMargin=30, topMargin=30, bottomMargin=18,
+                                initialFontName=fuentes_pdf.FUENTE)
         elements = []
 
         if ruta_logo and os.path.exists(ruta_logo):
@@ -413,7 +414,7 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
         elements.append(Spacer(1, 12))
 
         style_cell = styles["BodyText"]; style_cell.fontSize = 9
-        style_header = ParagraphStyle("CabeceraTabla", parent=style_cell, textColor=colors.whitesmoke, fontName="Helvetica-Bold", fontSize=9)
+        style_header = ParagraphStyle("CabeceraTabla", parent=style_cell, textColor=colors.whitesmoke, fontName=fuentes_pdf.FUENTE_NEGRITA, fontSize=9)
 
         def cab(texto):
             return Paragraph(texto, style_header)
@@ -504,7 +505,8 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
                 lineas = [miniaturas[i:i + 6] for i in range(0, len(miniaturas), 6)]
                 lineas[-1] += [""] * (6 - len(lineas[-1]))
                 rejilla = Table(lineas, colWidths=[2.75 * cm] * 6)
-                rejilla.setStyle(TableStyle([('ALIGN', (0, 0), (-1, -1), 'CENTER'), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
+                rejilla.setStyle(TableStyle([('FONTNAME', (0, 0), (-1, -1), fuentes_pdf.FUENTE),
+                                             ('ALIGN', (0, 0), (-1, -1), 'CENTER'), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
                                              ('LEFTPADDING', (0, 0), (-1, -1), 1), ('RIGHTPADDING', (0, 0), (-1, -1), 1)]))
                 filas_coleccion.append(len(data_tabla))
                 data_tabla.append([[Paragraph(f"<b>{_tt('lbl_coleccion_fotos', 'Colección de fotos')}</b> ({len(miniaturas)})", style_cell), rejilla], "", "", "", "", ""])
@@ -516,12 +518,13 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
                                              + escape(", ".join(videos)), style_cell), "", "", "", "", ""])
 
         ancho_foto = 3.0 * cm
-        tabla_pdf = Table(data_tabla, colWidths=[2.0*cm, 4.5*cm, 2.4*cm, 2.6*cm, ancho_foto, ancho_foto])
+        tabla_pdf = Table(data_tabla, colWidths=[2.2*cm, 4.5*cm, 3.0*cm, 2.8*cm, ancho_foto, ancho_foto])
         tabla_pdf.setStyle(TableStyle([
             ('BACKGROUND', (0, 0), (-1, 0), colors.darkblue),
             ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
             ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-            ('FONTNAME', (0, 0), (-1, 0), 'Helvetica-Bold'),
+            ('FONTNAME', (0, 0), (-1, -1), fuentes_pdf.FUENTE),
+            ('FONTNAME', (0, 0), (-1, 0), fuentes_pdf.FUENTE_NEGRITA),
             ('FONTSIZE', (0, 0), (-1, 0), 10),
             ('LEFTPADDING', (0, 0), (-1, -1), 3),
             ('RIGHTPADDING', (0, 0), (-1, -1), 3),

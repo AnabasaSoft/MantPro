@@ -14,6 +14,7 @@
 los PNG del PC (MantPro Web, que no tiene Qt). Cada función devuelve un Drawing de [ancho] × [alto] puntos."""
 
 from .. import idiomas
+from . import fuentes_pdf
 
 FONDO = "#f0f0f0"
 TEXTO = "#000000"
@@ -28,15 +29,22 @@ def _tt(clave, defecto):
 def _lienzo(ancho, alto):
     from reportlab.graphics.shapes import Drawing, Rect
     from reportlab.lib import colors
+    fuentes_pdf.registrar()
     d = Drawing(ancho, alto)
+    d.initialFontName = fuentes_pdf.FUENTE
     d.add(Rect(0, 0, ancho, alto, fillColor=colors.HexColor(FONDO), strokeColor=None))
     return d
 
 
-def _vacio(d, ancho, alto, texto):
+def _texto(x, y, texto, **atributos):
+    """String de reportlab con la fuente de los PDF."""
     from reportlab.graphics.shapes import String
+    return String(x, y, texto, fontName=fuentes_pdf.FUENTE, **atributos)
+
+
+def _vacio(d, ancho, alto, texto):
     from reportlab.lib import colors
-    d.add(String(ancho / 2, alto / 2 - 4, texto, fontSize=10, textAnchor="middle", fillColor=colors.HexColor("#888888")))
+    d.add(_texto(ancho / 2, alto / 2 - 4, texto, fontSize=10, textAnchor="middle", fillColor=colors.HexColor("#888888")))
     return d
 
 
@@ -44,16 +52,16 @@ def _recortar(texto, ancho_pt, tam):
     """Corta [texto] con «…» para que quepa en [ancho_pt] (como elidedText del PC)."""
     from reportlab.pdfbase.pdfmetrics import stringWidth
     texto = str(texto)
-    if stringWidth(texto, "Helvetica", tam) <= ancho_pt:
+    if stringWidth(texto, fuentes_pdf.FUENTE, tam) <= ancho_pt:
         return texto
-    while texto and stringWidth(texto + "…", "Helvetica", tam) > ancho_pt:
+    while texto and stringWidth(texto + "…", fuentes_pdf.FUENTE, tam) > ancho_pt:
         texto = texto[:-1]
     return texto + "…"
 
 
 def ranking(pares, ancho, alto, color, formato=str, alto_fila_max=None):
     """Barras horizontales de [(etiqueta, valor)], de arriba abajo: etiqueta, barra y valor (GraficoBarrasRanking)."""
-    from reportlab.graphics.shapes import Rect, String
+    from reportlab.graphics.shapes import Rect
     from reportlab.pdfbase.pdfmetrics import stringWidth
     from reportlab.lib import colors
     d = _lienzo(ancho, alto)
@@ -65,22 +73,22 @@ def ranking(pares, ancho, alto, color, formato=str, alto_fila_max=None):
     if alto_fila_max:
         alto_fila = min(alto_fila, alto_fila_max)
     ancho_etiqueta = min(130, ancho * 0.3)
-    ancho_valor = max(24, max(stringWidth(formato(v), "Helvetica", tam) for _, v in pares) + 6)
+    ancho_valor = max(24, max(stringWidth(formato(v), fuentes_pdf.FUENTE, tam) for _, v in pares) + 6)
     x_barra = ancho_etiqueta + 6
     disponible = max(ancho - x_barra - ancho_valor - 6, 10)
     for i, (etiqueta, valor) in enumerate(pares):
         centro = alto - alto_fila * (i + 0.5)
-        d.add(String(4, centro - 3, _recortar(etiqueta, ancho_etiqueta - 6, tam), fontSize=tam, fillColor=colors.HexColor(TEXTO)))
+        d.add(_texto(4, centro - 3, _recortar(etiqueta, ancho_etiqueta - 6, tam), fontSize=tam, fillColor=colors.HexColor(TEXTO)))
         largo = max(disponible * valor / maximo, 2)
         grueso = min(alto_fila * 0.6, 16)
         d.add(Rect(x_barra, centro - grueso / 2, largo, grueso, rx=2, ry=2, fillColor=colors.HexColor(color), strokeColor=None))
-        d.add(String(x_barra + disponible + 4, centro - 3, formato(valor), fontSize=tam, fillColor=colors.HexColor(TEXTO)))
+        d.add(_texto(x_barra + disponible + 4, centro - 3, formato(valor), fontSize=tam, fillColor=colors.HexColor(TEXTO)))
     return d
 
 
 def mensual(pares, ancho, alto, color, formato=str):
     """Barras verticales de [('AAAA-MM', valor)] en orden, con «MM/AA» debajo y el valor encima (GraficoBarrasMensual)."""
-    from reportlab.graphics.shapes import Rect, String
+    from reportlab.graphics.shapes import Rect
     from reportlab.lib import colors
     d = _lienzo(ancho, alto)
     if not pares or not any(v for _, v in pares):
@@ -97,17 +105,17 @@ def mensual(pares, ancho, alto, color, formato=str):
             ancho_barra = max(ancho_col * 0.5, 3)
             d.add(Rect(x + (ancho_col - ancho_barra) / 2, abajo, ancho_barra, alto_barra, rx=1.5, ry=1.5,
                        fillColor=colors.HexColor(color), strokeColor=None))
-            d.add(String(x + ancho_col / 2, abajo + alto_barra + 3, formato(valor), fontSize=tam, textAnchor="middle",
-                         fillColor=colors.HexColor(TEXTO)))
-        d.add(String(x + ancho_col / 2, 4, f"{mes[5:7]}/{mes[2:4]}", fontSize=tam, textAnchor="middle",
-                     fillColor=colors.HexColor(TEXTO)))
+            d.add(_texto(x + ancho_col / 2, abajo + alto_barra + 3, formato(valor), fontSize=tam, textAnchor="middle",
+                          fillColor=colors.HexColor(TEXTO)))
+        d.add(_texto(x + ancho_col / 2, 4, f"{mes[5:7]}/{mes[2:4]}", fontSize=tam, textAnchor="middle",
+                      fillColor=colors.HexColor(TEXTO)))
     return d
 
 
 def circular(pares, ancho, alto):
     """Tarta de [(etiqueta, valor)] (solo los que tienen algo) con la leyenda «etiqueta (valor)» al lado
     (GraficoCircularTrabajos)."""
-    from reportlab.graphics.shapes import Rect, String, Wedge
+    from reportlab.graphics.shapes import Rect, Wedge
     from reportlab.lib import colors
     pares = [(e, v) for e, v in pares if v > 0]
     d = _lienzo(ancho, alto)
@@ -131,11 +139,11 @@ def circular(pares, ancho, alto):
     for i, (etiqueta, valor) in enumerate(pares):
         y = alto - 14 - i * 13
         if y < 4:
-            d.add(String(x, y + 2, "…", fontSize=8, fillColor=colors.HexColor(TEXTO)))
+            d.add(_texto(x, y + 2, "…", fontSize=8, fillColor=colors.HexColor(TEXTO)))
             break
         d.add(Rect(x, y, 8, 8, fillColor=colors.HexColor(COLORES_CIRCULAR[i % len(COLORES_CIRCULAR)]), strokeColor=None))
-        d.add(String(x + 12, y + 1, _recortar(f"{etiqueta} ({valor})", ancho - x - 16, 8), fontSize=8,
-                     fillColor=colors.HexColor(TEXTO)))
+        d.add(_texto(x + 12, y + 1, _recortar(f"{etiqueta} ({valor})", ancho - x - 16, 8), fontSize=8,
+                      fillColor=colors.HexColor(TEXTO)))
     return d
 
 
@@ -179,7 +187,7 @@ def fuera_de_rango(v, minimo, maximo):
 def evolucion(lecturas, minimo, maximo, series, ancho, alto, formato_fecha=lambda f: f):
     """El gráfico de GraficoEvolucion para el PDF: la banda del rango correcto en verde, una línea por serie y los
     puntos fuera de rango en rojo; las fechas a su distancia real."""
-    from reportlab.graphics.shapes import Circle, Line, PolyLine, Rect, String
+    from reportlab.graphics.shapes import Circle, Line, PolyLine, Rect
     from reportlab.lib import colors
     d = _lienzo(ancho, alto)
     datos = datos_evolucion(lecturas, series)
@@ -207,10 +215,10 @@ def evolucion(lecturas, minimo, maximo, series, ancho, alto, formato_fecha=lambd
     d.add(Line(izq, abajo, izq, abajo + h, strokeColor=negro))
     d.add(Line(izq, abajo, izq + w, abajo, strokeColor=negro))
     for v in etiquetas:
-        d.add(String(izq - 4, y_de(v) - 3, f"{v:g}", fontSize=7, textAnchor="end", fillColor=negro))
-    d.add(String(izq, 4, formato_fecha(datos[0]["fecha"]), fontSize=7, fillColor=negro))
+        d.add(_texto(izq - 4, y_de(v) - 3, f"{v:g}", fontSize=7, textAnchor="end", fillColor=negro))
+    d.add(_texto(izq, 4, formato_fecha(datos[0]["fecha"]), fontSize=7, fillColor=negro))
     if datos[-1]["fecha"] != datos[0]["fecha"]:
-        d.add(String(izq + w, 4, formato_fecha(datos[-1]["fecha"]), fontSize=7, textAnchor="end", fillColor=negro))
+        d.add(_texto(izq + w, 4, formato_fecha(datos[-1]["fecha"]), fontSize=7, textAnchor="end", fillColor=negro))
     n = len(series) if series else 1
     for k in range(n):
         color = colors.HexColor(COLORES_SERIES[k % len(COLORES_SERIES)])
@@ -227,5 +235,5 @@ def evolucion(lecturas, minimo, maximo, series, ancho, alto, formato_fecha=lambd
         for k in reversed(range(n)):
             x -= 26
             d.add(Line(x, abajo + h - 3, x + 8, abajo + h - 3, strokeColor=colors.HexColor(COLORES_SERIES[k]), strokeWidth=2.5))
-            d.add(String(x + 10, abajo + h - 5, series[k], fontSize=7, fillColor=negro))
+            d.add(_texto(x + 10, abajo + h - 5, series[k], fontSize=7, fillColor=negro))
     return d

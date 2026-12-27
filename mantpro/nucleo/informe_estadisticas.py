@@ -17,7 +17,7 @@ import re
 from datetime import datetime
 
 from .. import idiomas
-from . import estadisticas, graficos_pdf, usuarios
+from . import estadisticas, fuentes_pdf, graficos_pdf, usuarios
 
 # Tipos del desplegable «Tipo», en su orden: None (todos), solo trabajos y averías, solo preventivos
 TIPOS = (None, "trabajos", "preventivos")
@@ -127,16 +127,18 @@ def generar_pdf(tab, salida, ruta_logo=None, grafico_png=None):
     import os
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4, landscape
-    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import cm
     from reportlab.platypus import Image as PDFImage, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
     cabeceras, filas = tab["cabeceras"], tab["filas"]
     # Con los meses la tabla tiene 18 columnas: en apaisado caben bien.
     pagina = landscape(A4) if tab["anio"] else A4
-    doc = SimpleDocTemplate(salida, pagesize=pagina, rightMargin=30, leftMargin=30, topMargin=30, bottomMargin=30)
-    styles = getSampleStyleSheet()
+    doc = SimpleDocTemplate(salida, pagesize=pagina, rightMargin=30, leftMargin=30, topMargin=30, bottomMargin=30,
+                            initialFontName=fuentes_pdf.FUENTE)
+    styles = fuentes_pdf.estilos()
     celda = ParagraphStyle("CeldaEst", parent=styles["BodyText"], fontSize=8, leading=10)
-    celda_cab = ParagraphStyle("CabEst", parent=celda, textColor=colors.whitesmoke, fontName="Helvetica-Bold", alignment=1)
+    celda_cab = ParagraphStyle("CabEst", parent=celda, textColor=colors.whitesmoke, fontName=fuentes_pdf.FUENTE_NEGRITA, fontSize=7, leading=9,
+                               alignment=1)
     nota = ParagraphStyle("NotaEst", parent=styles["Normal"], fontSize=8, textColor=colors.grey)
     esc = lambda s: (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")      # noqa: E731
     elementos = []
@@ -167,25 +169,27 @@ def generar_pdf(tab, salida, ruta_logo=None, grafico_png=None):
     datos = [[Paragraph(esc(c), celda_cab) for c in cabeceras]]
     for f in filas:
         datos.append([Paragraph(esc(f[0]), celda), f"{f[1]:g}"] + [num(v) if i >= fijas else f"{v:g}" for i, v in enumerate(f[2:], start=2)])
-    ancho_nombre = 5.5*cm if tab["anio"] else 6*cm
+    ancho_nombre = 4.8*cm if tab["anio"] else 6*cm
     resto = ancho_util - ancho_nombre
     if tab["anio"]:
         # Las columnas de totales no necesitan más de 2,6 cm; el resto, para los meses.
-        ancho_fija = min(2.6*cm, resto * 0.55 / (fijas - 1))
+        ancho_fija = min(2.6*cm, resto * 0.6 / (fijas - 1))
         anchos = [ancho_nombre] + [ancho_fija] * (fijas - 1) + [(resto - ancho_fija * (fijas - 1)) / 12] * 12
     else:
         anchos = [ancho_nombre] + [resto / (fijas - 1)] * (fijas - 1)
     t = Table(datos, colWidths=anchos, repeatRows=1)
     t.setStyle(TableStyle([
+        ("FONTNAME", (0, 0), (-1, -1), fuentes_pdf.FUENTE),
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#3daee9")),
         ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
         ("FONTSIZE", (1, 1), (-1, -1), 8),
-        ("FONTNAME", (1, 1), (1, -1), "Helvetica-Bold"),
+        ("FONTNAME", (1, 1), (1, -1), fuentes_pdf.FUENTE_NEGRITA),
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f2f6f9")]),
         # Meses: poco margen para que quepan abreviaturas de 4 letras («Janv»).
-        ("LEFTPADDING", (fijas, 0), (-1, -1), 1), ("RIGHTPADDING", (fijas, 0), (-1, -1), 2),
+        ("LEFTPADDING", (fijas, 0), (-1, -1), 1), ("RIGHTPADDING", (fijas, 0), (-1, -1), 1),
+        ("LEFTPADDING", (1, 0), (fijas - 1, 0), 3), ("RIGHTPADDING", (1, 0), (fijas - 1, 0), 3),
     ]))
     elementos.append(t)
     if tab["con_nota"]:

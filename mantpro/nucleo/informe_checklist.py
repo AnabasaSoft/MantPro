@@ -28,7 +28,7 @@ en el idioma activo (idiomas.t) y la fecha con su formato localizado.
 
 import os
 
-from . import checklists, firmas as _firmas
+from . import checklists, firmas as _firmas, fuentes_pdf
 from .conexion_bd import sqlite3, conectar
 
 
@@ -121,7 +121,7 @@ def generar_pdf(tarea_id, ruta, ruta_logo=None, items=None, carpeta_fotos=None):
     Devuelve True, o False si el trabajo no tiene lista."""
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import cm
     from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image
     from xml.sax.saxutils import escape
@@ -129,10 +129,10 @@ def generar_pdf(tarea_id, ruta, ruta_logo=None, items=None, carpeta_fotos=None):
     d = datos_trabajo(tarea_id, items)
     if not d:
         return False
-    estilos = getSampleStyleSheet()
+    estilos = fuentes_pdf.estilos()
     celda = ParagraphStyle("CeldaChk", parent=estilos["BodyText"], fontSize=8.5, leading=10.5)
-    celda_mal = ParagraphStyle("CeldaChkMal", parent=celda, textColor=colors.HexColor("#c0392b"), fontName="Helvetica-Bold")
-    celda_cab = ParagraphStyle("CabChk", parent=celda, textColor=colors.whitesmoke, fontName="Helvetica-Bold")
+    celda_mal = ParagraphStyle("CeldaChkMal", parent=celda, textColor=colors.HexColor("#c0392b"), fontName=fuentes_pdf.FUENTE_NEGRITA)
+    celda_cab = ParagraphStyle("CabChk", parent=celda, textColor=colors.whitesmoke, fontName=fuentes_pdf.FUENTE_NEGRITA)
     celda_sec = ParagraphStyle("SecChk", parent=celda, fontSize=10, leading=13, textColor=colors.HexColor("#1d5f86"))
     esc = lambda s: escape(str(s or "")).replace("\n", "<br/>")   # noqa: E731
 
@@ -172,6 +172,7 @@ def generar_pdf(tarea_id, ruta, ruta_logo=None, items=None, carpeta_fotos=None):
     anchos.append(ancho - sum(anchos))
     tabla = Table(filas, colWidths=anchos, repeatRows=1)
     estilo = [
+        ("FONTNAME", (0, 0), (-1, -1), fuentes_pdf.FUENTE),
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#3daee9")),
         ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
@@ -193,7 +194,8 @@ def generar_pdf(tarea_id, ruta, ruta_logo=None, items=None, carpeta_fotos=None):
                 elementos.append(miniatura)
         elementos.append(Paragraph(f"<b>{esc(_firmas.texto(datos_firma))}</b>", estilos["Normal"]))
     SimpleDocTemplate(ruta, pagesize=A4, rightMargin=1.5 * cm, leftMargin=1.5 * cm, topMargin=1.5 * cm,
-                      bottomMargin=1.5 * cm, title=f"{_t('title_checklist')} - {d['titulo']}").build(elementos)
+                      bottomMargin=1.5 * cm, initialFontName=fuentes_pdf.FUENTE,
+                      title=f"{_t('title_checklist')} - {d['titulo']}").build(elementos)
     return True
 
 

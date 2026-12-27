@@ -78,6 +78,26 @@ _SINONIMOS = {
                 "validade", "validite", "gultig bis", "gueltig bis"],
 }
 
+# Ruso. Se escriben tal cual: al comparar se normalizan, igual que lo leído del fichero.
+for _campo, _palabras in {
+    "referencia": ["артикул", "код", "обозначение", "артикул поставщика", "код поставщика", "код товара",
+                   "каталожный номер", "номер детали"],
+    "precio": ["цена", "стоимость", "цена за единицу", "цена за ед", "цена без ндс", "цена нетто", "прайс"],
+    "descripcion": ["наименование", "название", "описание", "наименование товара", "название товара"],
+    "descuento": ["скидка"],
+    "multiplo": ["кратность", "упаковка", "количество в упаковке", "минимальное количество", "минимальный заказ",
+                 "минимальная партия", "единица продажи"],
+    "ean": ["штрихкод", "штрих код"],
+    "plazo": ["срок поставки", "срок доставки", "дней поставки"],
+    "validez": ["действует до", "действительно до", "срок действия"],
+}.items():
+    _SINONIMOS[_campo] = _SINONIMOS[_campo] + _palabras
+
+
+def _sinonimos(campo):
+    return {importar.normalizar(x) for x in _SINONIMOS.get(campo, [])}
+
+
 MAX_FILAS_CABECERA = 30        # dónde se busca la fila de cabecera (las tarifas traen títulos encima)
 MAX_CAMBIOS_REGISTRO = 300     # cambios de precio que se detallan en el registro de cambios
 
@@ -273,7 +293,7 @@ def mapeo_guardado(cabeceras, guardado):
     columnas = (guardado or {}).get("columnas") or {}
     norm = [importar.normalizar(c) for c in cabeceras]
     for campo, cab in columnas.items():
-        if campo in dict(CAMPOS) and importar.normalizar(cab) in norm:
+        if campo in dict(CAMPOS) and importar.normalizar(cab) and importar.normalizar(cab) in norm:
             j = norm.index(importar.normalizar(cab))
             for otro, k in list(mapeo.items()):     # cada columna, un solo campo
                 if k == j and otro != campo:
@@ -301,7 +321,7 @@ def _crudas(ruta, hoja=None):
 def _puntuacion_cabecera(valores):
     """Cuántos campos distintos reconoce en esta fila (para encontrar la cabecera)."""
     norm = {importar.normalizar(importar.texto_celda(v)) for v in valores}
-    return sum(1 for sin in _SINONIMOS.values() if norm & set(sin))
+    return sum(1 for campo in _SINONIMOS if norm & _sinonimos(campo))
 
 
 def leer(ruta, hoja=None, fila_cabecera=None):
@@ -339,7 +359,7 @@ def emparejar_automatico(cabeceras):
     usadas, mapeo = set(), {}
     candidatos = {}
     for campo, _ in CAMPOS:
-        c = set(_SINONIMOS.get(campo, []))
+        c = _sinonimos(campo)
         c |= {importar.normalizar(d[f"tar_campo_{campo}"]) for d in idiomas.TRADUCCIONES.values()
               if f"tar_campo_{campo}" in d}
         c.discard("")

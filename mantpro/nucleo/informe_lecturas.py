@@ -28,7 +28,7 @@ import re
 from datetime import date, datetime
 
 from .. import idiomas
-from . import checklists, graficos_pdf, maquinas
+from . import checklists, fuentes_pdf, graficos_pdf, maquinas
 from .rutas import DATA_DIR
 
 ROJO = "#e74c3c"
@@ -199,16 +199,16 @@ def excel(destino, p, texto_maquina):
 def pdf(destino, p, texto_maquina):
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import cm
     from reportlab.platypus import Image as PDFImage, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
     doc = SimpleDocTemplate(destino, pagesize=A4, rightMargin=30, leftMargin=30, topMargin=30, bottomMargin=30,
-                            title=t("title_lect_informe"))
-    styles = getSampleStyleSheet()
+                            title=t("title_lect_informe"), initialFontName=fuentes_pdf.FUENTE)
+    styles = fuentes_pdf.estilos()
     celda = ParagraphStyle("CeldaLect", parent=styles["BodyText"], fontSize=8, leading=10)
-    celda_mal = ParagraphStyle("CeldaLectMal", parent=celda, textColor=colors.HexColor(ROJO), fontName="Helvetica-Bold")
-    celda_cab = ParagraphStyle("CabLect", parent=celda, textColor=colors.whitesmoke, fontName="Helvetica-Bold")
+    celda_mal = ParagraphStyle("CeldaLectMal", parent=celda, textColor=colors.HexColor(ROJO), fontName=fuentes_pdf.FUENTE_NEGRITA)
+    celda_cab = ParagraphStyle("CabLect", parent=celda, textColor=colors.whitesmoke, fontName=fuentes_pdf.FUENTE_NEGRITA)
 
     def esc(s):
         return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -241,6 +241,7 @@ def pdf(destino, p, texto_maquina):
     anchos.append(ancho_util - sum(anchos))
     tabla = Table(datos, colWidths=anchos, repeatRows=1)
     tabla.setStyle(TableStyle([
+        ("FONTNAME", (0, 0), (-1, -1), fuentes_pdf.FUENTE),
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#3daee9")),
         ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),

@@ -48,7 +48,7 @@ import re
 from datetime import date, datetime
 from urllib.parse import quote
 
-from . import almacen, pedidos, proveedores
+from . import almacen, fuentes_pdf, pedidos, proveedores
 from . import usuarios as _usuarios
 
 ESTADO_PEDIDO = "pedido"
@@ -606,7 +606,7 @@ def generar_pdf(pedido_id, ruta, firma=""):
     from .. import idiomas
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import getSampleStyleSheet, ParagraphStyle
+    from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import cm
     from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
     from xml.sax.saxutils import escape
@@ -615,7 +615,7 @@ def generar_pdf(pedido_id, ruta, firma=""):
     if pedido is None:
         return False, "no_existe"
     prov = proveedores.obtener_proveedor(pedido["proveedor_id"]) if pedido["proveedor_id"] is not None else None
-    estilos = getSampleStyleSheet()
+    estilos = fuentes_pdf.estilos()
     normal = ParagraphStyle("n", parent=estilos["Normal"], fontSize=10, leading=13)
     celda = ParagraphStyle("c", parent=normal, fontSize=9.5, leading=12)
     historia = [Paragraph(f"<b>{escape(_t('cmp_pdf_titulo', n=pedido['id']))}</b>", estilos["Title"]), Spacer(1, 0.3 * cm)]
@@ -636,7 +636,8 @@ def generar_pdf(pedido_id, ruta, firma=""):
             filas.append([Paragraph(escape(l["referencia"] or l["codigo"]), celda), Paragraph(escape(l["nombre"]), celda),
                           Paragraph(escape(f"{_cantidad_texto(l['cantidad'])} {l['unidad']}".strip()), celda)])
         tabla = Table(filas, colWidths=[3.5 * cm, 10 * cm, 3.5 * cm], repeatRows=1)
-        tabla.setStyle(TableStyle([("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8e8e8")),
+        tabla.setStyle(TableStyle([("FONTNAME", (0, 0), (-1, -1), fuentes_pdf.FUENTE),
+                                   ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8e8e8")),
                                    ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#999999")),
                                    ("VALIGN", (0, 0), (-1, -1), "TOP")]))
         return tabla
@@ -655,5 +656,6 @@ def generar_pdf(pedido_id, ruta, firma=""):
     if firma:
         historia.append(Paragraph(escape(firma), normal))
     SimpleDocTemplate(ruta, pagesize=A4, rightMargin=2 * cm, leftMargin=2 * cm, topMargin=2 * cm, bottomMargin=2 * cm,
-                      title=_t("cmp_pdf_titulo", n=pedido["id"])).build(historia)
+                      title=_t("cmp_pdf_titulo", n=pedido["id"]),
+                      initialFontName=fuentes_pdf.FUENTE).build(historia)
     return True, None

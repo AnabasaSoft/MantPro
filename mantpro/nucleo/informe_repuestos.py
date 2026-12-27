@@ -26,7 +26,7 @@ import re
 from datetime import datetime
 
 from .. import idiomas
-from . import ficha_maquinas, maquinas
+from . import ficha_maquinas, fuentes_pdf, maquinas
 from .rutas import DATA_DIR
 
 FORMATOS = ("pdf", "xlsx")
@@ -87,17 +87,17 @@ def excel(destino, maquina_id):
 def pdf(destino, maquina_id):
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
-    from reportlab.lib.styles import ParagraphStyle, getSampleStyleSheet
+    from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import cm
     from reportlab.platypus import Image as PDFImage, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
     lista = ficha_maquinas.repuestos(maquina_id)
-    styles = getSampleStyleSheet()
+    styles = fuentes_pdf.estilos()
     doc = SimpleDocTemplate(destino, pagesize=A4, rightMargin=30, leftMargin=30, topMargin=30, bottomMargin=30,
-                            title=titulo(maquina_id))
+                            title=titulo(maquina_id), initialFontName=fuentes_pdf.FUENTE)
     celda = ParagraphStyle("CeldaRep", parent=styles["BodyText"], fontSize=9, leading=11)
-    celda_cab = ParagraphStyle("CabRep", parent=celda, textColor=colors.whitesmoke, fontName="Helvetica-Bold", fontSize=8)
+    celda_cab = ParagraphStyle("CabRep", parent=celda, textColor=colors.whitesmoke, fontName=fuentes_pdf.FUENTE_NEGRITA, fontSize=7)
     celda_num = ParagraphStyle("NumRep", parent=celda, alignment=2)
-    celda_rojo = ParagraphStyle("RojoRep", parent=celda_num, textColor=colors.HexColor("#c0392b"), fontName="Helvetica-Bold")
+    celda_rojo = ParagraphStyle("RojoRep", parent=celda_num, textColor=colors.HexColor("#c0392b"), fontName=fuentes_pdf.FUENTE_NEGRITA)
 
     def esc(s):
         return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -120,8 +120,9 @@ def pdf(destino, maquina_id):
                       Paragraph(f"{r['cantidad']:g}{esc(unidad)}", celda_num),
                       Paragraph(f"{r['stock_actual']:g}{esc(unidad)}", celda_rojo if r["bajo_minimo"] else celda_num),
                       Paragraph(esc(r["ubicacion"]), celda), Paragraph(esc(r.get("notas") or ""), celda)])
-    tabla = Table(datos, colWidths=[1.9 * cm, 5.2 * cm, 1.7 * cm, 1.7 * cm, 4.4 * cm, 3.0 * cm], repeatRows=1)
+    tabla = Table(datos, colWidths=[1.9 * cm, 4.2 * cm, 2.6 * cm, 2.0 * cm, 4.4 * cm, 3.0 * cm], repeatRows=1)
     tabla.setStyle(TableStyle([
+        ("FONTNAME", (0, 0), (-1, -1), fuentes_pdf.FUENTE),
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#3daee9")),
         ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),

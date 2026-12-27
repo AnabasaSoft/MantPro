@@ -7,6 +7,7 @@
   <a href="README.pt.md"><img src="https://img.shields.io/badge/Portugu%C3%AAs-0969da?style=for-the-badge" alt="Português"></a>
   <a href="README.fr.md"><img src="https://img.shields.io/badge/Fran%C3%A7ais-6e7781?style=for-the-badge" alt="Français"></a>
   <a href="README.de.md"><img src="https://img.shields.io/badge/Deutsch-6e7781?style=for-the-badge" alt="Deutsch"></a>
+  <a href="README.ru.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-6e7781?style=for-the-badge" alt="Русский"></a>
 </p>
 
 # MantPro
@@ -210,7 +211,7 @@ As mudanças de cada versão estão em [CHANGELOG.md](CHANGELOG.md).
 - **📥 Importar do Excel/CSV**: `Arquivo > Importar do Excel/CSV…` (somente administradores) traz máquinas, itens do almoxarifado, avisos recorrentes, usuários, pendentes e histórico de trabalhos antigo de um modelo para baixar ou do seu próprio Excel (uma planilha ou a pasta de trabalho inteira de uma vez), associando as colunas automaticamente, com pré-visualização linha a linha e cópia de segurança prévia. Localizações (zonas, estantes, prateleiras) e máquinas superiores que não existirem são criadas automaticamente, e os usuários recebem uma senha temporária que terão de alterar no primeiro acesso
 - **🏭 Controle de máquinas**: árvore de máquinas e submáquinas com foto anexada, contador de serviços por ano e mês e vínculo direto a partir de cada serviço registrado ou editado (veja [Máquinas](#-máquinas))
 - **📊 Exportação**: para PDF, CSV e Excel, com filtro opcional por técnico e indicando a máquina/submáquina de cada serviço, se houver
-- **📖 Ajuda integrada**: `Ajuda > 📖 Instruções` abre um manual completo por tópicos (primeiros passos, usuários, cada aba, menus, aplicativos do celular e problemas comuns), com índice e busca, nos 8 idiomas. Com **F1** ele abre direto no tópico da aba em que você está
+- **📖 Ajuda integrada**: `Ajuda > 📖 Instruções` abre um manual completo por tópicos (primeiros passos, usuários, cada aba, menus, aplicativos do celular e problemas comuns), com índice e busca, nos 9 idiomas. Com **F1** ele abre direto no tópico da aba em que você está
 - **👥 Estatísticas por técnico**: botão no Painel com os serviços de cada técnico por ano e mês, falhas, preventivos, horas de parada e pendentes atribuídos agora, com gráfico de barras; filtrável por tipo (todos, serviços e falhas ou manutenção preventiva) e exportável para PDF (com logo) e Excel
 - **🔩 Peças de reposição por máquina**: quais itens do almoxarifado cada máquina leva e quantos, com seu estoque e localização, e em quais máquinas cada item é usado (veja [Máquinas](#-máquinas))
 - **💶 Peças usadas e seu custo**: ao registrar, concluir ou editar um serviço, anotam-se as peças usadas (as da máquina aparecem primeiro); elas saem do estoque e ficam salvas com o serviço e o preço daquele momento, então o custo não muda mesmo que o preço mude depois. Ao corrigi-las, o estoque é ajustado. Cada item pode ter preço unitário (moeda configurável). `Máquinas > 💶 Custo de peças` mostra o custo por máquina, incluindo as submáquinas, por ano e exportável para Excel; o histórico, o PDF, o Excel e o CSV as incluem Os custos só são vistos pelos administradores.
@@ -290,7 +291,7 @@ O MantPro pelo navegador, sem instalar nada, em [app.mantpro-cloud.com](https://
 - **🛠️ Administração**: usuários, sessões de dispositivos, registro de alterações, unidades, almoxarifados, checklists, fornecedores, pedidos e importação de Excel/CSV (só administradores)
 - **🔄 Atualiza-se sozinho** quando alguém muda algo em outro PC, celular ou navegador
 - **📱 Funciona em tablet**: pensado também para telas sensíveis ao toque (toque longo no lugar do botão direito)
-- **🌍 8 idiomas** e tema escuro ou claro
+- **🌍 9 idiomas** e tema escuro ou claro
 - **🛡️ Seguro**: só por HTTPS, sessões «🌐 Web» que expiram por inatividade e podem ser encerradas em «Sessões de dispositivos»; com a licença expirada é possível consultar e exportar, mas não modificar
 - **📲 Sincronizar App (QR)** também no MantPro Web: vincula os aplicativos ao MantPro Cloud sem precisar de PC.
 - **🔧 Terceirizadas**: igual ao PC: terceirizadas e sua documentação com validade, «Feito por terceirizada» ao registrar, concluir e editar, o cartão do painel, custos por máquina e exportações

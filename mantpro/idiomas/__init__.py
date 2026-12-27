@@ -50,6 +50,7 @@ IDIOMAS_DISPONIBLES = [
     ("pt", "Português (Brasil)"),
     ("fr", "Français"),
     ("de", "Deutsch"),
+    ("ru", "Русский"),
 ]
 
 _DIR_IDIOMAS = os.path.dirname(os.path.abspath(__file__))
@@ -105,7 +106,7 @@ def get_idioma():
 def formato_fecha_localizada(fecha_iso):
     """Convierte una fecha ISO (YYYY-MM-DD) al formato corto propio del idioma activo:
     DD/MM/AAAA en general, AAAA/MM/DD en euskera (donde el orden va al revés) y
-    DD.MM.AAAA en alemán."""
+    DD.MM.AAAA en alemán y ruso."""
     import datetime as _dt
     try:
         fecha_obj = _dt.datetime.strptime(fecha_iso, "%Y-%m-%d")
@@ -113,31 +114,31 @@ def formato_fecha_localizada(fecha_iso):
         return fecha_iso or ""
     if _activo() == "eu":
         return fecha_obj.strftime("%Y/%m/%d")
-    if _activo() == "de":
+    if _activo() in ("de", "ru"):
         return fecha_obj.strftime("%d.%m.%Y")
     return fecha_obj.strftime("%d/%m/%Y")
 
 
 def formato_fecha_excel(corta=False):
     """Formato de número de Excel para fechas, según el idioma activo (el mismo orden que
-    formato_fecha_localizada): AAAA/MM/DD en euskera, DD.MM.AAAA en alemán y DD/MM/AAAA en el resto.
+    formato_fecha_localizada): AAAA/MM/DD en euskera, DD.MM.AAAA en alemán y ruso, y DD/MM/AAAA en el resto.
     [corta]: con el año en dos cifras (para los ejes de los gráficos)."""
     a = "yy" if corta else "yyyy"
     if _activo() == "eu":
         return f"{a}/mm/dd"
-    if _activo() == "de":
+    if _activo() in ("de", "ru"):
         return f"dd.mm.{a}"
     return f"dd/mm/{a}"
 
 
 def formato_fecha_corta_qt():
     """Patrón día/mes (sin año) para QDate.toString(), según el idioma activo."""
-    return {"eu": "MM/dd", "de": "dd.MM."}.get(_activo(), "dd/MM")
+    return {"eu": "MM/dd", "de": "dd.MM.", "ru": "dd.MM."}.get(_activo(), "dd/MM")
 
 
 def formato_fecha_corta_py():
     """Patrón día/mes (sin año) para datetime.strftime(), según el idioma activo."""
-    return {"eu": "%m/%d", "de": "%d.%m."}.get(_activo(), "%d/%m")
+    return {"eu": "%m/%d", "de": "%d.%m.", "ru": "%d.%m."}.get(_activo(), "%d/%m")
 
 
 def t(clave):

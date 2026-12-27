@@ -40,7 +40,7 @@ from reportlab.lib.units import mm
 from reportlab.lib.utils import ImageReader, simpleSplit
 from reportlab.pdfgen import canvas
 
-from . import maquinas
+from . import fuentes_pdf, maquinas
 
 PREFIJO_QR = "mantpro:maquina:"
 COLUMNAS, FILAS = 3, 8
@@ -72,7 +72,8 @@ def generar_pdf(ruta, ids_maquinas, marco=True):
     ancho_pag, alto_pag = A4
     margen_x = (ancho_pag - COLUMNAS * ANCHO) / 2
     margen_y = (alto_pag - FILAS * ALTO) / 2
-    c = canvas.Canvas(ruta, pagesize=A4)
+    fuentes_pdf.registrar()
+    c = canvas.Canvas(ruta, pagesize=A4, initialFontName=fuentes_pdf.FUENTE)
     c.setTitle("MantPro - QR")
     for n, m in enumerate(lista):
         pos = n % (COLUMNAS * FILAS)
@@ -93,21 +94,21 @@ def generar_pdf(ruta, ids_maquinas, marco=True):
         ancho_txt = x + ANCHO - 2.5 * mm - tx
         cy = y + ALTO - 6.5 * mm
         c.setFillGray(0)
-        c.setFont("Helvetica-Bold", 10)
-        for linea in simpleSplit(m["nombre"], "Helvetica-Bold", 10, ancho_txt)[:3]:
+        c.setFont(fuentes_pdf.FUENTE_NEGRITA, 10)
+        for linea in simpleSplit(m["nombre"], fuentes_pdf.FUENTE_NEGRITA, 10, ancho_txt)[:3]:
             c.drawString(tx, cy, linea)
             cy -= 11.5
-        c.setFont("Helvetica", 7)
+        c.setFont(fuentes_pdf.FUENTE, 7)
         c.setFillGray(0.3)
         ruta_txt = rutas.get(m["id"], "")
         superior = ruta_txt.rsplit(" > ", 1)[0] if " > " in ruta_txt else ""
         for extra in (superior, m.get("zona_nombre") or ""):
-            for linea in simpleSplit(extra, "Helvetica", 7, ancho_txt)[:2]:
+            for linea in simpleSplit(extra, fuentes_pdf.FUENTE, 7, ancho_txt)[:2]:
                 if cy < y + 7 * mm:
                     break
                 c.drawString(tx, cy, linea)
                 cy -= 8.5
-        c.setFont("Helvetica", 6)
+        c.setFont(fuentes_pdf.FUENTE, 6)
         c.drawString(tx, y + 3.5 * mm, f"MantPro · #{m['id']}")
     c.save()
     return len(lista)

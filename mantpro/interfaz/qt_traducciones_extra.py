@@ -164,11 +164,17 @@ _COMPLEMENTO_FR = {
     "Drive": "Lecteur", "Folder": "Dossier", "Unknown": "Inconnu",
 }
 
+_COMPLEMENTO_RU = {
+    "&Look in:": "&Искать в:", "Files of &type:": "Файлы &типа:",
+    "Drive": "Диск", "Folder": "Папка", "Unknown": "Неизвестно",
+}
+
 # Idiomas sin qtbase oficial: traducción completa a mano.
 TRADUCCIONES = {"eu": _EU, "gl": _GL}
 # Idiomas con qtbase oficial: solo lo que le falta.
 COMPLEMENTOS = {"es": _COMPLEMENTO_ES, "pt": _COMPLEMENTO_PT, "fr": _COMPLEMENTO_FR,
-                "ca": _COMPLEMENTO_CA, "de": _COMPLEMENTO_DE}
+                "ca": _COMPLEMENTO_CA, "de": _COMPLEMENTO_DE,
+                "ru": _COMPLEMENTO_RU}
 
 
 # --------------------------------------------------------------------
@@ -177,7 +183,7 @@ COMPLEMENTOS = {"es": _COMPLEMENTO_ES, "pt": _COMPLEMENTO_PT, "fr": _COMPLEMENTO
 
 # Idiomas cuyos textos de Qt están cubiertos (oficial + este fichero). Hay que
 # añadir aquí el idioma nuevo al darlo de alta, junto con su traducción.
-IDIOMAS_QT_CUBIERTOS = ("es", "en", "eu", "ca", "gl", "pt", "fr", "de")
+IDIOMAS_QT_CUBIERTOS = ("es", "en", "eu", "ca", "gl", "pt", "fr", "de", "ru")
 
 # (contexto, texto original) de los textos de Qt que la app muestra de verdad:
 # selector de ficheros y carpetas, botones estándar, menú de edición, selector

@@ -44,7 +44,7 @@ Version:        3.10.0
 Release:        0
 Summary:        Maintenance management (CMMS) for workshops and plants, with Android sync
 # MantPro: AGPL; sqlcipher3 (módulo): Zlib; SQLCipher: BSD-3-Clause
-License:        AGPL-3.0-or-later AND Zlib AND BSD-3-Clause
+License:        AGPL-3.0-or-later AND Zlib AND BSD-3-Clause AND Bitstream-Vera
 URL:            https://github.com/AnabasaSoft/MantPro
 Source0:        %{url}/archive/refs/tags/v%{version}.tar.gz#/%{name}-%{version}.tar.gz
 Source1:        https://files.pythonhosted.org/packages/source/s/sqlcipher3/sqlcipher3-%{sqlcipher3_version}.tar.gz
@@ -108,8 +108,8 @@ The desktop application includes a sync server for the MantPro and
 MantPro Stock Android apps, which work fully offline and synchronise when
 they are back on the same network as the PC.
 
-Available in Spanish, English, Basque, Catalan, Galician, Portuguese and
-French.
+Available in Spanish, English, Basque, Catalan, Galician, Portuguese,
+French, German and Russian.
 
 %prep
 %autosetup -n MantPro-%{version} -a1

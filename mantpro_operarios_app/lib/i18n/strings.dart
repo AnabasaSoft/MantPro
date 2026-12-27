@@ -28,6 +28,7 @@ import 'gl.dart';
 import 'pt.dart';
 import 'fr.dart';
 import 'de.dart';
+import 'ru.dart';
 
 // ==========================================
 // SISTEMA DE IDIOMAS - MantPro Operarios
@@ -51,6 +52,7 @@ const List<Map<String, String>> idiomasDisponibles = [
   {"codigo": "pt", "nombre": "Português (Brasil)"},
   {"codigo": "fr", "nombre": "Français"},
   {"codigo": "de", "nombre": "Deutsch"},
+  {"codigo": "ru", "nombre": "Русский"},
 ];
 
 const Map<String, Map<String, String>> _traducciones = {
@@ -62,6 +64,7 @@ const Map<String, Map<String, String>> _traducciones = {
   "pt": traduccionesPt,
   "fr": traduccionesFr,
   "de": traduccionesDe,
+  "ru": traduccionesRu,
 };
 
 /// Idioma activo en memoria. Escúchalo con ValueListenableBuilder para que

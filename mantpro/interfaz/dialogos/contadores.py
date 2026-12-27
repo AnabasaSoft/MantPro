@@ -167,7 +167,7 @@ class DialogoEditarContador(QDialog):
 
 def _qdatetime_formato():
     """Formato de QDateTimeEdit según el idioma (el euskera escribe AAAA/MM/DD, el alemán DD.MM.AAAA)."""
-    fecha = {"eu": "yyyy/MM/dd", "de": "dd.MM.yyyy"}.get(idiomas.get_idioma(), "dd/MM/yyyy")
+    fecha = {"eu": "yyyy/MM/dd", "de": "dd.MM.yyyy", "ru": "dd.MM.yyyy"}.get(idiomas.get_idioma(), "dd/MM/yyyy")
     return fecha + " HH:mm"
 
 
