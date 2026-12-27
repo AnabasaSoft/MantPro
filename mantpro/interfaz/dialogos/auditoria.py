@@ -179,8 +179,8 @@ class DialogoRegistroCambios(QDialog):
         self.tabla_cambios.setVisible(bool(cambios))
         self.tabla_cambios.setRowCount(len(cambios))
         for i, c in enumerate(cambios):
-            for col, texto in enumerate((campo(c.get("campo", "")), registro_cambios.texto(c.get("antes", "")),
-                                         registro_cambios.texto(c.get("despues", "")))):
+            for col, texto in enumerate((campo(c.get("campo", "")), registro_cambios.valor_cambio(c, "antes"),
+                                         registro_cambios.valor_cambio(c, "despues"))):
                 item = QTableWidgetItem(texto if texto != "" else "—")
                 if col == 1 and texto:
                     item.setForeground(Qt.GlobalColor.darkRed)

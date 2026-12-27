@@ -998,9 +998,10 @@ class ServidorSincronizacion(QThread):
                 # y la evolución de las lecturas de sus listas de comprobación (las últimas de
                 # cada punto), para verla en la ficha de la máquina sin conexión
                 lecturas = checklists.lecturas_por_maquina()
+                fichas = maquinas.fichas_por_maquina()     # la ficha técnica (solo las filas con valor)
                 filtro = _filtro_sede()   # solo las de las sedes del técnico (con su sede, para filtrar en el móvil)
                 return jsonify([{**m, "sede_id": sedes.efectiva(m.get("sede_id")), "contadores": por_maquina.get(m["id"], []),
-                                 "lecturas": lecturas.get(m["id"], [])}
+                                 "lecturas": lecturas.get(m["id"], []), "ficha": fichas.get(m["id"], [])}
                                 for m in maquinas.listar_maquinas() if sedes.de_la_sede(m.get("sede_id"), filtro)])
             except Exception:
                 return _error_interno("error")

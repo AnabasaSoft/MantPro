@@ -653,6 +653,7 @@ intervencións de cada equipo ao longo do tempo.
   ábrese directamente a súa ficha de edición
 - **📸 Foto da máquina**: cada máquina ou submáquina pode ter unha foto
   achegada, visible nun recadro xunto á árbore ao seleccionala
+- **📋 Ficha técnica**: os datos técnicos de cada máquina como filas «campo: valor» libres (fabricante, número de serie, ano, Ø máx.…), con suxestións e copia desde outra máquina; vense debaixo da foto xunto co último valor dos contadores, en MantPro Web e na app (sen conexión), e pódense importar desde Excel.
 - **🔗 Vínculo dende cada traballo**: ao rexistrar un traballo novo (PC ou
   móbil) ou editar un existente pódese escoller a que máquina/submáquina
   pertence

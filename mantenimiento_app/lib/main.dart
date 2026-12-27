@@ -1600,6 +1600,18 @@ int? idMaquinaDeQr(String leido, List<Map<String, dynamic>> lista, {bool listaDe
   return null;
 }
 
+/// Filas de la ficha técnica de una máquina (llegan con /api/maquinas y van en su caché), en orden.
+/// Un PC antiguo no las manda: lista vacía.
+List<({String nombre, String valor})> fichaTecnica(Map<String, dynamic>? maquina) {
+  final filas = maquina?['ficha'];
+  if (filas is! List) return [];
+  return [
+    for (final f in filas.whereType<Map>())
+      if ('${f['nombre'] ?? ''}'.trim().isNotEmpty && '${f['valor'] ?? ''}'.trim().isNotEmpty)
+        (nombre: '${f['nombre']}', valor: '${f['valor']}'),
+  ];
+}
+
 class MaquinasCache {
   static const _clave = 'maquinas_cache';
   static const _claveNube = 'maquinas_cache_nube';   // la lista se bajó de MantPro Cloud (sus ids no son los del PC)
@@ -6250,6 +6262,7 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
   @override
   Widget build(BuildContext context) {
     final m = _maquina;
+    final ficha = fichaTecnica(m);
     return Scaffold(
       appBar: AppBar(
         title: Text(m?['nombre']?.toString() ?? t('lbl_maquina')),
@@ -6269,6 +6282,19 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
                   child: Row(children: [const Icon(Icons.place, size: 16), const SizedBox(width: 4), Text(m['zona_nombre'].toString())])),
               if ((m['notas'] ?? '').toString().trim().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8),
                   child: Text(m['notas'].toString())),
+              if (ficha.isNotEmpty) ...[
+                const SizedBox(height: 20),
+                Text(t('lbl_ficha_tecnica'), style: Theme.of(context).textTheme.titleMedium),
+                const Divider(),
+                for (final f in ficha)
+                  Padding(
+                    padding: const EdgeInsets.symmetric(vertical: 2),
+                    child: SelectableText.rich(TextSpan(children: [
+                      TextSpan(text: '${f.nombre}: ', style: const TextStyle(fontWeight: FontWeight.bold)),
+                      TextSpan(text: f.valor),
+                    ])),
+                  ),
+              ],
               const SizedBox(height: 16),
               if (AuthService.puedeHacerTrabajos) ElevatedButton.icon(
                 icon: const Icon(Icons.add),

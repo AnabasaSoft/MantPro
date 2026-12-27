@@ -23,6 +23,7 @@
 import os
 import shutil
 from datetime import datetime
+from html import escape
 from PyQt6.QtWidgets import (QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QMessageBox,
                              QHeaderView, QComboBox, QTreeWidget, QSplitter, QWidget, QTableWidget,
                              QAbstractItemView, QMenu, QTabWidget, QFileDialog, QInputDialog, QTableWidgetItem)
@@ -34,6 +35,7 @@ from ...idiomas import t
 from ..comun import _estilo_zona_arrastre, abrir_fichero_local, abrir_url_externa, pixmap_de, tt
 from ..dialogos.maquinas import DialogoEditarMaquina, DialogoRepuestoMaquina
 from ..widgets.documentos import ZonaSoltarFicheros
+from ..widgets.ficha_tecnica import BloqueFicha
 from ..widgets.fotos import VisorFoto
 from ..widgets.graficos import GraficoCircularTrabajos
 from ..widgets.ordenables import _ItemArbolOrdenable, _ItemTablaOrdenable
@@ -106,6 +108,9 @@ class PestanaMaquinas:
         self.lbl_indicadores_maquina.setWordWrap(True)
         self.lbl_indicadores_maquina.setStyleSheet("padding: 6px; font-size: 12px;")
         v_foto.addWidget(self.lbl_indicadores_maquina)
+
+        self.bloque_ficha_maquina = BloqueFicha()     # ficha técnica y contadores; oculto si no hay nada
+        v_foto.addWidget(self.bloque_ficha_maquina)
 
         v_foto.addStretch(1)  # empuja el bloque de la gráfica hacia abajo
         v_foto.addWidget(QLabel(tt("lbl_grafico_trabajos_maquina", "Trabajos por máquina")))
@@ -598,6 +603,7 @@ class PestanaMaquinas:
             self.lbl_foto_maquina.setPixmap(QPixmap()); self.lbl_foto_maquina.setText(tt("lbl_sin_foto", "Sin foto"))
             self.lbl_foto_maquina.setStyleSheet(_estilo_zona_arrastre())
         self._actualizar_indicadores_maquina(datos["id"] if datos and datos.get("tipo") == "maquina" else None)
+        self._actualizar_ficha_panel(datos["id"] if datos and datos.get("tipo") == "maquina" else None)
         self.refrescar_repuestos_maquina()
         self.refrescar_documentos_maquina()
         self.refrescar_avisos_maquina()
@@ -612,6 +618,17 @@ class PestanaMaquinas:
         if not maquina or not maquina.get("foto"): return
         ruta = os.path.join(self.carpeta_fotos, maquina["foto"])
         if os.path.exists(ruta): VisorFoto(ruta, self).exec()
+
+    def _actualizar_ficha_panel(self, id_maquina):
+        """Debajo de la foto: la ficha técnica y el último valor de cada contador (lo mismo que la web)."""
+        lineas = []
+        if id_maquina is not None:
+            datos = ficha_maquinas.bajo_foto(id_maquina)
+            if datos["ficha"]:
+                lineas.append(f"<b><u>{escape(t('ficha_titulo'))}</u></b>")
+                lineas += [f"<b>{escape(f['nombre'])}:</b> {escape(f['valor'])}" for f in datos["ficha"]]
+            lineas += [f"<b>{escape(c['nombre'])}:</b> {escape(c['texto'])}" for c in datos["contadores"]]
+        self.bloque_ficha_maquina.poner("<br>".join(lineas))
 
     def _actualizar_indicadores_maquina(self, id_maquina):
         """Muestra MTBF/MTTR de la máquina seleccionada (y sus submáquinas); lo calcula el núcleo, igual que la web."""
@@ -789,11 +806,21 @@ class PestanaMaquinas:
         """Lo hace el núcleo, igual que MantPro Web (el diálogo ya ha preguntado por los nombres parecidos)."""
         foto = self._resolver_foto_maquina(datos)
         try:
-            ficha_maquinas.crear(usuarios.SESION_ACTUAL, datos["nombre"], datos["padre_id"], datos["notas"], foto,
-                                 datos["zona_id"], sede_id=datos["sede_id"], confirmar_parecido=True)
+            nueva = ficha_maquinas.crear(usuarios.SESION_ACTUAL, datos["nombre"], datos["padre_id"], datos["notas"], foto,
+                                         datos["zona_id"], sede_id=datos["sede_id"], confirmar_parecido=True)
+            if datos.get("ficha"):
+                self._guardar_ficha_maquina(nueva, datos["ficha"])
         except ValueError as e:
             print(f"No se ha podido crear la máquina: {e}")
         self.refrescar_arbol_maquinas()
+
+    def _guardar_ficha_maquina(self, id_maquina, filas):
+        """La ficha se guarda aparte de la máquina: si falla, se dice (la máquina ya está guardada)."""
+        try:
+            ficha_maquinas.guardar_ficha_tecnica(usuarios.SESION_ACTUAL, id_maquina, filas)
+        except Exception as e:
+            print(f"No se ha podido guardar la ficha técnica: {e}")
+            QMessageBox.warning(self, t("title_error"), t("msg_ficha_no_guardada"))
 
     def _maquina_nueva_sub(self):
         if not usuarios.es_admin(): return
@@ -824,6 +851,8 @@ class PestanaMaquinas:
             try:
                 ficha_maquinas.editar(usuarios.SESION_ACTUAL, datos_item["id"], datos["nombre"], datos["padre_id"],
                                       datos["notas"], foto, datos["zona_id"], sede_id=datos["sede_id"], confirmar_parecido=True)
+                if "ficha" in datos:
+                    self._guardar_ficha_maquina(datos_item["id"], datos["ficha"])
             except ValueError as e:
                 print(f"No se ha podido guardar la máquina: {e}")
             self.refrescar_arbol_maquinas()
@@ -841,6 +870,7 @@ class PestanaMaquinas:
         dlg.exec()
         if dlg.cambiado:
             self.refresh_avisos(); self.refresh_dashboard()
+            self._actualizar_ficha_panel(id_maquina)
 
     def _maquina_lecturas(self):
         id_maquina, nombre = self._maquina_seleccionada()

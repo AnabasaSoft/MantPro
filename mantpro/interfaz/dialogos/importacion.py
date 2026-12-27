@@ -74,7 +74,8 @@ class _PanelHojaImportar(QWidget):
             self.combos[campo] = combo
 
     def mapeo(self):
-        return {campo: combo.currentData() for campo, combo in self.combos.items() if combo.currentData() is not None}
+        mapeo = {campo: combo.currentData() for campo, combo in self.combos.items() if combo.currentData() is not None}
+        return importar.con_ficha(self.tipo, self.cabeceras, mapeo)   # las columnas de más, a la ficha técnica
 
     def faltan(self):
         mapeo = self.mapeo()
@@ -290,13 +291,16 @@ class DialogoImportar(QDialog):
             campos = [c for c, _ in importar.CAMPOS[tipo] if c in mapeo]
             # Las observaciones van justo detrás del estado: son lo que explica
             # qué va a pasar con cada fila y no deben quedar escondidas al final.
-            cabeceras = [t("imp_col_fila"), t("imp_col_estado"), t("imp_col_mensajes")] + [importar.etiqueta_campo(c) for c in campos]
+            ficha = mapeo.get("ficha") or []
+            cabeceras = ([t("imp_col_fila"), t("imp_col_estado"), t("imp_col_mensajes")] + [importar.etiqueta_campo(c) for c in campos]
+                         + [nombre for _, nombre in ficha])
             tabla.setColumnCount(len(cabeceras)); tabla.setHorizontalHeaderLabels(cabeceras)
             tabla.setRowCount(len(resultados)); tabla.setWordWrap(True)
             for i, r in enumerate(resultados):
                 color = QColor(self.COLORES["avisos" if r.con_avisos else r.estado])
                 celdas = [str(r.numero), t(f"imp_estado_{r.estado}"), "\n".join(r.mensajes)]
                 celdas += [importar.texto_celda(r.valores[mapeo[c]]) for c in campos]
+                celdas += [importar.texto_celda(r.valores[j]) for j, _ in ficha]
                 for j, texto in enumerate(celdas):
                     item = QTableWidgetItem(texto)
                     if j in (1, 2):

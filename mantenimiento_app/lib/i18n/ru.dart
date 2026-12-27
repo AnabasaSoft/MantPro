@@ -313,6 +313,7 @@ const Map<String, String> traduccionesRu = {
     "lbl_ahora": "сейчас",
     "lbl_cada_corto": "Каждые",
     "lbl_contadores_maquina": "Счётчики",
+    "lbl_ficha_tecnica": "Технические характеристики",
     "lbl_avisos_maquina": "Напоминания о плановом обслуживании",
     "lbl_lectura_actual": "Текущее показание",
     "lbl_opcional": "необязательно",

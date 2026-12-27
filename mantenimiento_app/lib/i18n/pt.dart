@@ -328,6 +328,7 @@ const Map<String, String> traduccionesPt = {
     "lbl_ahora": "agora",
     "lbl_cada_corto": "A cada",
     "lbl_contadores_maquina": "Contadores",
+    "lbl_ficha_tecnica": "Ficha técnica",
     "lbl_avisos_maquina": "Avisos preventivos",
     "lbl_lectura_actual": "Leitura atual",
     "lbl_opcional": "opcional",

@@ -666,6 +666,7 @@ interventions de chaque équipement dans le temps.
 - **📸 Photo de la machine** : chaque machine ou sous-machine peut avoir une
   photo jointe, visible dans un cadre à côté de l'arborescence en la
   sélectionnant
+- **📋 Fiche technique** : les données techniques de chaque machine sous forme de lignes « champ : valeur » libres (fabricant, n° de série, année, Ø max…), avec suggestions et copie depuis une autre machine ; elles s'affichent sous la photo avec la dernière valeur des compteurs, dans MantPro Web et dans l'application (hors connexion), et peuvent être importées depuis Excel.
 - **🔗 Association depuis chaque intervention** : en enregistrant une nouvelle
   intervention (PC ou mobile) ou en modifiant une intervention existante, on
   peut choisir à quelle machine/sous-machine elle appartient

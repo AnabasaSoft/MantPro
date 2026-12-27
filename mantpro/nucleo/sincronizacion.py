@@ -329,6 +329,8 @@ TABLAS = {
         "checklist_borradores": {"tipo": "entidad", "refs": {"aviso_id": "mant.avisos_recurrentes",
                                                              "pendiente_id": "mant.pendientes"}},
         "contadores": {"tipo": "entidad", "refs": {"maquina_id": "mant.maquinas"}},
+        # Ficha técnica de cada máquina: una fila por cada «nombre: valor»
+        "maquina_ficha": {"tipo": "entidad", "refs": {"maquina_id": "mant.maquinas"}},
         # Manuales y planos de una máquina: viajan los datos aquí y los FICHEROS por nucleo/sincro_fotos.py (tipo documentos)
         "maquina_documentos": {"tipo": "entidad", "refs": {"maquina_id": "mant.maquinas"}},
         # Adjuntos de contrata de un trabajo (albaranes, facturas): los datos viajan aquí; sus FICHEROS van en la

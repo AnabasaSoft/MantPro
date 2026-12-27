@@ -4,6 +4,11 @@ Registro de los cambios de cada versión. Lo nuevo se va apuntando en **Sin publ
 
 Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pre-release* y no tienen sección propia: lo que llevan está en **Sin publicar** hasta que sale la versión final.
 
+## Sin publicar
+
+### Novedades
+- **Ficha técnica de cada máquina** (petición de un usuario): en «Editar máquina» (PC y MantPro Web) el administrador añade los datos técnicos que quiera como filas «campo: valor» (fabricante, modelo, nº de serie, año, Ø máx., HD1…), con sugerencias de los nombres ya usados, orden con ▲ ▼ y «Copiar ficha de otra máquina…». Debajo de la foto de la máquina salen la ficha y el último valor de cada contador (por ejemplo, las horas de funcionamiento). La app MantPro la muestra en la ficha de la máquina, también sin conexión. Se sincroniza con MantPro Cloud, queda en el registro de cambios, y en la importación de Excel de máquinas las columnas extra pasan a la ficha técnica.
+
 ## 3.10.17 — 2026-12-27
 
 ### Novedades

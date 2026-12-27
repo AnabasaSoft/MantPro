@@ -313,6 +313,7 @@ const Map<String, String> traduccionesEn = {
     "lbl_ahora": "now",
     "lbl_cada_corto": "Every",
     "lbl_contadores_maquina": "Counters",
+    "lbl_ficha_tecnica": "Technical data sheet",
     "lbl_avisos_maquina": "Preventive alerts",
     "lbl_lectura_actual": "Current reading",
     "lbl_opcional": "optional",

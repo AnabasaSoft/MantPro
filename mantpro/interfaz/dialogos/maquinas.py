@@ -29,6 +29,7 @@ from PyQt6.QtGui import QPixmap
 
 from ...idiomas import t
 from ..comun import _estilo_zona_arrastre, pixmap_de, tt
+from ..widgets.ficha_tecnica import EditorFicha
 from ..widgets.fotos import DialogoSelectorFoto, VisorFoto
 from ...nucleo import almacen, maquinas, sedes
 
@@ -42,8 +43,8 @@ class DialogoEditarMaquina(QDialog):
         self.ruta_foto_seleccionada = ""
         self.foto_nombre_existente = maquina.get("foto") if maquina else None
         self.setWindowTitle(tt("title_nueva_maquina", "Nueva máquina") if self.es_nueva else tt("title_editar_maquina", "Editar máquina"))
-        self.resize(420, 460)
-        l = QVBoxLayout()
+        self.resize(900, 520)
+        l = QVBoxLayout()           # a la izquierda los datos de siempre; a la derecha, la ficha técnica
 
         l.addWidget(QLabel(tt("lbl_nombre_maquina", "Nombre de la máquina")))
         self.campo_nombre = QLineEdit(maquina["nombre"] if maquina else "")
@@ -129,7 +130,13 @@ class DialogoEditarMaquina(QDialog):
         b = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
         b.button(QDialogButtonBox.StandardButton.Ok).setText(t("btn_aceptar")); b.button(QDialogButtonBox.StandardButton.Cancel).setText(t("btn_cancelar"))
         b.accepted.connect(self._validar_aceptar); b.rejected.connect(self.reject)
-        l.addWidget(b); self.setLayout(l)
+        self.editor_ficha = EditorFicha(self, maquina["id"] if maquina else None)
+        columnas = QHBoxLayout()
+        columnas.addLayout(l, 4)
+        columnas.addWidget(self.editor_ficha, 5)
+        total = QVBoxLayout(self)
+        total.addLayout(columnas)
+        total.addWidget(b)
 
     def _recargar_combo_zona(self, zona_id_seleccionada=None):
         self.combo_zona.clear()
@@ -234,6 +241,7 @@ class DialogoEditarMaquina(QDialog):
             "notas": self.campo_notas.toPlainText().strip(),
             "ruta_foto_seleccionada": self.ruta_foto_seleccionada,
             "foto_nombre_existente": self.foto_nombre_existente,
+            "ficha": self.editor_ficha.filas(),
         }
 
 

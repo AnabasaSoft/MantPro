@@ -312,6 +312,7 @@ const Map<String, String> traduccionesGl = {
     "lbl_ahora": "agora",
     "lbl_cada_corto": "Cada",
     "lbl_contadores_maquina": "Contadores",
+    "lbl_ficha_tecnica": "Ficha técnica",
     "lbl_avisos_maquina": "Avisos preventivos",
     "lbl_lectura_actual": "Lectura actual",
     "lbl_opcional": "opcional",

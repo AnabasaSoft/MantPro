@@ -87,6 +87,45 @@ def grafico(sede=None, anio=None, zona_id=None):
     return sorted(((m["nombre"], total(m["id"])) for m in raices), key=lambda par: par[1], reverse=True)
 
 
+def _cifra_del_idioma(valor):
+    """La lectura con los separadores de miles y de decimales del idioma activo."""
+    from . import contadores
+    entero, _, decimales = contadores.cifra(valor).partition(".")
+    idioma = idiomas.get_idioma()
+    miles = "," if idioma == "en" else "\u00a0" if idioma in ("fr", "ru") else "."
+    entero = f"{int(entero):,}".replace(",", miles) if entero.lstrip("-").isdigit() else entero
+    return entero + (("." if idioma == "en" else ",") + decimales if decimales else "")
+
+
+def bajo_foto(maquina_id):
+    """Lo que se enseña debajo de la foto: {ficha: [{nombre, valor}] solo con las filas que tienen valor,
+    contadores: [{nombre, texto («12.340 h · 20/12/2026», o «—» sin lecturas)}]}, con los formatos del idioma."""
+    from . import contadores
+    lecturas = []
+    for c in contadores.listar_contadores(maquina_id):
+        texto = "—"
+        if c["actual"] is not None:
+            texto = f"{_cifra_del_idioma(c['actual'])} {c['unidad']}".strip()
+            if c["fecha_actual"]:
+                texto += " · " + idiomas.formato_fecha_localizada(c["fecha_actual"][:10])
+        lecturas.append({"nombre": c["nombre"], "texto": texto})
+    return {"ficha": [f for f in maquinas.ficha_tecnica(maquina_id) if f["valor"]], "contadores": lecturas}
+
+
+def ficha_tecnica(usuario, maquina_id):
+    """La ficha técnica de una máquina de las sedes que ve [usuario] (si no, ValueError("no_encontrado"))."""
+    visible(usuario, maquina_id)
+    return maquinas.ficha_tecnica(maquina_id)
+
+
+def guardar_ficha_tecnica(usuario, maquina_id, filas):
+    """Sustituye la ficha técnica de la máquina. Solo administradores ("solo_admin")."""
+    _solo_admin(usuario)
+    visible(usuario, maquina_id)
+    maquinas.guardar_ficha_tecnica(maquina_id, filas)
+    return True
+
+
 # ---------------------------------------------------------------- comprobaciones
 
 def visible(usuario, maquina_id):

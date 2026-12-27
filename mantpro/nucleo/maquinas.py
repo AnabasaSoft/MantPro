@@ -93,6 +93,19 @@ def inicializar():
     if "zona_id" not in cols_maquinas:
         cur.execute("ALTER TABLE maquinas ADD COLUMN zona_id INTEGER")
 
+    # Ficha técnica: filas «nombre: valor» libres por máquina, en el orden que les dio el usuario
+    cur.execute("""
+        CREATE TABLE IF NOT EXISTS maquina_ficha (
+            id          INTEGER PRIMARY KEY AUTOINCREMENT,
+            uuid        TEXT UNIQUE,
+            maquina_id  INTEGER NOT NULL,
+            orden       INTEGER NOT NULL DEFAULT 0,
+            nombre      TEXT NOT NULL,
+            valor       TEXT NOT NULL DEFAULT ''
+        )
+    """)
+    cur.execute("CREATE INDEX IF NOT EXISTS idx_maquina_ficha_maquina ON maquina_ficha(maquina_id)")
+
     con.commit()
     con.close()
 
@@ -296,6 +309,10 @@ def _borrar_maquina_sin_registro(id_maquina):
         con.execute(f"UPDATE avisos_recurrentes SET maquina_id=NULL WHERE maquina_id IN ({marcas})", ids)
     except sqlite3.OperationalError:
         pass         # base antigua sin la tabla o la columna (aún sin inicializar)
+    try:        # la ficha técnica se va con la máquina (fila a fila, para que la sincronización anote cada borrado)
+        con.execute(f"DELETE FROM maquina_ficha WHERE maquina_id IN ({marcas})", ids)
+    except sqlite3.OperationalError:
+        pass         # base antigua sin la tabla (aún sin inicializar)
     con.execute(f"DELETE FROM maquinas WHERE id IN ({marcas})", ids)
     con.commit()
     con.close()
@@ -309,6 +326,117 @@ def _borrar_maquina_sin_registro(id_maquina):
         documentos.borrar_de_maquinas(RUTA_DB, None, ids)
     except sqlite3.OperationalError:
         pass         # la tabla aún no existe (base antigua sin inicializar)
+
+
+# ---------------------------------------------------------------- ficha técnica
+
+FICHA_MAX_FILAS, FICHA_MAX_NOMBRE, FICHA_MAX_VALOR = 50, 60, 200
+# Los nombres de serie que se sugieren (además de los ya usados), traducidos al idioma activo
+FICHA_NOMBRES_DE_SERIE = ("ficha_campo_fabricante", "ficha_campo_modelo", "ficha_campo_serie",
+                          "ficha_campo_anio", "ficha_campo_puesta_marcha")
+
+
+def _texto_ficha(texto, maximo):
+    """[texto] en una sola línea, sin marcas de foto ni de referencia y recortado a [maximo] caracteres."""
+    from . import fotos, pendientes
+    limpio = " ".join(str("" if texto is None else texto).split())
+    anterior = None
+    while limpio != anterior:        # al quitar una marca no puede quedar formada otra
+        anterior, limpio = limpio, fotos.quitar_marcas_foto(limpio)
+    return pendientes.recortar_texto(limpio, maximo).strip()
+
+
+def normalizar_ficha(filas):
+    """[{nombre, valor}] de [filas] (dicts o parejas) como se guardan: saneadas, recortadas, sin las de nombre vacío
+    y como mucho FICHA_MAX_FILAS."""
+    limpias = []
+    for fila in filas or ():
+        nombre, valor = (fila.get("nombre"), fila.get("valor")) if isinstance(fila, dict) else fila
+        nombre = _texto_ficha(nombre, FICHA_MAX_NOMBRE)
+        if nombre:
+            limpias.append({"nombre": nombre, "valor": _texto_ficha(valor, FICHA_MAX_VALOR)})
+    return limpias[:FICHA_MAX_FILAS]
+
+
+def _leer_ficha(con, maquina_id):
+    return [{"nombre": f[0], "valor": f[1] or ""} for f in con.execute(
+        "SELECT f.nombre, f.valor FROM maquina_ficha f JOIN maquinas m ON m.id = f.maquina_id "
+        "WHERE f.maquina_id=? ORDER BY f.orden, f.id", (maquina_id,))]
+
+
+def _escribir_ficha(con, maquina_id, filas):
+    """Deja la ficha de la máquina como [filas] (ya normalizadas), sin confirmar la transacción. Las filas que
+    siguen (mismo nombre) conservan su registro, para que la sincronización solo vea lo que de verdad cambia."""
+    antiguas = {}
+    for f in con.execute("SELECT id, orden, nombre, valor FROM maquina_ficha WHERE maquina_id=? ORDER BY orden, id",
+                         (maquina_id,)).fetchall():
+        antiguas.setdefault(f[2].casefold(), []).append((f[0], f[1], f[2], f[3]))
+    for orden, fila in enumerate(filas):
+        previas = antiguas.get(fila["nombre"].casefold())
+        if previas:
+            id_fila, *antes = previas.pop(0)
+            if antes != [orden, fila["nombre"], fila["valor"]]:
+                con.execute("UPDATE maquina_ficha SET orden=?, nombre=?, valor=? WHERE id=?",
+                            (orden, fila["nombre"], fila["valor"], id_fila))
+        else:
+            con.execute("INSERT INTO maquina_ficha (maquina_id, orden, nombre, valor) VALUES (?,?,?,?)",
+                        (maquina_id, orden, fila["nombre"], fila["valor"]))
+    for sobrantes in antiguas.values():
+        for sobrante in sobrantes:
+            con.execute("DELETE FROM maquina_ficha WHERE id=?", (sobrante[0],))
+
+
+def ficha_tecnica(maquina_id):
+    """La ficha técnica de la máquina: [{nombre, valor}] en su orden (también las filas sin valor)."""
+    con = _conn()
+    filas = _leer_ficha(con, maquina_id)
+    con.close()
+    return filas
+
+
+def todas_las_fichas():
+    """{maquina_id: [{nombre, valor}]} de todas las máquinas con ficha (también las filas sin valor), de una vez."""
+    con = _conn()
+    resultado = {}
+    for f in con.execute("SELECT f.maquina_id, f.nombre, f.valor FROM maquina_ficha f "
+                         "JOIN maquinas m ON m.id = f.maquina_id ORDER BY f.orden, f.id"):
+        resultado.setdefault(f[0], []).append({"nombre": f[1], "valor": f[2] or ""})
+    con.close()
+    return resultado
+
+
+def fichas_por_maquina():
+    """{maquina_id: [{nombre, valor}]} solo con las filas que tienen valor, para el móvil."""
+    llenas = ((i, [f for f in filas if f["valor"]]) for i, filas in todas_las_fichas().items())
+    return {i: filas for i, filas in llenas if filas}
+
+
+def nombres_sugeridos_ficha():
+    """Los nombres de campo ya usados en cualquier máquina más los de serie traducidos, sin repetir y ordenados."""
+    from .. import idiomas
+    con = _conn()
+    usados = [f[0] for f in con.execute("SELECT DISTINCT f.nombre FROM maquina_ficha f "
+                                        "JOIN maquinas m ON m.id = f.maquina_id ORDER BY f.nombre")]
+    con.close()
+    vistos = {}
+    for nombre in [idiomas.t(c) for c in FICHA_NOMBRES_DE_SERIE] + usados:
+        vistos.setdefault(nombre.casefold(), nombre)
+    return [vistos[clave] for clave in sorted(vistos)]
+
+
+def _guardar_ficha_tecnica_sin_registro(maquina_id, filas):
+    filas = normalizar_ficha(filas)
+    con = _conn()
+    try:
+        con.execute("BEGIN IMMEDIATE")
+        if con.execute("SELECT 1 FROM maquinas WHERE id=?", (maquina_id,)).fetchone():
+            _escribir_ficha(con, maquina_id, filas)
+        con.commit()
+    except Exception:
+        con.rollback()
+        raise
+    finally:
+        con.close()
 
 
 # ---------------------------------------------------------------- trabajos por máquina
@@ -596,6 +724,19 @@ def actualizar_maquina(id_maquina, nombre, padre_id, notas, foto=None, zona_id=N
     _actualizar_maquina_sin_registro(id_maquina, nombre, padre_id, notas, foto, zona_id)
     _usuarios.auditar("maquinas", "editar", mapa_rutas_completas().get(id_maquina, nombre),
                       cambios=_usuarios.diferencias(antes, _foto_maquina(id_maquina), _ETIQ_MAQUINA))
+
+
+def _ficha_en_texto(filas):
+    return "; ".join(f"{f['nombre']}: {f['valor']}" for f in filas)
+
+
+def guardar_ficha_tecnica(maquina_id, filas):
+    """Sustituye de golpe la ficha técnica de la máquina por [filas] ([{nombre, valor}] o parejas, en orden)."""
+    antes = _ficha_en_texto(ficha_tecnica(maquina_id))
+    _guardar_ficha_tecnica_sin_registro(maquina_id, filas)
+    _usuarios.auditar("maquinas", "editar", mapa_rutas_completas().get(maquina_id, ""),
+                      cambios=_usuarios.diferencias({"ficha": antes}, {"ficha": _ficha_en_texto(ficha_tecnica(maquina_id))},
+                                                    {"ficha": "Ficha técnica"}))
 
 
 def borrar_maquina(id_maquina):

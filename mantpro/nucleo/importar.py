@@ -35,9 +35,10 @@ import re
 import secrets
 from .conexion_bd import sqlite3, conectar, adjuntar
 import unicodedata
+from collections import Counter
 from datetime import date, datetime, timedelta
 
-from . import almacen, usuarios
+from . import almacen, maquinas, usuarios
 from .. import idiomas
 from ..idiomas import t
 
@@ -538,6 +539,24 @@ def emparejar_automatico(tipo, cabeceras):
     return mapeo
 
 
+def con_ficha(tipo, cabeceras, mapeo):
+    """[mapeo] más, en la hoja de máquinas, "ficha": [(índice, nombre del campo)] de las columnas que no son ninguna
+    de las conocidas (ni por el emparejamiento ni por su nombre): van a la ficha técnica, en el orden de la hoja."""
+    if tipo != "maquinas":
+        return mapeo
+    conocidas = set()
+    for campo, _ in CAMPOS[tipo]:
+        conocidas |= {normalizar(x) for x in _traducciones_de(f"imp_campo_{campo}")}
+        conocidas |= {normalizar(x) for x in _SINONIMOS.get((tipo, campo), [])}
+    usadas = {j for c, j in mapeo.items() if c != "ficha"}
+    ficha = []
+    for j, cab in enumerate(cabeceras):
+        sin_titulo = cab in {x.format(n=j + 1) for x in _traducciones_de("imp_columna_n")}
+        if j not in usadas and normalizar(cab) not in conocidas and not sin_titulo:
+            ficha.append((j, cab))
+    return {**mapeo, "ficha": ficha}
+
+
 def detectar_tipo(nombre_hoja, cabeceras):
     """Tipo de una hoja ('maquinas', 'articulos'...) o None si no se reconoce.
     Primero por el nombre de la hoja (el de la plantilla en cualquier idioma);
@@ -676,6 +695,7 @@ def procesar_varias(hojas, modo="saltar", aplicar=False, usuario_id=None, usuari
             # El importador se crea al llegar a su hoja, para que sus cachés
             # (usuarios, especialidades...) incluyan lo de las hojas anteriores.
             importador = clases[tipo](con, modo, aplicar, usuario_id, usuario_nombre)
+            importador.columnas_ficha = mapeo.get("ficha") or []
             resultados[i] = [_procesar_fila(con, tipo, importador, numero, valores, mapeo) for numero, valores in filas]
             passwords += getattr(importador, "passwords", [])
         con.execute("COMMIT" if aplicar else "ROLLBACK")
@@ -744,6 +764,8 @@ class _Importador:
 
 
 class _ImportadorMaquinas(_Importador):
+    columnas_ficha = ()       # [(índice, nombre del campo)] de la hoja; lo pone procesar_varias
+
     def __init__(self, *args):
         super().__init__(*args)
         self.maquinas = {(f["padre_id"], _clave(f["nombre"])): f["id"]
@@ -761,7 +783,26 @@ class _ImportadorMaquinas(_Importador):
         self.maquinas[(padre_id, _clave(nombre))] = cur.lastrowid
         return cur.lastrowid
 
+    def _ficha(self, maquina_id, nuevas, avisos):
+        """Las columnas del Excel sustituyen a los campos del mismo nombre de la ficha (el primero al primero, si el
+        nombre se repite); los demás se conservan y los nuevos van al final. Una celda vacía no cambia nada."""
+        if not any(f["valor"] for f in nuevas):
+            return
+        por_nombre = {}
+        for f in nuevas:
+            por_nombre.setdefault(_clave(f["nombre"]), []).append(f)
+        final = []
+        for f in maquinas._leer_ficha(self.con, maquina_id):
+            pendientes = por_nombre.get(_clave(f["nombre"]))
+            nueva = pendientes.pop(0) if pendientes else None
+            final.append(nueva if nueva and nueva["valor"] else f)
+        final += [f for pendientes in por_nombre.values() for f in pendientes if f["valor"]]
+        if len(final) > maquinas.FICHA_MAX_FILAS:
+            avisos.append(t("imp_aviso_ficha_limite").format(n=maquinas.FICHA_MAX_FILAS))
+        maquinas._escribir_ficha(self.con, maquina_id, final[:maquinas.FICHA_MAX_FILAS])
+
     def fila(self, r, celda):
+        ficha_columnas = self.columnas_ficha
         tramos = [p.strip() for p in texto_celda(celda("padre")).split(">") if p.strip()]
         tramos += [p.strip() for p in texto_celda(celda("nombre")).split(">") if p.strip()]
         if not tramos:
@@ -788,10 +829,18 @@ class _ImportadorMaquinas(_Importador):
                 self.zonas[_clave(nombre_zona)] = zona_id
                 avisos.append(t("imp_aviso_crear_zona").format(nombre=nombre_zona))
 
+        # De una en una: el límite de filas se mira al juntarlas con las que ya hay (y se avisa)
+        ficha = [f for j, cabecera in ficha_columnas
+                 for f in maquinas.normalizar_ficha([(cabecera, texto_celda(r.valores[j]))])]
+        veces = Counter(_clave(f["nombre"]) for f in ficha)
+        repetidas = {_clave(f["nombre"]): f["nombre"] for f in ficha if veces[_clave(f["nombre"])] > 1}
+        if repetidas:
+            avisos.append(t("imp_aviso_ficha_repetida").format(nombres=", ".join(repetidas.values())))
+
         existente = self.maquinas.get((padre_id, _clave(nombre)))
         self._repetida((padre_id, _clave(nombre)), r)
         if existente is None:
-            self._crear(nombre, padre_id, notas, zona_id)
+            self._ficha(self._crear(nombre, padre_id, notas, zona_id), ficha, avisos)
             r.estado = "crear"
         elif existente in self.creadas_como_padre or self.modo == "actualizar":
             cambios, valores = [], []
@@ -801,6 +850,7 @@ class _ImportadorMaquinas(_Importador):
                 cambios.append("zona_id=?"); valores.append(zona_id)
             if cambios:
                 self.con.execute(f"UPDATE maquinas SET {', '.join(cambios)} WHERE id=?", (*valores, existente))
+            self._ficha(existente, ficha, avisos)
             r.estado = "crear" if existente in self.creadas_como_padre else "actualizar"
             self.creadas_como_padre.discard(existente)
         else:
@@ -1368,6 +1418,12 @@ def generar_plantilla(ruta):
     for tipo in TIPOS:
         h = libro.add_worksheet(nombre_hoja(tipo))
         h.freeze_panes(1, 0)
+        if tipo == "maquinas":      # columnas de ejemplo que van a la ficha técnica
+            for j, (clave, valor) in enumerate((("ficha_campo_fabricante", "Gildemeister"),
+                                                ("ficha_campo_serie", "A-12345")), start=len(CAMPOS[tipo])):
+                h.set_column(j, j, 22)
+                h.write(0, j, t(clave), cab)
+                h.write(1, j, valor, ejemplo)
         for j, (campo, obligatorio) in enumerate(CAMPOS[tipo]):
             h.set_column(j, j, 22)
             h.write(0, j, etiqueta_campo(campo), cab_obligatoria if obligatorio else cab)

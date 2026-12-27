@@ -75,8 +75,8 @@ COPIA_RESTAURADA = "copia_restaurada"
 PAGINA = 500                        # registros por petición al bajar (el servidor admite hasta 500)
 _TABLAS_CONOCIDAS = {f"{b}.{t}" for b in sincronizacion.TABLAS for t in sincronizacion.TABLAS[b]}
 # Las tablas que ya se sincronizaban antes de que el estado guardara cuáles se habían encolado (las sesiones
-# de móvil y los móviles se añadieron después): un estado antiguo se da por encolado con estas.
-_TABLAS_ANTERIORES = _TABLAS_CONOCIDAS - {"mant.sesiones", "mant.moviles"}
+# de móvil, los móviles y la ficha técnica se añadieron después): un estado antiguo se da por encolado con estas.
+_TABLAS_ANTERIORES = _TABLAS_CONOCIDAS - {"mant.sesiones", "mant.moviles", "mant.maquina_ficha"}
 
 # Códigos del servidor que significan «esto no cabe»: si un lote da uno de ellos se parte
 # por la mitad hasta dar con el registro que sobra.

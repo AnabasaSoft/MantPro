@@ -647,6 +647,7 @@ on each piece of equipment over time.
   its edit form directly
 - **📸 Machine photo**: each machine or sub-machine can have an attached
   photo, shown in a box next to the tree when it is selected
+- **📋 Technical data sheet**: each machine's technical data as free "field: value" rows (manufacturer, serial number, year, max Ø…), with suggestions and copying from another machine; shown under the photo next to the latest counter values, in MantPro Web and in the app (offline), and importable from Excel.
 - **🔗 Link from each job**: when logging a new job (PC or phone) or editing
   an existing one, you can choose which machine/sub-machine it belongs to
 - **📊 In exports**: the linked machine or sub-machine appears as an extra

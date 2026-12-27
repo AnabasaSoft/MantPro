@@ -90,6 +90,7 @@ _CAMPOS = {
     "Frecuencia": "aud_f_frecuencia", "Días de margen": "aud_f_margen", "Nombre": "aud_f_nombre",
     "Roles": "aud_f_roles", "Activo": "aud_f_activo", "Especialidades": "aud_f_especialidades",
     "Máquina superior": "aud_f_superior", "Zona": "aud_f_zona", "Notas": "aud_f_notas", "Foto": "aud_f_foto",
+    "Ficha técnica": "aud_f_ficha_tecnica",
     "Código": "aud_f_codigo", "Unidad": "aud_f_unidad", "Stock mínimo": "aud_f_minimo",
     "Ubicación": "aud_f_ubicacion", "Puntos": "aud_f_puntos", "Lista de comprobación": "aud_f_checklist",
     "Última vez completado": "aud_f_ultima", "Puerto de sincronización": "aud_f_puerto",
@@ -213,6 +214,16 @@ def texto(valor):
     return "\n".join(_linea(l) for l in valor.split("\n"))
 
 
+# Campos cuyo valor escribe el usuario: no se traduce aunque empiece como un texto fijo («Tipo: …»)
+_CAMPOS_LIBRES = ("Ficha técnica", "Notas")
+
+
+def valor_cambio(c, clave):
+    """El valor «antes» o «despues» ([clave]) del cambio [c], tal como se enseña."""
+    valor = c.get(clave, "")
+    return valor if c.get("campo") in _CAMPOS_LIBRES else texto(valor)
+
+
 def resumen(r):
     """Texto corto de la columna «Cambios»."""
     if r.get("cambios"):
@@ -259,8 +270,8 @@ def fila(r):
             "categoria": categoria, "accion": accion, "rojo": r["accion"] in ACCIONES_ROJAS,
             "objeto": texto(r.get("objeto") or "") or (f"#{r['tarea_id']}" if r.get("tarea_id") else ""),
             "objeto_crudo": r.get("objeto") or "", "resumen": resumen(r), "detalle": texto(r.get("detalle") or ""),
-            "cambios": [{"campo": campo(c.get("campo", "")), "antes": texto(c.get("antes", "")),
-                         "despues": texto(c.get("despues", ""))} for c in (r.get("cambios") or [])]}
+            "cambios": [{"campo": campo(c.get("campo", "")), "antes": valor_cambio(c, "antes"),
+                         "despues": valor_cambio(c, "despues")} for c in (r.get("cambios") or [])]}
 
 
 # ----------------------------------------------------------- exportar
@@ -281,7 +292,7 @@ def filas_exportar(filtro):
                 texto(r.get("objeto") or ""), texto(r.get("detalle") or "")]
         if r.get("cambios"):
             for c in r["cambios"]:
-                yield base + [campo(c.get("campo", "")), texto(c.get("antes", "")), texto(c.get("despues", ""))]
+                yield base + [campo(c.get("campo", "")), valor_cambio(c, "antes"), valor_cambio(c, "despues")]
         else:
             yield base + ["", "", ""]
 
