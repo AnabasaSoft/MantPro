@@ -57,6 +57,8 @@ import 'firma_trabajo.dart';
 import 'documentos_maquina.dart';
 import 'fotos_comprimidas.dart';
 import 'nfc.dart';
+import 'topes_envio.dart';
+export 'topes_envio.dart';
 
 
 // ==========================================================================
@@ -157,13 +159,36 @@ bool urlEsDelPc(Uri url) => esHostDelPC(url.host, hostPC);
 Future<http.StreamedResponse> enviarAuth(http.BaseRequest req) async {
   comprobarEpocaDeEnvio();
   final alPc = urlEsDelPc(req.url);   // la ruta con la que sale la petición
+  // Por la nube: lo que ya se sabe que no cabe no se vuelve a mandar (se queda en su cola hasta conectar con
+  // el PC). Se contesta con el mismo 413 que daría el servidor.
+  final claveGrande = !alPc && req is http.MultipartRequest ? claveEnvioGrande(req) : null;
+  if (claveGrande != null && ((req.contentLength ?? 0) > kLimiteNube || await esEnvioGrande(claveGrande))) {
+    await _apuntarEnvioGrande(claveGrande);
+    return http.StreamedResponse(Stream.value(utf8.encode('{"status":"error","error":"demasiado_grande"}')), 413, request: req);
+  }
   final f = req.send();
   final res = EstadoEnvio.modo == ModoEnvio.normal
       ? await f
       : await f.timeout(esperaEnvio(req is http.MultipartRequest ? req.contentLength : 0));
   if (alPc) RutasServidor.marcarRespuestaPc(exito: res.statusCode < 500);
+  if (claveGrande != null && decidirAnte413(res.statusCode, porNube: true) == DecisionEnvio.esperarPc) {
+    await _apuntarEnvioGrande(claveGrande);
+  }
   return res;
 }
+
+/// Sube cada vez que un envío queda marcado como «demasiado grande para la nube» (una sola vez por envío):
+/// main.dart avisa con un diálogo.
+final ValueNotifier<int> envioGrandeNotifier = ValueNotifier(0);
+
+Future<void> _apuntarEnvioGrande(String clave) async {
+  if (await marcarEnvioGrande(clave)) envioGrandeNotifier.value++;
+}
+
+/// true si la respuesta es un rechazo definitivo: 403 (sin permiso) o, contra el PC, 413 (ni él lo admite).
+/// Un 413 de la nube no lo es: el elemento se queda en su cola.
+bool rechazoDefinitivo(int codigo, Uri url) =>
+    codigo == 403 || decidirAnte413(codigo, porNube: !urlEsDelPc(url)) == DecisionEnvio.apartar;
 
 /// t() con texto por defecto, por si la clave aún no está en i18n/strings.dart.
 String tt(String clave, String defecto) {
@@ -1377,6 +1402,21 @@ void _alDenegarPermisoTrabajos() {
   permisoDenegadoNotifier.value = [];
 }
 
+// Un trabajo que no cabe por MantPro Cloud se queda en su cola hasta conectar con el PC: se avisa una vez.
+bool _avisoEnvioGrandeAbierto = false;
+void _alEnvioGrande() {
+  final context = navigatorKeyApp.currentState?.overlay?.context;
+  if (context == null || _avisoEnvioGrandeAbierto) return;
+  _avisoEnvioGrandeAbierto = true;
+  showDialog(
+    context: context,
+    builder: (_) => AlertDialog(
+      content: Text(textoAvisoEnvioGrande(hostPC)),
+      actions: [TextButton(onPressed: () => Navigator.pop(context), child: Text(t('btn_aceptar')))],
+    ),
+  ).whenComplete(() => _avisoEnvioGrandeAbierto = false);
+}
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   unawaited(Nfc.iniciar());   // etiquetas NFC de máquina (sin NFC no hace nada)
@@ -1422,6 +1462,7 @@ void main() async {
   sesionNotifier.value = AuthService.autenticado;
   if (AuthService.autenticado && !AuthService.esSoloAlmacen) unawaited(programarAvisosFondo());
   permisoDenegadoNotifier.addListener(_alDenegarPermisoTrabajos);
+  envioGrandeNotifier.addListener(_alEnvioGrande);
   runApp(const MyApp());
 }
 
@@ -2787,7 +2828,7 @@ class _TabMisRegistrosState extends State<TabMisRegistros> {
         await comprobar401(resEnvio.statusCode);
         if (resEnvio.statusCode == 200) {
           enviados.add(item);
-        } else if (resEnvio.statusCode == 403) {
+        } else if (rechazoDefinitivo(resEnvio.statusCode, uri)) {
           // Rechazo definitivo (p. ej. sin rol de técnico o sede que ya no ve): fuera de la cola y aviso con el motivo
           avisarSinPermisoTrabajos(descripcionDeTrabajo(item.titulo, item.detalles),
               motivoDeRespuesta(await resEnvio.stream.bytesToString()));
@@ -3126,7 +3167,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
       }
       final res = await enviarAuth(r);
       _ultimoEstado = res.statusCode;
-      if (res.statusCode == 403) { avisarSinPermisoTrabajos(d['titulo']?.toString() ?? ep, motivoDeRespuesta(await res.stream.bytesToString())); return true; }
+      if (rechazoDefinitivo(res.statusCode, r.url)) { avisarSinPermisoTrabajos(d['titulo']?.toString() ?? ep, motivoDeRespuesta(await res.stream.bytesToString())); return true; }
       return res.statusCode == 200;
     } catch (e) { return false; }
   }
@@ -4023,7 +4064,7 @@ class _TabHistorialState extends State<TabHistorial> {
         if (e.containsKey('minutos_trabajo')) { req.fields['minutos_trabajo'] = '${e['minutos_trabajo'] ?? ''}'; req.fields['personas'] = '${e['personas'] ?? 1}'; }
         for (final fp in listaTextos(e['fotosExtra'])) { if (File(fp).existsSync()) req.files.add(await http.MultipartFile.fromPath('fotos_extra', fp)); }
         final res = await enviarAuth(req);
-        if (res.statusCode == 403) { avisarSinPermisoTrabajos(tt('lbl_editar_historial', 'Editar historial'), motivoDeRespuesta(await res.stream.bytesToString())); ok.add(e); } else if (res.statusCode == 200) ok.add(e);
+        if (rechazoDefinitivo(res.statusCode, req.url)) { avisarSinPermisoTrabajos(tt('lbl_editar_historial', 'Editar historial'), motivoDeRespuesta(await res.stream.bytesToString())); ok.add(e); } else if (res.statusCode == 200) ok.add(e);
       } catch (e) { /* */ }
     }
     if (ok.isNotEmpty && mounted && envioVigente()) { setState(() { for (var s in ok) _colaEdiciones.remove(s); }); await _guardarCola(); }
@@ -4455,11 +4496,10 @@ Future<void> olvidarGaleriaSubida(SharedPreferences prefs, List<Map<String, dyna
   await prefs.setString('galeria_locales_map', json.encode(mapa));
 }
 
-/// Vídeos de la colección de un trabajo. Mismas extensiones y tamaño máximo
-/// que EXTENSIONES_VIDEO y TAMANO_MAXIMO_VIDEO del PC (mantpro/nucleo/seguridad.py),
-/// que rechaza lo que no cumpla. La foto de antes y la de después son siempre fotos.
+/// Vídeos de la colección de un trabajo. Mismas extensiones que EXTENSIONES_VIDEO del PC
+/// (mantpro/nucleo/seguridad.py), que rechaza lo que no cumpla; el tamaño máximo (topes_envio.dart) es algo
+/// menor que el del PC para que quepa por MantPro Cloud. La foto de antes y la de después son siempre fotos.
 const Set<String> kExtensionesVideo = {'.mp4', '.m4v', '.mov', '.3gp', '.webm'};
-const int kTamanoMaximoVideo = 100 * 1024 * 1024;
 const Duration kDuracionMaximaVideo = Duration(seconds: 30);
 bool esVideoNombre(String? nombre) =>
     nombre != null && kExtensionesVideo.contains(path.extension(nombre).toLowerCase());
@@ -4780,23 +4820,35 @@ class _FormScreenState extends State<FormScreen> {
     if (fs.isNotEmpty) await _anadirAGaleria(fs);
   }
   /// Copia las fotos y vídeos a la carpeta de la app (los ficheros del
-  /// selector son temporales) y los añade a la colección. Un vídeo de más de
-  /// [kTamanoMaximoVideo] o de un formato que el PC no admite no se añade (el
-  /// PC lo rechazaría al sincronizar): se avisa de cuántos se han quedado fuera.
+  /// selector son temporales) y los añade a la colección. No se añade un vídeo
+  /// de un formato que el PC no admite, ni lo que pase de los topes de tamaño
+  /// (ver topes_envio.dart): se avisa.
   Future<void> _anadirAGaleria(List<XFile> fs) async {
     final d = await getApplicationDocumentsDirectory();
     final ms = DateTime.now().millisecondsSinceEpoch;
     final nuevas = <FotoTrabajo>[];
+    final avisos = <String>{};
     var rechazados = 0;
+    var actual = _bytesDelEnvio();
     for (var i = 0; i < fs.length; i++) {
       final ext = path.extension(fs[i].path).toLowerCase();
       final esVideo = kExtensionesVideo.contains(ext) || (fs[i].mimeType?.startsWith('video/') ?? false);
-      if (esVideo) {
-        if (!kExtensionesVideo.contains(ext) || await File(fs[i].path).length() > kTamanoMaximoVideo) {
-          rechazados++;
-          continue;
-        }
+      if (esVideo && !kExtensionesVideo.contains(ext)) {
+        rechazados++;
+        continue;
       }
+      final int tamano;
+      try {
+        tamano = await File(fs[i].path).length();
+      } on FileSystemException {
+        continue;   // el fichero temporal del selector ya no está: se salta solo ese
+      }
+      final motivo = motivoRechazoAdjunto(actual, tamano, esVideo: esVideo);
+      if (motivo != null) {
+        avisos.add(textoRechazoAdjunto(motivo, actual, tamano));
+        continue;
+      }
+      actual += tamano;
       final n = path.join(d.path, esVideo ? 'video_g_${ms}_$i$ext' : 'foto_g_${ms}_$i.jpg');
       await File(fs[i].path).copy(n);
       nuevas.add(FotoTrabajo(rutaLocal: n));
@@ -4804,9 +4856,27 @@ class _FormScreenState extends State<FormScreen> {
     if (!mounted) return;
     setState(() => _galeria.addAll(nuevas));
     if (rechazados > 0) {
-      ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(tt("msg_videos_rechazados",
-          "{n} vídeo(s) no se han añadido: pasan de 100 MB o su formato no es compatible.").replaceAll("{n}", "$rechazados"))));
+      avisos.add(t("msg_videos_rechazados").replaceAll("{n}", "$rechazados"));
     }
+    if (avisos.isNotEmpty) _avisarAdjunto(avisos.join('\n'));
+  }
+  void _avisarAdjunto(String texto) => ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(texto)));
+  /// Bytes de los ficheros que irían en la petición de este trabajo. [sinAntes]/[sinDespues]: sin la foto que
+  /// se va a sustituir.
+  int _bytesDelEnvio({bool sinAntes = false, bool sinDespues = false}) => bytesDeFicheros([
+        if (!sinAntes) _img,
+        if (!sinDespues) _imgDespues,
+        widget.registroExistente?.firmaPath,
+        ..._galeria.map((f) => f.rutaLocal),
+      ]);
+  /// ¿Cabe la foto [ruta] en el envío? Si no, avisa.
+  bool _cabe(String ruta, {bool sinAntes = false, bool sinDespues = false}) {
+    final actual = _bytesDelEnvio(sinAntes: sinAntes, sinDespues: sinDespues);
+    final tamano = bytesDeFicheros([ruta]);
+    final motivo = motivoRechazoAdjunto(actual, tamano);
+    if (motivo == null) return true;
+    _avisarAdjunto(textoRechazoAdjunto(motivo, actual, tamano));
+    return false;
   }
   /// Todas las fotos del trabajo en orden (antes, después y colección), para
   /// el visor a pantalla completa.
@@ -4973,10 +5043,10 @@ class _FormScreenState extends State<FormScreen> {
     await File(f.path).copy(n);
     return n;
   }
-  Future<void> _cam() async { final n = await _elegirFotoAntesDespues('foto_'); if (n != null && mounted) setState(() => _img = n); }
-  Future<void> _down() async { String? sn = widget.serverImageName ?? widget.registroExistente?.serverImageName; if (sn!=null && widget.urlPC!=null) { final d = await getApplicationDocumentsDirectory(); final fp = path.join(d.path, sn); var r = await httpGetAuth(Uri.parse("$esquemaPC://${widget.urlPC}/api/foto/$sn")); if (r.statusCode==200) { await File(fp).writeAsBytes(r.bodyBytes); setState(() => _img = fp); } } }
-  Future<void> _camDespues() async { final n = await _elegirFotoAntesDespues('foto_d_'); if (n != null && mounted) setState(() => _imgDespues = n); }
-  Future<void> _downDespues() async { String? sn = widget.serverImageNameDespues ?? widget.registroExistente?.serverImageNameDespues; if (sn!=null && widget.urlPC!=null) { final d = await getApplicationDocumentsDirectory(); final fp = path.join(d.path, sn); var r = await httpGetAuth(Uri.parse("$esquemaPC://${widget.urlPC}/api/foto/$sn")); if (r.statusCode==200) { await File(fp).writeAsBytes(r.bodyBytes); setState(() => _imgDespues = fp); } } }
+  Future<void> _cam() async { final n = await _elegirFotoAntesDespues('foto_'); if (n != null && mounted && _cabe(n, sinAntes: true)) setState(() => _img = n); }
+  Future<void> _down() async { String? sn = widget.serverImageName ?? widget.registroExistente?.serverImageName; if (sn!=null && widget.urlPC!=null) { final d = await getApplicationDocumentsDirectory(); final fp = path.join(d.path, sn); var r = await httpGetAuth(Uri.parse("$esquemaPC://${widget.urlPC}/api/foto/$sn")); if (r.statusCode==200) { await File(fp).writeAsBytes(r.bodyBytes); if (mounted && _cabe(fp, sinAntes: true)) setState(() => _img = fp); } } }
+  Future<void> _camDespues() async { final n = await _elegirFotoAntesDespues('foto_d_'); if (n != null && mounted && _cabe(n, sinDespues: true)) setState(() => _imgDespues = n); }
+  Future<void> _downDespues() async { String? sn = widget.serverImageNameDespues ?? widget.registroExistente?.serverImageNameDespues; if (sn!=null && widget.urlPC!=null) { final d = await getApplicationDocumentsDirectory(); final fp = path.join(d.path, sn); var r = await httpGetAuth(Uri.parse("$esquemaPC://${widget.urlPC}/api/foto/$sn")); if (r.statusCode==200) { await File(fp).writeAsBytes(r.bodyBytes); if (mounted && _cabe(fp, sinDespues: true)) setState(() => _imgDespues = fp); } } }
   @override Widget build(BuildContext context) {
     return Scaffold(appBar: AppBar(title: Text(widget.esHistorial ? t("lbl_editar") : t("lbl_nuevo"))), body: SingleChildScrollView(padding: const EdgeInsets.all(16), child: Column(children: [
       if(!widget.esHistorial) TextField(controller: _t, decoration: InputDecoration(labelText: t("lbl_titulo"))), const SizedBox(height: 15),
@@ -5054,7 +5124,7 @@ class _FormScreenState extends State<FormScreen> {
           children: [
             Expanded(child: Column(children: [
               Text(t("lbl_antes"), style: const TextStyle(fontWeight: FontWeight.bold)),
-              if (_img != null) ...[GestureDetector(onTap: () => _verFoto(0), child: SizedBox(height: 150, child: Image.file(File(_img!)))), Row(mainAxisAlignment: MainAxisAlignment.center, children: [IconButton(icon: const Icon(Icons.brush, color: Colors.orange), tooltip: t("btn_dibujar"), onPressed: () async { final n = await _dibujarEn(_img, "foto_"); if (n != null && mounted) setState(() => _img = n); }), TextButton.icon(icon: const Icon(Icons.delete, color: Colors.red), label: const Text("X", style: TextStyle(color: Colors.red)), onPressed: () => setState(() => _img = null))])]
+              if (_img != null) ...[GestureDetector(onTap: () => _verFoto(0), child: SizedBox(height: 150, child: Image.file(File(_img!)))), Row(mainAxisAlignment: MainAxisAlignment.center, children: [IconButton(icon: const Icon(Icons.brush, color: Colors.orange), tooltip: t("btn_dibujar"), onPressed: () async { final n = await _dibujarEn(_img, "foto_"); if (n != null && mounted && _cabe(n, sinAntes: true)) setState(() => _img = n); }), TextButton.icon(icon: const Icon(Icons.delete, color: Colors.red), label: const Text("X", style: TextStyle(color: Colors.red)), onPressed: () => setState(() => _img = null))])]
                 else ...[
                   if (widget.serverImageName != null || widget.registroExistente?.serverImageName != null) ElevatedButton.icon(icon: const Icon(Icons.cloud_download), label: Text(t("btn_bajar")), onPressed: _down),
                     ElevatedButton.icon(icon: const Icon(Icons.camera_alt), label: Text(t("btn_foto_camara")), onPressed: _cam)
@@ -5062,7 +5132,7 @@ class _FormScreenState extends State<FormScreen> {
             ])),
             Expanded(child: Column(children: [
               Text(t("lbl_despues"), style: const TextStyle(fontWeight: FontWeight.bold)),
-              if (_imgDespues != null) ...[GestureDetector(onTap: () => _verFoto(_img != null ? 1 : 0), child: SizedBox(height: 150, child: Image.file(File(_imgDespues!)))), Row(mainAxisAlignment: MainAxisAlignment.center, children: [IconButton(icon: const Icon(Icons.brush, color: Colors.orange), tooltip: t("btn_dibujar"), onPressed: () async { final n = await _dibujarEn(_imgDespues, "foto_d_"); if (n != null && mounted) setState(() => _imgDespues = n); }), TextButton.icon(icon: const Icon(Icons.delete, color: Colors.red), label: const Text("X", style: TextStyle(color: Colors.red)), onPressed: () => setState(() => _imgDespues = null))])]
+              if (_imgDespues != null) ...[GestureDetector(onTap: () => _verFoto(_img != null ? 1 : 0), child: SizedBox(height: 150, child: Image.file(File(_imgDespues!)))), Row(mainAxisAlignment: MainAxisAlignment.center, children: [IconButton(icon: const Icon(Icons.brush, color: Colors.orange), tooltip: t("btn_dibujar"), onPressed: () async { final n = await _dibujarEn(_imgDespues, "foto_d_"); if (n != null && mounted && _cabe(n, sinDespues: true)) setState(() => _imgDespues = n); }), TextButton.icon(icon: const Icon(Icons.delete, color: Colors.red), label: const Text("X", style: TextStyle(color: Colors.red)), onPressed: () => setState(() => _imgDespues = null))])]
                 else ...[
                   if (widget.serverImageNameDespues != null || widget.registroExistente?.serverImageNameDespues != null) ElevatedButton.icon(icon: const Icon(Icons.cloud_download), label: Text(t("btn_bajar")), onPressed: _downDespues),
                     ElevatedButton.icon(icon: const Icon(Icons.camera_alt), label: Text(t("btn_foto_camara")), onPressed: _camDespues)
@@ -5454,8 +5524,8 @@ class SincronizadorGlobal {
           marcarRespuesta('registros_pendientes', crudos[item], resEnvio.statusCode);
           if (resEnvio.statusCode == 200) {
             enviados.add(item);
-          } else if (resEnvio.statusCode == 403) {
-            // Sin permiso: reintentarlo no sirve. Se quita de la cola y se avisa con el motivo (en modo rescate
+          } else if (rechazoDefinitivo(resEnvio.statusCode, req.url)) {
+            // Sin permiso (o ni el PC admite su tamaño): reintentarlo no sirve. Se quita de la cola y se avisa con el motivo (en modo rescate
             // se deja en la cola para apartarlo y que no se pierda).
             final motivo = motivoDeRespuesta(await resEnvio.stream.bytesToString());
             if (!rechazoRescate('registros_pendientes', crudos[item])) {
@@ -5517,7 +5587,7 @@ class SincronizadorGlobal {
         ultimoEstado = res.statusCode;
         const colas = {'agregar_pendiente': 'cola_nuevos', 'editar_pendiente': 'cola_ediciones', 'completar_pendiente': 'cola_salida'};
         marcarRespuesta(colas[ep] ?? ep, d, res.statusCode);
-        if (res.statusCode == 403) {
+        if (rechazoDefinitivo(res.statusCode, r.url)) {
           final motivo = motivoDeRespuesta(await res.stream.bytesToString());
           if (rechazoRescate(colas[ep] ?? ep, d)) return false;
           avisarSinPermisoTrabajos(d['titulo']?.toString() ?? ep, motivo);
@@ -5585,7 +5655,7 @@ class SincronizadorGlobal {
         final res = await enviarAuth(req);
         await comprobar401(res.statusCode);
         marcarRespuesta('historial_cola_ediciones', e, res.statusCode);
-        if (res.statusCode == 403) {
+        if (rechazoDefinitivo(res.statusCode, req.url)) {
           final motivo = motivoDeRespuesta(await res.stream.bytesToString());
           if (!rechazoRescate('historial_cola_ediciones', e)) { avisarSinPermisoTrabajos(tt('lbl_editar_historial', 'Editar historial'), motivo); hok.add(e); }
         } else if (res.statusCode == 200) hok.add(e);

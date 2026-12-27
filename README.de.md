@@ -228,7 +228,7 @@ Hinweise auf stabile Versionen. Die Änderungen jeder Version stehen in
 - **🧑‍🏭 Bedienermodus**: Ein Benutzer mit der Rolle **Bediener** sieht nur «Von Ihnen gemeldete offene Arbeiten» und den Button **Melden** (ohne Reiter, QR und Verwaltung), auch offline
 - **📝 Schnelle Erfassung**: Erfassung von Einsätzen vor Ort, automatisch mit dem Benutzer gekennzeichnet
 - **📷 Integrierte Kamera**: Fotos aufnehmen und mit Anmerkungen bearbeiten
-- **🖼️ Fotosammlung**: Neben den Fotos vorher und nachher können Sie einer Arbeit oder offenen Arbeit beliebig viele Fotos hinzufügen (Kamera oder Galerie); ein Tippen auf ein Foto zeigt es im Vollbild, mit Wischen von einem zum nächsten und Zoomen mit zwei Fingern. Die Sammlung nimmt auch **🎬 Videos** auf (bis 30 s und 100 MB; direkt aufgenommen oder aus der Galerie gewählt), die in der App abgespielt werden, ohne Verbindung, und auf dem PC mit dessen Videoplayer; die Fotos vorher und nachher sind immer Fotos
+- **🖼️ Fotosammlung**: Neben den Fotos vorher und nachher können Sie einer Arbeit oder offenen Arbeit beliebig viele Fotos hinzufügen (Kamera oder Galerie); ein Tippen auf ein Foto zeigt es im Vollbild, mit Wischen von einem zum nächsten und Zoomen mit zwei Fingern. Die Sammlung nimmt auch **🎬 Videos** auf (bis 30 s und 90 MB; direkt aufgenommen oder aus der Galerie gewählt), die in der App abgespielt werden, ohne Verbindung, und auf dem PC mit dessen Videoplayer; die Fotos vorher und nachher sind immer Fotos
 - **✏️ Bildeditor**: Auf Fotos zeichnen, um Bereiche zu markieren
 - **🔄 Automatische Synchronisierung**: Automatisches Senden der Daten an den PC per QR-Code
 - **💾 Lokale Speicherung**: Speichert Einträge offline bis zur Synchronisierung

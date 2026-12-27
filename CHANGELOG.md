@@ -64,6 +64,7 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 - MantPro Operarios: si la empresa no tiene operarios, la tablet lo dice y explica cómo crear uno con su PIN, en vez de pedir que se sincronice.
 - PC: los anuncios de MantPro Cloud (avisos del equipo, como un mantenimiento programado) llegan como mucho en 30 minutos con el programa abierto, en vez de 6 horas.
 - Seguridad (PC en red local): el PC comprueba la sesión antes de leer un envío del móvil, así que nadie sin sesión puede hacerle recibir y guardar en disco envíos enormes (hasta 1 GB) que luego se rechazaban.
+- La app MantPro limita los vídeos a 90 MB y cada trabajo a 95 MB en total, porque MantPro Cloud no admite envíos de más de 100 MB; avisa al adjuntar lo que pasaría del máximo. Un trabajo que ya estaba en la cola y es demasiado grande para la nube no se pierde ni bloquea a los demás: espera a que el móvil conecte con el PC por WiFi (o, si la empresa solo usa la nube, pide quitar algún vídeo).
 
 ## 3.10.16 — 2026-12-17
 
