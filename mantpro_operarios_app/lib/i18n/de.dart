@@ -102,7 +102,7 @@ const Map<String, String> traduccionesDe = {
   "op_sesion_caducada": "Die Sitzung des Tablets ist abgelaufen: Ein Administrator muss es erneut verknüpfen",
   "op_sesion_caducada_corto": "Sitzung abgelaufen",
   "op_sin_conexion": "Keine Verbindung",
-  "op_sin_lista_usuarios": "Es gibt noch keine Benutzerliste. Verbinden Sie das Tablet mit dem PC oder mit MantPro Cloud und tippen Sie im Administrationsbereich (🔒 Schließen) auf „Jetzt synchronisieren“.",
+  "op_sin_lista_usuarios": "Es gibt keine Bediener. Legen Sie am PC oder in MantPro Web einen Benutzer mit der Rolle Bediener und seiner 4-stelligen PIN an und tippen Sie dann im Administrationsbereich (🔒 Schließen) auf „Jetzt synchronisieren“.",
   "op_verificando": "Passwort wird geprüft…",
   "adm_titulo": "Tablet-Administration",
   "adm_volver": "Zurück zum Meldefenster",

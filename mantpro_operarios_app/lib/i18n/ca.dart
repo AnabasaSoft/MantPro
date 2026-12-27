@@ -102,7 +102,7 @@ const Map<String, String> traduccionesCa = {
   "op_sesion_caducada": "La sessió de la tauleta ha caducat: un administrador l'ha de tornar a vincular",
   "op_sesion_caducada_corto": "Sessió caducada",
   "op_sin_conexion": "Sense connexió",
-  "op_sin_lista_usuarios": "Encara no hi ha llista d'usuaris. Connecta la tauleta al PC o a MantPro Cloud i prem «Sincronitza ara» al tauler d'administració (🔒 Tanca).",
+  "op_sin_lista_usuarios": "No hi ha operaris. Crea al PC o a MantPro Web un usuari amb el rol Operari i el seu PIN de 4 xifres, i després prem «Sincronitza ara» al tauler d'administració (🔒 Tanca).",
   "op_verificando": "Comprovant la contrasenya…",
   "adm_titulo": "Administració de la tauleta",
   "adm_volver": "Torna a la finestra d'avisos",

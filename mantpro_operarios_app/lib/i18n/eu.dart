@@ -102,7 +102,7 @@ const Map<String, String> traduccionesEu = {
   "op_sesion_caducada": "Tabletaren saioa iraungi da: administratzaile batek berriro lotu behar du",
   "op_sesion_caducada_corto": "Saioa iraungi da",
   "op_sin_conexion": "Konexiorik gabe",
-  "op_sin_lista_usuarios": "Oraindik ez dago erabiltzaileen zerrendarik. Konektatu tableta PCra edo MantPro Cloudera eta sakatu «Sinkronizatu orain» administrazio-panelean (🔒 Itxi).",
+  "op_sin_lista_usuarios": "Ez dago operadorerik. Sortu PCan edo MantPro Web-en Operadorea rola eta 4 zifrako PINa dituen erabiltzaile bat, eta sakatu «Sinkronizatu orain» administrazio-panelean (🔒 Itxi).",
   "op_verificando": "Pasahitza egiaztatzen…",
   "adm_titulo": "Tabletaren administrazioa",
   "adm_volver": "Itzuli abisuen leihora",

@@ -102,7 +102,7 @@ const Map<String, String> traduccionesGl = {
   "op_sesion_caducada": "A sesión da tableta caducou: un administrador ten que volver vinculala",
   "op_sesion_caducada_corto": "Sesión caducada",
   "op_sin_conexion": "Sen conexión",
-  "op_sin_lista_usuarios": "Aínda non hai lista de usuarios. Conecta a tableta ao PC ou a MantPro Cloud e preme «Sincronizar agora» no panel de administración (🔒 Pechar).",
+  "op_sin_lista_usuarios": "Non hai operarios. Crea no PC ou en MantPro Web un usuario co rol Operario e o seu PIN de 4 cifras, e despois preme «Sincronizar agora» no panel de administración (🔒 Pechar).",
   "op_verificando": "Comprobando o contrasinal…",
   "adm_titulo": "Administración da tableta",
   "adm_volver": "Volver á xanela de avisos",

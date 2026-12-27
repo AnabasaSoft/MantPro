@@ -102,7 +102,7 @@ const Map<String, String> traduccionesEn = {
   "op_sesion_caducada": "The tablet's session has expired: an administrator has to link it again",
   "op_sesion_caducada_corto": "Session expired",
   "op_sin_conexion": "Offline",
-  "op_sin_lista_usuarios": "There is no user list yet. Connect the tablet to the PC or to MantPro Cloud and press “Sync now” in the administration panel (🔒 Close).",
+  "op_sin_lista_usuarios": "There are no operators. Create a user with the Operator role and their 4-digit PIN on the PC or in MantPro Web, then press “Sync now” in the administration panel (🔒 Close).",
   "op_verificando": "Checking the password…",
   "adm_titulo": "Tablet administration",
   "adm_volver": "Back to the notice window",
