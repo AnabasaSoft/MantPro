@@ -36,7 +36,7 @@ SEGUNDOS_ESPERA_TRAS_ERROR = 60       # si la última subida falló (sin interne
 SEGUNDOS_ESPERA_AL_CERRAR = 8         # lo que espera al cerrar MantPro para dejar subido lo último
 SEGUNDOS_PRIMERA_SINCRONIZACION = 1   # tras abrir MantPro: casi al momento (va en un hilo, no frena la ventana), para que lo hecho por los móviles llegue ya
 SEGUNDOS_REVISAR_RESULTADO = 3        # cada cuánto mira la ventana si ha terminado la sincronización de fondo
-SEGUNDOS_COMPROBAR_CUENTA = 6 * 3600  # cada cuánto pregunta la licencia y el espacio (y tras abrir, con la primera sincronización)
+SEGUNDOS_COMPROBAR_CUENTA = 30 * 60  # cada cuánto pregunta la licencia, el espacio y los anuncios (y tras abrir, con la primera sincronización; antes 6 h)
 ERRORES_DE_CUENTA = {"licencia_caducada": None, "licencia_suspendida": "licencia_suspendida",
                      "almacenamiento_lleno": "espacio_lleno"}   # error de sincronización -> aviso (None: según la licencia)
 
