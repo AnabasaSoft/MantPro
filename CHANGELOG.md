@@ -4,7 +4,7 @@ Registro de los cambios de cada versión. Lo nuevo se va apuntando en **Sin publ
 
 Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pre-release* y no tienen sección propia: lo que llevan está en **Sin publicar** hasta que sale la versión final.
 
-## Sin publicar
+## 3.10.17 — 2026-12-27
 
 ### Novedades
 - **Papelera de reciclaje y «↩ Deshacer» al borrar.** Al borrar un trabajo realizado, un pendiente o un aviso, ya no se elimina para siempre: va a la papelera junto con todo lo suyo (lista de comprobación, materiales, adjuntos de contrata, firma, enlace con su aviso y lecturas de contador), y sus fotos y adjuntos no se borran del disco mientras esté allí. Justo después aparece durante 10 s un botón «↩ Deshacer» en la barra de estado (PC y MantPro Web). En *Herramientas → 🗑️ Papelera* (PC y MantPro Web) se restaura lo borrado: el administrador lo ve todo y además puede eliminar definitivamente, vaciar la papelera y fijar los días que se guarda (de 1 a 365, 30 por defecto; si al bajarlos se va a eliminar algo, pide confirmación). Un técnico solo ve y restaura lo que borró él, y no los avisos; el almacén y el operario no tienen papelera. Lo que pasa de los días se elimina solo, se sincroniza con MantPro Cloud (se puede borrar en un sitio y restaurar en otro) y restaurar o eliminar queda en el registro de cambios. El borrado masivo por antigüedad («Tiempo máximo de guardado») no pasa por la papelera. Los pendientes que se borran desde la app MantPro también van a la papelera del servidor; verla y restaurarla desde la app queda pendiente.
