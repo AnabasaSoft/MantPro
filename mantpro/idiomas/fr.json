@@ -2032,6 +2032,7 @@
   "api_sin_permiso_trabajos": "Votre utilisateur ne peut pas gérer les interventions.",
   "api_sede_no_visible": "Cet enregistrement appartient à un site que votre utilisateur ne voit pas.",
   "api_pendiente_no_llegado": "L'intervention en attente n'est pas encore arrivée ici.",
+  "api_pendiente_ya_no_existe": "Cette intervention en attente n'existe plus (elle a été terminée ou supprimée) ; la modification n'a pas été enregistrée.",
   "api_faltan_datos": "Données manquantes",
   "api_demasiados_intentos": "Trop de tentatives échouées. Patientez quelques minutes.",
   "api_login_incorrecto": "Utilisateur ou mot de passe incorrect.",

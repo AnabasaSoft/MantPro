@@ -44,6 +44,38 @@ String? almacenDondeQuedoElAlta(String cuerpo) {
 /// Código de error que manda el PC cuando el almacén se borró o se desactivó.
 const String kErrorAlmacenNoExiste = 'almacen_no_existe';
 
+/// Qué hacer con un movimiento de stock de la cola según lo que responde el PC.
+/// [quitar]: aplicado; fuera de la cola.
+/// [rechazadoConAviso]: el PC lo ha rechazado sin remedio (stock insuficiente, artículo que ya
+/// no existe...); fuera de la cola y se avisa, porque reenviarlo daría siempre lo mismo.
+/// [sinPermiso]: el usuario ya no puede; fuera de la cola y se avisa por permisos.
+/// [reintentar]: fallo de red o del servidor; se queda en la cola.
+enum DestinoMovimiento { quitar, rechazadoConAviso, sinPermiso, reintentar }
+
+/// El cuerpo de un rechazo de la API de MantPro (`{"status": "error", ...}`), o null si no lo es
+/// (un 400 de un proxy o una página HTML no se toma como rechazo definitivo).
+Map<String, dynamic>? _errorDeLaApi(String cuerpo) {
+  try {
+    final datos = json.decode(cuerpo);
+    if (datos is Map && datos['status'] == 'error') return Map<String, dynamic>.from(datos);
+  } catch (_) {}
+  return null;
+}
+
+DestinoMovimiento destinoRespuestaMovimiento(int estado, String cuerpo) {
+  if (estado == 200) return DestinoMovimiento.quitar;
+  if (estado == 403) return DestinoMovimiento.sinPermiso;
+  if (estado == 400 && _errorDeLaApi(cuerpo) != null) return DestinoMovimiento.rechazadoConAviso;
+  return DestinoMovimiento.reintentar;
+}
+
+/// Código (`stock_insuficiente`, `material_no_existe`...) y texto (ya en el idioma de la app) del
+/// rechazo de la API; cadenas vacías si el cuerpo no los trae.
+({String error, String mensaje}) motivoRechazo(String cuerpo) {
+  final datos = _errorDeLaApi(cuerpo);
+  return (error: (datos?['error'] ?? '').toString(), mensaje: (datos?['message'] ?? '').toString());
+}
+
 DestinoRevision destinoRespuestaRevision(int estado, String cuerpo) {
   if (estado == 200 || estado == 400) return DestinoRevision.quitar;
   if (estado == 410) {

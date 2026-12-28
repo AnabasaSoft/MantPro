@@ -143,6 +143,8 @@ const Map<String, String> traduccionesRu = {
     "msg_sin_permiso_almacen": "У вашей учётной записи больше нет прав на управление складом, поэтому ПК отклонил эти неотправленные изменения:",
     "titulo_avisos_cola": "Сообщение о синхронизации",
     "msg_revision_descartada": "Проверка склада {almacen} от {fecha} отброшена, так как этот склад удалён на ПК.",
+    "msg_movimiento_sin_stock": "Списание {cantidad} ед. товара «{articulo}» не применено: на ПК недостаточно запаса. Теперь показан запас с ПК.",
+    "msg_movimiento_rechazado": "Движение {cantidad} ед. товара «{articulo}» не применено: ПК его отклонил: {motivo}",
     "msg_alta_almacen_cambiado": "Позиция {articulo} сохранена на складе {destino}, так как склад {almacen} удалён на ПК.",
     "btn_aceptar": "OK",
     "msg_articulo_no_encontrado": "Позиция не найдена",

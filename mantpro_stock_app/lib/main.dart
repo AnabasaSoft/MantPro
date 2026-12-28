@@ -35,6 +35,7 @@ import 'servicio_conexion.dart';
 import 'conexion_segura.dart';
 import 'aviso_certificado.dart';
 import 'api.dart';
+import 'modelos.dart' show formatearCantidad;
 import 'identidad_datos.dart';
 import 'rutas_servidor.dart';
 import 'sincronizador.dart';
@@ -156,7 +157,8 @@ Future<void> _alDatosDistintos() async {
   }
 }
 
-// Aviso de revisiones descartadas porque su almacén se borró en el PC. El aviso se guarda
+// Avisos de la cola: revisiones descartadas porque su almacén se borró en el PC, altas guardadas
+// en otro almacén y movimientos que el PC ha rechazado (stock insuficiente...). El aviso se guarda
 // en SharedPreferences (kStockAvisosCola), así que no se pierde si la app no
 // está en primer plano cuando se sincroniza: se muestra al volver a ella o al abrirla.
 bool _mostrandoAvisosCola = false;
@@ -175,6 +177,21 @@ Future<void> mostrarAvisosCola() async {
   _mostrandoAvisosCola = true;
   final lineas = avisos.map((a) {
     final nombre = (a['almacen'] ?? '').toString();
+    if (a['tipo'] == 'movimiento') {
+      final articulo = (a['articulo'] ?? '').toString();
+      final cantidad = formatearCantidad(double.tryParse('${a['cantidad']}') ?? 0);
+      final articuloTexto = articulo.isEmpty ? tt('lbl_articulo', 'Artículo') : articulo;
+      if (a['error'] == 'stock_insuficiente') {
+        return tt('msg_movimiento_sin_stock', 'La salida de {cantidad} de {articulo} no se ha aplicado porque en el PC no había stock suficiente. Ahora se muestra el stock del PC.')
+            .replaceAll('{cantidad}', cantidad)
+            .replaceAll('{articulo}', articuloTexto);
+      }
+      final mensaje = (a['mensaje'] ?? '').toString();
+      return tt('msg_movimiento_rechazado', 'El movimiento de {cantidad} de {articulo} no se ha aplicado porque el PC lo ha rechazado: {motivo}')
+          .replaceAll('{cantidad}', cantidad)
+          .replaceAll('{articulo}', articuloTexto)
+          .replaceAll('{motivo}', mensaje.isEmpty ? (a['error'] ?? '').toString() : mensaje);
+    }
     if (a['tipo'] == 'alta') {
       return tt('msg_alta_almacen_cambiado', 'El artículo {articulo} se ha guardado en el almacén {destino} porque el almacén {almacen} se borró en el PC.')
           .replaceAll('{articulo}', (a['articulo'] ?? '').toString())

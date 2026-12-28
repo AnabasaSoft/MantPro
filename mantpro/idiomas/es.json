@@ -2032,6 +2032,7 @@
   "api_sin_permiso_trabajos": "Tu usuario no puede gestionar trabajos.",
   "api_sede_no_visible": "Ese registro es de una sede que tu usuario no ve.",
   "api_pendiente_no_llegado": "El pendiente aún no está aquí.",
+  "api_pendiente_ya_no_existe": "Este pendiente ya no existe (se completó o se borró); el cambio no se ha guardado.",
   "api_faltan_datos": "Faltan datos",
   "api_demasiados_intentos": "Demasiados intentos fallidos. Espera unos minutos.",
   "api_login_incorrecto": "Usuario o contraseña incorrectos.",

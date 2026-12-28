@@ -131,6 +131,8 @@ const Map<String, String> traduccionesDe = {
   "msg_sin_permiso_almacen": "Ihr Benutzer darf das Lager nicht mehr verwalten, daher hat der PC diese ausstehenden Änderungen abgelehnt:",
   "titulo_avisos_cola": "Synchronisierungshinweis",
   "msg_revision_descartada": "Die Prüfung des Lagers {almacen} vom {fecha} wurde verworfen, weil dieses Lager am PC gelöscht wurde.",
+  "msg_movimiento_sin_stock": "Die Entnahme von {cantidad} von {articulo} wurde nicht übernommen, weil am PC nicht genügend Bestand vorhanden war. Jetzt wird der Bestand des PCs angezeigt.",
+  "msg_movimiento_rechazado": "Die Bewegung von {cantidad} von {articulo} wurde nicht übernommen, weil der PC sie abgelehnt hat: {motivo}",
   "msg_alta_almacen_cambiado": "Der Artikel {articulo} wurde im Lager {destino} gespeichert, weil das Lager {almacen} am PC gelöscht wurde.",
   "btn_aceptar": "OK",
   "msg_articulo_no_encontrado": "Artikel nicht gefunden",

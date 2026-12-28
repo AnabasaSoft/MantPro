@@ -145,6 +145,8 @@ const Map<String, String> traduccionesGl = {
     "msg_sin_permiso_almacen": "O teu usuario xa non ten permiso para xestionar o almacén, así que o PC rexeitou estes cambios pendentes:",
     "titulo_avisos_cola": "Aviso de sincronización",
     "msg_revision_descartada": "A revisión do almacén {almacen} do {fecha} descartouse porque ese almacén se borrou no PC.",
+    "msg_movimiento_sin_stock": "A saída de {cantidad} de {articulo} non se aplicou porque no PC non había stock suficiente. Agora móstrase o stock do PC.",
+    "msg_movimiento_rechazado": "O movemento de {cantidad} de {articulo} non se aplicou porque o PC o rexeitou: {motivo}",
     "msg_alta_almacen_cambiado": "O artigo {articulo} gardouse no almacén {destino} porque o almacén {almacen} se borrou no PC.",
     "btn_aceptar": "Aceptar",
     "msg_articulo_no_encontrado": "Artigo non atopado",

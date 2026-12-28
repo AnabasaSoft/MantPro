@@ -179,6 +179,7 @@ const Map<String, String> traduccionesEn = {
     // --- Permisos rechazados y acciones locales ---
     "titulo_sin_permiso": "Changes not applied",
     "msg_cambios_rechazados": "The server has rejected these changes and they have been removed from the queue:",
+    "msg_pendiente_ya_no_existe": "This pending job no longer exists (it was completed or deleted); the change was not saved.",
     "msg_usuario_almacen": "Your user is a warehouse user. Use the MantPro Stock app for stock.",
     "msg_enviando_cambios_anterior": "Sending the changes of {nombre}…",
     "login_cambios_anterior_sin_red": "The changes of {nombre} could not be sent. Connect and try again.",

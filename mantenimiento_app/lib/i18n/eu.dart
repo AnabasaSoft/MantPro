@@ -185,6 +185,7 @@ const Map<String, String> traduccionesEu = {
     // --- Permisos rechazados y acciones locales ---
     "titulo_sin_permiso": "Aldaketak ez dira aplikatu",
     "msg_cambios_rechazados": "Zerbitzariak aldaketa hauek baztertu ditu eta ilaratik kendu dira:",
+    "msg_pendiente_ya_no_existe": "Egiteke zegoen lan hau ez dago jada (osatu edo ezabatu egin zen); aldaketa ez da gorde.",
     "msg_usuario_almacen": "Zure erabiltzailea biltegikoa da. Stockerako, erabili MantPro Stock aplikazioa.",
     "msg_enviando_cambios_anterior": "{nombre} erabiltzailearen aldaketak bidaltzen…",
     "login_cambios_anterior_sin_red": "Ezin izan dira {nombre} erabiltzailearen aldaketak bidali. Konektatu eta saiatu berriro.",

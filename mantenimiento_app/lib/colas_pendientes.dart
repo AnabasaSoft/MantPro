@@ -22,6 +22,8 @@
 /// creados sin conexión).
 library;
 
+import 'dart:convert';
+
 final RegExp _patronRef = RegExp(r"\[REF:([0-9A-Za-z_-]{1,40})\]");
 
 /// Referencia «n» de la marca «[REF:n]» de unos detalles, o null si no la tienen.
@@ -241,6 +243,40 @@ int? asignadoTrasBorrador(int? asignadoA, int? usuarioId) => asignadoA ?? usuari
 bool descartarPorNoEncontrado(int? estado, String? ref, Iterable<String?> detallesDeNuevos) {
   if (estado != 404 || ref == null) return false;
   return !detallesDeNuevos.any((d) => refDeDetalles(d) == ref);
+}
+
+/// Código con el que el PC responde (404) a la edición de un pendiente que ya no existe (se completó o se
+/// borró mientras la edición esperaba en la cola).
+const String kErrorPendienteNoExiste = 'pendiente_no_existe';
+
+/// true si la respuesta a una edición dice que su pendiente ya no existe en el PC: 404 con el código
+/// [kErrorPendienteNoExiste] de la API. Un 404 sin él (un proxy, la nube sin desplegar) no cuenta: se reintenta.
+bool edicionSinPendiente(int estado, String? cuerpo) {
+  if (estado != 404 || cuerpo == null) return false;
+  try {
+    final v = json.decode(cuerpo);
+    return v is Map && v['error'] == kErrorPendienteNoExiste;
+  } catch (_) {
+    return false;
+  }
+}
+
+/// Texto que el técnico escribió en una edición que no se ha podido guardar, sin las marcas de fotos ni la
+/// referencia y acortado a [maximo] caracteres, para enseñárselo en el aviso y que pueda volver a escribirlo.
+String textoDeEdicion(String? detalles, {int maximo = 300}) {
+  final limpio = (detalles ?? '')
+      .replaceAll(RegExp(r"\[(FOTO|FOTO_DESPUES|FOTOS|REF):[^\]]*\]"), '')
+      .replaceAll(RegExp(r"[ \t]+\n"), '\n')
+      .trim();
+  return limpio.length > maximo ? '${limpio.substring(0, maximo)}…' : limpio;
+}
+
+/// Motivo del aviso de una edición perdida: el mensaje del PC y, si había texto, el texto entre comillas.
+String motivoEdicionPerdida(String? mensajePc, String? detalles) {
+  final texto = textoDeEdicion(detalles);
+  final m = (mensajePc ?? '').trim();
+  if (texto.isEmpty) return m;
+  return m.isEmpty ? '«$texto»' : '$m «$texto»';
 }
 
 final RegExp _patronFotoDespues = RegExp(r"\[FOTO_DESPUES:\s*(.*?)\]");

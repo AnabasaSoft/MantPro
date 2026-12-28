@@ -18,6 +18,7 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 - Al importar todo, los cambios que los móviles tengan sin enviar se envían solos al volver a vincularlos si los datos son de la misma empresa; si son de otra, el móvil pregunta «Enviar igualmente» o «Descartar» (nunca se borran solos).
 - La ayuda compara claramente la copia de seguridad y restaurar con exportar e importar todo.
 - **Tras actualizar, conviene actualizar todos los PCs antes de importar en la web**: el arreglo del stock está en el PC.
+- MantPro Web, más igual que el PC: «✏️ Dibujar» sobre las fotos de antes y después en Registrar, Editar trabajo, Editar pendiente y Completar (con el ratón o con el dedo; se guarda como una foto nueva y la original no cambia); la ubicación del material se elige en tres desplegables (estantería, balda y sección), también en «Mover a…»; y en «Editar aviso» los rótulos van en negrita encima de cada campo.
 
 ### Correcciones
 - Al cerrar el programa salía un «segmentation fault» (fallo de PyQt al liberar sus objetos al salir); ya no ocurre.
@@ -27,6 +28,8 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 - MantPro Cloud: el servidor podía borrar al arrancar los usuarios aún no subidos.
 - MantPro Cloud: al eliminar una empresa en la nube no se borraban sus copias previas.
 - Apps móviles: con MantPro Cloud suspendida, pasan al PC por wifi al momento en vez de esperar 15 minutos.
+- App MantPro: si un pendiente se completaba o se borraba mientras una edición suya esperaba en el móvil (por ejemplo, por ser demasiado grande para MantPro Cloud), la edición se perdía sin aviso. Ahora el PC responde que el pendiente ya no existe y el móvil la quita de la cola avisando y enseñando el texto que no se ha guardado, para poder volver a escribirlo.
+- MantPro Stock: una salida que el PC rechaza por falta de stock (o porque el artículo ya no existe) se quedaba en la cola reintentándose para siempre; ahora sale de la cola, avisa de qué movimiento no se ha aplicado y por qué, y el móvil vuelve a enseñar el stock del PC.
 
 ## 3.10.17 — 2026-12-27
 

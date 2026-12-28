@@ -42,8 +42,9 @@ import 'rutas_servidor.dart';
 /// el elemento se queda en la cola) y [sinPermiso] es un rechazo explícito
 /// del PC porque el usuario ya no tiene el rol necesario (el elemento se
 /// quita de la cola, ya que reintentarlo no serviría de nada, y se avisa al
-/// usuario mediante [permisoDenegadoNotifier]).
-enum _ResultadoEnvio { ok, error, sinPermiso, almacenBorrado }
+/// usuario mediante [permisoDenegadoNotifier]). [rechazado] es un movimiento que el PC no
+/// puede aplicar nunca (p. ej. stock insuficiente): se quita de la cola con aviso.
+enum _ResultadoEnvio { ok, error, sinPermiso, almacenBorrado, rechazado }
 
 class StockSincronizador {
   static Future<_ResultadoEnvio> _enviarMultipart(String url, Map<String, dynamic> item,
@@ -145,13 +146,52 @@ class StockSincronizador {
       await anotarRespuestaIdentidad(res.headers, avisar: true);
       await RutasServidor.siSuspendida(res.statusCode, res.body);
       await comprobar401(res.statusCode);
-      if (res.statusCode == 200) return _ResultadoEnvio.ok;
-      if (res.statusCode == 403) return _ResultadoEnvio.sinPermiso;
-      return _ResultadoEnvio.error;
+      switch (destinoRespuestaMovimiento(res.statusCode, res.body)) {
+        case DestinoMovimiento.quitar:
+          return _ResultadoEnvio.ok;
+        case DestinoMovimiento.sinPermiso:
+          return _ResultadoEnvio.sinPermiso;
+        case DestinoMovimiento.rechazadoConAviso:
+          // Reenviarlo daría siempre el mismo 400 y la cola se atascaría: fuera, con aviso. Al
+          // salir de la cola el móvil vuelve a enseñar el stock que dice el PC.
+          await _guardarAvisoMovimientoRechazado(item, res.body);
+          return _ResultadoEnvio.rechazado;
+        case DestinoMovimiento.reintentar:
+          return _ResultadoEnvio.error;
+      }
     } catch (e) {
       ConexionPC.alErrorDeRed(e);
       return _ResultadoEnvio.error;
     }
+  }
+
+  /// Guarda (persistido, como los de las revisiones) el aviso de que el PC ha rechazado el
+  /// movimiento [item]. Un mismo movimiento solo avisa una vez aunque dos envíos se solapen.
+  static Future<void> _guardarAvisoMovimientoRechazado(Map<String, dynamic> item, String cuerpo) async {
+    final prefs = await SharedPreferences.getInstance();
+    final avisos = leerColaMapas(prefs, kStockAvisosCola);
+    if (avisos.any((a) => a['tipo'] == 'movimiento' && a['localId'] == item['localId'])) return;
+    String articulo = '';
+    try {
+      final cache = json.decode(prefs.getString(kStockCacheMateriales) ?? '{}');
+      final lista = cache is Map ? cache['materiales'] : null;
+      if (lista is List) {
+        final m = lista.whereType<Map>().where((m) => '${m['id']}' == '${item['materialId']}').firstOrNull;
+        articulo = (m?['nombre'] ?? '').toString();
+      }
+    } catch (_) {}
+    final motivo = motivoRechazo(cuerpo);
+    avisos.add({
+      'tipo': 'movimiento',
+      'localId': item['localId'],
+      'movimiento': (item['tipo'] ?? '').toString(),
+      'cantidad': double.tryParse('${item['cantidad']}') ?? 0,
+      'articulo': articulo,
+      'error': motivo.error,
+      'mensaje': motivo.mensaje,
+    });
+    await prefs.setString(kStockAvisosCola, json.encode(avisos));
+    avisosColaNotifier.value++;
   }
 
   static Future<_ResultadoEnvio> _enviarRevision(String ip, Map<String, dynamic> item) async {

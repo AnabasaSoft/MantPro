@@ -131,6 +131,8 @@ const Map<String, String> traduccionesPt = {
   "msg_sin_permiso_almacen": "Seu usuário não tem mais permissão para gerenciar o almoxarifado, por isso o PC rejeitou estas alterações pendentes:",
   "titulo_avisos_cola": "Aviso de sincronização",
   "msg_revision_descartada": "A revisão do almoxarifado {almacen} de {fecha} foi descartada porque esse almoxarifado foi excluído no PC.",
+  "msg_movimiento_sin_stock": "A saída de {cantidad} de {articulo} não foi aplicada porque não havia estoque suficiente no PC. Agora é mostrado o estoque do PC.",
+  "msg_movimiento_rechazado": "A movimentação de {cantidad} de {articulo} não foi aplicada porque o PC a recusou: {motivo}",
   "msg_alta_almacen_cambiado": "O item {articulo} foi salvo no almoxarifado {destino} porque o almoxarifado {almacen} foi excluído no PC.",
   "btn_aceptar": "OK",
   "msg_articulo_no_encontrado": "Item não encontrado",

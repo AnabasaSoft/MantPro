@@ -131,6 +131,8 @@ const Map<String, String> traduccionesFr = {
   "msg_sin_permiso_almacen": "Votre utilisateur n'a plus le droit de gérer le magasin, le PC a donc refusé ces modifications en attente :",
   "titulo_avisos_cola": "Avis de synchronisation",
   "msg_revision_descartada": "La révision du magasin {almacen} du {fecha} a été écartée car ce magasin a été supprimé sur le PC.",
+  "msg_movimiento_sin_stock": "La sortie de {cantidad} de {articulo} n'a pas été appliquée car le stock était insuffisant sur le PC. Le stock du PC est maintenant affiché.",
+  "msg_movimiento_rechazado": "Le mouvement de {cantidad} de {articulo} n'a pas été appliqué car le PC l'a refusé : {motivo}",
   "msg_alta_almacen_cambiado": "L'article {articulo} a été enregistré dans le magasin {destino} car le magasin {almacen} a été supprimé sur le PC.",
   "btn_aceptar": "OK",
   "msg_articulo_no_encontrado": "Article introuvable",

@@ -143,6 +143,8 @@ const Map<String, String> traduccionesEn = {
     "msg_sin_permiso_almacen": "Your user no longer has permission to manage the warehouse, so the PC rejected these pending changes:",
     "titulo_avisos_cola": "Sync notice",
     "msg_revision_descartada": "The review of warehouse {almacen} from {fecha} was discarded because that warehouse was deleted on the PC.",
+    "msg_movimiento_sin_stock": "The withdrawal of {cantidad} of {articulo} was not applied because there was not enough stock on the PC. The PC's stock is now shown.",
+    "msg_movimiento_rechazado": "The movement of {cantidad} of {articulo} was not applied because the PC rejected it: {motivo}",
     "msg_alta_almacen_cambiado": "The item {articulo} was saved in warehouse {destino} because warehouse {almacen} was deleted on the PC.",
     "btn_aceptar": "OK",
     "msg_articulo_no_encontrado": "Item not found",

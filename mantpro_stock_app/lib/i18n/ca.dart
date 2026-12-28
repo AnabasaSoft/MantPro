@@ -145,6 +145,8 @@ const Map<String, String> traduccionesCa = {
     "msg_sin_permiso_almacen": "El teu usuari ja no té permís per gestionar el magatzem, per això el PC ha rebutjat aquests canvis pendents:",
     "titulo_avisos_cola": "Avís de sincronització",
     "msg_revision_descartada": "La revisió del magatzem {almacen} del {fecha} s'ha descartat perquè aquest magatzem es va esborrar al PC.",
+    "msg_movimiento_sin_stock": "La sortida de {cantidad} de {articulo} no s'ha aplicat perquè al PC no hi havia prou estoc. Ara es mostra l'estoc del PC.",
+    "msg_movimiento_rechazado": "El moviment de {cantidad} de {articulo} no s'ha aplicat perquè el PC l'ha rebutjat: {motivo}",
     "msg_alta_almacen_cambiado": "L'article {articulo} s'ha desat al magatzem {destino} perquè el magatzem {almacen} es va esborrar al PC.",
     "btn_aceptar": "D'acord",
     "msg_articulo_no_encontrado": "Article no trobat",

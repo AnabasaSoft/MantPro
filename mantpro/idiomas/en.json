@@ -2032,6 +2032,7 @@
   "api_sin_permiso_trabajos": "Your user cannot manage jobs.",
   "api_sede_no_visible": "That record belongs to a site your user cannot see.",
   "api_pendiente_no_llegado": "The pending job has not arrived here yet.",
+  "api_pendiente_ya_no_existe": "This pending job no longer exists (it was completed or deleted); the change was not saved.",
   "api_faltan_datos": "Missing data",
   "api_demasiados_intentos": "Too many failed attempts. Wait a few minutes.",
   "api_login_incorrecto": "Incorrect user or password.",

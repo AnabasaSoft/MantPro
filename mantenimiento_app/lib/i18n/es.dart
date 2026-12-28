@@ -187,6 +187,7 @@ const Map<String, String> traduccionesEs = {
     // --- Permisos rechazados y acciones locales ---
     "titulo_sin_permiso": "Cambios no aplicados",
     "msg_cambios_rechazados": "El servidor ha rechazado estos cambios y se han quitado de la cola:",
+    "msg_pendiente_ya_no_existe": "Este pendiente ya no existe (se completó o se borró); el cambio no se ha guardado.",
     "msg_usuario_almacen": "Tu usuario es de almacén. Para el stock usa la app MantPro Stock.",
     "msg_enviando_cambios_anterior": "Enviando los cambios de {nombre}…",
     "login_cambios_anterior_sin_red": "No se han podido enviar los cambios de {nombre}. Conéctate e inténtalo otra vez.",

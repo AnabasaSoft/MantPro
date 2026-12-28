@@ -204,6 +204,7 @@ const Map<String, String> traduccionesPt = {
   "msg_material_sin_conexion": "Sem conexão com o PC: mostrando a última lista salva",
   "titulo_sin_permiso": "Alterações não aplicadas",
   "msg_cambios_rechazados": "O servidor rejeitou estas alterações e elas foram removidas da fila:",
+  "msg_pendiente_ya_no_existe": "Este serviço pendente não existe mais (foi concluído ou excluído); a alteração não foi salva.",
   "msg_usuario_almacen": "Seu usuário é de almoxarifado. Para o estoque, use o app MantPro Stock.",
   "msg_enviando_cambios_anterior": "Enviando as alterações de {nombre}…",
   "login_cambios_anterior_sin_red": "Não foi possível enviar as alterações de {nombre}. Conecte-se e tente novamente.",

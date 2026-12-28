@@ -2032,6 +2032,7 @@
   "api_sin_permiso_trabajos": "Zure erabiltzaileak ezin ditu lanak kudeatu.",
   "api_sede_no_visible": "Erregistro hori zure erabiltzaileak ikusten ez duen egoitza batekoa da.",
   "api_pendiente_no_llegado": "Zain dagoen lana ez da oraindik hona iritsi.",
+  "api_pendiente_ya_no_existe": "Zain zegoen lan hau ez dago jada (osatu edo ezabatu egin zen); aldaketa ez da gorde.",
   "api_faltan_datos": "Datuak falta dira",
   "api_demasiados_intentos": "Huts egindako saiakera gehiegi. Itxaron minutu batzuk.",
   "api_login_incorrecto": "Erabiltzailea edo pasahitza okerra.",

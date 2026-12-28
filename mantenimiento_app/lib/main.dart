@@ -92,6 +92,16 @@ void avisarSinPermisoTrabajos(String descripcion, [String? motivo]) {
   permisoDenegadoNotifier.value = [...permisoDenegadoNotifier.value, descripcionConMotivo(descripcion, motivo)];
 }
 
+/// Avisa de que la edición [t] de un pendiente se ha quitado de la cola porque el pendiente ya no existe (se
+/// completó o se borró mientras esperaba), con el texto que no se ha guardado. [mensajePc]: el que mandó el PC.
+void avisarEdicionPerdida(Map<String, dynamic> t, [String? mensajePc]) {
+  avisarSinPermisoTrabajos(
+      descripcionDeTrabajo(t['titulo']?.toString(), t['detalles']?.toString()),
+      motivoEdicionPerdida(
+          mensajePc ?? tt('msg_pendiente_ya_no_existe', 'Este pendiente ya no existe (se completó o se borró); el cambio no se ha guardado.'),
+          t['detalles']?.toString()));
+}
+
 /// Apunta que el cambio [elemento] de [cola] ha recibido respuesta HTTP [codigo] del servidor. Solo cuenta
 /// en los modos del cambio de usuario: lo que quede en la cola sin respuesta es un fallo de red y aborta la
 /// entrada. Un 401 (sesión no válida) no cuenta como respuesta.
@@ -3213,7 +3223,10 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
     List<Map<String, dynamic>> no = []; for (var t in _colaNuevos) { if (await _apiMultipart('agregar_pendiente', t)) no.add(t); }
     if (no.isNotEmpty) setState(() { for (var t in no) { _colaNuevos.remove(t); _olvidarGaleriaSubida(t); } });
 
-    List<Map<String, dynamic>> eo = []; for (var t in _colaEdiciones) { if (await _apiMultipart('editar_pendiente', t) || descartarPorNoEncontrado(_ultimoEstado, t['ref']?.toString(), _colaNuevos.map((n) => n['detalles']?.toString()))) eo.add(t); }
+    List<Map<String, dynamic>> eo = []; for (var t in _colaEdiciones) {
+      if (await _apiMultipart('editar_pendiente', t)) { eo.add(t); }
+      else if (descartarPorNoEncontrado(_ultimoEstado, t['ref']?.toString(), _colaNuevos.map((n) => n['detalles']?.toString()))) { avisarEdicionPerdida(t); eo.add(t); }
+    }
     if (eo.isNotEmpty) setState(() { for (var t in eo) { _colaEdiciones.remove(t); _olvidarGaleriaSubida(t); } });
 
     List<Map<String, dynamic>> so = []; for (var t in _colaSalida) { if (await _apiMultipart('completar_pendiente', t)) so.add(t); }
@@ -3325,6 +3338,15 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
       final res = await enviarAuth(r);
       _ultimoEstado = res.statusCode;
       if (rechazoDefinitivo(res.statusCode, r.url)) { avisarSinPermisoTrabajos(d['titulo']?.toString() ?? ep, motivoDeRespuesta(await res.stream.bytesToString())); return true; }
+      if (ep == 'editar_pendiente' && res.statusCode == 404) {
+        // El pendiente ya no existe en el PC (se completó o borró mientras la edición esperaba): fuera de la
+        // cola, avisando con el texto que no se ha guardado. Un 404 sin el código del PC se reintenta.
+        final cuerpo = await res.stream.bytesToString();
+        if (edicionSinPendiente(res.statusCode, cuerpo)) {
+          avisarEdicionPerdida(d, motivoDeRespuesta(cuerpo));
+          return true;
+        }
+      }
       return res.statusCode == 200;
     } catch (e) { return false; }
   }
@@ -5750,6 +5772,15 @@ class SincronizadorGlobal {
           avisarSinPermisoTrabajos(d['titulo']?.toString() ?? ep, motivo);
           return true;
         }
+        if (ep == 'editar_pendiente' && res.statusCode == 404) {
+          // El pendiente ya no existe en el PC: fuera de la cola con aviso y el texto perdido (como en _apiMultipart).
+          final cuerpo = await res.stream.bytesToString();
+          if (edicionSinPendiente(res.statusCode, cuerpo)) {
+            if (rechazoRescate(colas[ep] ?? ep, d)) return false;
+            avisarEdicionPerdida(d, motivoDeRespuesta(cuerpo));
+            return true;
+          }
+        }
         return res.statusCode == 200;
       } catch (e) { return false; }
     }
@@ -5758,7 +5789,10 @@ class SincronizadorGlobal {
     for (var t in no) { colaNuevos.remove(t); }
     await olvidarGaleriaSubida(prefs, no);
 
-    List<Map<String, dynamic>> eo = []; for (var t in colaEdiciones) { if (await apiMultipart('editar_pendiente', t) || descartarPorNoEncontrado(ultimoEstado, t['ref']?.toString(), colaNuevos.map((n) => n['detalles']?.toString()))) eo.add(t); }
+    List<Map<String, dynamic>> eo = []; for (var t in colaEdiciones) {
+      if (await apiMultipart('editar_pendiente', t)) { eo.add(t); }
+      else if (descartarPorNoEncontrado(ultimoEstado, t['ref']?.toString(), colaNuevos.map((n) => n['detalles']?.toString()))) { avisarEdicionPerdida(t); eo.add(t); }
+    }
     for (var t in eo) { colaEdiciones.remove(t); }
     await olvidarGaleriaSubida(prefs, eo);
 

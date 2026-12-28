@@ -2032,6 +2032,7 @@
   "api_sin_permiso_trabajos": "Ihr Benutzer kann keine Arbeiten verwalten.",
   "api_sede_no_visible": "Dieser Eintrag gehört zu einem Standort, den Ihr Benutzer nicht sieht.",
   "api_pendiente_no_llegado": "Die offene Arbeit ist noch nicht hier angekommen.",
+  "api_pendiente_ya_no_existe": "Diese offene Arbeit existiert nicht mehr (sie wurde abgeschlossen oder gelöscht); die Änderung wurde nicht gespeichert.",
   "api_faltan_datos": "Daten fehlen",
   "api_demasiados_intentos": "Zu viele Fehlversuche. Warten Sie einige Minuten.",
   "api_login_incorrecto": "Benutzer oder Passwort falsch.",

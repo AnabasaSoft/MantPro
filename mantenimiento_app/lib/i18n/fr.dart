@@ -204,6 +204,7 @@ const Map<String, String> traduccionesFr = {
   "msg_material_sin_conexion": "Pas de connexion au PC : affichage de la dernière liste enregistrée",
   "titulo_sin_permiso": "Modifications non appliquées",
   "msg_cambios_rechazados": "Le serveur a rejeté ces modifications et elles ont été retirées de la file d'attente :",
+  "msg_pendiente_ya_no_existe": "Cette intervention en attente n'existe plus (elle a été terminée ou supprimée) ; la modification n'a pas été enregistrée.",
   "msg_usuario_almacen": "Votre utilisateur est un utilisateur d'entrepôt. Pour le stock, utilisez l'application MantPro Stock.",
   "msg_enviando_cambios_anterior": "Envoi des modifications de {nombre}…",
   "login_cambios_anterior_sin_red": "Les modifications de {nombre} n'ont pas pu être envoyées. Connectez-vous et réessayez.",

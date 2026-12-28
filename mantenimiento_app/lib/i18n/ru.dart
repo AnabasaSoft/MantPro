@@ -187,6 +187,7 @@ const Map<String, String> traduccionesRu = {
     // --- Permisos rechazados y acciones locales ---
     "titulo_sin_permiso": "Изменения не применены",
     "msg_cambios_rechazados": "Сервер отклонил эти изменения, и они удалены из очереди:",
+    "msg_pendiente_ya_no_existe": "Эта задача больше не существует (она выполнена или удалена); изменение не сохранено.",
     "msg_usuario_almacen": "Ваша учётная запись — кладовщик. Для работы с остатками используйте приложение MantPro Stock.",
     "msg_enviando_cambios_anterior": "Отправка изменений пользователя {nombre}…",
     "login_cambios_anterior_sin_red": "Не удалось отправить изменения пользователя {nombre}. Подключитесь к сети и повторите попытку.",

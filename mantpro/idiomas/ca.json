@@ -2032,6 +2032,7 @@
   "api_sin_permiso_trabajos": "El teu usuari no pot gestionar treballs.",
   "api_sede_no_visible": "Aquest registre és d'una seu que el teu usuari no veu.",
   "api_pendiente_no_llegado": "El pendent encara no és aquí.",
+  "api_pendiente_ya_no_existe": "Aquest pendent ja no existeix (es va completar o esborrar); el canvi no s'ha desat.",
   "api_faltan_datos": "Falten dades",
   "api_demasiados_intentos": "Massa intents fallits. Espera uns minuts.",
   "api_login_incorrecto": "Usuari o contrasenya incorrectes.",

@@ -143,6 +143,8 @@ const Map<String, String> traduccionesEu = {
     "msg_sin_permiso_almacen": "Zure erabiltzaileak ez du jada biltegia kudeatzeko baimenik, beraz PCak zain zeuden aldaketa hauek baztertu ditu:",
     "titulo_avisos_cola": "Sinkronizazio abisua",
     "msg_revision_descartada": "{almacen} biltegiaren {fecha} datako berrikuspena baztertu da, biltegi hori PCan ezabatu zelako.",
+    "msg_movimiento_sin_stock": "{articulo} artikuluaren {cantidad} irteera ez da aplikatu, PCan ez zegoelako nahikoa stock. Orain PCko stocka erakusten da.",
+    "msg_movimiento_rechazado": "{articulo} artikuluaren {cantidad} mugimendua ez da aplikatu, PCak baztertu duelako: {motivo}",
     "msg_alta_almacen_cambiado": "{articulo} artikulua {destino} biltegian gorde da, {almacen} biltegia PCan ezabatu zelako.",
     "btn_aceptar": "Ados",
     "msg_articulo_no_encontrado": "Artikulua ez da aurkitu",

@@ -2032,6 +2032,7 @@
   "api_sin_permiso_trabajos": "Seu usuário não pode gerenciar serviços.",
   "api_sede_no_visible": "Esse registro é de uma unidade que seu usuário não vê.",
   "api_pendiente_no_llegado": "O serviço pendente ainda não chegou aqui.",
+  "api_pendiente_ya_no_existe": "Este serviço pendente não existe mais (foi concluído ou excluído); a alteração não foi salva.",
   "api_faltan_datos": "Faltam dados",
   "api_demasiados_intentos": "Tentativas malsucedidas demais. Aguarde alguns minutos.",
   "api_login_incorrecto": "Usuário ou senha incorretos.",

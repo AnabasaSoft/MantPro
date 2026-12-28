@@ -204,6 +204,7 @@ const Map<String, String> traduccionesDe = {
   "msg_material_sin_conexion": "Keine Verbindung zum PC: Es wird die zuletzt gespeicherte Liste angezeigt",
   "titulo_sin_permiso": "Änderungen nicht übernommen",
   "msg_cambios_rechazados": "Der Server hat diese Änderungen abgelehnt und sie wurden aus der Warteschlange entfernt:",
+  "msg_pendiente_ya_no_existe": "Diese offene Arbeit existiert nicht mehr (sie wurde abgeschlossen oder gelöscht); die Änderung wurde nicht gespeichert.",
   "msg_usuario_almacen": "Ihr Benutzer ist ein Lagerbenutzer. Verwenden Sie für den Bestand die App MantPro Stock.",
   "msg_enviando_cambios_anterior": "Änderungen von {nombre} werden gesendet…",
   "login_cambios_anterior_sin_red": "Die Änderungen von {nombre} konnten nicht gesendet werden. Stellen Sie eine Verbindung her und versuchen Sie es erneut.",

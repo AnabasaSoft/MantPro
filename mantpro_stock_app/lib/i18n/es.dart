@@ -143,6 +143,8 @@ const Map<String, String> traduccionesEs = {
     "msg_sin_permiso_almacen": "Tu usuario ya no tiene permiso para gestionar el almacén, así que el PC ha rechazado estos cambios pendientes:",
     "titulo_avisos_cola": "Aviso de sincronización",
     "msg_revision_descartada": "La revisión del almacén {almacen} del {fecha} se ha descartado porque ese almacén se borró en el PC.",
+    "msg_movimiento_sin_stock": "La salida de {cantidad} de {articulo} no se ha aplicado porque en el PC no había stock suficiente. Ahora se muestra el stock del PC.",
+    "msg_movimiento_rechazado": "El movimiento de {cantidad} de {articulo} no se ha aplicado porque el PC lo ha rechazado: {motivo}",
     "msg_alta_almacen_cambiado": "El artículo {articulo} se ha guardado en el almacén {destino} porque el almacén {almacen} se borró en el PC.",
     "btn_aceptar": "Aceptar",
     "msg_articulo_no_encontrado": "Artículo no encontrado",

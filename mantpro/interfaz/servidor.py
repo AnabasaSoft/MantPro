@@ -1668,6 +1668,19 @@ class ServidorSincronizacion(QThread):
                     # asignado a otro técnico o de una especialidad que no tiene (p. ej. reasignado mientras el móvil
                     # estaba sin conexión): 403 = el móvil lo quita de su cola y avisa, no se queda reintentando
                     return _pendiente_de_otro()
+                existe = None
+                if id_p and id_canonico(id_p):          # sin id no hay pendiente que editar
+                    con_e = self._conn()
+                    try:
+                        existe = con_e.execute("SELECT 1 FROM pendientes WHERE id=?", (int(id_p),)).fetchone()
+                    finally:
+                        con_e.close()
+                if not existe:
+                    # Ya se completó o se borró (p. ej. la edición esperaba en el móvil por ser demasiado grande
+                    # para la nube): antes daba 200 sin guardar nada y el texto se perdía sin aviso. Con este
+                    # código el móvil la quita de su cola y le enseña al técnico lo que no se ha guardado.
+                    return jsonify({"status": "error", "error": "pendiente_no_existe",
+                                    "message": idiomas.t("api_pendiente_ya_no_existe")}), 404
                 titulo = pendientes_nucleo.recortar_texto(_sin_marcas(request.form.get('titulo')),
                                                           pendientes_nucleo.MAX_TITULO)
                 detalles = pendientes_nucleo.recortar_texto(_sin_marcas(request.form.get('detalles')),

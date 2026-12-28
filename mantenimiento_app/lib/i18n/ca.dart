@@ -186,6 +186,7 @@ const Map<String, String> traduccionesCa = {
     // --- Permisos rechazados y acciones locales ---
     "titulo_sin_permiso": "Canvis no aplicats",
     "msg_cambios_rechazados": "El servidor ha rebutjat aquests canvis i s'han tret de la cua:",
+    "msg_pendiente_ya_no_existe": "Aquest pendent ja no existeix (es va completar o esborrar); el canvi no s'ha desat.",
     "msg_usuario_almacen": "El teu usuari és de magatzem. Per a l'estoc fes servir l'app MantPro Stock.",
     "msg_enviando_cambios_anterior": "Enviant els canvis de {nombre}…",
     "login_cambios_anterior_sin_red": "No s'han pogut enviar els canvis de {nombre}. Connecta't i torna-ho a provar.",
