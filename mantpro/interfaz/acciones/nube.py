@@ -122,7 +122,7 @@ class AccionesNube:
             self._tic_nube()
 
     def _tic_nube(self):
-        if nube.sesion() is None:
+        if getattr(self, "_importando", False) or nube.sesion() is None:
             return
         hilo = getattr(self, "_hilo_nube", None)
         if hilo is not None and hilo.is_alive():
@@ -137,7 +137,7 @@ class AccionesNube:
 
     def _comprobar_cuenta_nube(self):
         """En un hilo: pregunta la licencia y el espacio y deja los avisos para la ventana."""
-        if nube.sesion() is None:
+        if getattr(self, "_importando", False) or nube.sesion() is None:
             return
         # Quién es el usuario y en qué idioma se le habla, de la ventana (el hilo no toca nada de la interfaz)
         from ... import idiomas

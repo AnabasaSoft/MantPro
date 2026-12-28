@@ -360,4 +360,26 @@ def main():
         ventana.activateWindow()
         QTimer.singleShot(500, lambda: ventana.comprobar_actualizaciones(manual=False))
 
-    sys.exit(app.exec())
+    _salir(app.exec())
+
+
+def _salir(codigo):
+    """Termina el proceso sin la limpieza final del intérprete. Al finalizar, sip recorre los objetos de Qt que
+    siguen vivos y a veces toca uno ya destruido: «segmentation fault» al cerrar (sip_api_get_address <-
+    cleanup_qobject). Lo de cerrar (copias, subida a la nube) ya ha terminado en closeEvent y columnas._quitar va
+    con aboutToQuit; aquí solo se borran a mano los temporales descifrados (su atexit no llegaría a correr) y se
+    vacían las salidas. OJO: NO lanzar atexit._run_exitfuncs(): PyQt registra ahí su cleanup_on_exit, que es
+    justo lo que revienta."""
+    from ..nucleo import cifrado_ficheros
+    try:
+        cifrado_ficheros._borrar_temporales_propios()
+    except Exception:
+        traceback.print_exc()
+    import logging
+    logging.shutdown()
+    for flujo in (sys.stdout, sys.stderr):
+        try:
+            flujo.flush()
+        except Exception:
+            pass
+    os._exit(codigo if isinstance(codigo, int) else 0)

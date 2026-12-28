@@ -20,6 +20,7 @@
 
 """Tareas en segundo plano: actualizaciones, PDF, copias y restauración."""
 
+import errno
 import requests
 import os
 import shutil
@@ -31,7 +32,7 @@ from .comun import tt
 from ..nucleo import conexion_bd, copias, documentos
 from ..nucleo.rutas import DATA_DIR
 from ..nucleo.seguridad import anadir_bd_a_zip
-from ..nucleo import cifrado_copias, informe_historial
+from ..nucleo import cifrado_copias, cifrado_ficheros, informe_historial
 from ..version import APP_VERSION, REPO_NAME, REPO_OWNER
 
 # ==========================================
@@ -164,9 +165,80 @@ class BackupThread(QThread):
         self.resultado.emit(r["ok"], r["error"] or r["destino_error"])
 
 
+class ErrorFicheroCopia(Exception):
+    """No se ha podido leer [ruta] al hacer la copia completa ([motivo]: el del sistema)."""
+
+    def __init__(self, ruta, motivo):
+        super().__init__(f"{ruta}: {motivo}")
+        self.ruta = ruta
+        self.motivo = motivo
+
+
+def escribir_copia_completa(ruta_zip, carpeta_fotos, db_name, db_almacen_name, progreso=None):
+    """Un único ZIP (el que restaura Archivo > Restaurar) con las dos bases de datos, las fotos, los documentos y el
+    logo. La usan la copia manual y la previa a «Importar todo». Devuelve las bases que no pasan la comprobación de
+    integridad (la copia se guarda igualmente)."""
+    archivos_fotos = []
+    if os.path.exists(carpeta_fotos):
+        for root, dirs, files in os.walk(carpeta_fotos):
+            for file in files:
+                if not cifrado_ficheros.es_temporal(file):
+                    archivos_fotos.append(os.path.join(root, file))
+    # También los manuales y planos de las máquinas (documentos_maquinas, hermana de la de fotos)
+    carpeta_docs = documentos.carpeta_hermana(carpeta_fotos)
+    if os.path.isdir(carpeta_docs):
+        for root, dirs, files in os.walk(carpeta_docs):
+            for file in files:
+                # Todo menos los .tmp-* de un guardado a medias: lo mismo que sustituye «Importar todo»
+                if not cifrado_ficheros.es_temporal(file):
+                    archivos_fotos.append(os.path.join(root, file))
+    entradas = [(ruta, os.path.relpath(ruta, os.path.dirname(carpeta_fotos)).replace(os.sep, "/"))
+                for ruta in archivos_fotos]
+    logo = os.path.join(os.path.dirname(os.path.abspath(db_name)), "Logo.jpg")     # junto a las bases
+    if os.path.isfile(logo):
+        entradas.append((logo, "Logo.jpg"))
+
+    total = len(entradas) + 2
+    hechos = 0
+    if progreso:
+        progreso(0, total)
+    # ZIP temporal que solo se renombra al final (ver BackupThread),
+    # con una copia consistente de cada base de datos.
+    temporal = ruta_zip + ".tmp"
+    dañadas = []
+    clave = cifrado_copias.clave_actual()
+    try:
+        with zipfile.ZipFile(temporal, 'w', zipfile.ZIP_DEFLATED, allowZip64=True) as zipf:
+            for ruta_bd in (db_name, db_almacen_name):
+                integridad = anadir_bd_a_zip(zipf, ruta_bd, clave)
+                if integridad not in (None, "ok"):
+                    dañadas.append(f"{os.path.basename(ruta_bd)}: {integridad}")
+                hechos += 1
+                if progreso:
+                    progreso(hechos, total)
+            for ruta_archivo, nombre in entradas:
+                try:
+                    cifrado_copias.escribir_entrada(zipf, ruta_archivo, nombre, clave)
+                except OSError as ex:
+                    if ex.errno in (errno.ENOSPC, errno.EDQUOT):     # no es culpa de este fichero
+                        raise
+                    raise ErrorFicheroCopia(ruta_archivo, ex.strerror or str(ex)) from ex
+                hechos += 1
+                if progreso:
+                    progreso(hechos, total)
+        os.replace(temporal, ruta_zip)
+    except BaseException:
+        try:
+            os.remove(temporal)
+        except OSError:
+            pass
+        raise
+    return dañadas
+
+
 class BackupManualThread(QThread):
     """Backup manual (Archivo > Backup): un único ZIP con las dos bases de
-    datos y todas las fotos, tal y como se ha hecho siempre. Va en un hilo
+    datos, todas las fotos y documentos y el logo. Va en un hilo
     aparte solo para poder mostrar una barra de progreso con foco mientras
     se genera, sin congelar la ventana."""
     progreso = pyqtSignal(int, int)
@@ -181,44 +253,33 @@ class BackupManualThread(QThread):
 
     def run(self):
         try:
-            archivos_fotos = []
-            if os.path.exists(self.carpeta_fotos):
-                for root, dirs, files in os.walk(self.carpeta_fotos):
-                    for file in files:
-                        archivos_fotos.append(os.path.join(root, file))
-            # También los manuales y planos de las máquinas (documentos_maquinas, hermana de la de fotos)
-            carpeta_docs = documentos.carpeta_hermana(self.carpeta_fotos)
-            if os.path.isdir(carpeta_docs):
-                for root, dirs, files in os.walk(carpeta_docs):
-                    for file in files:
-                        if documentos.AlmacenLocal.nombre_valido(file):       # sin los .tmp-* de un guardado a medias
-                            archivos_fotos.append(os.path.join(root, file))
-
-            total = len(archivos_fotos) + 2
-            hechos = 0
-            self.progreso.emit(0, total)
-            # ZIP temporal que solo se renombra al final (ver BackupThread),
-            # con una copia consistente de cada base de datos.
-            temporal = self.ruta_zip + ".tmp"
-            dañadas = []
-            clave = cifrado_copias.clave_actual()
-            with zipfile.ZipFile(temporal, 'w', zipfile.ZIP_DEFLATED, allowZip64=True) as zipf:
-                for ruta_bd in (self.db_name, self.db_almacen_name):
-                    integridad = anadir_bd_a_zip(zipf, ruta_bd, clave)
-                    if integridad not in (None, "ok"):
-                        dañadas.append(f"{os.path.basename(ruta_bd)}: {integridad}")
-                    hechos += 1; self.progreso.emit(hechos, total)
-                for ruta_archivo in archivos_fotos:
-                    ruta_en_zip = os.path.relpath(ruta_archivo, os.path.dirname(self.carpeta_fotos))
-                    cifrado_copias.escribir_entrada(zipf, ruta_archivo, ruta_en_zip.replace(os.sep, "/"), clave)
-                    hechos += 1; self.progreso.emit(hechos, total)
-            os.replace(temporal, self.ruta_zip)
-
             # La copia se guarda igualmente, pero se avisa si alguna base de
             # datos no ha pasado la comprobación de integridad.
+            dañadas = escribir_copia_completa(self.ruta_zip, self.carpeta_fotos, self.db_name,
+                                              self.db_almacen_name, self.progreso.emit)
             self.resultado.emit(True, "\n".join(dañadas), self.ruta_zip)
         except Exception as ex:
             self.resultado.emit(False, str(ex), self.ruta_zip)
+
+
+class HiloTarea(QThread):
+    """Ejecuta trabajo(hilo) fuera del hilo de la ventana; el trabajo puede emitir `progreso` y `fase`.
+    `resultado` entrega (valor devuelto, None) o (None, excepción)."""
+    progreso = pyqtSignal(int, int)
+    fase = pyqtSignal(str)
+    resultado = pyqtSignal(object, object)
+
+    def __init__(self, trabajo):
+        super().__init__()
+        self.trabajo = trabajo
+
+    def run(self):
+        try:
+            valor = self.trabajo(self)
+        except Exception as ex:      # noqa: BLE001  (lo trata la ventana)
+            self.resultado.emit(None, ex)
+        else:
+            self.resultado.emit(valor, None)
 
 
 class RestoreManualThread(QThread):

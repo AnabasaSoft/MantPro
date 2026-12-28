@@ -205,7 +205,7 @@ class AccionesCopias:
         # Use a dialog instance to allow setting DontUseNativeDialog if needed, though getOpenFileName static usually works.
         # But to be safe with styles, we could instantiate QFileDialog.
         # For restore, let's keep it simple as it's a critical operation.
-        archivo_zip, _ = QFileDialog.getOpenFileName(self, t("title_seleccionar_backup"), "backups", "Archivos ZIP (*.zip)", options=QFileDialog.Option.DontUseNativeDialog)
+        archivo_zip, _ = QFileDialog.getOpenFileName(self, t("title_seleccionar_backup"), self.carpeta_backups, "Archivos ZIP (*.zip)", options=QFileDialog.Option.DontUseNativeDialog)
         if not archivo_zip: return
         self._ejecutar_restauracion(archivo_zip)
 
@@ -490,6 +490,8 @@ class AccionesCopias:
         return [self.db.db_name, self.db.db_almacen_name]
 
     def _copias_al_arrancar(self):
+        if getattr(self, "_importando", False):
+            return
         papelera.purgar_caducados(self.db)          # lo que lleva más días de los fijados en la papelera se elimina
         if copias.hay_cambios_sin_copiar(self._rutas_bd(), self.carpeta_fotos):
             self._lanzar_copia_fondo("arranque")
@@ -497,6 +499,8 @@ class AccionesCopias:
             self._avisar_problemas_copias()
 
     def _tic_copias(self):
+        if getattr(self, "_importando", False):
+            return
         self.actualizar_indicador_copias()
         if copias.toca_copia_periodica():
             self._lanzar_copia_fondo("periodica")
@@ -504,6 +508,8 @@ class AccionesCopias:
     def programar_copia_tras_movil(self):
         """Un móvil ha terminado de mandar datos: copia al rato (si llegan más,
         se vuelve a esperar, para hacer una sola copia por sincronización)."""
+        if getattr(self, "_importando", False):
+            return
         temporizador = getattr(self, "temporizador_copia_movil", None)
         if temporizador is not None and copias.leer_config()["tras_movil"]:
             temporizador.start(self._MINUTOS_TRAS_MOVIL * 60 * 1000)
@@ -512,6 +518,10 @@ class AccionesCopias:
         """Copia (o prueba) en segundo plano, sin ventana de progreso. Las
         automáticas solo se hacen si ha habido cambios; las pedidas a mano,
         siempre. Si ya hay una en marcha (o se está restaurando), no hace nada."""
+        if getattr(self, "_importando", False):
+            if al_terminar:
+                al_terminar(None)
+            return
         ocupado = (self.hilo_copia_fondo is not None and self.hilo_copia_fondo.isRunning()) or \
             (getattr(self, "hilo_restore", None) is not None and self.hilo_restore.isRunning())
         if ocupado:

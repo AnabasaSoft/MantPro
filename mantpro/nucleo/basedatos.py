@@ -97,6 +97,9 @@ class GestorBaseDatos:
         # Firma del cliente en cada trabajo (columnas de tareas; idempotente)
         from . import firmas
         firmas.inicializar()
+        # Columnas de tareas que antes solo creaba la reparación del arranque (raw_desc, foto): en una instalación
+        # nueva se ejecutaba antes de existir la tabla y no aparecían hasta el segundo arranque
+        reparar_base_datos(self.db_name)
         # Control de las revisiones diarias del almacén (quién, cuándo, si revisó los 5)
         from . import revisiones_almacen
         revisiones_almacen.inicializar()

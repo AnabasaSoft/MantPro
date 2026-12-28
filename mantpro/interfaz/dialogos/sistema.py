@@ -324,6 +324,46 @@ class DialogoContrasenaCopias(QDialog):
         self.accept()
 
 
+class DialogoContrasenaExportacion(QDialog):
+    """Archivo > Exportar todo: la contraseña (dos veces) del fichero .mantpro. Al aceptar, en self.contrasena."""
+
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.contrasena = ""
+        self.setWindowTitle(tt("exp_title_exportar", "Exportar todo"))
+        self.setModal(True)
+        self.setMinimumWidth(460)
+        l = QVBoxLayout(self)
+        info = QLabel(tt("exp_lbl_info_contrasena",
+            "El fichero se cifra con esta contraseña. Sin ella el fichero no se puede abrir y no se puede recuperar: "
+            "apúntala en un sitio seguro."))
+        info.setWordWrap(True)
+        l.addWidget(info)
+        formulario = QFormLayout()
+        self.nueva = QLineEdit(); self.nueva.setEchoMode(QLineEdit.EchoMode.Password)
+        self.repetir = QLineEdit(); self.repetir.setEchoMode(QLineEdit.EchoMode.Password)
+        formulario.addRow(t("password_nueva") + ":", self.nueva)
+        formulario.addRow(t("password_repetir") + ":", self.repetir)
+        l.addLayout(formulario)
+        caja = QDialogButtonBox()
+        caja.addButton(tt("exp_btn_exportar", "Exportar"),
+                       QDialogButtonBox.ButtonRole.AcceptRole).clicked.connect(self._aceptar)
+        caja.addButton(t("btn_cancelar"), QDialogButtonBox.ButtonRole.RejectRole).clicked.connect(self.reject)
+        l.addWidget(caja)
+
+    def _aceptar(self):
+        minimo = DialogoContrasenaCopias.LONGITUD_MINIMA
+        if len(self.nueva.text()) < minimo:
+            QMessageBox.warning(self, self.windowTitle(), tt("msg_contrasena_copias_corta",
+                "La contraseña tiene que tener al menos {n} caracteres.").format(n=minimo))
+            return
+        if self.nueva.text() != self.repetir.text():
+            QMessageBox.warning(self, self.windowTitle(), t("password_no_coincide"))
+            return
+        self.contrasena = self.nueva.text()
+        self.accept()
+
+
 class DialogoClaveRecuperacion(QDialog):
     """Muestra la clave de recuperación de las bases de datos cifradas para
     apuntarla. Con «obligatorio», no deja seguir hasta marcar que se ha guardado."""

@@ -72,6 +72,8 @@ def nombres_accion():
         "bloquear": _tt("aud_acc_bloquear", "⛔ Bloqueo por intentos"),
         "restaurar": _tt("aud_acc_restaurar", "♻️ Copia restaurada"),
         "importar": _tt("aud_acc_importar", "📥 Importación"),
+        "exportar_todo": _tt("aud_acc_exportar_todo", "📦 Exportado todo"),
+        "importar_todo": _tt("aud_acc_importar_todo", "📂 Importado todo"),
         "recuperar": _tt("aud_acc_recuperar", "♻️ Recuperado de la papelera"),
         "vaciar": _tt("aud_acc_vaciar", "🗑️ Eliminado de la papelera"),
     }

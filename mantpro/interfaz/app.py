@@ -36,6 +36,7 @@ from .acciones.exportar import AccionesExportar
 from .acciones.importacion import AccionesImportacion
 from .acciones.nube import AccionesNube
 from .acciones.encuesta import AccionesEncuesta
+from .acciones.exportacion_completa import AccionesExportacionCompleta
 from .acciones.sedes import AccionesSedes
 from .acciones.usuarios import AccionesUsuarios
 from .comun import abrir_url_externa, instalar_traductor_qt, resource_path, tt
@@ -63,7 +64,7 @@ from ..version import APP_VERSION, GESTOR_PAQUETES, REPO_NAME, REPO_OWNER
 # 4. APLICACIÓN PRINCIPAL
 # ==========================================
 
-class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistrar, PestanaAvisos, PestanaHistorial, PestanaPendientes, PestanaMaquinas, PestanaStock, AccionesCopias, AccionesExportar, AccionesImportacion, AccionesNube, AccionesEncuesta, AccionesUsuarios, AccionesSedes, QMainWindow):
+class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistrar, PestanaAvisos, PestanaHistorial, PestanaPendientes, PestanaMaquinas, PestanaStock, AccionesCopias, AccionesExportacionCompleta, AccionesExportar, AccionesImportacion, AccionesNube, AccionesEncuesta, AccionesUsuarios, AccionesSedes, QMainWindow):
     def __init__(self):
         super().__init__()
         self.db = GestorBaseDatos()
@@ -447,6 +448,9 @@ class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistra
             menu_restaurar.addAction(QAction(tt("menu_restaurar_auto", "Restaurar desde copia automática..."), self, triggered=self.restaurar_backup_auto))
             fm.addAction(QAction(tt("menu_copias_automaticas", "🛡️ Copias automáticas…"), self, triggered=self.configurar_copias_automaticas))
             fm.addAction(QAction(tt("menu_contrasena_copias", "🔒 Contraseña de las copias…"), self, triggered=self.configurar_contrasena_copias))
+            fm.addSeparator()
+            fm.addAction(QAction(tt("exp_menu_exportar", "📦 Exportar todo…"), self, triggered=self.exportar_todo))
+            fm.addAction(QAction(tt("exp_menu_importar", "📂 Importar todo…"), self, triggered=self.importar_todo))
             fm.addSeparator()
             fm.addAction(QAction(t("menu_importar"), self, triggered=self.importar_datos))
             fm.addSeparator()

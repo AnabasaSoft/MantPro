@@ -269,6 +269,10 @@ class ServidorSincronizacion(QThread):
         # Tamaño máximo de cada envío (un trabajo con su colección de fotos);
         # lo que pase de ahí se rechaza antes de leerlo entero.
         self.app.config['MAX_CONTENT_LENGTH'] = seguridad.TAMANO_MAXIMO_PETICION
+        # Mientras se sustituyen los datos («Importar todo») no se atiende a los móviles: ver pausar()
+        self.en_pausa = False
+        self._peticiones = threading.Condition()
+        self._en_curso = 0
 
         # Idioma del móvil (cabecera X-MantPro-Idioma o «MantPro idioma/eu» en el User-Agent):
         # sus mensajes salen en él, solo en el hilo de esta petición (el PC sigue en el suyo).
@@ -278,6 +282,19 @@ class ServidorSincronizacion(QThread):
             codigo = idioma_de_peticion(request.headers)
             if codigo:
                 idiomas.fijar_idioma_peticion(codigo)
+
+        # En pausa, 503 a todo salvo el saludo: las apps lo dejan en su cola y lo reintentan. /api/ping sigue
+        # contestando para que den el PC por vivo y no salten a la nube.
+        @self.app.before_request
+        def _en_mantenimiento():
+            if request.path in ("/api/ping", "/api/tls"):
+                return None
+            with self._peticiones:
+                if self.en_pausa:
+                    return jsonify({"status": "error", "error": "ocupado", "message": idiomas.t("api_ocupado")}), 503
+                self._en_curso += 1
+                g.peticion_contada = True
+            return None
 
         @self.app.before_request
         def _limitar_tamano():
@@ -317,6 +334,10 @@ class ServidorSincronizacion(QThread):
 
         @self.app.teardown_request
         def _olvidar_actor(_exc=None):
+            if g and g.pop("peticion_contada", False):
+                with self._peticiones:
+                    self._en_curso -= 1
+                    self._peticiones.notify_all()
             usuarios.limpiar_actor_peticion()
             idiomas.limpiar_idioma_peticion()
             pestanas = g.pop("pestanas_actividad", None) if g else None
@@ -2990,6 +3011,20 @@ inp.onchange=async function(){
         if not any(a["id"] == anuncio_id for a in nube.anuncios_para_movil(nube.sesion(), login)):
             return "no_encontrado"
         return "ok" if nube.marcar_anuncio_visto(anuncio_id, login) else "sin_conexion"
+
+    def pausar(self):
+        """Desde ya, las peticiones nuevas reciben un 503 (las que estaban en marcha terminan)."""
+        with self._peticiones:
+            self.en_pausa = True
+
+    def reanudar(self):
+        with self._peticiones:
+            self.en_pausa = False
+
+    def esperar_libre(self, segundos):
+        """Espera a que terminen las peticiones en marcha. False si no lo han hecho en [segundos]."""
+        with self._peticiones:
+            return self._peticiones.wait_for(lambda: self._en_curso == 0, segundos)
 
     def run(self):
         # Silencia el log de peticiones HTTP de Werkzeug (una línea por cada
