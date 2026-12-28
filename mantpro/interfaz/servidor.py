@@ -38,7 +38,7 @@ except ImportError:      # servidor de MantPro Cloud: sin escritorio ni Qt, solo
     from ..nucleo.sin_qt import pyqtSignal, QThread
 
 from .. import idiomas
-from ..nucleo import operaciones_movil, frecuencias, ids_movil
+from ..nucleo import operaciones_movil, frecuencias, ids_movil, identidad_datos
 from ..nucleo import certificado, usuarios, almacen, almacenes, sedes, maquinas, seguridad, checklists, consumos, mano_obra, contadores, revisiones_almacen, proveedores, compras, firmas, documentos, ficha_stock
 from ..nucleo.basedatos import get_db_connection, LectorBD, foto_tarea, foto_pendiente, ETIQ_TAREA, ETIQ_PENDIENTE
 from ..nucleo.fotos import con_fotos_galeria, fotos_galeria
@@ -271,6 +271,7 @@ class ServidorSincronizacion(QThread):
         self.app.config['MAX_CONTENT_LENGTH'] = seguridad.TAMANO_MAXIMO_PETICION
         # Mientras se sustituyen los datos («Importar todo») no se atiende a los móviles: ver pausar()
         self.en_pausa = False
+        self.prefijos_sin_pausa = ()           # rutas que no son de los móviles (MantPro Web, que se para por su lado)
         self._peticiones = threading.Condition()
         self._en_curso = 0
 
@@ -287,7 +288,7 @@ class ServidorSincronizacion(QThread):
         # contestando para que den el PC por vivo y no salten a la nube.
         @self.app.before_request
         def _en_mantenimiento():
-            if request.path in ("/api/ping", "/api/tls"):
+            if request.path in ("/api/ping", "/api/tls") or request.path.startswith(self.prefijos_sin_pausa):
                 return None
             with self._peticiones:
                 if self.en_pausa:
@@ -448,10 +449,22 @@ class ServidorSincronizacion(QThread):
             except Exception as e:                 # nunca romper la lista por esto
                 print(f"uuids del móvil: {e}")
             return respuesta
+        # De qué datos son los cambios sin enviar de los móviles (nucleo/identidad_datos.py): en todas las
+        # respuestas de la API. En pausa (503) no se toca la base, que se está sustituyendo.
+        @self.app.after_request
+        def _anadir_identidad(respuesta):
+            # Solo a quien ha entrado (token válido o login correcto): ni ping, ni 401, ni login fallido
+            if g.get("mantpro_identificado") and respuesta.status_code != 503:
+                identidad = identidad_datos.vigente(self.db_path)
+                if identidad:
+                    respuesta.headers[identidad_datos.CABECERA] = identidad
+            return respuesta
+
         self.server_port = puerto or PUERTO_POR_DEFECTO
         self.puerto_https = self.server_port + 1
         self.huella = None   # huella del certificado, cuando HTTPS está en marcha
         usuarios.configurar_db(db_path)
+        identidad_datos.obtener(db_path)         # se crea si falta (PC y trabajador de la nube)
         try:
             operaciones_movil.purgar(db_path)    # las operaciones del móvil ya hechas se olvidan a los 45 días
         except Exception:
@@ -513,6 +526,16 @@ class ServidorSincronizacion(QThread):
                         "error": "token_invalido",
                         "message": idiomas.t("api_sesion_no_valida")
                     }), 401
+                g.mantpro_identificado = True
+                # Cambios hechos con otros datos (se ha importado otra empresa o una copia distinta): no se
+                # aplica nada y el móvil pregunta. Antes de los permisos: ese número de usuario puede ser ya otra
+                # persona, y un 403 haría que la app tirase el cambio. Sin cabecera (apps antiguas), como siempre.
+                enviada = request.headers.get(identidad_datos.CABECERA, "")
+                if enviada and request.method in ("POST", "PUT", "DELETE"):
+                    actual = identidad_datos.vigente(self.db_path)
+                    if actual and enviada != actual:
+                        return jsonify({"status": "error", "error": "datos_distintos",
+                                        "message": idiomas.t("api_datos_distintos")}), 409
                 g.usuario_mantpro = u
                 # M6: una sesión de MantPro Web obligada a cambiar la contraseña (entró con una de menos de 8) no se
                 # puede usar contra esta API para no cambiarla nunca (las de los móviles nunca llevan esa marca)
@@ -819,7 +842,9 @@ class ServidorSincronizacion(QThread):
                                 "tecnico": adjudicado["nombre"], "login": adjudicado["login"],
                                 "message": idiomas.t("api_movil_adjudicado").format(nombre=adjudicado['nombre']), **extra_alta}), 403
             token = usuarios.crear_token(usuario['id'], dispositivo, dispositivo_id)
-            return jsonify({"status": "ok", "token": token, "usuario": {
+            g.mantpro_identificado = True
+            return jsonify({"status": "ok", "token": token,
+                "identidad_datos": identidad_datos.vigente(self.db_path), "usuario": {
                 "id": usuario['id'], "login": usuario['login'],
                 "nombre": usuario['nombre'], "rol": usuario['rol'],
                 "roles": usuario['roles']},

@@ -33,7 +33,9 @@ import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'conexion_segura.dart';
 import 'i18n/strings.dart';
+import 'identidad_datos.dart';
 import 'rutas_servidor.dart';
+import 'sincronizador.dart';
 
 /// true = la tablet está vinculada (hay token). La puerta de entrada lo escucha para mostrar la vinculación o el quiosco.
 final ValueNotifier<bool> sesionNotifier = ValueNotifier(false);
@@ -147,6 +149,8 @@ class AuthService {
         await prefs.setString('auth_nombre', nombre ?? '');
         await prefs.setString('auth_login', login ?? '');
         await prefs.setInt('auth_id', usuarioId ?? 0);
+        await anotarIdentidad(prefs, datos['identidad_datos'] as String?,
+            hayPendientes: Sincronizador.cola.value.isNotEmpty);
         await RutasServidor.marcarInicioSesion();
         return null;
       }
@@ -158,6 +162,8 @@ class AuthService {
       }
       if (datos['error'] == 'movil_no_dado_de_alta') return t('login_movil_no_dado_de_alta');
       if (datos['error'] == 'limite_moviles') return t('login_limite_moviles');
+      // Empresa suspendida en la nube: con el PC a mano se vincula por él.
+      if (await RutasServidor.siSuspendida(res.statusCode, res.body)) return await iniciarSesion(ip, usuario, password);
       if (res.statusCode == 402 || res.statusCode >= 500) return t('login_nube_no_disponible');
       if (datos['error'] == 'credenciales') return t('login_error');
       return (datos['message'] ?? t('login_error')).toString();

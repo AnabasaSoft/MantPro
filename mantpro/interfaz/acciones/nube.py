@@ -37,8 +37,7 @@ SEGUNDOS_ESPERA_AL_CERRAR = 8         # lo que espera al cerrar MantPro para dej
 SEGUNDOS_PRIMERA_SINCRONIZACION = 1   # tras abrir MantPro: casi al momento (va en un hilo, no frena la ventana), para que lo hecho por los móviles llegue ya
 SEGUNDOS_REVISAR_RESULTADO = 3        # cada cuánto mira la ventana si ha terminado la sincronización de fondo
 SEGUNDOS_COMPROBAR_CUENTA = 30 * 60  # cada cuánto pregunta la licencia, el espacio y los anuncios (y tras abrir, con la primera sincronización; antes 6 h)
-ERRORES_DE_CUENTA = {"licencia_caducada": None, "licencia_suspendida": "licencia_suspendida",
-                     "almacenamiento_lleno": "espacio_lleno"}   # error de sincronización -> aviso (None: según la licencia)
+ERRORES_DE_CUENTA = {"licencia_caducada": None, "almacenamiento_lleno": "espacio_lleno"}   # error de sincronización -> aviso (None: según la licencia)
 
 
 def _clave_anuncio(anuncio_id, login):
@@ -98,7 +97,7 @@ class AccionesNube:
         """Al cerrar MantPro deja subido lo último (un cambio de hace unos segundos no debe quedarse solo en
         este PC: otro PC o un móvil en la nube no lo verían). Espera como mucho unos segundos."""
         try:
-            if nube.sesion() is None:
+            if nube.sesion() is None or nube.suspendida():
                 return
             hilo = getattr(self, "_hilo_nube", None)
             if hilo is None or not hilo.is_alive():
@@ -113,7 +112,7 @@ class AccionesNube:
         """Cada pocos segundos: si hay cambios sin subir y toca, sincroniza ya."""
         if time.monotonic() < getattr(self, "_proximo_intento_nube", 0.0):
             return
-        if nube.sesion() is None:
+        if nube.sesion() is None or nube.suspendida():
             return
         hilo = getattr(self, "_hilo_nube", None)
         if hilo is not None and hilo.is_alive():
@@ -122,7 +121,8 @@ class AccionesNube:
             self._tic_nube()
 
     def _tic_nube(self):
-        if getattr(self, "_importando", False) or nube.sesion() is None:
+        # Suspendida: no se insiste. _comprobar_cuenta_nube sigue preguntando y, al pagarse, vuelve a sincronizar
+        if getattr(self, "_importando", False) or nube.sesion() is None or nube.suspendida():
             return
         hilo = getattr(self, "_hilo_nube", None)
         if hilo is not None and hilo.is_alive():
@@ -204,6 +204,10 @@ class AccionesNube:
         if recogido is None:
             return
         resultado, error = recogido
+        if error == "licencia_suspendida":
+            # La respuesta no dice el motivo: se pregunta la licencia, que lo dice y para la sincronización
+            self._comprobar_cuenta_nube()
+            return
         if error in ERRORES_DE_CUENTA:
             # La nube no deja subir: hay que pagar o comprar espacio
             codigos = nube.avisos(nube.sesion())

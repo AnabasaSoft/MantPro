@@ -363,6 +363,26 @@ def _hoy():
     return nube._ahora_iso()[:10]
 
 
+# Registros bajados que esperan a otro obligatorio: llevan datos, así que van en la base (cifrada) y no en el JSON
+# del estado. Cada estado (origen) solo ve los suyos: al empezar de cero los de antes no cuentan.
+_APLAZADOS = ("CREATE TABLE IF NOT EXISTS sync_aplazados (origen TEXT NOT NULL, tabla TEXT NOT NULL, "
+              "uuid TEXT NOT NULL, cambio TEXT NOT NULL, PRIMARY KEY (tabla, uuid))")
+
+
+def _leer_aplazados(con, origen):
+    con.execute(_APLAZADOS)
+    return [json.loads(f[0]) for f in con.execute("SELECT cambio FROM sync_aplazados WHERE origen = ? ORDER BY rowid",
+                                                  (origen,))]
+
+
+def _guardar_aplazados(con, origen, cambios):
+    con.execute(_APLAZADOS)
+    con.execute("DELETE FROM sync_aplazados")
+    con.executemany("INSERT OR REPLACE INTO sync_aplazados (origen, tabla, uuid, cambio) VALUES (?, ?, ?, ?)",
+                    [(origen, c["tabla"], c["uuid"], json.dumps(c, ensure_ascii=False)) for c in cambios])
+    con.commit()
+
+
 def _bajar_por_red(tk, carpeta=None):
     """Función que pide una página a la nube: (desde, limite) -> (respuesta, código de error)."""
     def bajar(desde, limite=PAGINA):
@@ -398,6 +418,16 @@ def bajar_y_aplicar(cons, e, bajar, carpeta=None, copia=None):
     lo primero ajeno del día se hace una copia de seguridad (si falla, no se aplica nada).
     Devuelve (recuentos, código de error)."""
     res = sincro_bajada.resultado_vacio()
+    res["_refs"] = e.get("refs_pendientes") or []      # de una bajada que se cortó a medias
+    try:
+        if "registros_aplazados" in e:          # el estado los guardaba antes en el JSON: se pasan a la base
+            if e["registros_aplazados"]:
+                _guardar_aplazados(cons["mant"], e["origen"], e["registros_aplazados"])
+            del e["registros_aplazados"]
+            _guardar_estado(e, carpeta)
+        res["_aplazados"] = _leer_aplazados(cons["mant"], e["origen"])   # esperan a un registro obligatorio
+    except conexion_bd.sqlite3.Error:
+        return res, BD_OCUPADA
     while True:
         desde = int(e.get("bajado_hasta", 0))
         pagina, err = bajar(desde, PAGINA)
@@ -411,14 +441,27 @@ def bajar_y_aplicar(cons, e, bajar, carpeta=None, copia=None):
             _guardar_estado(e, carpeta)
         try:
             sincro_bajada.aplicar(cons, cambios, e["origen"], res)
+            _guardar_aplazados(cons["mant"], e["origen"], res["_aplazados"])   # antes de dar la página por bajada
         except conexion_bd.sqlite3.Error:
             return res, BD_OCUPADA
         if pagina["hay_mas"] and pagina["hasta"] <= desde:
             return res, nube.RESPUESTA_NO_VALIDA          # no avanza: no se puede quedar dando vueltas
         e["bajado_hasta"] = max(desde, pagina["hasta"])
+        e["refs_pendientes"] = res["_refs"] if pagina["hay_mas"] else []
         _guardar_estado(e, carpeta)
         if not pagina["hay_mas"]:
             break
+    # Los que al acabar la bajada siguen sin destino se cuentan una vez como rechazados (se vuelven a intentar
+    # en las siguientes, por si el destino aún no había llegado a la nube)
+    nuevos = [c for c in res["_aplazados"] if not c.get("contado")]
+    for c in nuevos:
+        res["rechazados"] += 1
+        c["contado"] = True
+    if nuevos:
+        try:
+            _guardar_aplazados(cons["mant"], e["origen"], res["_aplazados"])
+        except conexion_bd.sqlite3.Error:
+            return res, BD_OCUPADA
     if e.get("inicial_pendiente"):
         # Adopción terminada: lo que se anotó mientras tanto son los registros por defecto que MantPro
         # recrea al arrancar con la base vacía; no deben subirse a la cuenta.
@@ -437,6 +480,8 @@ def bajar_y_aplicar(cons, e, bajar, carpeta=None, copia=None):
     _guardar_estado(e, carpeta)
     sincro_bajada.olvidar_esquemas()
     res.pop("_tocados", None)        # solo servía para mirar el stock final al acabar
+    res.pop("_refs", None)
+    res.pop("_aplazados", None)
     return res, None
 
 

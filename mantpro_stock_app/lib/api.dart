@@ -36,6 +36,7 @@ import 'modelos.dart';
 import 'i18n/strings.dart';
 import 'sincronizador.dart';
 import 'almacenes.dart';
+import 'identidad_datos.dart';
 
 /// true = hay sesión iniciada. AuthGate lo escucha para mostrar login o app.
 final ValueNotifier<bool> sesionNotifier = ValueNotifier(false);
@@ -330,6 +331,9 @@ class AuthService {
         await prefs.setString('auth_login', login ?? '');
         await prefs.setString('auth_rol', rol ?? 'tecnico');
         await prefs.setStringList('auth_roles', roles);
+        // Si hay cambios sin enviar hechos con otros datos, su identidad no se toca y MainScreen pregunta.
+        await liberarRetenidos(prefs);
+        await anotarIdentidad(prefs, datos['identidad_datos'] as String?, hayPendientes: hayCambiosSinEnviar(prefs));
         await _guardarAdjudicado(prefs, datos['movil_adjudicado']);
         await RutasServidor.marcarInicioSesion();
         sesionNotifier.value = true;
@@ -350,6 +354,8 @@ class AuthService {
       if (datos['error'] == 'limite_moviles') {
         return tt('login_limite_moviles', 'Se ha alcanzado el máximo de móviles del plan de MantPro Cloud.');
       }
+      // Empresa suspendida en la nube: con el PC a mano se entra por él.
+      if (await RutasServidor.siSuspendida(res.statusCode, res.body)) return await iniciarSesion(ip, usuario, password);
       if (res.statusCode == 402 || res.statusCode >= 500) {
         return tt('login_nube_no_disponible', 'MantPro Cloud no está disponible ahora. Conéctate a la WiFi del PC.');
       }
@@ -444,6 +450,8 @@ Future<http.Response> httpGetAuth(Uri url) async {
   marcarLatidoSiEsDelPc(url, res.statusCode);
   ConexionPC.marcarExito();
   if (res.statusCode < 500) alRecibirRespuestaDelPC();
+  await anotarRespuestaIdentidad(res.headers);
+  unawaited(RutasServidor.siSuspendida(res.statusCode, res.body));
   await comprobar401(res.statusCode);
   return res;
 }
@@ -577,6 +585,93 @@ List<int> leerColaIds(SharedPreferences prefs, String key) {
   final s = prefs.getString(key);
   if (s == null) return [];
   return List<int>.from(json.decode(s) as List);
+}
+
+// ---------------------------------------------------------------- datos distintos en el servidor (identidad_datos.dart)
+
+const List<String> _colasStock = [
+  kStockColaNuevos, kStockColaEdiciones, kStockColaMovimientos, kStockColaBorrados, kStockColaRevisiones,
+];
+
+/// Cambios que el PC rechazó por permisos al «Enviar igualmente»: se quedan en sus colas, marcados («cola|valor»)
+/// para no reintentarlos, con la identidad con la que se hicieron.
+const String kStockRetenidos = 'datos_retenidos';
+const String kStockRetenidosIdentidad = 'datos_retenidos_identidad';
+/// Mientras dura «Enviar igualmente»: la identidad de antes, para recuperarla si algo se queda sin enviar.
+const String kStockEnvioIdentidad = 'datos_envio_identidad';
+
+String _marca(String cola, Object? e) => '$cola|${json.encode(e)}';
+
+bool estaRetenido(SharedPreferences prefs, String cola, Object? elemento) =>
+    prefs.getStringList(kStockRetenidos)?.contains(_marca(cola, elemento)) ?? false;
+
+Future<void> retener(SharedPreferences prefs, String cola, Object? elemento) async {
+  await prefs.setStringList(kStockRetenidos, [...?prefs.getStringList(kStockRetenidos), _marca(cola, elemento)]);
+  final identidad = prefs.getString(kStockEnvioIdentidad);
+  if (identidad != null) await prefs.setString(kStockRetenidosIdentidad, identidad);
+}
+
+/// Al entrar un usuario: lo retenido vuelve a contar, con su identidad de antes, y se volverá a preguntar.
+Future<void> liberarRetenidos(SharedPreferences prefs) async {
+  if (prefs.getStringList(kStockRetenidos) == null) return;
+  final identidad = prefs.getString(kStockRetenidosIdentidad);
+  if (identidad != null) await prefs.setString(kClaveIdentidad, identidad);
+  await prefs.remove(kStockRetenidos);
+  await prefs.remove(kStockRetenidosIdentidad);
+}
+
+/// Cuántos cambios sin enviar hay en las colas (sin los retenidos).
+int contarCambiosSinEnviar(SharedPreferences prefs) {
+  var n = 0;
+  for (final c in _colasStock) {
+    try {
+      n += (json.decode(prefs.getString(c) ?? '[]') as List).where((e) => !estaRetenido(prefs, c, e)).length;
+    } catch (_) {
+      n += 1;   // algo ilegible: cuenta como contenido
+    }
+  }
+  return n;
+}
+
+bool hayCambiosSinEnviar(SharedPreferences prefs) => contarCambiosSinEnviar(prefs) > 0;
+
+/// Sube cuando un envío descubre que el servidor tiene otros datos que los de los cambios sin enviar.
+final ValueNotifier<int> datosDistintosNotifier = ValueNotifier(0);
+
+/// Anota la identidad de los datos de una respuesta; con [avisar] (envíos) pregunta si no es la de los cambios.
+Future<void> anotarRespuestaIdentidad(Map<String, String> cabeceras, {bool avisar = false}) async {
+  final identidad = identidadDeRespuesta(cabeceras);
+  if (identidad == null) return;
+  final prefs = await SharedPreferences.getInstance();
+  final distinta = await anotarIdentidad(prefs, identidad, hayPendientes: hayCambiosSinEnviar(prefs));
+  if (distinta && avisar) datosDistintosNotifier.value++;
+}
+
+/// Cabeceras de un envío de la cola: la sesión y con qué datos se hizo el cambio.
+Future<Map<String, String>> cabecerasEnvio() async =>
+    {...AuthService.cabeceras(), ...cabeceraDatos(await SharedPreferences.getInstance())};
+
+/// Descarta los cambios sin enviar (solo tras confirmarlo el usuario).
+Future<void> descartarCambiosSinEnviar() async {
+  final prefs = await SharedPreferences.getInstance();
+  final claves = prefs.getKeys().where((k) => k.startsWith(kStockRevisionHoy)).toList();
+  for (final c in claves) {
+    await prefs.remove(c);
+  }
+  for (final c in _colasStock) {
+    List<dynamic> quedan = const [];
+    try {
+      quedan = (json.decode(prefs.getString(c) ?? '[]') as List).where((e) => estaRetenido(prefs, c, e)).toList();
+    } catch (_) {}
+    if (quedan.isEmpty) {
+      await prefs.remove(c);
+    } else {
+      await prefs.setString(c, json.encode(quedan));
+    }
+  }
+  if (prefs.getStringList(kStockRetenidos) == null) await prefs.remove(kStockUuidsBorrados);
+  await aceptarIdentidadServidor(prefs);
+  avisarCambioLocal();
 }
 
 /// Todas las llamadas al backend de stock del PC (comparte servidor y login con MantPro).

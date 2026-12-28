@@ -32,7 +32,7 @@ from .comun import tt
 from ..nucleo import conexion_bd, copias, documentos
 from ..nucleo.rutas import DATA_DIR
 from ..nucleo.seguridad import anadir_bd_a_zip
-from ..nucleo import cifrado_copias, cifrado_ficheros, informe_historial
+from ..nucleo import cifrado_copias, cifrado_ficheros, identidad_datos, informe_historial
 from ..version import APP_VERSION, REPO_NAME, REPO_OWNER
 
 # ==========================================
@@ -312,10 +312,13 @@ class RestoreManualThread(QThread):
                 bases = [n for n in entradas
                          if "/" not in n and cifrado_copias.nombre_real(n).endswith(".db")]
                 hechos = 0
+                ruta_mant = os.path.join(self.restore_path, "mantenimiento.db")
+                identidad = identidad_datos.leer_de(ruta_mant) if os.path.exists(ruta_mant) else None
                 for nombre in bases:
                     cifrado_copias.restaurar_bd(
                         zipf, nombre, os.path.join(self.restore_path, cifrado_copias.nombre_real(nombre)), self.claves)
                     hechos += 1; self.progreso.emit(hechos, total)
+                identidad_datos.conservar_al_restaurar(ruta_mant, identidad)
                 for nombre in entradas:
                     if nombre in bases:
                         continue

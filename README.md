@@ -183,6 +183,7 @@ The changes in each version are listed in [CHANGELOG.md](CHANGELOG.md).
 - **🔍 Search**: Advanced search by date, tags and content
 - **👤 Filter by Technician**: Filter the history and exports (PDF, CSV and Excel) by the person who did the job
 - **📦 Backup/Restore**: full manual backup (database + photos) choosing where to save it, incremental automatic backup when closing, every so often and after receiving data from a phone, with an external folder and a restore test (see [Backups](#-backups)), and restore with a progress bar, with a `File > Restore` submenu to pick any manual backup or go straight to the automatic ones. Backups can be **encrypted with a password** (`File > 🔒 Backup password…`)
+- **📦 Export and import everything**: full export of the company to an encrypted `.mantpro` file (password) to take it to another PC; import replaces all data, after a full backup (administrators only)
 - **🏷️ Tags**: Categorisation with labels (Urgent, Electrical, Mechanical, Preventive)
 - **🔨 Pending Tasks**: Management of pending jobs (create, complete, edit, delete) and **assignment to a specific technician**
 - **🚦 Pending Job Priority**: each pending job has a priority (Low, Medium, High or Critical) to decide which one to tackle first, shown with its colour in the list; photos can also be added to its collection
@@ -943,6 +944,7 @@ MantPro is and will remain **free and open source**: everything in this README w
 - **Service announcements**: MantPro Cloud notices (for example, a planned outage) appear on the PC, in MantPro Web and in the apps until each user presses “Understood”.
 - **30-day free trial.**
 - **Licence and storage at a glance**: in `Tools` > `☁️ MantPro Cloud…` you see the storage used by your plan and have buttons to pay for the licence and buy more storage; MantPro warns administrators if the licence expires or storage runs low.
+- **If the licence expires:** for 60 days you can view and export all your data. After that the account is **suspended** and you cannot sign in (MantPro Web, the PC or phones through the cloud) until you renew: when you try, you are taken to payment. The suspension only affects MantPro Cloud: the PC and phones over Wi-Fi keep working.
 - **MantPro Web, nothing to install:** sign in from the browser of your office PC or a tablet at [app.mantpro-cloud.com](https://app.mantpro-cloud.com) with your company name and your MantPro user and password (the same as on the PC), with the same permissions and sites. It has the same tabs, menus and buttons as the PC, and what you do there reaches your PCs and phones, and vice versa; the screen updates by itself when someone changes something.
 - **Try it without signing up:** at [app.mantpro-cloud.com/demo](https://app.mantpro-cloud.com/demo) you get a private copy of a sample company (users demo, ana, jon, marta and operario, password `demo`). Create, edit and delete whatever you like: nothing is saved and the copy deletes itself after 2 hours.
 

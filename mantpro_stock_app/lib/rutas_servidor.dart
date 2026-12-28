@@ -39,6 +39,7 @@
 library;
 
 import 'dart:async';
+import 'dart:convert';
 
 import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
@@ -84,6 +85,7 @@ class RutasServidor {
   static DateTime? _ultimoFallo;
   static DateTime? _noAntesDe;
   static DateTime? _ultimaRespuestaPc;
+  static DateTime? _ultimaSuspension;
   static int _fallosSeguidos = 0;
   static Future<void>? _resolviendo;
 
@@ -96,6 +98,7 @@ class RutasServidor {
     _ultimoFallo = null;
     _noAntesDe = null;
     _ultimaRespuestaPc = null;
+    _ultimaSuspension = null;
     _fallosSeguidos = 0;
     _resolviendo = null;
     enNube.value = false;
@@ -151,6 +154,7 @@ class RutasServidor {
     _ultimoFallo = null;
     _noAntesDe = null;
     _ultimaRespuestaPc = null;
+    _ultimaSuspension = null;
     _fallosSeguidos = 0;
     await p.remove(_claveInicioSesion);           // sesión nueva: se olvida dónde se entró antes
     await p.remove(_claveInicioEnNube);
@@ -232,6 +236,37 @@ class RutasServidor {
     final bloqueado = _noAntesDe != null && ahora().isBefore(_noAntesDe!);
     await resolver();
     if (!bloqueado) _fallosSeguidos = 0;
+  }
+
+  /// ¿La nube ha contestado que la empresa está suspendida?
+  static bool esSuspension(int codigo, String cuerpo) {
+    if (codigo != 402) return false;
+    try {
+      final d = json.decode(cuerpo);
+      return d is Map && d['error'] == 'licencia_suspendida';
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Llamar con la respuesta a una petición. La suspensión solo afecta a la nube: si [cuerpo] es la de una
+  /// empresa suspendida se prueba el PC enseguida, sin los 15 minutos de espera de quien entró por la nube
+  /// (esa sesión ya no va a llegar al PC: si no la conoce, se vuelve a entrar en él; las colas se conservan).
+  /// Devuelve true si con ello se ha pasado al PC.
+  static Future<bool> siSuspendida(int codigo, String cuerpo) async {
+    if (!esSuspension(codigo, cuerpo) || !enNube.value) return false;
+    final t = ahora();
+    final ultima = _ultimaSuspension;
+    if (ultima != null && t.difference(ultima) < volverAlPcCada) return false;   // tictac ya lo reintenta
+    _ultimaSuspension = t;
+    final p = await SharedPreferences.getInstance();
+    await p.remove(_claveInicioSesion);
+    await p.remove(_claveInicioEnNube);
+    final enCurso = _resolviendo;       // empezó antes: aún no probaría el PC
+    if (enCurso != null) await enCurso;
+    _noAntesDe = null;
+    if (enNube.value) await resolver(forzar: true);
+    return !enNube.value;
   }
 
   /// Latido del PC: llamar al recibir una respuesta HTTP (cualquier código) por la ruta del PC, no la nube.

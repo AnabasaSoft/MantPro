@@ -26,13 +26,17 @@ por tabla (`datos/<base>/<tabla>.json`) y los ficheros (`ficheros/fotos/…`, `f
 `ficheros/Logo.jpg`), que dentro van en claro respecto al cifrado de disco del equipo de origen.
 
 Importar SUSTITUYE todo lo del destino (con copia previa obligatoria): filas con sus ids y uuid, fotos,
-documentos y logo. Las sesiones, los móviles y las altas de móvil no viajan y se vacían en el destino. El
+documentos y logo (si el fichero no trae logo, se conserva el del destino). Las sesiones, los móviles y las altas de móvil no viajan y se vacían en el destino. El
 registro de cambios no se silencia: un PC vinculado a la nube sube los borrados y las altas como cambios
 normales.
 
 Un fichero que NO es de una versión más nueva (`version_app` del manifiesto) puede traer columnas o tablas que
 aquí no existen (restos de versiones anteriores, columnas que se crean tarde): se crean sin tipo para no perder
 datos. Si es más nuevo, se rechaza con "version_nueva".
+
+Donde no se pueden renombrar carpetas (el trabajador de MantPro Web, encerrado con Landlock), importar() admite
+`carpeta_temporales`: los temporales van ahí y las carpetas de destino se conservan, cambiando su contenido
+fichero a fichero.
 
 Las filas se leen y escriben en streaming (una tabla grande no se carga entera en memoria); el JSON en claro de
 cada tabla pasa por un temporal anónimo en la carpeta de datos. Las carpetas de fotos y documentos y el logo se
@@ -57,7 +61,8 @@ import zlib
 from datetime import datetime
 
 from ..version import APP_VERSION
-from . import cifrado_copias, cifrado_ficheros, conexion_bd, rutas, sincro_nube, sincronizacion, usuarios
+from . import (cifrado_copias, cifrado_ficheros, conexion_bd, identidad_datos, operaciones_movil, rutas, sincro_nube,
+               sincronizacion, usuarios)
 
 EXTENSION = ".mantpro"
 FORMATO = "mantpro-exportacion"
@@ -82,10 +87,11 @@ EXCLUIDAS = {
     "alma": {},
 }
 # Tablas locales que no están en sincronizacion.TABLAS_LOCALES y tampoco se exportan
-LOCALES_NO_EXPORTADAS = {
-    "mant": {"operaciones_movil": "operaciones de móvil ya aplicadas en este equipo (para no repetirlas)"},
-    "alma": {},
-}
+LOCALES_NO_EXPORTADAS = {"mant": {}, "alma": {}}
+# Tablas locales (no van a la nube) que SÍ viajan en la exportación, y al importar se sustituyen.
+# operaciones_movil: las operaciones de móvil ya aplicadas van a juego con los datos; lo que no esté en el fichero
+# se volverá a aplicar cuando el móvil lo reenvíe, y lo que esté no se duplica.
+LOCALES_EXPORTADAS = {"mant": {"operaciones_movil": operaciones_movil}, "alma": {}}
 
 
 class ErrorExportacion(Exception):
@@ -150,7 +156,7 @@ def _es_reservada(base, tabla):
         or (nombre != tabla and nombre in sincronizacion.TABLAS[base])
 
 def _tablas_exportables(base):
-    return [t for t in sincronizacion.TABLAS[base] if t not in EXCLUIDAS[base]]
+    return [t for t in sincronizacion.TABLAS[base] if t not in EXCLUIDAS[base]] + list(LOCALES_EXPORTADAS[base])
 
 
 def _existentes(con):
@@ -303,7 +309,7 @@ def _auditar(con, actor, accion, objeto, detalle=""):
 
 def _volcar_tabla(con, base, tabla, salida):
     """Escribe en [salida] (binario) el JSON de la tabla, fila a fila. Devuelve (nº de filas, sha256)."""
-    ignorar = set(sincronizacion.TABLAS[base][tabla].get("ignorar", ()))
+    ignorar = set(sincronizacion.TABLAS[base].get(tabla, {}).get("ignorar", ()))
     columnas = [f[1] for f in _info(con, tabla) if f[1] not in ignorar]
     t = sincronizacion._nombre(tabla)
     sql = f"SELECT {', '.join(_comillas(c) for c in columnas)} FROM {t}{_donde(base, tabla)} ORDER BY rowid"
@@ -358,6 +364,7 @@ def exportar(destino, contrasena, carpeta=None, progreso=None, carpeta_fotos=Non
     with _errores():
         try:
             clave = cifrado_copias.Clave.desde_contrasena(contrasena)
+            identidad_datos.obtener(sincro_nube.rutas_bd(carpeta)["mant"])      # viaja en `config`: que exista
             dir_temporal = os.path.dirname(os.path.abspath(sincro_nube.rutas_bd(carpeta)["mant"]))
             ficheros, omitidos = [], []
             for nombre, ruta in _ficheros_de(*_rutas(carpeta, carpeta_fotos, carpeta_documentos, ruta_logo)):
@@ -604,7 +611,8 @@ def _validar(zf, claves, contenido, cons, dir_temporal, abiertos, mas_nueva, pro
         if _es_reservada(base, tabla):
             raise ErrorExportacion("danado", f"tabla no admitida: {base}.{tabla}")
         existe = tabla in _existentes(cons[base])
-        if mas_nueva and (tabla not in _tablas_exportables(base) or not existe):
+        local = LOCALES_EXPORTADAS[base].get(tabla)         # se crea con su esquema al importar
+        if mas_nueva and (tabla not in _tablas_exportables(base) or not (existe or local)):
             raise ErrorExportacion("version_nueva", f"tabla {base}.{tabla}")
         leida = _Tabla(claro)
         columnas, filas = _leer_json_tabla(claro)
@@ -617,8 +625,8 @@ def _validar(zf, claves, contenido, cons, dir_temporal, abiertos, mas_nueva, pro
             leida.con_valor.update(c for c, v in zip(columnas, fila) if v is not None)
         if contenido["recuentos"][f"{base}.{tabla}"] != n:
             raise ErrorExportacion("danado", nombre)
-        if existe:
-            conocidas = {f[1] for f in _info(cons[base], tabla)}
+        if existe or local:
+            conocidas = {f[1] for f in _info(cons[base], tabla)} if existe else set(local.COLUMNAS)
             espec = sincronizacion.TABLAS[base].get(tabla)
             if espec and espec["tipo"] != "clave":
                 conocidas.add("uuid")   # un equipo que nunca se sincronizó no la tiene: se crea al importar
@@ -736,13 +744,15 @@ def _borrar_restos(carpetas):
 
 
 class _Temporales:
-    """Un temporal `.importando-*` junto a cada destino (mismo sistema de ficheros: se cambia renombrando)."""
+    """Un temporal `.importando-*` junto a cada destino (mismo sistema de ficheros: se cambia renombrando), o
+    todos dentro de [base] si no se puede escribir junto a los destinos."""
 
-    def __init__(self):
+    def __init__(self, base=None):
         self.carpetas = {}
+        self.base = base
 
     def para(self, destino):
-        padre = os.path.dirname(destino)
+        padre = self.base or os.path.dirname(destino)
         if padre not in self.carpetas:
             os.makedirs(padre, exist_ok=True)
             self.carpetas[padre] = tempfile.mkdtemp(prefix=_PREFIJO_TEMPORAL, dir=padre)
@@ -799,11 +809,46 @@ def _preparar_ficheros(zf, claves, ficheros, parejas, avanzar):
     return omitidos
 
 
+def _mover(origen, destino):
+    """Renombra; si el sistema no deja hacerlo entre esas dos carpetas (otro disco, o Landlock sin permiso para
+    ello), copia junto al destino, lo pone de golpe y borra el origen."""
+    try:
+        os.replace(origen, destino)
+        return
+    except OSError as e:
+        if e.errno != errno.EXDEV:
+            raise
+    temporal = cifrado_ficheros.ruta_temporal_clara(destino)      # el nombre de temporal que todos ignoran
+    try:
+        shutil.copy(origen, temporal)          # con sus permisos
+        os.replace(temporal, destino)
+    finally:
+        with contextlib.suppress(OSError):
+            os.remove(temporal)
+    os.remove(origen)
+
+
+def _mover_contenido(origen, destino, hechos):
+    """Mueve el fichero [origen], o uno a uno los de la carpeta [origen], a [destino], sin mover las carpetas."""
+    if os.path.isdir(origen):
+        parejas = [(ruta, os.path.join(destino, *rel.split("/"))) for rel, ruta in _listar(origen)]
+    else:
+        parejas = [(origen, destino)] if os.path.lexists(origen) else []
+    for de, a in parejas:
+        os.makedirs(os.path.dirname(a), mode=cifrado_ficheros.modo_carpeta(), exist_ok=True)
+        _mover(de, a)
+        hechos.append((de, a))
+
+
 def _cambiar_ficheros(parejas, temporales, hechos):
     """Para cada (nuevo, actual): aparta lo actual en su temporal y pone lo nuevo en su sitio. Cada paso se
     apunta en [hechos] para poder deshacerlo."""
     for que, (nuevo, actual) in parejas.items():
         viejo = os.path.join(temporales.para(actual), f"anterior_{que}")
+        if temporales.base:
+            _mover_contenido(actual, viejo, hechos)
+            _mover_contenido(nuevo, actual, hechos)
+            continue
         if os.path.lexists(actual):
             os.replace(actual, viejo)
             hechos.append((actual, viejo))
@@ -815,7 +860,7 @@ def _cambiar_ficheros(parejas, temporales, hechos):
 def _deshacer_ficheros(hechos):
     for origen, destino in reversed(hechos):
         try:
-            os.replace(destino, origen)
+            _mover(destino, origen)
         except OSError as e:         # lo que había se queda en su temporal (no se borra)
             print(f"Importación: no se ha podido deshacer el cambio de {destino}: {e}")
 
@@ -832,12 +877,19 @@ def _sustituir_base(con, base, datos):
                     if not f[0].startswith("sync_") and f[1]]
     for nombre, _ in disparadores:
         con.execute(f"DROP TRIGGER {sincronizacion._nombre(nombre)}")
+    for modulo in LOCALES_EXPORTADAS[base].values():
+        for sentencia in modulo.ESQUEMA:
+            con.execute(sentencia)
     existentes = _existentes(con)
+    for tabla in LOCALES_EXPORTADAS[base]:          # sustituidas por las del fichero (o vacías si no las trae)
+        con.execute(f"DELETE FROM {sincronizacion._nombre(tabla)}")
     for tabla in reversed(list(sincronizacion.TABLAS[base])):
         if tabla in existentes:
             con.execute(f"DELETE FROM {sincronizacion._nombre(tabla)}{_donde(base, tabla)}")
     if base == "mant" and "claves_nube" in existentes:     # contraseñas comprobadas de los usuarios de antes
         con.execute("DELETE FROM claves_nube")
+    if base == "mant" and "sync_aplazados" in existentes:  # bajado de la nube y sin aplicar: ya no vale
+        con.execute("DELETE FROM sync_aplazados")
     exportables = _tablas_exportables(base)
     for tabla in exportables + [t for t in datos if t not in exportables]:
         if tabla not in datos:
@@ -891,6 +943,8 @@ def _volcar_en_las_bases(cons, ruta_mant, datos, parejas, temporales, ruta, ruta
             raise ErrorExportacion("es_e", f"copia de mantenimiento.db: {resultado}")
         for base in BASES:
             _sustituir_base(cons[base], base, datos[base])
+            if base == "mant" and "config" in _existentes(cons[base]):     # fichero sin identidad: una nueva
+                identidad_datos.guardar_si_falta(cons[base], identidad_datos.nueva())
             for f in cons[base].execute("PRAGMA foreign_key_check"):
                 nombre = f"{base}.{f[0]}"
                 huerfanos[nombre] = huerfanos.get(nombre, 0) + 1
@@ -921,22 +975,24 @@ def _volcar_en_las_bases(cons, ruta_mant, datos, parejas, temporales, ruta, ruta
 
 
 def importar(ruta, contrasena, carpeta=None, copia_previa=None, progreso=None, carpeta_fotos=None,
-             carpeta_documentos=None, ruta_logo=None):
+             carpeta_documentos=None, ruta_logo=None, carpeta_temporales=None):
     """SUSTITUYE todos los datos de [carpeta] por los de [ruta]. [copia_previa] es obligatorio: si falla no se
     toca nada. Vale como «hecha» que no devuelva nada (None), True, la ruta de la copia o un dict con "ok" (sin
     "error" ni "hecha" a False); ver _hacer_copia_previa. Devuelve el resumen {"recuentos", "ficheros",
     "omitidos": [ficheros que este sistema no puede crear], "huerfanos": {"base.tabla": n},
     "columnas_anadidas": ["base.tabla.columna" que no existían aquí],
     "copia_previa": ruta o ""}. No hace falta llamar antes a comprobar(), aunque la interfaz lo hará para
-    preguntar. Si quedan temporales en disco tras un error, sus rutas van en el detalle."""
+    preguntar. Si quedan temporales en disco tras un error, sus rutas van en el detalle. [carpeta_temporales]:
+    ver la cabecera del módulo."""
     manifiesto = leer_manifiesto(ruta)
-    temporales, abiertos = _Temporales(), []
+    temporales, abiertos = _Temporales(carpeta_temporales and os.path.abspath(carpeta_temporales)), []
     try:
         with _errores():
             actuales = dict(zip(("fotos", "documentos", "logo"),
                                 _rutas(carpeta, carpeta_fotos, carpeta_documentos, ruta_logo)))
             ruta_mant = os.path.abspath(sincro_nube.rutas_bd(carpeta)["mant"])
-            _borrar_restos({os.path.dirname(r) for r in [ruta_mant, *actuales.values()]})
+            _borrar_restos({temporales.base} if temporales.base else
+                           {os.path.dirname(r) for r in [ruta_mant, *actuales.values()]})
             with zipfile.ZipFile(ruta) as zf:
                 claves, contenido = _abrir(zf, contrasena, manifiesto)
                 ficheros = contenido["ficheros"]
@@ -950,8 +1006,9 @@ def importar(ruta, contrasena, carpeta=None, copia_previa=None, progreso=None, c
                 with sincro_nube._conexiones(carpeta) as cons:
                     datos = _validar(zf, claves, contenido, cons, os.path.dirname(ruta_mant), abiertos,
                                      _es_mas_nueva(manifiesto.get("version_app")), con_ficheros=False)
+                trae_logo = any(f["nombre"] == f"ficheros/{NOMBRE_LOGO}" for f in ficheros)
                 parejas = {que: (os.path.join(temporales.para(actual), f"nuevo_{que}"), actual)
-                           for que, actual in actuales.items()}
+                           for que, actual in actuales.items() if que != "logo" or trae_logo}
                 omitidos = _preparar_ficheros(zf, claves, ficheros, parejas, avanzar)
 
             ruta_copia = _hacer_copia_previa(copia_previa)
@@ -960,6 +1017,7 @@ def importar(ruta, contrasena, carpeta=None, copia_previa=None, progreso=None, c
             with sincro_nube._conexiones(carpeta) as cons:
                 _volcar_en_las_bases(cons, ruta_mant, datos, parejas, temporales, ruta, ruta_copia, huerfanos,
                                      avanzar)
+            identidad_datos.invalidar()
     except ErrorExportacion as e:
         restos = temporales.limpiar()
         if restos:

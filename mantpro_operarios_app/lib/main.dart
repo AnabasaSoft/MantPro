@@ -160,10 +160,20 @@ void main() async {
   sesionNotifier.value = AuthService.autenticado;
   // Pantalla inmersiva: la tablet fija en el taller no enseña las barras del sistema.
   await SystemChrome.setEnabledSystemUIMode(SystemUiMode.immersiveSticky);
+  // Avisos sin enviar hechos con otros datos (al abrir la app o al enviar): se pregunta. Al vincular lo hace
+  // PantallaVincular.
+  void preguntar() {
+    final context = navigatorKeyOperarios.currentState?.overlay?.context;
+    if (context != null && sesionNotifier.value) unawaited(preguntarDatosDistintos(context));
+  }
+  Sincronizador.datosDistintosNotifier.addListener(preguntar);
   runApp(const MyApp());
+  WidgetsBinding.instance.addPostFrameCallback((_) => preguntar());
   // Enviar lo pendiente al arrancar y cada 30 s mientras la app esté abierta.
   Sincronizador.iniciarPeriodico();
 }
+
+final GlobalKey<NavigatorState> navigatorKeyOperarios = GlobalKey<NavigatorState>();
 
 class MyApp extends StatelessWidget {
   const MyApp({super.key});
@@ -175,6 +185,7 @@ class MyApp extends StatelessWidget {
       builder: (context, idioma, _) => ValueListenableBuilder<bool>(
         valueListenable: temaOscuroNotifier,
         builder: (context, oscuro, _) => MaterialApp(
+          navigatorKey: navigatorKeyOperarios,
           title: t('app_titulo'),
           debugShowCheckedModeBanner: false,
           theme: construirTema(oscuro),

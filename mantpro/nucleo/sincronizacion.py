@@ -282,7 +282,7 @@ def encolar_todo(con, base, solo=None):
 # idioma, puerto_servidor, dias_sesion, http_desactivado, ultimo_usuario…).
 CONFIG_COMPARTIDA = ("coste_hora", "moneda", "factor_objetivo",
                      "country_iso", "region_iso", "parent_iso", "solo_moviles_alta", "contratas_dias_aviso",
-                     "papelera_dias")
+                     "papelera_dias", "identidad_datos")
 
 TABLAS = {
     "mant": {
@@ -386,6 +386,7 @@ TABLAS_LOCALES = {
         "cambios": "el propio registro de cambios",
         "sync_estado": "interruptor local de la sincronización",
         "claves_nube": "contraseñas comprobadas en MantPro Cloud (B19 de la auditoría): solo valen allí",
+        "sync_aplazados": "registros bajados de la nube que esperan a otro (nucleo/sincro_nube.py)",
     },
     "alma": {
         "cambios": "el propio registro de cambios",

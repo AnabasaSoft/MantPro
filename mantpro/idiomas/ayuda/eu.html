@@ -154,12 +154,27 @@ Kontagailu bakoitzak bere azken irakurketa eta eguneko batez besteko erabilera e
 <li><b>📥 Excel/CSV-tik inportatu…:</b> makinak, artikuluak, abisuak, erabiltzaileak, egiteke daudenak eta lanen historia zaharra kalkulu-orri batetik ekartzen ditu. Txantiloi bat deskarga dezakezu eta errenkadaz errenkadako aurrebista berrikusi, eta inportatu aurretik segurtasun-kopia bat gordetzen da.</li>
 <li><b>📤 Esportatu:</b> historia PDFra (zure enpresaren logoarekin, <i>PDF Aukerak</i> atalean jartzen baduzu), CSVra edo Excelera, teknikariaren araberako iragazkiarekin.</li>
 </ul>
-<h3>📦 Dena esportatu eta dena inportatu</h3>
+<h3>📦 Dena esportatu eta dena inportatu (ez da babeskopia eta berrezarpena bezala)</h3>
+<p><b>Bi gauza desberdin dira.</b> Babeskopia eta «Berrezarri» <b>PC honetan</b> atzera egiteko dira. Dena esportatu eta dena inportatu enpresa <b>beste leku batera eramateko</b> dira.</p>
+<p><b>💾 Babeskopia eta ♻️ Berrezarri</b> (PC hau)</p>
 <ul>
-<li><b>Dena esportatu…</b> aukerak datu guztiak <code>.mantpro</code> fitxategi bakar batean gordetzen ditu: erabiltzaileak, makinak, lanak, abisuak, egiteke daudenak, biltegia, erosketak, ezarpen partekatuak, argazkiak, dokumentuak eta logoa. Enpresa beste ordenagailu batera eramateko balio du. Ez ditu lotutako mugikorrak ez saioak sartzen.</li>
-<li>Fitxategia zuk aukeratutako pasahitzarekin zifratzen da (gutxienez 8 karaktere). <b>Hura gabe ezin da ireki, eta ezin da berreskuratu.</b></li>
-<li><b>Dena inportatu…</b> aukerak ordenagailuan dagoen <b>dena ordezkatzen du</b> fitxategikoarekin. Aurretik babeskopia osoa gordetzen du; ondoren berriro sartu eta mugikorrak QRarekin berriro lotu behar dira (sinkronizatu aurretik). Ordenagailuak MantPro Cloud erabiltzen badu, hodeiko datuak ere ordezkatzen dira.</li>
+<li><b>Zertarako:</b> errore, ezabatze edo matxura baten ondoren atzera egiteko.</li>
+<li><b>Nola:</b> automatikoki (babeskopia automatikoak) edo eskuz.</li>
+<li><b>Zer gordetzen du:</b> datu-baseak bere horretan, argazkiekin eta dokumentuekin. Babeskopien pasahitzarekin zifratuta dago, baduzu.</li>
+<li><b>Berrezartzean:</b> PCa <b>zehazki</b> une hartan zegoen egoerara itzultzen da, saioekin, lotutako mugikorrekin eta ezarpenekin.</li>
+<li><b>MantPro Cloudekin:</b> berrezarri ondoren ez da sinkronizatzen hodeitik datuak berreskuratu arte, datu zaharrek hodeia gainidatzi ez dezaten.</li>
 </ul>
+<p><b>📦 Dena esportatu eta Dena inportatu</b> (enpresa beste leku batera eramatea)</p>
+<ul>
+<li><b>Zertarako:</b> enpresa beste ordenagailu batera, ordenagailu berri batera edo MantPro Cloudera eramateko (edo alderantziz).</li>
+<li><b>Nola:</b> <code>.mantpro</code> fitxategi bakar bat, <b>beti zifratuta</b> esportatzean aukeratzen duzun pasahitzarekin (gutxienez 8 karaktere). <b>Hura gabe ezin da ireki ezta berreskuratu ere.</b></li>
+<li><b>Zer gordetzen du:</b> enpresaren datu guztiak formatu irekian (JSON), argazkiekin, dokumentuekin, eranskinekin eta logoarekin. <b>EZ</b> ditu barnean saioak, lotutako mugikorrak ez PC honen ezarpen propioak (hizkuntza, portua…). Erabiltzaileen pasahitzek balio jarraitzen dute.</li>
+<li><b>Inportatzean:</b> <b>helmugako dena ordezkatzen du</b>. Lehenik babeskopia osoa automatikoki egiten da, eta «Berrezarri…» aukerarekin berreskura daiteke. Mugikorrak QR kodearekin berriro lotu behar dira; bidali gabe zituzten aldaketak berez bidaltzen dira berriro lotzean (inportatutako datuak beste enpresa batenak badira, mugikorrak lehenik galdetzen du haiekin zer egin).</li>
+<li>MantPro Cloud gabe, esportatu ondoren PC zaharrera iristen dena ez doa fitxategian: esportatu inportatu baino justu lehen. Mugikorrek dagoeneko bidalitakoaren erregistroa inportatzen den lekuan bakarrik ordezten da.</li>
+<li><b>MantPro Cloudekin:</b> helmuga konektatuta badago, inportatutakoa hodeira igotzen da eta beste ekipoetara iristen da.</li>
+<li><b>Nork:</b> administratzaileek bakarrik.</li>
+</ul>
+<p><b>Zein erabili?</b> Akatsetatik edo matxuretatik babesteko, erabili <b>babeskopiak</b> (automatikoak). PCz aldatzeko edo enpresa hodeira edo hodeitik eramateko, erabili <b>Dena esportatu / Dena inportatu</b>. <code>.mantpro</code> fitxategi batek <b>ez ordezkatzen</b> ditu babeskopia automatikoak.</p>
 
 <h2><a name="herramientas"></a>🛠️ Tresnak menua</h2>
 <ul>
@@ -220,6 +235,7 @@ Kontagailu bakoitzak bere azken irakurketa eta eguneko batez besteko erabilera e
 <h2><a name="nube"></a>🌐 MantPro Cloud eta MantPro Web</h2>
 <ul>
 <li><b>MantPro Cloud</b> aukerako zerbitzu ordaindua da: datu berberak dituzten hainbat PC, edonondik sinkronizatzen duten mugikorrak (4G edo edozein wifi), argazkiak hodeian eta lantegitik kanpoko kopiak. <i>Tresnak → ☁️ MantPro Cloud…</i> atalean aktibatzen da (administratzaileek bakarrik), eta bertan ikusten dira lizentzia eta erabilitako tokia ere.</li>
+<li><b>Lizentzia iraungitzen bada:</b> 60 egunez datu guztiak kontsultatu eta esportatu ditzakezu. Ondoren kontua <b>eten</b> egiten da, eta ezin da saioa hasi (MantPro Web, PCa edo hodei bidezko mugikorrak) berritu arte: saiatzean ordaintzera eramaten zaitu. Etenak MantPro Cloud soilik ukitzen du: PCak eta WiFi bidezko mugikorrek lanean jarraitzen dute.</li>
 <li><b>MantPro Web</b>: MantPro Cloudekin, MantPro nabigatzailetik erabil daiteke, ezer instalatu gabe, <b>app.mantpro-cloud.com</b> helbidean. <b>Enpresaren izenarekin</b> eta <b>MantProko erabiltzaile eta pasahitzarekin</b> sartzen da (PC honetako berberak), baimen eta egoitza berberekin.</li>
 <li>PC honen fitxa, menu eta botoi berberak ditu. Webean egiten dena PCetara eta mugikorretara iristen da sinkronizatzean, eta haiek egiten dutena webera; pantaila bere kabuz eguneratzen da norbaitek zerbait aldatzen duenean.</li>
 <li>Tableta batean: ukitu errenkada bat bi aldiz irekitzeko, eta eutsi sakatuta haren menua ikusteko (klik bikoitza eta eskuineko botoia bezala). Errenkada bakoitzeko laukiak hainbat aukeratzeko dira.</li>

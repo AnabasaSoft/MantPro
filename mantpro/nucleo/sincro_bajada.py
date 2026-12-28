@@ -29,10 +29,12 @@ Reglas (decididas con el usuario):
     después y será el último en llegar). Si no, gana la nube. Un borrado de la nube se aplica,
     salvo con un cambio local pendiente.
   * Stock: no se baja la cantidad final. Cada movimiento NUEVO suma o resta en `stock_actual`,
-    como hace MantPro al registrarlo. Un stock negativo se permite y se devuelve para avisar
+    como hace MantPro al registrarlo, y el que se BORRA (p. ej. al importar todo) se deshace. Un stock negativo se permite y se devuelve para avisar
     de un recuento urgente.
   * Padres antes que hijos. Una referencia a algo que no existe en este PC se deja vacía
-    (se cuenta en el resultado): nunca se inventa un id.
+    (se cuenta en el resultado): nunca se inventa un id. Si el destino llega en una página posterior
+    de la misma bajada, se rellena entonces. Si la columna es obligatoria (NOT NULL), se aplaza el
+    registro ENTERO y se aplica cuando llega su destino (con su efecto en el stock).
   * Los enlaces (usuario_roles…) se combinan por su clave natural, y una fila que choca con una
     columna ÚNICA local (login, nombre de zona…) se considera el mismo registro y adopta el uuid
     de la nube (p. ej. el administrador que MantPro crea por defecto).
@@ -128,6 +130,16 @@ def _cerrar_sesiones(con, usuario_id, res):
     res["sesiones_cerradas"] += con.execute("DELETE FROM sesiones WHERE usuario_id = ?", (usuario_id,)).rowcount
 
 
+def _falta_obligatoria(cons, base, tabla, espec, datos):
+    """True si [datos] apunta, desde una columna NOT NULL, a un registro que este PC aún no tiene."""
+    cols = _esquema(cons[base], tabla)["cols"]
+    for c, destino in espec.get("refs", {}).items():
+        valor = (datos or {}).get(c)
+        if c in cols and cols[c]["notnull"] and isinstance(valor, str) and _id_local(cons, destino, valor) is None:
+            return True
+    return False
+
+
 def _aplicar_entidad(cons, base, tabla, espec, uuid, op, datos, res, diferidas):
     con = cons[base]
     t = sync._nombre(tabla)
@@ -136,7 +148,12 @@ def _aplicar_entidad(cons, base, tabla, espec, uuid, op, datos, res, diferidas):
             f = con.execute("SELECT id FROM usuarios WHERE uuid = ?", (uuid,)).fetchone()
             if f is not None:
                 _cerrar_sesiones(con, f[0], res)
+        mov = None
+        if base == "alma" and tabla == "movimientos":
+            mov = con.execute("SELECT material_id, cantidad, tipo FROM movimientos WHERE uuid = ?", (uuid,)).fetchone()
         res["borrados"] += con.execute(f"DELETE FROM {t} WHERE uuid = ?", (uuid,)).rowcount
+        if mov is not None:
+            _ajustar_stock(con, {"material_id": mov[0], "cantidad": mov[1], "tipo": mov[2]}, res, signo=-1)
         return
     esq = _esquema(con, tabla)
     excluidas = {"uuid"} | set(espec.get("derivadas", ())) | set(espec.get("ignorar", ()))
@@ -198,14 +215,15 @@ def _aplicar_entidad(cons, base, tabla, espec, uuid, op, datos, res, diferidas):
         _ajustar_stock(con, valores, res)
 
 
-def _ajustar_stock(con, mov, res):
-    """Un movimiento nuevo de la nube suma o resta en el stock del artículo (como hace MantPro).
+def _ajustar_stock(con, mov, res, signo=1):
+    """Un movimiento nuevo de la nube suma o resta en el stock del artículo (como hace MantPro); con
+    [signo] -1 se deshace el que se acaba de borrar.
     NO avisa de un stock negativo aquí: los movimientos no llegan en orden y una salida puede aplicarse
     antes que la entrada que la cubre. Se anota el artículo y se mira su stock FINAL al acabar."""
     material, cantidad, tipo = mov.get("material_id"), mov.get("cantidad"), mov.get("tipo")
     if material is None or not isinstance(cantidad, (int, float)) or tipo not in ("entrada", "salida"):
         return
-    delta = cantidad if tipo == "entrada" else -cantidad
+    delta = signo * (cantidad if tipo == "entrada" else -cantidad)
     con.execute("UPDATE materiales SET stock_actual = stock_actual + ? WHERE id = ?", (delta, material))
     f = con.execute("SELECT uuid FROM materiales WHERE id = ?", (material,)).fetchone()
     if f is not None:
@@ -252,7 +270,15 @@ def aplicar(cons, cambios, origen_propio, res=None):
         por_tabla[nombre].append(c)
 
     pendientes = {b: _pendientes_locales(cons[b]) for b in cons}
-    diferidas = []
+    diferidas, aplazados = [], []
+    # Referencias y registros de páginas anteriores aún sin destino: se olvidan los que vuelven a llegar (también
+    # si lo que vuelve lo subió este PC: lo de antes ya no vale)
+    vuelven = {(c.get("tabla"), c.get("uuid")) for c in cambios or [] if isinstance(c, dict)
+               and isinstance(c.get("tabla"), str) and isinstance(c.get("uuid"), str)}
+    anteriores = [tuple(x) for x in res.get("_refs", ()) if (f"{x[0]}.{x[1]}", x[2]) not in vuelven]
+    for c in res.get("_aplazados", ()):
+        if c["tabla"] in por_tabla and (c["tabla"], c["uuid"]) not in vuelven:
+            por_tabla[c["tabla"]].append(c)
     aislamiento = {b: cons[b].isolation_level for b in cons}
     try:
         for con in cons.values():
@@ -265,30 +291,55 @@ def aplicar(cons, cambios, origen_propio, res=None):
         # padres: borrar una zona antes que sus estanterías choca con la clave foránea y el borrado se perdería
         pasadas = [(nombre, base, tabla, espec, "u") for nombre, base, tabla, espec in orden] + \
                   [(nombre, base, tabla, espec, "d") for nombre, base, tabla, espec in reversed(orden)]
-        for nombre, base, tabla, espec, op in pasadas:
+
+        def uno(base, tabla, espec, c):
+            nonlocal n
             con = cons[base]
+            if (tabla, c["uuid"]) in pendientes[base]:
+                res["conflictos"] += 1       # tiene un cambio local sin subir: gana el local
+                return
+            n += 1
+            con.execute(f"SAVEPOINT r{n}")
+            hasta = len(diferidas)
+            try:
+                if espec["tipo"] == "clave":
+                    _aplicar_clave(con, tabla, espec, c["uuid"], c["op"], c.get("datos"), res)
+                else:
+                    _aplicar_entidad(cons, base, tabla, espec, c["uuid"], c["op"], c.get("datos"), res, diferidas)
+                con.execute(f"RELEASE r{n}")
+            except _sqlite3.Error:
+                con.execute(f"ROLLBACK TO r{n}")
+                con.execute(f"RELEASE r{n}")
+                del diferidas[hasta:]        # el registro no ha entrado: no hay nada que rellenar después
+                res["rechazados"] += 1
+
+        for nombre, base, tabla, espec, op in pasadas:
             for c in (x for x in por_tabla[nombre] if x["op"] == op):
-                if (tabla, c["uuid"]) in pendientes[base]:
-                    res["conflictos"] += 1       # tiene un cambio local sin subir: gana el local
-                    continue
-                n += 1
-                con.execute(f"SAVEPOINT r{n}")
-                try:
-                    if espec["tipo"] == "clave":
-                        _aplicar_clave(con, tabla, espec, c["uuid"], c["op"], c.get("datos"), res)
-                    else:
-                        _aplicar_entidad(cons, base, tabla, espec, c["uuid"], c["op"], c.get("datos"), res, diferidas)
-                    con.execute(f"RELEASE r{n}")
-                except _sqlite3.Error:
-                    con.execute(f"ROLLBACK TO r{n}")
-                    con.execute(f"RELEASE r{n}")
-                    res["rechazados"] += 1
-        _resolver_diferidas(cons, diferidas, res)
+                if op == "u" and espec["tipo"] != "clave" and (tabla, c["uuid"]) not in pendientes[base] \
+                        and _falta_obligatoria(cons, base, tabla, espec, c.get("datos")):
+                    aplazados.append((base, tabla, espec, c))
+                else:
+                    uno(base, tabla, espec, c)
+        # Aplazados cuyo destino ha entrado más tarde en esta misma página (uno puede desbloquear a otro)
+        avanza = True
+        while avanza:
+            avanza, quedan = False, []
+            for base, tabla, espec, c in aplazados:
+                if _falta_obligatoria(cons, base, tabla, espec, c.get("datos")):
+                    quedan.append((base, tabla, espec, c))
+                else:
+                    uno(base, tabla, espec, c)
+                    avanza = True
+            aplazados = quedan
+        sin_destino = _resolver_diferidas(cons, anteriores, res, anteriores=True)
+        sin_destino += _resolver_diferidas(cons, diferidas, res)
         # El stock negativo se mira con TODO aplicado (y acumulando las páginas ya aplicadas de esta bajada)
         res["stock_negativo"] = stock_negativo(cons["alma"], res.get("_tocados", ()))
         for con in cons.values():
             con.execute("UPDATE sync_estado SET silenciado = 0 WHERE id = 1")
             con.execute("COMMIT")
+        res["_refs"] = sin_destino
+        res["_aplazados"] = [c for _b, _t, _e, c in aplazados]
     except BaseException:
         for con in cons.values():
             try:
@@ -302,11 +353,23 @@ def aplicar(cons, cambios, origen_propio, res=None):
     return res
 
 
-def _resolver_diferidas(cons, diferidas, res):
-    """Referencias cuyo destino no estaba al aplicar el registro (llegó después en la misma página)."""
-    for base, tabla, uuid, col, destino, uuid_destino in diferidas:
+def _resolver_diferidas(cons, diferidas, res, anteriores=False):
+    """Referencias cuyo destino no estaba al aplicar el registro (llegó después). Devuelve las que siguen sin él,
+    una por registro y columna; las que ya no tienen qué rellenar (registro borrado o columna rellenada) se olvidan.
+    [anteriores]: ya se contaron como vacías en una página anterior."""
+    sin_destino = []
+    for base, tabla, uuid, col, destino, uuid_destino in {tuple(d[:4]): d for d in diferidas}.values():
+        t = sync._nombre(tabla)
         local = _id_local(cons, destino, uuid_destino)
         if local is None:
-            res["refs_vacias"] += 1
-            continue
-        cons[base].execute(f"UPDATE {sync._nombre(tabla)} SET {col} = ? WHERE uuid = ?", (local, uuid))
+            fila = cons[base].execute(f"SELECT {col} FROM {t} WHERE uuid = ?", (uuid,)).fetchone()
+            if fila is not None and fila[0] is None:
+                if not anteriores:
+                    res["refs_vacias"] += 1
+                sin_destino.append((base, tabla, uuid, col, destino, uuid_destino))
+                continue
+        else:
+            cons[base].execute(f"UPDATE {t} SET {col} = ? WHERE uuid = ? AND {col} IS NULL", (local, uuid))
+        if anteriores:
+            res["refs_vacias"] = max(0, res["refs_vacias"] - 1)
+    return sin_destino

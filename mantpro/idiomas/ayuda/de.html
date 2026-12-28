@@ -154,12 +154,27 @@ Jeder Zähler zeigt seine letzte Ablesung und die mittlere Nutzung pro Tag. Maß
 <li><b>📥 Aus Excel/CSV importieren…:</b> übernimmt Maschinen, Artikel, Erinnerungen, Benutzer, offene Arbeiten und alte Arbeitsverläufe aus einer Tabelle. Sie können eine Vorlage herunterladen und eine Vorschau Zeile für Zeile prüfen, und vor dem Import wird eine Sicherung gespeichert.</li>
 <li><b>📤 Exportieren:</b> den Verlauf als PDF (mit dem Logo Ihres Unternehmens, wenn Sie es unter <i>PDF-Optionen</i> hinterlegen), CSV oder Excel, mit Filter nach Techniker.</li>
 </ul>
-<h3>📦 Alles exportieren und alles importieren</h3>
+<h3>📦 Alles exportieren und alles importieren (nicht dasselbe wie Sicherung und Wiederherstellen)</h3>
+<p><b>Das sind zwei verschiedene Dinge.</b> Sicherung und „Wiederherstellen“ dienen dazu, auf <b>diesem PC</b> zurückzugehen. Alles exportieren und importieren dient dazu, das Unternehmen <b>an einen anderen Ort zu bringen</b>.</p>
+<p><b>💾 Sicherung und ♻️ Wiederherstellen</b> (dieser PC)</p>
 <ul>
-<li><b>Alles exportieren…</b> speichert sämtliche Daten in einer einzigen <code>.mantpro</code>-Datei: Benutzer, Maschinen, Arbeiten, Erinnerungen, offene Arbeiten, Lager, Einkauf, gemeinsame Einstellungen, Fotos, Dokumente und Logo. Damit ziehen Sie Ihr Unternehmen auf einen anderen Computer um. Verbundene Handys und Sitzungen sind nicht enthalten.</li>
-<li>Die Datei wird mit dem Passwort verschlüsselt, das Sie wählen (mindestens 8 Zeichen). <b>Ohne das Passwort lässt sie sich nicht öffnen, und es kann nicht wiederhergestellt werden.</b></li>
-<li><b>Alles importieren…</b> <b>ersetzt alles</b> auf dem PC durch den Inhalt der Datei. Vorher wird eine vollständige Sicherung gespeichert; danach müssen Sie sich neu anmelden und die Handys erneut per QR-Code verbinden (vorher synchronisieren). Nutzt der PC MantPro Cloud, werden auch die Daten in der Cloud ersetzt.</li>
+<li><b>Wofür:</b> zurückgehen bei einem Fehler, einer Löschung oder einem Ausfall.</li>
+<li><b>Wie:</b> automatisch (automatische Sicherungen) oder von Hand.</li>
+<li><b>Was gespeichert wird:</b> die Datenbanken unverändert, mit Fotos und Dokumenten. Sie ist mit dem Passwort der Sicherungen verschlüsselt, falls Sie eines haben.</li>
+<li><b>Beim Wiederherstellen:</b> der PC kehrt <b>genau</b> in den damaligen Zustand zurück, mit Sitzungen, verbundenen Handys und Einstellungen.</li>
+<li><b>Mit MantPro Cloud:</b> nach dem Wiederherstellen wird nicht synchronisiert, bis die Daten aus der Cloud zurückgeholt wurden, damit alte Daten die Cloud nicht überschreiben.</li>
 </ul>
+<p><b>📦 Alles exportieren und Alles importieren</b> (Unternehmen an einen anderen Ort bringen)</p>
+<ul>
+<li><b>Wofür:</b> das Unternehmen auf einen anderen PC, einen neuen PC oder in MantPro Cloud bringen (oder umgekehrt).</li>
+<li><b>Wie:</b> eine einzige <code>.mantpro</code>-Datei, <b>immer verschlüsselt</b> mit dem Passwort, das Sie beim Exportieren wählen (mindestens 8 Zeichen). <b>Ohne dieses Passwort lässt sie sich weder öffnen noch wiederherstellen.</b></li>
+<li><b>Was gespeichert wird:</b> alle Daten des Unternehmens im offenen Format (JSON), dazu Fotos, Dokumente, Anhänge und Logo. <b>Nicht enthalten</b> sind Sitzungen, verbundene Handys und die Einstellungen dieses PCs (Sprache, Port …). Die Passwörter der Benutzer bleiben gültig.</li>
+<li><b>Beim Importieren:</b> <b>ersetzt alles</b> am Ziel. Vorher wird automatisch eine vollständige Sicherung erstellt, die sich über „Wiederherstellen …“ zurückholen lässt. Die Handys müssen mit dem QR-Code neu verbunden werden; noch nicht gesendete Änderungen werden beim erneuten Verbinden von selbst gesendet (stammen die importierten Daten von einer anderen Firma, fragt das Handy vorher, was damit geschehen soll).</li>
+<li>Ohne MantPro Cloud ist alles, was nach dem Export auf dem alten PC ankommt, nicht in der Datei: Exportieren Sie erst unmittelbar vor dem Import. Das Protokoll dessen, was die Handys bereits gesendet haben, wird nur dort ersetzt, wo importiert wird.</li>
+<li><b>Mit MantPro Cloud:</b> ist das Ziel verbunden, wird das Importierte in die Cloud hochgeladen und erreicht die anderen Geräte.</li>
+<li><b>Wer:</b> nur Administratoren.</li>
+</ul>
+<p><b>Welche verwende ich?</b> Gegen Fehler oder Ausfälle: die <b>Sicherungen</b> (automatisch). Um den PC zu wechseln oder das Unternehmen in die Cloud bzw. aus ihr zu holen: <b>Alles exportieren / Alles importieren</b>. Eine <code>.mantpro</code>-Datei <b>ersetzt</b> die automatischen Sicherungen <b>nicht</b>.</p>
 
 <h2><a name="herramientas"></a>🛠️ Menü Werkzeuge</h2>
 <ul>
@@ -220,6 +235,7 @@ Jeder Zähler zeigt seine letzte Ablesung und die mittlere Nutzung pro Tag. Maß
 <h2><a name="nube"></a>🌐 MantPro Cloud und MantPro Web</h2>
 <ul>
 <li><b>MantPro Cloud</b> ist ein optionaler, kostenpflichtiger Dienst: mehrere PCs mit denselben Daten, Smartphones, die von überall synchronisieren (4G oder jedes WLAN), Fotos in der Cloud und Sicherungen außerhalb des Werks. Er wird unter <i>Werkzeuge → ☁️ MantPro Cloud…</i> aktiviert (nur Administratoren), wo man auch die Lizenz und den belegten Speicher sieht.</li>
+<li><b>Wenn die Lizenz abläuft:</b> 60 Tage lang können Sie alle Ihre Daten ansehen und exportieren. Danach wird das Konto <b>gesperrt</b> und die Anmeldung (MantPro Web, PC oder Handys über die Cloud) ist erst nach der Verlängerung möglich: Beim Versuch werden Sie zur Zahlung weitergeleitet. Die Sperre betrifft nur MantPro Cloud: Der PC und die Handys im WLAN funktionieren weiter.</li>
 <li><b>MantPro Web</b>: Mit MantPro Cloud kann man MantPro im Browser nutzen, ohne etwas zu installieren, unter <b>app.mantpro-cloud.com</b>. Man meldet sich mit dem <b>Namen des Unternehmens</b> und dem <b>MantPro-Benutzer und -Passwort</b> an (dieselben wie an diesem PC), mit denselben Rechten und Standorten.</li>
 <li>Sie hat dieselben Reiter, Menüs und Schaltflächen wie dieser PC. Was im Web getan wird, erreicht beim Synchronisieren die PCs und Smartphones, und was dort getan wird, erreicht das Web; die Ansicht aktualisiert sich von selbst, wenn jemand etwas ändert.</li>
 <li>Auf einem Tablet: Tippen Sie zweimal auf eine Zeile, um sie zu öffnen, und halten Sie sie gedrückt, um ihr Menü zu sehen (wie Doppelklick und Rechtsklick). Mit den Kästchen jeder Zeile wählt man mehrere aus.</li>

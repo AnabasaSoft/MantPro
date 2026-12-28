@@ -154,12 +154,27 @@ Cada comptador mostra la seva última lectura i l'ús mitjà per dia. La lectura
 <li><b>📥 Importar des d'Excel/CSV…:</b> porta màquines, articles, avisos, usuaris, pendents i historial de treballs antic des d'un full de càlcul. Pots descarregar una plantilla i revisar una previsualització fila a fila, i abans d'importar es desa una còpia de seguretat.</li>
 <li><b>📤 Exportar:</b> l'historial a PDF (amb el logotip de la teva empresa, si el poses a <i>Opcions PDF</i>), CSV o Excel, amb filtre per tècnic.</li>
 </ul>
-<h3>📦 Exportar-ho tot i importar-ho tot</h3>
+<h3>📦 Exportar-ho tot i importar-ho tot (no és el mateix que el backup)</h3>
+<p><b>Són dues coses diferents.</b> El backup i «Restaurar» serveixen per tornar enrere en <b>aquest mateix PC</b>. Exportar i importar-ho tot serveix per <b>portar l'empresa a un altre lloc</b>.</p>
+<p><b>💾 Backup i ♻️ Restaurar</b> (aquest PC)</p>
 <ul>
-<li><b>Exportar-ho tot…</b> desa en un únic fitxer <code>.mantpro</code> totes les dades: usuaris, màquines, treballs, avisos, pendents, magatzem, compres, ajustos compartits, fotos, documents i logotip. Serveix per passar l'empresa a un altre ordinador. No inclou els mòbils vinculats ni les sessions.</li>
-<li>El fitxer va xifrat amb la contrasenya que triïs (mínim 8 caràcters). <b>Sense ella no es pot obrir i no es pot recuperar.</b></li>
-<li><b>Importar-ho tot…</b> <b>ho substitueix tot</b> al PC pel que hi ha al fitxer. Abans desa una còpia de seguretat completa; després cal tornar a entrar i vincular de nou els mòbils amb el QR (sincronitza'ls abans). Si el PC fa servir MantPro Cloud, també se substitueixen les dades del núvol.</li>
+<li><b>Per a què:</b> tornar enrere si hi ha un error, un esborrat o una avaria.</li>
+<li><b>Com:</b> es fan sols (còpies automàtiques) o a mà.</li>
+<li><b>Què desa:</b> les bases de dades tal com són, amb les fotos i els documents. Va xifrat amb la contrasenya de les còpies, si en tens.</li>
+<li><b>En restaurar:</b> el PC torna <b>exactament</b> a com estava en aquell moment, amb les sessions, els mòbils vinculats i els ajustos.</li>
+<li><b>Amb MantPro Cloud:</b> després de restaurar, no es sincronitza fins a recuperar les dades des del núvol, per no sobreescriure'l amb dades vells.</li>
 </ul>
+<p><b>📦 Exportar-ho tot i Importar-ho tot</b> (portar l'empresa a un altre lloc)</p>
+<ul>
+<li><b>Per a què:</b> passar l'empresa a un altre PC, a un PC nou o al núvol (MantPro Cloud), o al revés.</li>
+<li><b>Com:</b> un únic fitxer <code>.mantpro</code>, <b>sempre xifrat</b> amb la contrasenya que tries en exportar (mínim 8 caràcters). <b>Sense ella no es pot obrir ni recuperar.</b></li>
+<li><b>Què desa:</b> totes les dades de l'empresa en format obert (JSON), més fotos, documents, adjunts i logotip. <b>No desa</b> les sessions, els mòbils vinculats ni els ajustos propis d'aquest PC (idioma, port…). Les contrasenyes dels usuaris continuen valent.</li>
+<li><b>En importar:</b> <b>substitueix tot</b> el que hi hagi al destí. Abans es fa un backup complet automàtic, que es pot recuperar amb «Restaurar…». Els mòbils cal tornar-los a vincular amb el QR; els canvis que tinguessin sense enviar s'envien sols en tornar-los a vincular (si les dades importades són d'una altra empresa, el mòbil pregunta abans què fer-ne).</li>
+<li>Sense MantPro Cloud, el que arribi al PC antic després d'exportar no va al fitxer: exporta just abans d'importar. La memòria del que ja han enviat els mòbils només se substitueix on s'importa.</li>
+<li><b>Amb MantPro Cloud:</b> si el destí està connectat, el que s'importa es puja al núvol i arriba als altres equips.</li>
+<li><b>Qui:</b> només administradors.</li>
+</ul>
+<p><b>Quin faig servir?</b> Per protegir-te d'errors o avaries, fes servir els <b>backups</b> (automàtics). Per canviar de PC o passar l'empresa al núvol o des del núvol, fes servir <b>Exportar-ho tot / Importar-ho tot</b>. Un fitxer <code>.mantpro</code> <b>no substitueix</b> els backups automàtics.</p>
 
 <h2><a name="herramientas"></a>🛠️ Menú Eines</h2>
 <ul>
@@ -220,6 +235,7 @@ Cada comptador mostra la seva última lectura i l'ús mitjà per dia. La lectura
 <h2><a name="nube"></a>🌐 MantPro Cloud i MantPro Web</h2>
 <ul>
 <li><b>MantPro Cloud</b> és un servei opcional i de pagament: diversos PC amb les mateixes dades, mòbils que sincronitzen des de qualsevol lloc (4G o qualsevol wifi), fotos al núvol i còpies fora de la planta. S'activa a <i>Eines → ☁️ MantPro Cloud…</i> (només administradors), on també es veuen la llicència i l'espai fet servir.</li>
+<li><b>Si la llicència caduca:</b> durant 60 dies pots consultar i exportar totes les teves dades. Després el compte se <b>suspèn</b> i no es pot iniciar sessió (MantPro Web, el PC ni els mòbils pel núvol) fins que es renovi: en intentar-ho et porta a pagar. La suspensió només afecta MantPro Cloud: el PC i els mòbils per wifi continuen funcionant.</li>
 <li><b>MantPro Web</b>: amb MantPro Cloud es pot fer servir MantPro des del navegador, sense instal·lar res, a <b>app.mantpro-cloud.com</b>. S'hi entra amb el <b>nom de l'empresa</b> i l'<b>usuari i contrasenya de MantPro</b> (els mateixos d'aquest PC), amb els mateixos permisos i seus.</li>
 <li>Té les mateixes pestanyes, menús i botons que aquest PC. El que es fa al web arriba als PC i als mòbils en sincronitzar, i el que hi fan ells arriba al web; la pantalla s'actualitza sola quan algú canvia alguna cosa.</li>
 <li>En una tauleta: toca dues vegades una fila per obrir-la i mantén-la premuda per veure'n el menú (com el doble clic i el botó dret). Les caselles de cada fila serveixen per triar-ne diverses.</li>

@@ -322,8 +322,11 @@ class AccionesExportacionCompleta:
         if resumen.get("empresa"):
             partes.append(escape(tt("exp_msg_empresa", "Empresa: {empresa}").format(empresa=resumen["empresa"])))
         avisos = [tt("exp_msg_aviso_copia", "Antes se guardará una copia de seguridad completa."),
-                  tt("exp_msg_aviso_moviles", "Se cerrarán las sesiones de todos los móviles y navegadores, y habrá "
-                     "que volver a vincular los móviles con el QR. Sincroniza los móviles ANTES de continuar.")]
+                  tt("exp_msg_aviso_moviles", "Se cerrarán las sesiones de todos los móviles y navegadores, y habrá que volver a vincular"
+                     " los móviles con el QR. Los cambios que tuvieran sin enviar se envían solos al volver a "
+                     "vincularlos (si los datos importados son de otra empresa, el móvil pregunta antes qué "
+                     "hacer con ellos). Sin MantPro Cloud, lo que llegue al PC antiguo después de exportar no va"
+                     " en el fichero: exporta justo antes de importar.")]
         if vinculado:
             avisos.append(tt("exp_msg_aviso_nube", "Este PC está conectado a MantPro Cloud: lo importado sustituirá "
                              "también los datos de la nube."))

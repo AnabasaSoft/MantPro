@@ -28,9 +28,12 @@ import 'api.dart';
 import 'aviso_certificado.dart';
 import 'boton_idioma.dart';
 import 'conexion_segura.dart';
+import 'contrasenas.dart';
 import 'dialogo_codigo.dart';
 import 'i18n/strings.dart';
+import 'identidad_datos.dart';
 import 'pantalla_qr.dart';
+import 'pantalla_quiosco.dart';
 import 'sincronizador.dart';
 import 'tema.dart';
 
@@ -121,7 +124,10 @@ class _PantallaVincularState extends State<PantallaVincular> {
     }
     // ¿Hay avisos sin enviar de otra vinculación (otro PC u otra empresa)? Se pregunta qué hacer con ellos.
     final pendientes = Sincronizador.cola.value.length;
-    if (pendientes > 0 && await Sincronizador.esOtraVinculacion()) {
+    if (pendientes > 0 && await Sincronizador.hayDatosDistintos()) {
+      if (!mounted) return;
+      await preguntarDatosDistintos(context, alEntrar: true);
+    } else if (pendientes > 0 && await Sincronizador.esOtraVinculacion()) {
       if (!mounted) return;
       final enviar = await showDialog<bool>(
         context: context,
@@ -245,4 +251,83 @@ class _PantallaVincularState extends State<PantallaVincular> {
       },
     );
   }
+}
+
+bool _datosDistintosAbierto = false;
+DateTime? _datosDistintosAplazado;   // cerrado sin elegir: no se repite en cada envío
+
+/// Avisos sin enviar hechos con otros datos (ver identidad_datos.dart): se pregunta qué hacer; nunca se envían
+/// ni se borran solos. Cerrar sin elegir los conserva. Con [alEntrar] (al vincular) se pregunta siempre.
+Future<void> preguntarDatosDistintos(BuildContext context, {bool alEntrar = false}) async {
+  if (_datosDistintosAbierto) return;
+  final aplazado = _datosDistintosAplazado;
+  if (!alEntrar && aplazado != null && DateTime.now().difference(aplazado) < const Duration(minutes: 5)) return;
+  if (!await Sincronizador.hayDatosDistintos() || _datosDistintosAbierto || !context.mounted) return;
+  _datosDistintosAbierto = true;
+  final n = '${Sincronizador.cola.value.length}';
+  try {
+    final enviar = await showDialog<bool>(
+      context: context,
+      barrierColor: colorFondoDialogo,
+      builder: (ctx) => AlertDialog(
+        content: Text(t('datos_distintos_msg').replaceAll('{n}', n)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('btn_cancelar'))),
+          ElevatedButton(
+            onPressed: () => Navigator.pop(ctx, false),
+            style: ElevatedButton.styleFrom(backgroundColor: colorRojo, foregroundColor: Colors.white),
+            child: Text(t('datos_descartar')),
+          ),
+          ElevatedButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('datos_enviar_igualmente'))),
+        ],
+      ),
+    );
+    if (enviar == true) {
+      await aceptarIdentidadServidor(await SharedPreferences.getInstance());
+      if (!alEntrar) unawaited(Sincronizador.sincronizar());
+      return;
+    }
+    // Descartar es cosa del administrador: la misma comprobación que para cerrar la tablet. Enviar no la pide.
+    if (enviar == false && context.mounted && await _esAdministrador(context) && context.mounted) {
+      final seguro = await showDialog<bool>(
+        context: context,
+        barrierColor: colorFondoDialogo,
+        builder: (ctx) => AlertDialog(
+          content: Text(t('datos_descartar_confirmar').replaceAll('{n}', n)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('btn_cancelar'))),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: ElevatedButton.styleFrom(backgroundColor: colorRojo, foregroundColor: Colors.white),
+              child: Text(t('datos_descartar')),
+            ),
+          ],
+        ),
+      );
+      if (seguro == true) {
+        await Sincronizador.borrarCola();
+        await aceptarIdentidadServidor(await SharedPreferences.getInstance());
+        return;
+      }
+    }
+    _datosDistintosAplazado = DateTime.now();
+  } finally {
+    _datosDistintosAbierto = false;
+  }
+}
+
+/// Contraseña del administrador (o, sin conexión, el código de cierre de la tablet).
+Future<bool> _esAdministrador(BuildContext context) async {
+  final r = await showDialog<RespuestaClave>(
+    context: context,
+    barrierColor: colorFondoDialogo,
+    builder: (_) => DialogoContrasena(
+      cierreLocal: true,
+      titulo: t('quiosco_pide_contrasena_admin').replaceAll('{nombre}', AuthService.nombre ?? ''),
+      textoBoton: t('datos_descartar'),
+      colorBoton: colorRojo,
+      verificar: (c) => Sincronizador.comprobarClave(contrasena: c, para: 'cerrar', login: AuthService.login ?? ''),
+    ),
+  );
+  return r?.resultado == ComprobacionClave.correcta;
 }

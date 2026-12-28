@@ -37,6 +37,7 @@ import 'codigo_cierre.dart';
 import 'cola.dart';
 import 'contrasenas.dart';
 import 'conexion_segura.dart';
+import 'identidad_datos.dart';
 import 'modelos.dart';
 import 'rutas_servidor.dart';
 
@@ -193,7 +194,8 @@ class Sincronizador {
     final prefs = await SharedPreferences.getInstance();
     final ip = prefs.getString(RutasServidor.claveActiva);
     await prefs.setString('vinculacion_anterior',
-        json.encode({'huella': prefs.getString('pc_huella') ?? '', 'nube': prefs.getString('ruta_nube') ?? ''}));
+        json.encode({'huella': prefs.getString('pc_huella') ?? '', 'nube': prefs.getString('ruta_nube') ?? '',
+          'identidad': prefs.getString(kClaveIdentidad) ?? ''}));
     await AuthService.cerrarSesion(ip: ip);
     await CodigoCierre.borrar();
     for (final c in [_claveUsuarios, _claveEspecialidades, _claveSedes, _claveUltima, 'sede_id', 'sede_uuid']) {
@@ -206,13 +208,34 @@ class Sincronizador {
     estado.value = EstadoConexion.desconocido;
   }
 
-  /// true si la vinculación actual es de otro PC o de otra empresa que la que se apuntó al desvincular.
+  /// Sube cuando un envío descubre que el servidor tiene otros datos que los de los avisos sin enviar.
+  static final ValueNotifier<int> datosDistintosNotifier = ValueNotifier(0);
+
+  /// Anota la identidad de los datos de una respuesta; con [avisar] (envíos) pregunta si no es la de los avisos.
+  static Future<void> anotarRespuestaIdentidad(Map<String, String> cabeceras, {bool avisar = false}) async {
+    final identidad = identidadDeRespuesta(cabeceras);
+    if (identidad == null) return;
+    final prefs = await SharedPreferences.getInstance();
+    final distinta = await anotarIdentidad(prefs, identidad, hayPendientes: cola.value.isNotEmpty);
+    if (distinta && avisar) datosDistintosNotifier.value++;
+  }
+
+  /// true si hay avisos sin enviar hechos con otros datos que los que tiene ahora el servidor.
+  static Future<bool> hayDatosDistintos() async =>
+      datosDistintos(await SharedPreferences.getInstance(), hayPendientes: cola.value.isNotEmpty);
+
+  /// true si la vinculación actual es de otro PC o de otra empresa que la que se apuntó al desvincular, o si el
+  /// servidor tiene otros datos que los de los avisos sin enviar (aunque sea el mismo PC). Con los mismos datos de
+  /// antes no lo es, aunque cambie el PC o la nube (la misma empresa en otro ordenador).
   static Future<bool> esOtraVinculacion() async {
     final prefs = await SharedPreferences.getInstance();
+    if (await hayDatosDistintos()) return true;
     final texto = prefs.getString('vinculacion_anterior');
     if (texto == null) return false;
     try {
       final a = json.decode(texto) as Map;
+      final antes = a['identidad'];
+      if (antes is String && antes.isNotEmpty && antes == prefs.getString(kClaveIdentidadServidor)) return false;
       return (a['huella'] ?? '') != (prefs.getString('pc_huella') ?? '') ||
           (a['nube'] ?? '') != (prefs.getString('ruta_nube') ?? '');
     } catch (_) {
@@ -367,6 +390,7 @@ class Sincronizador {
           .post(Uri.parse('$esquemaPC://$ip/api/quiosco/comprobar'), headers: AuthService.cabeceras(), body: cuerpo)
           .timeout(plazoComprobar);
       marcarLatidoSiEsDelPc(res.request?.url ?? Uri.parse('$esquemaPC://$ip'), res.statusCode);
+      await RutasServidor.siSuspendida(res.statusCode, res.body);
       if (RutasServidor.esFalloDeRuta(res.statusCode)) unawaited(RutasServidor.alFallar());
       return clasificarRespuestaClave(res.statusCode, res.body, retryAfter: res.headers['retry-after']);
     } catch (_) {
@@ -378,6 +402,8 @@ class Sincronizador {
     try {
       final req = http.MultipartRequest('POST', Uri.parse('$esquemaPC://$ip/api/quiosco/aviso'));
       req.headers.addAll(AuthService.cabeceras());
+      // Con qué datos se hizo el aviso: si el servidor tiene otros, no lo aplica (ver identidad_datos.dart).
+      req.headers.addAll(cabeceraDatos(await SharedPreferences.getInstance()));
       if (aviso.op.isNotEmpty) req.headers['X-MantPro-Op'] = aviso.op;
       req.fields['usuario_id'] = '${aviso.usuarioId}';
       if (aviso.usuarioIdUuid.isNotEmpty) req.fields['usuario_id_uuid'] = aviso.usuarioIdUuid;
@@ -400,6 +426,8 @@ class Sincronizador {
       final streamed = await req.send().timeout(plazo);
       final res = await http.Response.fromStream(streamed);
       marcarLatidoSiEsDelPc(req.url, res.statusCode);
+      await anotarRespuestaIdentidad(res.headers, avisar: true);
+      await RutasServidor.siSuspendida(res.statusCode, res.body);
       final (resultado, motivo) = clasificarRespuestaAviso(res.statusCode, res.body);
       if (resultado == ResultadoAviso.ok) {
         await _quitarDeCola(aviso);
@@ -436,6 +464,8 @@ class Sincronizador {
       final ru = await http.get(Uri.parse('$base/quiosco/usuarios'), headers: AuthService.cabeceras())
           .timeout(const Duration(seconds: 15));
       marcarLatidoSiEsDelPc(ru.request?.url ?? Uri.parse(base), ru.statusCode);
+      await anotarRespuestaIdentidad(ru.headers);
+      await RutasServidor.siSuspendida(ru.statusCode, ru.body);
       if (await _es401Real(ru.statusCode)) return 'sesion_caducada';
       if (ru.statusCode != 200) return 'servidor';
       final du = json.decode(ru.body) as Map<String, dynamic>;

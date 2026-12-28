@@ -9,6 +9,24 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 ### Novedades
 - **Ficha técnica de cada máquina** (petición de un usuario): en «Editar máquina» (PC y MantPro Web) el administrador añade los datos técnicos que quiera como filas «campo: valor» (fabricante, modelo, nº de serie, año, Ø máx., HD1…), con sugerencias de los nombres ya usados, orden con ▲ ▼ y «Copiar ficha de otra máquina…». Debajo de la foto de la máquina salen la ficha y el último valor de cada contador (por ejemplo, las horas de funcionamiento). La app MantPro la muestra en la ficha de la máquina, también sin conexión. Se sincroniza con MantPro Cloud, queda en el registro de cambios, y en la importación de Excel de máquinas las columnas extra pasan a la ficha técnica.
 - **📎 Adjuntos en trabajos, pendientes y pedidos de compra** (petición de un usuario): el administrador guarda en cada trabajo, pendiente o pedido sus ofertas, facturas, confirmaciones y fotos (PDF, JPG, PNG o WEBP, hasta 100 MB cada uno), en el PC y en MantPro Web: añadir varios a la vez o arrastrándolos, abrir, cambiar el título y quitar. Al completar un pendiente sus adjuntos pasan al trabajo realizado (y vuelven si se revierte), van y vuelven con él en la papelera, entran en las copias de seguridad y se sincronizan con MantPro Cloud. Las listas marcan con «📎 N» lo que tiene adjuntos. Solo los ven los administradores; un técnico no puede borrar un trabajo que los tenga. **Hay que actualizar MantPro Cloud antes que los PC.**
+- **«Exportar todo» e «Importar todo»** en el menú Archivo del PC (solo administradores): un fichero `.mantpro` cifrado con contraseña con todos los datos de la empresa (usuarios con la huella de sus contraseñas, nunca en claro, máquinas, ficha técnica, stock, proveedores, contratas, pedidos, trabajos, pendientes, avisos, checklists, contadores, papelera, registro de cambios, fotos, documentación, adjuntos y logo) para llevarla a otro PC. Importar sustituye todo, con una copia de seguridad completa antes; los móviles hay que volver a vincularlos con el QR. Las fotos que no se pueden leer se saltan y se avisa al final.
+- **«Exportar todo» e «Importar todo» también en MantPro Web** (menú Archivo, solo administradores; ficheros de hasta 1 GB; con la licencia caducada también se puede exportar). Al importar en la web, antes se guarda en el servidor una copia de los datos, fotos, documentos y logo.
+
+### Mejoras
+- MantPro Cloud: con la cuenta suspendida ya no se puede iniciar sesión (MantPro Web, PC ni móviles por la nube). Tras 60 días de impago, al intentarlo se lleva directamente a pagar; hasta entonces se puede consultar y exportar todo. La suspensión solo afecta a MantPro Cloud: el PC y los móviles por WiFi siguen funcionando.
+- La copia de seguridad manual incluye ahora el logo y todos los documentos; «Restaurar…» abre directamente la carpeta de copias.
+- Al importar todo, los cambios que los móviles tengan sin enviar se envían solos al volver a vincularlos si los datos son de la misma empresa; si son de otra, el móvil pregunta «Enviar igualmente» o «Descartar» (nunca se borran solos).
+- La ayuda compara claramente la copia de seguridad y restaurar con exportar e importar todo.
+- **Tras actualizar, conviene actualizar todos los PCs antes de importar en la web**: el arreglo del stock está en el PC.
+
+### Correcciones
+- Al cerrar el programa salía un «segmentation fault» (fallo de PyQt al liberar sus objetos al salir); ya no ocurre.
+- En una instalación nueva, la columna de los trabajos que usa el servidor de los móviles no se creaba hasta el segundo arranque; ahora se crea en el primero.
+- El stock no se recalculaba al borrarse un movimiento.
+- Con más de 500 registros en la sincronización con MantPro Cloud se perdían referencias entre lotes y movimientos cuyo artículo llegaba en el lote siguiente.
+- MantPro Cloud: el servidor podía borrar al arrancar los usuarios aún no subidos.
+- MantPro Cloud: al eliminar una empresa en la nube no se borraban sus copias previas.
+- Apps móviles: con MantPro Cloud suspendida, pasan al PC por wifi al momento en vez de esperar 15 minutos.
 
 ## 3.10.17 — 2026-12-27
 

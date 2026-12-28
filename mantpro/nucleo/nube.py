@@ -68,6 +68,11 @@ def url_cuenta(idioma, seccion=""):
     return url + ("#" + seccion if seccion else "")
 
 
+def url_renovar(idioma):
+    """«Mi cuenta» de la web avisando de la suspensión por impago: adonde se lleva a pagar."""
+    return url_cuenta(idioma) + "?suspendida=1"
+
+
 def url_recuperar(idioma):
     """Página de la web para recuperar la contraseña de MantPro Cloud (te llega un enlace por correo), en el idioma dado."""
     idioma = idioma if idioma in IDIOMAS_WEB else "es"
@@ -211,9 +216,10 @@ def _ahora_iso(ahora=None):
     return ahora.strftime("%Y-%m-%dT%H:%M:%S")
 
 
-def _peticion(metodo, ruta, json_cuerpo=None, token_=None, timeout=None):
+def _peticion(metodo, ruta, json_cuerpo=None, token_=None, timeout=None, detalle=None):
     """Una petición a la API. Devuelve (datos, None) o (None, código).
-    [timeout]: segundos (por defecto TIMEOUT; la sincronización pide más)."""
+    [timeout]: segundos (por defecto TIMEOUT; la sincronización pide más).
+    [detalle]: diccionario donde dejar el cuerpo entero de una respuesta de error."""
     base = url_base()
     if not _url_valida(base):
         return None, URL_NO_VALIDA
@@ -231,6 +237,8 @@ def _peticion(metodo, ruta, json_cuerpo=None, token_=None, timeout=None):
     if not isinstance(cuerpo, dict):
         return None, RESPUESTA_NO_VALIDA
     if r.status_code >= 400:
+        if detalle is not None:
+            detalle.update(cuerpo)
         codigo = cuerpo.get("error")
         return None, codigo if isinstance(codigo, str) and codigo else RESPUESTA_NO_VALIDA
     return cuerpo, None
@@ -238,15 +246,19 @@ def _peticion(metodo, ruta, json_cuerpo=None, token_=None, timeout=None):
 
 def iniciar_sesion(correo, password, dispositivo=None, carpeta=None, ahora=None):
     """Inicia sesión en MantPro Cloud y la guarda en este PC.
-    Devuelve (datos de la sesión, None) o (None, código de error)."""
+    Devuelve (datos de la sesión, None) o (None, código de error). Con la cuenta suspendida no se
+    guarda nada: "licencia_suspendida" (a mano) o "licencia_suspendida_impago" (se arregla pagando)."""
     correo = (correo or "").strip()
     if not correo or not password:
         return None, "datos_incompletos"
     cuerpo = {"correo": correo, "password": password}
     if dispositivo:
         cuerpo["dispositivo"] = dispositivo
-    res, error = _peticion("POST", "/login", cuerpo)
+    detalle = {}
+    res, error = _peticion("POST", "/login", cuerpo, detalle=detalle)
     if error:
+        if error == "licencia_suspendida" and detalle.get("motivo") == "impago":
+            error = "licencia_suspendida_impago"
         return None, error
     try:
         datos = {"cuenta": res["cuenta"], "empresa": res["empresa"], "licencia": res["licencia"],
@@ -466,6 +478,12 @@ def estado_efectivo(licencia, hoy=None):
     return "gracia" if hoy <= limite + timedelta(days=gracia) else "vencida"
 
 
+def suspendida(carpeta=None):
+    """True si la sesión de este PC es de una cuenta suspendida: no se sincroniza hasta que se pague
+    (lo detecta comprobar_licencia) o se cierre la sesión. MantPro sigue funcionando en local."""
+    return estado_efectivo((sesion(carpeta) or {}).get("licencia")) == "suspendida"
+
+
 UMBRAL_POCO_ESPACIO = 0.9   # a partir del 90 % usado se avisa de que queda poco
 
 
@@ -485,14 +503,16 @@ def espacio(datos):
 
 def avisos(datos, hoy=None):
     """Qué hay que avisar al administrador de la cuenta en la nube (lista de códigos):
-    "licencia_gracia", "licencia_vencida", "licencia_suspendida" (hay que pagar) y
+    "licencia_gracia", "licencia_vencida", "licencia_suspendida" (hay que pagar),
+    "licencia_suspendida_manual" (la suspendió el operador: pagar no la levanta) y
     "espacio_poco", "espacio_lleno" (hay que comprar espacio). Vacía si todo va bien."""
     if not isinstance(datos, dict):
         return []
     lista = []
     estado = estado_efectivo(datos.get("licencia"), hoy)
     if estado in ("gracia", "vencida", "suspendida"):
-        lista.append("licencia_" + estado)
+        manual = estado == "suspendida" and datos["licencia"].get("motivo") == "manual"
+        lista.append("licencia_" + estado + ("_manual" if manual else ""))
     esp = espacio(datos)
     if esp and esp["estado"] != "ok":
         lista.append("espacio_" + esp["estado"])

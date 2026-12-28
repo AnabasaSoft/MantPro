@@ -58,6 +58,7 @@ import 'documentos_maquina.dart';
 import 'fotos_comprimidas.dart';
 import 'nfc.dart';
 import 'topes_envio.dart';
+import 'identidad_datos.dart';
 export 'topes_envio.dart';
 
 
@@ -158,6 +159,9 @@ bool urlEsDelPc(Uri url) => esHostDelPC(url.host, hostPC);
 /// Envía una petición multipart con la sesión actual (comprueba la época y, en el cambio de usuario, limita la espera).
 Future<http.StreamedResponse> enviarAuth(http.BaseRequest req) async {
   comprobarEpocaDeEnvio();
+  final prefs = await SharedPreferences.getInstance();
+  // Con qué datos se hizo el cambio: si el servidor tiene otros, no lo aplica (ver identidad_datos.dart).
+  req.headers.addAll(cabeceraDatos(prefs));
   final alPc = urlEsDelPc(req.url);   // la ruta con la que sale la petición
   // Por la nube: lo que ya se sabe que no cabe no se vuelve a mandar (se queda en su cola hasta conectar con
   // el PC). Se contesta con el mismo 413 que daría el servidor.
@@ -171,8 +175,15 @@ Future<http.StreamedResponse> enviarAuth(http.BaseRequest req) async {
       ? await f
       : await f.timeout(esperaEnvio(req is http.MultipartRequest ? req.contentLength : 0));
   if (alPc) RutasServidor.marcarRespuestaPc(exito: res.statusCode < 500);
+  await anotarRespuestaIdentidad(res.headers, avisar: true);
   if (claveGrande != null && decidirAnte413(res.statusCode, porNube: true) == DecisionEnvio.esperarPc) {
     await _apuntarEnvioGrande(claveGrande);
+  }
+  if (res.statusCode == 402) {
+    // Empresa suspendida en la nube: se prueba el PC ya. El cuerpo se lee para saberlo y se devuelve entero.
+    final cuerpo = await res.stream.toBytes();
+    unawaited(RutasServidor.siSuspendida(402, utf8.decode(cuerpo, allowMalformed: true)));
+    return http.StreamedResponse(Stream.value(cuerpo), 402, headers: res.headers, request: req);
   }
   return res;
 }
@@ -372,6 +383,10 @@ class AuthService {
       if (datos['error'] == 'limite_moviles') {
         return tt('login_limite_moviles', 'Se ha alcanzado el máximo de móviles del plan de MantPro Cloud.');
       }
+      // Empresa suspendida en la nube: con el PC a mano se entra por él.
+      if (await RutasServidor.siSuspendida(res.statusCode, res.body)) {
+        return await iniciarSesion(ip, usuario, password, apartarCambios: apartarCambios);
+      }
       if (res.statusCode == 402 || res.statusCode >= 500) {
         return tt('login_nube_no_disponible', 'MantPro Cloud no está disponible ahora. Conéctate a la WiFi del PC.');
       }
@@ -413,6 +428,8 @@ class AuthService {
     await prefs.setString('datos_usuario_nombre', (nombre ?? '').isNotEmpty ? nombre! : (login ?? ''));
     await _guardarAdjudicado(prefs, datos['movil_adjudicado']);
     await RutasServidor.marcarInicioSesion();
+    // Si hay cambios sin enviar hechos con otros datos, su identidad no se toca y MainScreen pregunta.
+    await anotarIdentidad(prefs, datos['identidad_datos'] as String?, hayPendientes: hayCambiosSinEnviar(prefs));
     sesionNotifier.value = true;
     if (!esSoloAlmacen) await programarAvisosFondo();   // avisos con la app cerrada
   }
@@ -468,8 +485,18 @@ class AuthService {
     final prefs = await SharedPreferences.getInstance();
     final tokenNuevo = datos['token'] as String;
     final idNuevo = (datos['usuario']['id'] as num?)?.toInt() ?? 0;
+    await devolverMios(prefs);
     final dueno = prefs.getInt('datos_usuario_id');
-    if (dueno == null || dueno == idNuevo) {
+    // Otros datos en el servidor: el mismo número de usuario ya no dice que sea el mismo.
+    final otrosDatos = identidadDistinta(prefs.getString(kClaveIdentidad), datos['identidad_datos'] as String?);
+    if (otrosDatos && hayCambiosSinEnviar(prefs)) {
+      // Ni se envían ni se apartan: se quedan en sus colas hasta que se decida (ver _alDatosDistintos).
+      if (dueno != idNuevo || !prefs.containsKey(kClaveDuenoColas)) await marcarHeredados(prefs, dueno ?? idNuevo);
+      await _olvidarSesionAnterior(ip, prefs);
+      await _instalarSesion(prefs, datos);
+      return null;
+    }
+    if (dueno == null || (dueno == idNuevo && !otrosDatos)) {
       // Vuelve el mismo usuario (o no se sabía de quién eran los datos): sus colas siguen siendo suyas.
       await _olvidarSesionAnterior(ip, prefs);
       await recuperarColasApartadas(prefs, idNuevo);
@@ -661,20 +688,26 @@ Future<http.Response> httpGetAuth(Uri url, {Map<String, String>? headers}) async
   if (alPc) RutasServidor.marcarRespuestaPc(exito: res.statusCode < 500);
   if (res.statusCode < 500) alRecibirRespuestaDelPC();
   _marcarConectado(res.statusCode);
+  await anotarRespuestaIdentidad(res.headers);
+  unawaited(RutasServidor.siSuspendida(res.statusCode, res.body));
   await comprobar401(res.statusCode);
   return res;
 }
 
-/// POST autenticado contra el PC (mantiene el body form-urlencoded existente).
+/// POST autenticado contra el PC (mantiene el body form-urlencoded existente). Solo lo usan los envíos de las
+/// colas, por eso lleva siempre la identidad de los datos (un POST que no sea de una cola no debe usar esto).
 Future<http.Response> httpPostAuth(Uri url, {Object? body, Map<String, String>? headers}) async {
   comprobarEpocaDeEnvio();
   final alPc = urlEsDelPc(url);   // la ruta con la que sale la petición
-  final f = http.post(url, body: body, headers: {...AuthService.cabeceras(), ...?headers});
+  final identidad = cabeceraDatos(await SharedPreferences.getInstance());
+  final f = http.post(url, body: body, headers: {...AuthService.cabeceras(), ...identidad, ...?headers});
   final res = EstadoEnvio.modo == ModoEnvio.normal ? await f : await f.timeout(esperaEnvio(_bytesDelCuerpo(body)));
   comprobarEpocaDeEnvio();   // la respuesta es de otra sesión: no se usa
   if (alPc) RutasServidor.marcarRespuestaPc(exito: res.statusCode < 500);
   if (res.statusCode < 500) alRecibirRespuestaDelPC();
   _marcarConectado(res.statusCode);
+  await anotarRespuestaIdentidad(res.headers, avisar: true);
+  unawaited(RutasServidor.siSuspendida(res.statusCode, res.body));
   await comprobar401(res.statusCode);
   return res;
 }
@@ -923,7 +956,15 @@ class _AuthGateState extends State<AuthGate> {
     return ValueListenableBuilder<bool>(
       valueListenable: sesionNotifier,
       builder: (context, haySesion, _) {
-        if (haySesion) return AuthService.esSoloAlmacen ? const PantallaSoloAlmacen() : const MainScreen();
+        if (haySesion) {
+          if (AuthService.esSoloAlmacen) return const PantallaSoloAlmacen();
+          return ValueListenableBuilder<int?>(
+            valueListenable: pantallasNotifier,
+            builder: (context, n, child) => n == null
+                ? const Scaffold(body: Center(child: CircularProgressIndicator()))
+                : MainScreen(key: ValueKey(n)),
+          );
+        }
         return LoginScreen(
           key: ValueKey(_vinculaciones),
           ip: _ip,
@@ -1417,6 +1458,104 @@ void _alEnvioGrande() {
   ).whenComplete(() => _avisoEnvioGrandeAbierto = false);
 }
 
+// Cambios sin enviar hechos con otros datos (ver identidad_datos.dart): nunca se envían ni se borran solos.
+final ValueNotifier<int> datosDistintosNotifier = ValueNotifier(0);
+/// Para reconstruir las pestañas tras enviar o descartar (ver _sinPantallas). null = sin ellas mientras tanto.
+final ValueNotifier<int?> pantallasNotifier = ValueNotifier(0);
+bool _datosDistintosAbierto = false;
+DateTime? _datosDistintosAplazado;   // cerrado sin elegir: no se repite en cada envío
+
+/// Anota la identidad de los datos de una respuesta; con [avisar] (envíos) pregunta si no es la de los cambios.
+Future<void> anotarRespuestaIdentidad(Map<String, String> cabeceras, {bool avisar = false}) async {
+  final identidad = identidadDeRespuesta(cabeceras);
+  if (identidad == null) return;
+  final prefs = await SharedPreferences.getInstance();
+  final distinta = await anotarIdentidad(prefs, identidad, hayPendientes: hayCambiosSinEnviar(prefs));
+  if (distinta && avisar) datosDistintosNotifier.value++;
+}
+
+// Fuera de la zona del envío que lo ha detectado: lo que se haga desde el diálogo tiene su propio turno.
+void _alDatosDistintos() => Zone.root.run(_preguntarDatosDistintos);
+
+Future<void> _preguntarDatosDistintos() async {
+  if (_datosDistintosAbierto || !AuthService.autenticado) return;
+  final aplazado = _datosDistintosAplazado;
+  if (aplazado != null && DateTime.now().difference(aplazado) < const Duration(minutes: 5)) return;
+  final prefs = await SharedPreferences.getInstance();
+  if (_datosDistintosAbierto || !datosDistintos(prefs, hayPendientes: hayCambiosSinEnviar(prefs))) return;
+  final context = navigatorKeyApp.currentState?.overlay?.context;
+  if (context == null || !context.mounted) return;
+  _datosDistintosAbierto = true;
+  final n = '${contarCambiosSinEnviar(prefs)}';
+  try {
+    final enviar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(t('datos_distintos_msg').replaceAll('{n}', n)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('btn_cancelar'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('datos_descartar'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('datos_enviar_igualmente'))),
+        ],
+      ),
+    );
+    if (enviar == true) {
+      await _enviarIgualmente();
+      return;
+    }
+    if (enviar == false && context.mounted) {
+      final seguro = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          content: Text(t('datos_descartar_confirmar').replaceAll('{n}', n)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('btn_cancelar'))),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('datos_descartar'))),
+          ],
+        ),
+      );
+      if (seguro == true) {
+        await _descartarCambios();
+        return;
+      }
+    }
+    _datosDistintosAplazado = DateTime.now();
+  } finally {
+    _datosDistintosAbierto = false;
+  }
+}
+
+/// Las pestañas tienen sus colas en memoria: se quitan mientras se tocan y se vuelven a montar después.
+Future<void> _sinPantallas(Future<void> Function() f) async {
+  final n = pantallasNotifier.value ?? 0;
+  navigatorKeyApp.currentState?.popUntil((r) => r.isFirst);
+  pantallasNotifier.value = null;
+  try {
+    EstadoEnvio.nuevaEpoca();   // los envíos que esperan turno llevan las colas viejas: abortan
+    await serializarEnvio(f);
+    await SedesCache.cargar();
+    await cargarBorradoresChecklist();
+  } on EpocaCambiada {
+    // La sesión ha cambiado a medias: lo no enviado sigue en el móvil.
+  } finally {
+    pantallasNotifier.value = n + 1;
+  }
+}
+
+Future<void> _enviarIgualmente() => _sinPantallas(() async {
+      final prefs = await SharedPreferences.getInstance();
+      final ip = prefs.getString('pc_ip_url');
+      if (ip == null) return;
+      await enviarHeredados(prefs, actual: AuthService.usuarioId ?? 0,
+          enviar: () => SincronizadorGlobal._sincronizarEnSerie(ip, soloEnviar: true));
+    });
+
+Future<void> _descartarCambios() => _sinPantallas(() async {
+      final prefs = await SharedPreferences.getInstance();
+      await descartarCambiosSinEnviar(prefs);
+      await aceptarIdentidadServidor(prefs);
+    });
+
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   unawaited(Nfc.iniciar());   // etiquetas NFC de máquina (sin NFC no hace nada)
@@ -1463,6 +1602,7 @@ void main() async {
   if (AuthService.autenticado && !AuthService.esSoloAlmacen) unawaited(programarAvisosFondo());
   permisoDenegadoNotifier.addListener(_alDenegarPermisoTrabajos);
   envioGrandeNotifier.addListener(_alEnvioGrande);
+  datosDistintosNotifier.addListener(_alDatosDistintos);
   runApp(const MyApp());
 }
 
@@ -2262,6 +2402,11 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     Nfc.etiquetaPendiente.addListener(_alLeerEtiquetaNfc);
     abrirAvisoNotifier.addListener(_alPedirAbrirAviso);
     WidgetsBinding.instance.addPostFrameCallback((_) => _alLeerEtiquetaNfc());
+    // Cambios sin enviar hechos con otros datos (al entrar o al abrir la app): se pregunta.
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _datosDistintosAplazado = null;
+      _alDatosDistintos();
+    });
     // En segundo plano la app sigue sincronizando (y el PC la ve "En línea")
     // gracias al servicio en primer plano, con su notificación permanente.
     ServicioConexion.iniciar(conectado: _conectadoPC);

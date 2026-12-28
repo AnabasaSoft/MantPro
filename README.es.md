@@ -186,6 +186,7 @@ versiones estables. Los cambios de cada versión están en
 - **🔍 Sistema de Búsqueda**: Búsqueda avanzada por fechas, tags y contenido
 - **👤 Filtro por Técnico**: Filtra el historial y las exportaciones (PDF, CSV y Excel) por la persona que hizo el trabajo
 - **📦 Backup/Restore**: copia manual completa (BD + fotos) eligiendo dónde guardarla, backup automático incremental al cerrar, cada cierto tiempo y tras recibir datos de un móvil, con carpeta externa y prueba de restauración (ver [Copias de Seguridad](#-copias-de-seguridad)), y restauración con barra de progreso, con submenú `Archivo > Restaurar` para elegir entre un backup manual cualquiera o ir directo a las copias automáticas. Las copias se pueden **cifrar con contraseña** (`Archivo > 🔒 Contraseña de las copias…`)
+- **📦 Exportar e importar todo**: exportación completa de la empresa a un fichero `.mantpro` cifrado con contraseña para llevarla a otro PC; importar sustituye todos los datos, con copia de seguridad completa previa (solo administradores)
 - **🏷️ Sistema de Tags**: Categorización con etiquetas (Urgente, Eléctrico, Mecánico, Preventivo)
 - **🔨 Tareas Pendientes**: Gestión de trabajos pendientes (crear, completar, editar, eliminar) y **asignación a un técnico concreto**
 - **🚦 Prioridad de Pendientes**: cada trabajo pendiente tiene prioridad (Baja, Media, Alta o Crítica) para decidir cuál atacar primero, con su color en la lista; también se le pueden adjuntar fotos a su colección
@@ -956,6 +957,7 @@ MantPro es y seguirá siendo **gratuito y de código abierto**: todo lo que se e
 - **Anuncios del servicio**: los avisos de MantPro Cloud (por ejemplo, un corte programado) salen en el PC, en MantPro Web y en las apps hasta que cada usuario pulsa «Entendido».
 - **Prueba gratuita de 30 días.**
 - **Licencia y espacio a la vista**: en `Herramientas` > `☁️ MantPro Cloud…` ves el espacio usado de tu plan y tienes botones para pagar la licencia y comprar más espacio; MantPro avisa a los administradores si la licencia caduca o si queda poco espacio.
+- **Si la licencia caduca:** durante 60 días puedes consultar y exportar todos tus datos. Después la cuenta se **suspende** y no se puede iniciar sesión (MantPro Web, el PC ni los móviles por la nube) hasta renovar: al intentarlo se te lleva a pagar. La suspensión afecta solo a MantPro Cloud: el PC y los móviles por WiFi siguen funcionando.
 - **MantPro Web, sin instalar nada:** entra desde el navegador del PC de la oficina o de una tablet en [app.mantpro-cloud.com](https://app.mantpro-cloud.com) con el nombre de tu empresa y tu usuario y contraseña de MantPro (los mismos del PC), con los mismos permisos y sedes. Tiene las mismas pestañas, menús y botones que el PC, y lo que se haga en ella llega a los PCs y a los móviles, y al revés; la pantalla se actualiza sola cuando alguien cambia algo.
 - **Pruébala sin registrarte:** en [app.mantpro-cloud.com/demo](https://app.mantpro-cloud.com/demo) recibes una copia privada de una empresa de ejemplo (usuarios demo, ana, jon, marta y operario, contraseña `demo`). Crea, edita y borra lo que quieras: nada se guarda y la copia se borra sola a las 2 horas.
 

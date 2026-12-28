@@ -37,7 +37,9 @@ reintento la aplique de verdad. Una *en curso* de hace más de
 SEGUNDOS_EN_CURSO (el PC se cerró a mitad) se puede volver a reclamar.
 
 Vive en mantenimiento.db, tabla `operaciones_movil`. No viaja a MantPro Cloud
-(solo se sincronizan las tablas de `sincronizacion.TABLAS`). Python puro.
+(solo se sincronizan las tablas de `sincronizacion.TABLAS`), pero sí en la
+exportación completa (.mantpro): al importar se sustituye por la del fichero, para
+que lo que ya estaba en él no se repita y lo posterior se vuelva a aplicar. Python puro.
 """
 
 import re
@@ -53,6 +55,21 @@ MAX_RESPUESTA = 64 * 1024        # respuestas más grandes no se guardan enteras
 _OP_VALIDA = re.compile(r"^[A-Za-z0-9_.:-]{8,100}$")
 
 NUEVA, HECHA, EN_CURSO = "nueva", "hecha", "en_curso"
+
+COLUMNAS = ("usuario_id", "op", "ruta", "estado", "codigo", "cuerpo", "tipo", "creada", "actualizada")
+ESQUEMA = ("""
+    CREATE TABLE IF NOT EXISTS operaciones_movil (
+        usuario_id  INTEGER NOT NULL,
+        op          TEXT NOT NULL,
+        ruta        TEXT NOT NULL DEFAULT '',
+        estado      TEXT NOT NULL,             -- en_curso | hecha
+        codigo      INTEGER,                   -- respuesta que se dio (al estar hecha)
+        cuerpo      BLOB,
+        tipo        TEXT,
+        creada      TEXT NOT NULL,
+        actualizada TEXT NOT NULL,
+        PRIMARY KEY (usuario_id, op)
+    )""", "CREATE INDEX IF NOT EXISTS idx_operaciones_movil_act ON operaciones_movil(actualizada)")
 
 _cerrojo = threading.Lock()      # reclamar es «mirar y apuntar» de una vez, también entre hilos
 _creadas = set()
@@ -71,21 +88,8 @@ def _conn(db_path):
     con = conectar(db_path, timeout=20)       # igual que basedatos.get_db_connection (WAL, espera 20 s)
     con.execute("PRAGMA journal_mode=WAL;")
     if db_path not in _creadas:
-        con.executescript("""
-            CREATE TABLE IF NOT EXISTS operaciones_movil (
-                usuario_id  INTEGER NOT NULL,
-                op          TEXT NOT NULL,
-                ruta        TEXT NOT NULL DEFAULT '',
-                estado      TEXT NOT NULL,             -- en_curso | hecha
-                codigo      INTEGER,                   -- respuesta que se dio (al estar hecha)
-                cuerpo      BLOB,
-                tipo        TEXT,
-                creada      TEXT NOT NULL,
-                actualizada TEXT NOT NULL,
-                PRIMARY KEY (usuario_id, op)
-            );
-            CREATE INDEX IF NOT EXISTS idx_operaciones_movil_act ON operaciones_movil(actualizada);
-        """)
+        for sentencia in ESQUEMA:
+            con.execute(sentencia)
         con.commit()
         _creadas.add(db_path)
     return con

@@ -31,6 +31,7 @@ library;
 import 'dart:async';
 import 'dart:convert';
 import 'package:shared_preferences/shared_preferences.dart';
+import 'identidad_datos.dart';
 
 /// Colas de LISTA con cambios sin enviar. Si alguna tiene algo, hay cambios sin enviar.
 const List<String> clavesColas = [
@@ -129,7 +130,7 @@ bool hayCambiosSinEnviar(SharedPreferences prefs) =>
 
 /// Borra las cachés del usuario y vacía sus colas. No toca las claves del dispositivo ni `aparte_*`.
 Future<void> borrarDatosDeUsuario(SharedPreferences prefs) async {
-  for (final c in [...clavesCachesUsuario, ...clavesColasCompletas]) {
+  for (final c in [...clavesCachesUsuario, ...clavesColasCompletas, kClaveIdentidad, kClaveDuenoColas, kClaveHeredados]) {
     if (prefs.containsKey(c)) await prefs.remove(c);
   }
   for (final k in prefs.getKeys().toList()) {
@@ -180,6 +181,9 @@ Future<void> apartarDatosDeUsuario(SharedPreferences prefs, int usuarioId) async
   final habia = hayCambiosSinEnviar(prefs);
   await apartarColas(prefs, usuarioId);
   if (habia) {
+    // Sus colas se llevan la identidad de los datos con los que se hicieron (ver identidad_datos.dart).
+    final identidad = prefs.getString(kClaveIdentidad);
+    if (identidad != null) await prefs.setString(claveAparte(usuarioId, kClaveIdentidad), identidad);
     // La vista se COPIA (no se mueve): las cachés las borra después borrarDatosDeUsuario.
     for (final c in clavesVistaDeColas) {
       final v = prefs.getString(c);
@@ -200,7 +204,137 @@ Future<bool> recuperarColasApartadas(SharedPreferences prefs, int usuarioId) asy
     if (fusion != null) { await prefs.setString(c, fusion); algo = true; }
     await prefs.remove(origen);
   }
+  final identidad = prefs.getString(claveAparte(usuarioId, kClaveIdentidad));
+  if (identidad != null) {
+    if (algo) await prefs.setString(kClaveIdentidad, identidad);
+    await prefs.remove(claveAparte(usuarioId, kClaveIdentidad));
+  }
   return algo;
+}
+
+// ---------------------------------------------------------------- datos distintos en el servidor
+
+/// Dueño de las colas que se quedaron sin decidir al entrar con otros datos en el servidor.
+const String kClaveDuenoColas = 'datos_dueno_colas';
+
+/// Cambios que ya estaban en las colas en ese momento (los «heredados»): el `op` de cada entrada o, en las que
+/// no lo tienen (ids sueltos y entradas antiguas), su contenido (ver [claveRechazo]). No se tocan las entradas.
+const String kClaveHeredados = 'datos_heredados';
+
+/// Mientras dura «Enviar igualmente»: la identidad con la que se hicieron los cambios, para recuperarla si la
+/// app se cierra a medias.
+const String kClaveEnvioEnCurso = 'datos_envio_identidad';
+
+/// Lo del usuario actual que se aparta un momento mientras se envía lo heredado.
+const String _prefijoMios = 'datos_mios_';
+const String _claveBorradores = 'checklist_borradores';
+
+/// Cuántos cambios sin enviar hay en las colas.
+int contarCambiosSinEnviar(SharedPreferences prefs) {
+  var n = 0;
+  for (final c in clavesColas) {
+    final crudo = prefs.getString(c);
+    if (_vacio(crudo)) continue;
+    try {
+      final v = json.decode(crudo!);
+      n += v is List ? v.length : 1;
+    } catch (_) {
+      n += 1;
+    }
+  }
+  return n;
+}
+
+String _marca(String cola, Object? e) {
+  final op = e is Map ? e['op'] : null;
+  return op is String && op.isNotEmpty ? op : claveRechazo(cola, e);
+}
+
+/// Apunta como heredado todo lo que hay en las colas. El dueño que queda es el primero que se apuntó.
+Future<void> marcarHeredados(SharedPreferences prefs, int dueno) async {
+  final marcas = <String>{...?prefs.getStringList(kClaveHeredados)};
+  for (final c in clavesColas) {
+    try {
+      final v = json.decode(prefs.getString(c) ?? '[]');
+      if (v is List) marcas.addAll(v.map((e) => _marca(c, e)));
+    } catch (_) {}
+  }
+  await prefs.setStringList(kClaveHeredados, marcas.toList());
+  if (!prefs.containsKey(kClaveDuenoColas)) await prefs.setInt(kClaveDuenoColas, dueno);
+}
+
+/// Devuelve a sus colas lo apartado un momento por [enviarHeredados] (también si la app se cerró a medias).
+Future<void> devolverMios(SharedPreferences prefs) async {
+  final vieja = prefs.getString(kClaveEnvioEnCurso);
+  if (vieja != null) {
+    await prefs.setString(kClaveIdentidad, vieja);
+    await prefs.remove(kClaveEnvioEnCurso);
+  }
+  for (final c in [...clavesColas, _claveBorradores]) {
+    final mio = prefs.getString('$_prefijoMios$c');
+    if (mio == null) continue;
+    final fusion = _fusionar(prefs.getString(c), mio);
+    if (fusion != null) await prefs.setString(c, fusion);
+    await prefs.remove('$_prefijoMios$c');
+  }
+}
+
+/// «Enviar igualmente»: manda los cambios como los de un cambio de usuario en modo rescate (autor genérico en
+/// trabajos nuevos y completados; un 403 no descarta nada). Lo que el servidor rechace se aparta para su dueño,
+/// con la identidad con la que se hizo. Si algo se queda sin respuesta (red), no cambia nada y se volverá a
+/// preguntar. Lo que el usuario [actual] haya apuntado después de heredar las colas no entra en el envío.
+/// [enviar] recorre las colas (main.dart). true si no queda nada por decidir.
+Future<bool> enviarHeredados(SharedPreferences prefs, {required int actual, required Future<void> Function() enviar}) async {
+  await devolverMios(prefs);
+  final dueno = prefs.getInt(kClaveDuenoColas) ?? prefs.getInt('datos_usuario_id') ?? actual;
+  final vieja = prefs.getString(kClaveIdentidad);
+  final heredados = prefs.getStringList(kClaveHeredados)?.toSet() ?? <String>{};
+  if (vieja != null) await prefs.setString(kClaveEnvioEnCurso, vieja);
+  final borradores = prefs.getString(_claveBorradores);
+  if (borradores != null) {
+    await prefs.setString('$_prefijoMios$_claveBorradores', borradores);
+    await prefs.remove(_claveBorradores);
+  }
+  if (dueno != actual) {
+    for (final c in clavesColas) {
+      try {
+        final v = json.decode(prefs.getString(c) ?? '[]');
+        if (v is! List) continue;
+        final mios = v.where((e) => !heredados.contains(_marca(c, e))).toList();
+        if (mios.isEmpty) continue;
+        await prefs.setString('$_prefijoMios$c', json.encode(mios));
+        await prefs.setString(c, json.encode(v.where((e) => heredados.contains(_marca(c, e))).toList()));
+      } catch (_) {}
+    }
+  }
+  try {
+    await aceptarIdentidadServidor(prefs);
+    EstadoEnvio.reiniciar();
+    EstadoEnvio.modo = ModoEnvio.rescate;
+    await enviar();
+    if (quedanSinRespuesta(prefs, EstadoEnvio.conRespuesta)) return false;
+    if (hayCambiosSinEnviar(prefs)) {
+      if (vieja != null) await prefs.setString(kClaveIdentidad, vieja);
+      await apartarDatosDeUsuario(prefs, dueno);
+      await aceptarIdentidadServidor(prefs);
+    }
+    for (final c in [kClaveEnvioEnCurso, kClaveDuenoColas, kClaveHeredados]) {
+      await prefs.remove(c);
+    }
+    return true;
+  } finally {
+    EstadoEnvio.modo = ModoEnvio.normal;
+    await devolverMios(prefs);
+  }
+}
+
+/// «Descartar»: quita lo que cuenta el diálogo (las colas) y lo que se ve de ello. Las listas de comprobación
+/// a medias no cuentan y se quedan.
+Future<void> descartarCambiosSinEnviar(SharedPreferences prefs) async {
+  await devolverMios(prefs);
+  final borradores = prefs.getString(_claveBorradores);
+  await borrarDatosDeUsuario(prefs);
+  if (borradores != null) await prefs.setString(_claveBorradores, borradores);
 }
 
 /// true si hay algo apartado para [usuarioId].

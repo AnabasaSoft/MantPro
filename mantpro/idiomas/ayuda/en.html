@@ -154,12 +154,27 @@ Each counter shows its last reading and the average use per day. The reading tha
 <li><b>📥 Import from Excel/CSV…:</b> brings in machines, items, alerts, users, pending jobs and old work history from a spreadsheet. You can download a template and check a row-by-row preview, and a backup is saved before importing.</li>
 <li><b>📤 Export:</b> the history to PDF (with your company logo, if you add it in <i>PDF Options</i>), CSV or Excel, with a filter by technician.</li>
 </ul>
-<h3>📦 Export everything and import everything</h3>
+<h3>📦 Export everything and import everything (not the same as backup)</h3>
+<p><b>These are two different things.</b> Backup and Restore are for going back on <b>this same computer</b>. Export everything and import everything are for <b>moving the company to another place</b>.</p>
+<p><b>💾 Backup and ♻️ Restore</b> (this computer)</p>
 <ul>
-<li><b>Export everything…</b> saves all your data into a single <code>.mantpro</code> file: users, machines, jobs, alerts, pending jobs, warehouse, purchasing, shared settings, photos, documents and logo. Use it to move your company to another computer. Linked phones and sessions are not included.</li>
-<li>The file is encrypted with the password you choose (at least 8 characters). <b>Without it the file cannot be opened and the password cannot be recovered.</b></li>
-<li><b>Import everything…</b> <b>replaces everything</b> on the computer with the contents of the file. A full backup is saved first; afterwards you have to sign in again and link the phones again with the QR code (synchronise them beforehand). If the computer uses MantPro Cloud, the data in the cloud is replaced too.</li>
+<li><b>What for:</b> going back after an error, a deletion or a failure.</li>
+<li><b>How:</b> they happen on their own (automatic backups) or by hand.</li>
+<li><b>What it saves:</b> the databases exactly as they are, with photos and documents. It is encrypted with the backup password, if you have one.</li>
+<li><b>When restoring:</b> the computer goes back <b>exactly</b> to how it was at that moment, including its sessions, linked phones and settings.</li>
+<li><b>With MantPro Cloud:</b> after restoring, nothing is synchronised until the data is recovered from the cloud, so old data does not overwrite it.</li>
 </ul>
+<p><b>📦 Export everything and Import everything</b> (moving the company to another place)</p>
+<ul>
+<li><b>What for:</b> moving the company to another computer, a new computer or MantPro Cloud (or the other way round).</li>
+<li><b>How:</b> a single <code>.mantpro</code> file, <b>always encrypted</b> with the password you choose when exporting (at least 8 characters). <b>Without it the file cannot be opened or recovered.</b></li>
+<li><b>What it saves:</b> all the company data in an open format (JSON), plus photos, documents, attachments and logo. <b>It does not include</b> sessions, linked phones or this computer's own settings (language, port…). Users' passwords still work.</li>
+<li><b>When importing:</b> <b>replaces everything</b> on the destination. A full automatic backup is made first, which you can restore with «Restore…». Phones must be linked again with the QR code; any changes they had not sent yet are sent on their own when they are linked again (if the imported data belongs to another company, the phone asks first what to do with them).</li>
+<li>Without MantPro Cloud, whatever reaches the old PC after exporting is not in the file: export right before importing. The record of what phones have already sent is only replaced where you import.</li>
+<li><b>With MantPro Cloud:</b> if the destination is connected, what is imported is uploaded to the cloud and reaches the other devices.</li>
+<li><b>Who:</b> administrators only.</li>
+</ul>
+<p><b>Which one do I use?</b> To protect yourself from errors or failures, use the <b>backups</b> (automatic). To change computer, or to move the company to or from the cloud, use <b>Export everything / Import everything</b>. A <code>.mantpro</code> file <b>does not replace</b> the automatic backups.</p>
 
 <h2><a name="herramientas"></a>🛠️ Tools menu</h2>
 <ul>
@@ -220,6 +235,7 @@ Each counter shows its last reading and the average use per day. The reading tha
 <h2><a name="nube"></a>🌐 MantPro Cloud and MantPro Web</h2>
 <ul>
 <li><b>MantPro Cloud</b> is an optional, paid service: several PCs with the same data, phones that sync from anywhere (4G or any Wi-Fi), photos in the cloud and off-site backups. It is turned on in <i>Tools → ☁️ MantPro Cloud…</i> (administrators only), where you also see the licence and the storage used.</li>
+<li><b>If the licence expires:</b> for 60 days you can view and export all your data. After that the account is <b>suspended</b> and you cannot sign in (MantPro Web, the PC or phones through the cloud) until you renew: when you try, you are taken to payment. The suspension only affects MantPro Cloud: the PC and phones over Wi-Fi keep working.</li>
 <li><b>MantPro Web</b>: with MantPro Cloud you can use MantPro from the browser, with nothing to install, at <b>app.mantpro-cloud.com</b>. You sign in with the <b>company name</b> and your <b>MantPro user and password</b> (the same as on this PC), with the same permissions and sites.</li>
 <li>It has the same tabs, menus and buttons as this PC. What is done on the web reaches the PCs and phones when they sync, and what they do reaches the web; the screen updates by itself when someone changes something.</li>
 <li>On a tablet: tap a row twice to open it and hold it down to see its menu (like double-click and right-click). The tick box of each row lets you choose several.</li>

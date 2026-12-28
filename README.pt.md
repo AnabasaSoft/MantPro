@@ -185,6 +185,7 @@ As mudanças de cada versão estão em [CHANGELOG.md](CHANGELOG.md).
 - **🔍 Sistema de busca**: busca avançada por datas, tags e conteúdo
 - **👤 Filtro por técnico**: filtre o histórico e as exportações (PDF, CSV e Excel) pela pessoa que fez o serviço
 - **📦 Backup e restauração**: cópia manual completa (BD + fotos) escolhendo onde salvá-la, backup automático incremental ao fechar, de tempos em tempos e após receber dados de um celular, com pasta externa e teste de restauração (veja [Cópias de segurança](#-cópias-de-segurança)) e restauração com barra de progresso, com o submenu `Arquivo > ♻️ Restaurar` para escolher entre qualquer backup manual ou ir direto às cópias automáticas. As cópias podem ser **criptografadas com senha** (`Arquivo > 🔒 Senha das cópias…`)
+- **📦 Exportar e importar tudo**: exportação completa da empresa para um arquivo `.mantpro` criptografado com senha, para levá-la a outro PC; a importação substitui todos os dados, com cópia de segurança completa prévia (somente administradores)
 - **🏷️ Sistema de tags**: classificação com etiquetas (Urgente, Elétrico, Mecânico, Preventivo)
 - **🔨 Tarefas pendentes**: gerenciamento de serviços pendentes (criar, concluir, editar, excluir) e **atribuição a um técnico específico**
 - **🚦 Prioridade dos pendentes**: cada serviço pendente tem uma prioridade (Baixa, Média, Alta ou Crítica) para decidir qual atacar primeiro, com sua cor na lista; também é possível anexar fotos à coleção dele
@@ -957,6 +958,7 @@ O **MantPro Cloud** é um serviço **opcional e pago** para quem precisa de mais
 - **Avisos do serviço**: os comunicados do MantPro Cloud (por exemplo, uma parada programada) aparecem no PC, no MantPro Web e nos aplicativos até que cada usuário toque em «Entendi».
 - **Teste grátis de 30 dias.**
 - **Licença e espaço à vista**: em `Ferramentas` > `☁️ MantPro Cloud…` você vê o espaço usado pelo seu plano e tem botões para pagar a licença e comprar mais espaço; o MantPro avisa os administradores se a licença expirar ou se restar pouco espaço.
+- **Se a licença vencer:** durante 60 dias você pode consultar e exportar todos os seus dados. Depois a conta é **suspensa** e não é possível iniciar sessão (MantPro Web, o PC nem os celulares pela nuvem) até renovar: ao tentar, você é levado ao pagamento. A suspensão afeta apenas o MantPro Cloud: o PC e os celulares por Wi-Fi continuam funcionando.
 - **MantPro Web, sem instalar nada:** entre pelo navegador do PC do escritório ou de um tablet em [app.mantpro-cloud.com](https://app.mantpro-cloud.com) com o nome da sua empresa e o seu usuário e senha do MantPro (os mesmos do PC), com as mesmas permissões e unidades. Tem as mesmas abas, menus e botões que o PC, e o que for feito nela chega aos PCs e aos celulares, e vice-versa; a tela se atualiza sozinha quando alguém muda algo.
 - **Experimente sem se cadastrar:** em [app.mantpro-cloud.com/demo](https://app.mantpro-cloud.com/demo) você recebe uma cópia privada de uma empresa de exemplo (usuários demo, ana, jon, marta e operario, senha `demo`). Crie, edite e apague o que quiser: nada é salvo e a cópia se apaga sozinha depois de 2 horas.
 

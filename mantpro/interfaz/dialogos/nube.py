@@ -39,7 +39,12 @@ _ERRORES = {
                           "La licencia ha caducado: puedes consultar tus datos, pero no subir cambios. "
                           "Renuévala para volver a sincronizar."),
     "licencia_suspendida": ("nube_error_licencia_suspendida",
-                            "La cuenta está suspendida y no se puede sincronizar. Contacta con MantPro Cloud."),
+                            "La cuenta está suspendida: no se puede iniciar sesión ni sincronizar. Contacta con MantPro "
+                            "Cloud. MantPro sigue funcionando en local en este PC y los móviles se sincronizan con él por WiFi."),
+    "licencia_suspendida_impago": ("nube_error_licencia_impago",
+                                   "La cuenta está suspendida por falta de pago: no se puede iniciar sesión ni sincronizar "
+                                   "hasta renovar. MantPro sigue funcionando en local en este PC y los móviles se sincronizan con él "
+                                   "por WiFi."),
     "almacenamiento_lleno": ("nube_error_espacio",
                              "Se ha llenado el espacio de tu plan en MantPro Cloud. Libera espacio o cambia de plan."),
     "ocupado": ("nube_error_ocupado", "Ya hay una sincronización en marcha."),
@@ -121,7 +126,11 @@ def texto_aviso(codigo):
         "licencia_vencida": tt("nube_aviso_licencia_vencida",
             "La licencia de MantPro Cloud ha caducado y este PC ya no sincroniza con la nube. Págala para volver a sincronizar."),
         "licencia_suspendida": tt("nube_aviso_licencia_suspendida",
-            "La cuenta de MantPro Cloud está suspendida. Vuelve a contratarla desde «Mi cuenta» para recuperar la sincronización."),
+            "La cuenta de MantPro Cloud está suspendida por falta de pago: no se puede iniciar sesión ni sincronizar hasta "
+            "renovar. MantPro sigue funcionando en local en este PC y los móviles se sincronizan con él por WiFi."),
+        "licencia_suspendida_manual": tt("nube_aviso_licencia_suspendida_manual",
+            "La cuenta de MantPro Cloud está suspendida. Contacta con MantPro Cloud. MantPro sigue funcionando en local en este PC "
+            "y los móviles se sincronizan con él por WiFi."),
         "espacio_poco": tt("nube_aviso_espacio_poco",
             "Queda poco espacio en MantPro Cloud. Compra más espacio para que no se llene."),
         "espacio_lleno": tt("nube_aviso_espacio_lleno",
@@ -139,6 +148,9 @@ def mostrar_avisos_cuenta(parent, codigos):
     pagar la licencia o comprar espacio (abre «Mi cuenta») y otro para dejarlo para luego."""
     if not codigos:
         return
+    if "licencia_suspendida_manual" in codigos:        # ni pagar ni comprar espacio la levantan
+        QMessageBox.warning(parent, tt("title_nube", "MantPro Cloud"), texto_aviso("licencia_suspendida_manual"))
+        return
     pagar = any(c.startswith("licencia_") for c in codigos)
     caja = QMessageBox(parent)
     caja.setIcon(QMessageBox.Icon.Warning)
@@ -150,7 +162,10 @@ def mostrar_avisos_cuenta(parent, codigos):
     caja.setDefaultButton(boton)
     caja.exec()
     if caja.clickedButton() is boton:
-        abrir_cuenta("" if pagar else "espacio")
+        if "licencia_suspendida" in codigos:
+            QDesktopServices.openUrl(QUrl(nube.url_renovar(get_idioma())))
+        else:
+            abrir_cuenta("" if pagar else "espacio")
 
 
 def mostrar_anuncio(parent, anuncio):
@@ -248,7 +263,7 @@ class DialogoNube(QDialog):
                     "La sesión de este PC se ha perdido (por ejemplo, al mover o renombrar la carpeta de MantPro). "
                     "Inicia sesión otra vez: tus datos no se han tocado."))
 
-    def _botones_cuenta(self, l, efectivo, esp):
+    def _botones_cuenta(self, l, efectivo, esp, manual=False):
         """Avisos de espacio y botones a «Mi cuenta» de la web: pagar la licencia (si ha
         caducado o está suspendida) y comprar más espacio (resaltado si queda poco)."""
         if esp and esp["estado"] != "ok":
@@ -256,11 +271,14 @@ class DialogoNube(QDialog):
             aviso.setStyleSheet("color: #b26a00;")
             l.addWidget(aviso)
         fila = QHBoxLayout()
+        if manual:
+            return                  # suspendida por el operador: no hay nada que pagar ni que comprar
         if efectivo in ("gracia", "vencida", "suspendida"):
             self.boton_pagar = QPushButton("💳 " + tt("btn_nube_pagar", "Pagar la licencia"))
             self.boton_pagar.setAutoDefault(False)
             self.boton_pagar.setStyleSheet("font-weight: bold;")
-            self.boton_pagar.clicked.connect(lambda: abrir_cuenta())
+            url = nube.url_renovar(get_idioma()) if efectivo == "suspendida" else nube.url_cuenta(get_idioma())
+            self.boton_pagar.clicked.connect(lambda: QDesktopServices.openUrl(QUrl(url)))
             fila.addWidget(self.boton_pagar)
         self.boton_espacio = QPushButton("➕ " + tt("btn_nube_espacio", "Comprar más espacio"))
         self.boton_espacio.setAutoDefault(False)
@@ -387,6 +405,7 @@ class DialogoNube(QDialog):
             self.etiqueta_copia = self._etiqueta(texto_copia)
             l.addWidget(self.etiqueta_copia)
 
+        manual = efectivo == "suspendida" and lic.get("motivo") == "manual"
         mensaje = {
             "gracia": tt("lbl_nube_gracia",
                 "La licencia ha caducado. Renuévala antes de que termine el margen de gracia para no perder la sincronización."),
@@ -394,13 +413,16 @@ class DialogoNube(QDialog):
                 "La licencia ha caducado y este PC ya no sincroniza con la nube. MantPro sigue funcionando en local con tus "
                 "datos y puedes exportarlos cuando quieras. Renueva la licencia para volver a sincronizar."),
             "suspendida": tt("lbl_nube_suspendida",
-                "La cuenta está suspendida. MantPro sigue funcionando en local con tus datos. Contacta con MantPro Cloud."),
+                "La cuenta está suspendida. Contacta con MantPro Cloud. MantPro sigue funcionando en local en este PC "
+                "y los móviles se sincronizan con él por WiFi."),
         }.get(efectivo)
+        if efectivo == "suspendida" and lic.get("motivo") == "impago":
+            mensaje = texto_aviso("licencia_suspendida")
         if mensaje:
             aviso_lic = self._etiqueta(mensaje)
             aviso_lic.setStyleSheet("color: #b26a00;")
             l.addWidget(aviso_lic)
-        self._botones_cuenta(l, efectivo, esp)
+        self._botones_cuenta(l, efectivo, esp, manual)
 
         self._construir_sincronizacion(l)
 
@@ -413,6 +435,7 @@ class DialogoNube(QDialog):
         self.boton_sincronizar = QPushButton(tt("btn_nube_sincronizar", "Sincronizar ahora"))
         self.boton_sincronizar.setAutoDefault(False)
         self.boton_sincronizar.clicked.connect(lambda: self._sincronizar())
+        self.boton_sincronizar.setVisible(efectivo != "suspendida")      # «Comprobar ahora» detecta el pago
         self.boton_comprobar = QPushButton(tt("btn_nube_comprobar", "Comprobar ahora"))
         self.boton_comprobar.clicked.connect(self._comprobar)
         self.boton_cerrar = QPushButton(t("btn_cerrar"))
@@ -538,6 +561,9 @@ class DialogoNube(QDialog):
             self.aviso.setText(texto_error(error))
             self.campo_password.clear()
             self.campo_password.setFocus()
+            if error.startswith("licencia_suspendida"):
+                mostrar_avisos_cuenta(self, ["licencia_suspendida" if error.endswith("_impago")
+                                             else "licencia_suspendida_manual"])
             return
         # Un PC solo se sincroniza con UNA empresa: otra cuenta se rechaza antes de tocar nada
         empresa = ((datos or {}).get("empresa") or {}).get("uuid")
@@ -600,6 +626,9 @@ class DialogoNube(QDialog):
             error = None        # ya hay una subida en marcha (la del temporizador): no es un fallo
             resultado = None
         self._construir()
+        if error == "licencia_suspendida":      # se pregunta la licencia: dice el motivo y la sincronización se para
+            self._comprobar()
+            return
         if error == sincro_nube.NUBE_CON_DATOS:
             if self._preguntar(tt("msg_nube_con_datos",
                     "La cuenta de MantPro Cloud ya tiene datos y este PC también tiene los suyos. Para no mezclarlos, "

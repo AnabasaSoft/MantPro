@@ -29,6 +29,8 @@ import 'api.dart';
 import 'almacenes.dart';
 import 'anuncios.dart';
 import 'destino_cola.dart';
+import 'identidad_datos.dart';
+import 'rutas_servidor.dart';
 
 /// Sincroniza con el PC todo lo que se haya guardado en el móvil mientras no
 /// había conexión: artículos nuevos, ediciones y movimientos de stock. Sigue
@@ -48,7 +50,7 @@ class StockSincronizador {
       {List<String> omitir = const []}) async {
     try {
       final req = http.MultipartRequest('POST', Uri.parse(url));
-      req.headers.addAll(AuthService.cabeceras());
+      req.headers.addAll(await cabecerasEnvio());
       req.headers.addAll(cabeceraOperacion(item));
       for (final entrada in item.entries) {
         if (entrada.key == 'fotoPath' || entrada.key == 'op' || omitir.contains(entrada.key) || entrada.value == null) continue;
@@ -61,6 +63,8 @@ class StockSincronizador {
       final streamed = await req.send().timeout(const Duration(seconds: 20));
       final res = await http.Response.fromStream(streamed).timeout(const Duration(seconds: 20));
       marcarLatidoSiEsDelPc(req.url, res.statusCode);
+      await anotarRespuestaIdentidad(res.headers, avisar: true);
+      await RutasServidor.siSuspendida(res.statusCode, res.body);
       await comprobar401(res.statusCode);
       if (res.statusCode == 200) {
         // Si se ha subido una foto desde este móvil, el PC devuelve el
@@ -109,9 +113,11 @@ class StockSincronizador {
     try {
       final res = await http
           .delete(Uri.parse('$esquemaPC://$ip/api/stock/material/$id').replace(queryParameters: await _uuidBorrado(id)),
-              headers: AuthService.cabeceras())
+              headers: await cabecerasEnvio())
           .timeout(const Duration(seconds: 10));
       if (res.request != null) marcarLatidoSiEsDelPc(res.request!.url, res.statusCode);
+      await anotarRespuestaIdentidad(res.headers, avisar: true);
+      await RutasServidor.siSuspendida(res.statusCode, res.body);
       await comprobar401(res.statusCode);
       // 404 (el material ya no existe en el PC) también se considera hecho.
       if (res.statusCode == 200 || res.statusCode == 404) return _ResultadoEnvio.ok;
@@ -127,7 +133,7 @@ class StockSincronizador {
     try {
       final res = await http.post(
         Uri.parse('$esquemaPC://$ip/api/stock/material/${item['materialId']}/movimiento'),
-        headers: {...AuthService.cabeceras(), ...cabeceraOperacion(item)},
+        headers: {...await cabecerasEnvio(), ...cabeceraOperacion(item)},
         body: {
           if (item['uuid'] != null) 'uuid': item['uuid'].toString(),
           'tipo': item['tipo'].toString(),
@@ -136,6 +142,8 @@ class StockSincronizador {
         },
       ).timeout(const Duration(seconds: 10));
       if (res.request != null) marcarLatidoSiEsDelPc(res.request!.url, res.statusCode);
+      await anotarRespuestaIdentidad(res.headers, avisar: true);
+      await RutasServidor.siSuspendida(res.statusCode, res.body);
       await comprobar401(res.statusCode);
       if (res.statusCode == 200) return _ResultadoEnvio.ok;
       if (res.statusCode == 403) return _ResultadoEnvio.sinPermiso;
@@ -151,10 +159,12 @@ class StockSincronizador {
       final cuerpo = Map<String, dynamic>.from(item)..remove('usuario');
       final res = await http.post(
         Uri.parse('$esquemaPC://$ip/api/stock/revision'),
-        headers: {...AuthService.cabeceras(), 'Content-Type': 'application/json'},
+        headers: {...await cabecerasEnvio(), 'Content-Type': 'application/json'},
         body: json.encode(cuerpo),
       ).timeout(const Duration(seconds: 10));
       if (res.request != null) marcarLatidoSiEsDelPc(res.request!.url, res.statusCode);
+      await anotarRespuestaIdentidad(res.headers, avisar: true);
+      await RutasServidor.siSuspendida(res.statusCode, res.body);
       await comprobar401(res.statusCode);
       // 400: el PC dice que la revisión no vale; reenviarla no serviría de nada.
       // 410: su almacén se borró (o desactivó) en el PC; se descarta con aviso.
@@ -187,6 +197,7 @@ class StockSincronizador {
   /// almacén se borró en el PC, avisar al usuario.
   static Future<void> _resolverRevision(SharedPreferences prefs, Map<String, dynamic> item, _ResultadoEnvio resultado) async {
     if (resultado == _ResultadoEnvio.error) return;
+    if (await _retenerSiRechazado(prefs, kStockColaRevisiones, item, resultado)) return;
     await _quitarRevisionEnviada(prefs, item);
     if (resultado == _ResultadoEnvio.sinPermiso) {
       _avisarSinPermiso(tt('lbl_revision_stock', 'Revisión del almacén'));
@@ -227,6 +238,53 @@ class StockSincronizador {
     avisosColaNotifier.value++;
   }
 
+  // ---------------------------------------------------------- «Enviar igualmente» (otros datos en el servidor)
+
+  static bool _igualmente = false;
+  static int _retenidos = 0;
+
+  /// Envía los cambios hechos con otros datos. Lo que el PC rechace por permisos no se quita: se retiene. Si algo
+  /// queda sin enviar (red, error) se recupera la identidad de antes y se volverá a preguntar. Devuelve cuántos
+  /// cambios se han retenido.
+  static Future<int> enviarIgualmente(String ip) async {
+    final enCurso = _sincronizacionEnCurso;
+    if (enCurso != null) await enCurso;
+    final prefs = await SharedPreferences.getInstance();
+    final vieja = prefs.getString(kClaveIdentidad);
+    if (vieja != null) await prefs.setString(kStockEnvioIdentidad, vieja);
+    await aceptarIdentidadServidor(prefs);
+    _igualmente = true;
+    _retenidos = 0;
+    try {
+      await sincronizarTodo(ip, silencioso: true);
+    } finally {
+      _igualmente = false;
+      await _cerrarEnvioIgualmente(prefs);
+    }
+    return _retenidos;
+  }
+
+  static Future<void> _cerrarEnvioIgualmente(SharedPreferences prefs) async {
+    final vieja = prefs.getString(kStockEnvioIdentidad);
+    if (vieja == null) return;
+    if (hayCambiosSinEnviar(prefs)) await prefs.setString(kClaveIdentidad, vieja);
+    await prefs.remove(kStockEnvioIdentidad);
+  }
+
+  /// Durante «Enviar igualmente», un rechazo por permisos retiene [elemento] en vez de quitarlo. true si lo hace.
+  static Future<bool> _retenerSiRechazado(
+      SharedPreferences prefs, String cola, Object? elemento, _ResultadoEnvio resultado) async {
+    if (!_igualmente || resultado != _ResultadoEnvio.sinPermiso) return false;
+    await retener(prefs, cola, elemento);
+    _retenidos++;
+    return true;
+  }
+
+  /// Para las pruebas: el PC ha contestado 403 a [elemento].
+  @visibleForTesting
+  static Future<bool> rechazarPrueba(SharedPreferences prefs, String cola, Object? elemento) =>
+      _retenerSiRechazado(prefs, cola, elemento, _ResultadoEnvio.sinPermiso);
+
   /// Intenta enviar ya la revisión [uid], justo después de guardarla.
   static Future<bool> intentarEnviarRevision(String ip, String uid) async {
     if (!await ConexionPC.accesible(ip)) return false;
@@ -235,6 +293,7 @@ class StockSincronizador {
     final prefs = await SharedPreferences.getInstance();
     final item = leerColaMapas(prefs, kStockColaRevisiones).where((e) => e['uid'] == uid).firstOrNull;
     if (item == null) return true;
+    if (estaRetenido(prefs, kStockColaRevisiones, item)) return false;
     final resultado = await _enviarRevision(ip, item);
     await _resolverRevision(prefs, item, resultado);
     return resultado == _ResultadoEnvio.ok;
@@ -286,10 +345,12 @@ class StockSincronizador {
       }
     }
     if (item == null) return true; // ya no está en la cola: se sincronizó por otra vía
+    if (estaRetenido(prefs, colaKey, item)) return false;
 
     final resultado = colaKey == kStockColaMovimientos
         ? await _enviarMovimiento(ip, item)
         : await _enviarMaterial(ip, item, esNuevo: colaKey == kStockColaNuevos);
+    if (await _retenerSiRechazado(prefs, colaKey, item, resultado)) return false;
     if (resultado != _ResultadoEnvio.error) {
       // ok o sinPermiso: en ambos casos se quita de la cola (si es sinPermiso
       // reintentarlo no serviría de nada) y se avisa al usuario si procede.
@@ -307,7 +368,10 @@ class StockSincronizador {
     if (!await ConexionPC.accesible(ip)) return false;
     if (!AuthService.autenticado) await AuthService.cargar();
     if (!AuthService.autenticado) return false;
+    final prefs = await SharedPreferences.getInstance();
+    if (estaRetenido(prefs, kStockColaBorrados, id)) return false;
     final resultado = await _enviarBorrado(ip, id);
+    if (await _retenerSiRechazado(prefs, kStockColaBorrados, id, resultado)) return false;
     if (resultado != _ResultadoEnvio.error) {
       await _quitarBorrados(await SharedPreferences.getInstance(), [id]);
     }
@@ -353,6 +417,8 @@ class StockSincronizador {
 
   static Future<void> _sincronizarTodo(String ip, {bool silencioso = false}) async {
     empezarIntentoPC();
+    // La app se cerró en medio de un «Enviar igualmente»
+    if (!_igualmente) await _cerrarEnvioIgualmente(await SharedPreferences.getInstance());
     // Sin conexión no se recorre ninguna cola ni se avisa a las pantallas:
     // lo guardado sigue en el móvil y se enviará en cuanto vuelva el PC.
     if (!await ConexionPC.accesible(ip, forzar: true)) return;
@@ -365,8 +431,10 @@ class StockSincronizador {
     final colaNuevos = leerColaMapas(prefs, kStockColaNuevos);
     final nuevosQuitar = <Map<String, dynamic>>[];
     for (final item in colaNuevos) {
+      if (estaRetenido(prefs, kStockColaNuevos, item)) continue;
       final resultado = await _enviarMaterial(ip, item, esNuevo: true);
       if (ConexionPC.sinConexion) break;
+      if (await _retenerSiRechazado(prefs, kStockColaNuevos, item, resultado)) continue;
       if (resultado != _ResultadoEnvio.error) nuevosQuitar.add(item);
       if (resultado == _ResultadoEnvio.sinPermiso) {
         _avisarSinPermiso(item['nombre']?.toString() ?? tt('lbl_articulo', 'Artículo'));
@@ -378,8 +446,10 @@ class StockSincronizador {
     final colaEdiciones = leerColaMapas(prefs, kStockColaEdiciones);
     final edicionesQuitar = <Map<String, dynamic>>[];
     for (final item in colaEdiciones) {
+      if (estaRetenido(prefs, kStockColaEdiciones, item)) continue;
       final resultado = await _enviarMaterial(ip, item, esNuevo: false);
       if (ConexionPC.sinConexion) break;
+      if (await _retenerSiRechazado(prefs, kStockColaEdiciones, item, resultado)) continue;
       if (resultado != _ResultadoEnvio.error) edicionesQuitar.add(item);
       if (resultado == _ResultadoEnvio.sinPermiso) {
         _avisarSinPermiso(item['nombre']?.toString() ?? tt('lbl_articulo', 'Artículo'));
@@ -391,8 +461,10 @@ class StockSincronizador {
     final colaMovimientos = leerColaMapas(prefs, kStockColaMovimientos);
     final movimientosQuitar = <Map<String, dynamic>>[];
     for (final item in colaMovimientos) {
+      if (estaRetenido(prefs, kStockColaMovimientos, item)) continue;
       final resultado = await _enviarMovimiento(ip, item);
       if (ConexionPC.sinConexion) break;
+      if (await _retenerSiRechazado(prefs, kStockColaMovimientos, item, resultado)) continue;
       if (resultado != _ResultadoEnvio.error) movimientosQuitar.add(item);
       if (resultado == _ResultadoEnvio.sinPermiso) {
         _avisarSinPermiso(tt('lbl_movimiento_stock', 'Movimiento de stock'));
@@ -402,6 +474,7 @@ class StockSincronizador {
 
     // 3b. Revisiones diarias del almacén
     for (final item in leerColaMapas(prefs, kStockColaRevisiones)) {
+      if (estaRetenido(prefs, kStockColaRevisiones, item)) continue;
       final resultado = await _enviarRevision(ip, item);
       if (ConexionPC.sinConexion) break;
       await _resolverRevision(prefs, item, resultado);
@@ -411,8 +484,10 @@ class StockSincronizador {
     final colaBorrados = leerColaIds(prefs, kStockColaBorrados);
     final borradosQuitar = <int>[];
     for (final id in colaBorrados) {
+      if (estaRetenido(prefs, kStockColaBorrados, id)) continue;
       final resultado = await _enviarBorrado(ip, id);
       if (ConexionPC.sinConexion) break;
+      if (await _retenerSiRechazado(prefs, kStockColaBorrados, id, resultado)) continue;
       if (resultado != _ResultadoEnvio.error) borradosQuitar.add(id);
       if (resultado == _ResultadoEnvio.sinPermiso) {
         _avisarSinPermiso(tt('msg_borrado_articulo', 'Borrado de artículo'));

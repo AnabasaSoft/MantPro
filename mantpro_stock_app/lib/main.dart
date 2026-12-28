@@ -35,6 +35,7 @@ import 'servicio_conexion.dart';
 import 'conexion_segura.dart';
 import 'aviso_certificado.dart';
 import 'api.dart';
+import 'identidad_datos.dart';
 import 'rutas_servidor.dart';
 import 'sincronizador.dart';
 import 'almacenes.dart';
@@ -89,6 +90,70 @@ void _alDenegarPermiso() {
     ),
   );
   permisoDenegadoNotifier.value = [];
+}
+
+// Cambios sin enviar hechos con otros datos (ver identidad_datos.dart): nunca se envían ni se borran solos.
+bool _datosDistintosAbierto = false;
+DateTime? _datosDistintosAplazado;   // cerrado sin elegir: no se repite en cada envío
+
+Future<void> _alDatosDistintos() async {
+  if (_datosDistintosAbierto || !AuthService.autenticado) return;
+  final aplazado = _datosDistintosAplazado;
+  if (aplazado != null && DateTime.now().difference(aplazado) < const Duration(minutes: 5)) return;
+  final prefs = await SharedPreferences.getInstance();
+  if (_datosDistintosAbierto || !datosDistintos(prefs, hayPendientes: hayCambiosSinEnviar(prefs))) return;
+  final context = navigatorKeyStock.currentState?.overlay?.context;
+  if (context == null || !context.mounted) return;
+  _datosDistintosAbierto = true;
+  final n = '${contarCambiosSinEnviar(prefs)}';
+  try {
+    final enviar = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        content: Text(t('datos_distintos_msg').replaceAll('{n}', n)),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: Text(t('btn_cancelar'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('datos_descartar'))),
+          TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('datos_enviar_igualmente'))),
+        ],
+      ),
+    );
+    if (enviar == true) {
+      final ip = prefs.getString('pc_ip_url');
+      if (ip == null) return;
+      final retenidos = await StockSincronizador.enviarIgualmente(ip);
+      final ctx = navigatorKeyStock.currentState?.overlay?.context;
+      if (retenidos > 0 && ctx != null && ctx.mounted) {
+        await showDialog(
+          context: ctx,
+          builder: (ctx) => AlertDialog(
+            content: Text(t('datos_retenidos_msg').replaceAll('{n}', '$retenidos')),
+            actions: [TextButton(onPressed: () => Navigator.pop(ctx), child: Text(tt('btn_aceptar', 'Aceptar')))],
+          ),
+        );
+      }
+      return;
+    }
+    if (enviar == false && context.mounted) {
+      final seguro = await showDialog<bool>(
+        context: context,
+        builder: (ctx) => AlertDialog(
+          content: Text(t('datos_descartar_confirmar').replaceAll('{n}', n)),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: Text(t('btn_cancelar'))),
+            TextButton(onPressed: () => Navigator.pop(ctx, true), child: Text(t('datos_descartar'))),
+          ],
+        ),
+      );
+      if (seguro == true) {
+        await descartarCambiosSinEnviar();
+        return;
+      }
+    }
+    _datosDistintosAplazado = DateTime.now();
+  } finally {
+    _datosDistintosAbierto = false;
+  }
 }
 
 // Aviso de revisiones descartadas porque su almacén se borró en el PC. El aviso se guarda
@@ -691,6 +756,12 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.addPostFrameCallback((_) => comprobarActualizacionGitHub(context));
     avisosColaNotifier.addListener(mostrarAvisosCola);
     WidgetsBinding.instance.addPostFrameCallback((_) => mostrarAvisosCola());
+    // Cambios sin enviar hechos con otros datos (al entrar, al abrir la app o al enviar): se pregunta.
+    datosDistintosNotifier.addListener(_alDatosDistintos);
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      _datosDistintosAplazado = null;
+      _alDatosDistintos();
+    });
     // Igual que en mantenimiento_app: se reevalúa siempre que se abre la
     // pantalla principal y cada vez que se sincronizan datos, sin depender de
     // que en ese momento haya sesión o PC vinculado (se basa en la caché
@@ -759,6 +830,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
     WidgetsBinding.instance.removeObserver(this);
     datosSincronizadosNotifier.removeListener(_alSincronizarDatos);
     avisosColaNotifier.removeListener(mostrarAvisosCola);
+    datosDistintosNotifier.removeListener(_alDatosDistintos);
     almacenElegidoNotifier.removeListener(_alSincronizarDatos);
     _pararTemporizadores();
     _sincronizando.dispose();

@@ -186,6 +186,7 @@ estables. Els canvis de cada versió són a [CHANGELOG.md](CHANGELOG.md).
 - **🔍 Sistema de cerca**: cerca avançada per dates, etiquetes i contingut
 - **👤 Filtre per tècnic**: filtra l'historial i les exportacions (PDF, CSV i Excel) per la persona que va fer el treball
 - **📦 Còpia i restauració**: còpia manual completa (BD + fotos) triant on desar-la, còpia automàtica incremental en tancar, cada cert temps i després de rebre dades d'un mòbil, amb carpeta externa i prova de restauració (vegeu [Còpies de seguretat](#-còpies-de-seguretat)), i restauració amb barra de progrés, amb el submenú `Arxiu > Restaurar` per triar entre qualsevol còpia manual o anar directament a les còpies automàtiques. Les còpies es poden **xifrar amb contrasenya** (`Arxiu > 🔒 Contrasenya de les còpies…`)
+- **📦 Exportar i importar-ho tot**: exportació completa de l'empresa a un fitxer `.mantpro` xifrat amb contrasenya per portar-la a un altre PC; la importació substitueix totes les dades, amb una còpia de seguretat completa prèvia (només administradors)
 - **🏷️ Sistema d'etiquetes**: classificació amb etiquetes (Urgent, Elèctric, Mecànic, Preventiu)
 - **🔨 Tasques pendents**: gestió de treballs pendents (crear, completar, editar, eliminar) i **assignació a un tècnic concret**
 - **🚦 Prioritat dels pendents**: cada treball pendent té una prioritat (Baixa, Mitjana, Alta o Crítica) per decidir quin atacar primer, amb el seu color a la llista; també s'hi poden adjuntar fotos a la seva col·lecció
@@ -955,6 +956,7 @@ MantPro és i continuarà sent **gratuït i de codi obert**: tot el que s'explic
 - **Anuncis del servei**: els avisos de MantPro Cloud (per exemple, un tall programat) surten al PC, a MantPro Web i a les apps fins que cada usuari prem «Entès».
 - **Prova gratuïta de 30 dies.**
 - **Llicència i espai a la vista**: a `Eines` > `☁️ MantPro Cloud…` veus l'espai que fa servir el teu pla i tens botons per pagar la llicència i comprar més espai; MantPro avisa els administradors si la llicència caduca o si queda poc espai.
+- **Si la llicència caduca:** durant 60 dies pots consultar i exportar totes les teves dades. Després el compte se **suspèn** i no es pot iniciar sessió (MantPro Web, el PC ni els mòbils pel núvol) fins que es renovi: en intentar-ho et porta a pagar. La suspensió només afecta MantPro Cloud: el PC i els mòbils per wifi continuen funcionant.
 - **MantPro Web, sense instal·lar res:** entra des del navegador del PC de l'oficina o d'una tauleta a [app.mantpro-cloud.com](https://app.mantpro-cloud.com) amb el nom de la teva empresa i el teu usuari i contrasenya de MantPro (els mateixos del PC), amb els mateixos permisos i seus. Té les mateixes pestanyes, menús i botons que el PC, i el que s'hi faci arriba als PC i als mòbils, i a l'inrevés; la pantalla s'actualitza sola quan algú canvia alguna cosa.
 - **Prova-la sense registrar-te:** a [app.mantpro-cloud.com/demo](https://app.mantpro-cloud.com/demo) reps una còpia privada d'una empresa d'exemple (usuaris demo, ana, jon, marta i operario, contrasenya `demo`). Crea, edita i esborra el que vulguis: no es desa res i la còpia s'esborra sola al cap de 2 hores.
 

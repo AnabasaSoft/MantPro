@@ -154,12 +154,27 @@ Cada contador mostra a súa última lectura e o uso medio por día. A lectura qu
 <li><b>📥 Importar dende Excel/CSV…:</b> trae máquinas, artigos, avisos, usuarios, pendentes e historial de traballos antigo dende unha folla de cálculo. Podes descargar un modelo e revisar unha vista previa fila a fila, e antes de importar gárdase unha copia de seguranza.</li>
 <li><b>📤 Exportar:</b> o historial a PDF (co logotipo da túa empresa, se o pos en <i>Opcións PDF</i>), CSV ou Excel, con filtro por técnico.</li>
 </ul>
-<h3>📦 Exportar todo e importar todo</h3>
+<h3>📦 Exportar todo e importar todo (non é o mesmo que o backup e Restaurar)</h3>
+<p><b>Son dúas cousas distintas.</b> O backup e «Restaurar» serven para volver atrás neste mesmo PC. Exportar e importar todo serve para <b>levar a empresa a outro sitio</b>.</p>
+<p><b>💾 Backup e ♻️ Restaurar</b> (este PC)</p>
 <ul>
-<li><b>Exportar todo…</b> garda nun único ficheiro <code>.mantpro</code> todos os datos: usuarios, máquinas, traballos, avisos, pendentes, almacén, compras, axustes compartidos, fotos, documentos e logotipo. Serve para pasar a empresa a outro ordenador. Non inclúe os móbiles vinculados nin as sesións.</li>
-<li>O ficheiro vai cifrado co contrasinal que escollas (mínimo 8 caracteres). <b>Sen el non se pode abrir e non se pode recuperar.</b></li>
-<li><b>Importar todo…</b> <b>substitúe todo</b> o que haxa no PC polo do ficheiro. Antes garda unha copia de seguranza completa; despois hai que volver entrar e vincular de novo os móbiles co QR (sincronízaos antes). Se o PC usa MantPro Cloud, tamén se substitúen os datos da nube.</li>
+<li><b>Para que:</b> volver atrás se hai un erro, un borrado ou unha avaría.</li>
+<li><b>Como:</b> fanse soas (copias automáticas) ou a man.</li>
+<li><b>Que garda:</b> as bases de datos tal cal, con as fotos e os documentos. Vai cifrada co contrasinal das copias, se o tes.</li>
+<li><b>Ao restaurar:</b> o PC volve <b>exactamente</b> a como estaba nese momento, con sesións, móbiles vinculados e axustes.</li>
+<li><b>Con MantPro Cloud:</b> despois de restaurar, non se sincroniza ata recuperar os datos desde a nube, para non sobrescribila con datos vellos.</li>
 </ul>
+<p><b>📦 Exportar todo e Importar todo</b> (levar a empresa a outro sitio)</p>
+<ul>
+<li><b>Para que:</b> pasar a empresa a outro PC, a un PC novo ou a MantPro Cloud (ou ao revés).</li>
+<li><b>Como:</b> un único ficheiro <code>.mantpro</code>, <b>sempre cifrado</b> co contrasinal que escolles ao exportar (mínimo 8 caracteres). <b>Sen el non se pode abrir nin recuperar.</b></li>
+<li><b>Que garda:</b> todos os datos da empresa en formato aberto (JSON), máis fotos, documentos, adxuntos e logotipo. <b>Non garda</b> as sesións, os móbiles vinculados nin os axustes propios deste PC (idioma, porto…). Os contrasinais dos usuarios seguen valendo.</li>
+<li><b>Ao importar:</b> <b>substitúe todo</b> o que haxa no destino. Antes faise unha copia de seguranza completa automática, que se pode recuperar con «Restaurar…». Os móbiles hai que vinculalos de novo co QR; os cambios que tivesen sen enviar envíanse sós ao volver vinculalos (se os datos importados son doutra empresa, o móbil pregunta antes que facer con eles).</li>
+<li>Sen MantPro Cloud, o que chegue ao PC antigo despois de exportar non vai no ficheiro: exporta xusto antes de importar. A memoria do que xa enviaron os móbiles só se substitúe onde se importa.</li>
+<li><b>Con MantPro Cloud:</b> se o destino está conectado, o importado súbese á nube e chega aos demais equipos.</li>
+<li><b>Quen:</b> só administradores.</li>
+</ul>
+<p><b>Cal uso?</b> Para protegerte de erros ou avarías, usa os <b>backups</b> (automáticos). Para cambiar de PC ou pasar a empresa á nube ou desde a nube, usa <b>Exportar todo / Importar todo</b>. Un ficheiro <code>.mantpro</code> <b>non substitúe</b> as copias automáticas.</p>
 
 <h2><a name="herramientas"></a>🛠️ Menú Ferramentas</h2>
 <ul>
@@ -220,6 +235,7 @@ Cada contador mostra a súa última lectura e o uso medio por día. A lectura qu
 <h2><a name="nube"></a>🌐 MantPro Cloud e MantPro Web</h2>
 <ul>
 <li><b>MantPro Cloud</b> é un servizo opcional e de pago: varios PC cos mesmos datos, móbiles que sincronizan desde calquera sitio (4G ou calquera wifi), fotos na nube e copias fóra da planta. Actívase en <i>Ferramentas → ☁️ MantPro Cloud…</i> (só administradores), onde tamén se ven a licenza e o espazo usado.</li>
+<li><b>Se a licenza caduca:</b> durante 60 días podes consultar e exportar todos os teus datos. Despois a conta <b>suspéndese</b> e non se pode iniciar sesión (MantPro Web, o PC nin os móbiles pola nube) ata renovar: ao intentalo lévache a pagar. A suspensión só afecta a MantPro Cloud: o PC e os móbiles por wifi seguen funcionando.</li>
 <li><b>MantPro Web</b>: con MantPro Cloud pódese usar MantPro desde o navegador, sen instalar nada, en <b>app.mantpro-cloud.com</b>. Éntrase co <b>nome da empresa</b> e o <b>usuario e contrasinal de MantPro</b> (os mesmos deste PC), cos mesmos permisos e sedes.</li>
 <li>Ten as mesmas lapelas, menús e botóns que este PC. O que se fai na web chega aos PC e aos móbiles ao sincronizar, e o que fan eles chega á web; a pantalla actualízase soa cando alguén cambia algo.</li>
 <li>Nunha tableta: toca dúas veces unha fila para abrila e mantena premida para ver o seu menú (como o dobre clic e o botón dereito). As caixas de cada fila serven para escoller varias.</li>
