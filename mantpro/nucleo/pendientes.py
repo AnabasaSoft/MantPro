@@ -447,8 +447,9 @@ def descripcion_editada(original, detalles, foto=MANTENER, fotos=MANTENER, carpe
 
 def editar(db, usuario, pendiente_id, titulo, detalles, prioridad="Media", asignado_id=MANTENER,
            especialidad_id=MANTENER, checklist_id=MANTENER, sede_id=None, foto=MANTENER, fotos=MANTENER,
-           carpeta_fotos=None, maquina_id=MANTENER):
-    """Guarda los cambios de un pendiente. [maquina_id]: MANTENER no la toca, None la quita y un id la pone (debe
+           carpeta_fotos=None, maquina_id=MANTENER, en_papelera=None):
+    """Guarda los cambios de un pendiente. Las fotos que se quitan van a la papelera; sus ids se añaden a la lista
+    [en_papelera]. [maquina_id]: MANTENER no la toca, None la quita y un id la pone (debe
     existir y ser de una sede que el usuario ve; si cambia, el pendiente pasa a la sede de la máquina y eso
     prevalece sobre [sede_id]; si no cambia pero [sede_id] manda el pendiente a otra sede, la máquina se quita). La asignación y la especialidad de un pendiente que ya existe solo
     las cambia un administrador (un técnico las fija al crearlo). [sede_id]: la sede nueva (None = no cambia)."""
@@ -487,8 +488,13 @@ def editar(db, usuario, pendiente_id, titulo, detalles, prioridad="Media", asign
                                                     refs=_fotos.refs_en(fila[2]))
     titulo = _fotos.guardar_descripcion_segura(db, usuario, titulo)
     extra = {"maquina_id": maquina_id} if maquina_id is not MANTENER else {}
+    fotos_quitadas = papelera.apuntar_fotos(usuario, "pendiente", pendiente_id, fila[2] or "", descripcion)
     if not db.actualizar_pendiente(pendiente_id, titulo, descripcion, prioridad, especialidad_id, **extra):
+        for pid in fotos_quitadas:
+            papelera.descartar(pid)
         raise ValueError("no_guardado")
+    if en_papelera is not None:
+        en_papelera.extend(fotos_quitadas)
     if checklist_id is not MANTENER:
         checklists.asignar("pendiente", pendiente_id, checklist_id)
     if sede_id is not None:
@@ -788,6 +794,7 @@ def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=N
         detalle = f"Lista de comprobación: {lista[1]} — " + ", ".join(
             f"{v} {k}" for k, v in checklists.recuento(checklists.normalizar_items(lista[0])).items() if v)
     checklists.borrar_borrador(checklists.clave_borrador("pendiente", pendiente_id))   # ya no hay lista a medias
+    papelera.mover_fotos("pendiente", pendiente_id, "trabajo", tarea_id)     # las fotos de la papelera, con él
     adjuntos.pasar_a_trabajo(pendiente_id, tarea_id)        # sus adjuntos, al trabajo (antes de borrar el pendiente)
     db.borrar_pendiente(pendiente_id, motivo="completar", detalle=detalle)
     return tarea_id

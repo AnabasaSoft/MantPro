@@ -186,11 +186,121 @@ Future<void> _encolar(SharedPreferences prefs, Map<String, dynamic> entrada, int
       'titulo': entrada['titulo'] ?? '',
       'fecha_borrado': entrada['fecha_borrado'],
       'elemento': _elementoDeCache(entrada, idTemp),
+      if (entrada['tipo'] == 'foto') 'foto': entrada['foto'],
     });
     await _guardar(prefs, kColaRestaurarPapelera, cola);
   }
   await _guardar(prefs, kPapeleraCache, listaPapelera(prefs, kPapeleraCache)..removeWhere((e) => e['uuid'] == entrada['uuid']));
   await superponerRestaurados(prefs);
+}
+
+// ---------------------------------------------------------------- fotos sueltas
+
+/// [texto] (descripción o detalles) con la foto [nombre] de vuelta: en su sitio («antes»/«despues») si está libre y,
+/// si no, en la colección. Igual que `fotos.con_foto_repuesta` del PC.
+String textoConFoto(String texto, String nombre, String campo) {
+  if (_saleEn(texto, nombre)) return texto;
+  final marca = const {'antes': 'FOTO', 'despues': 'FOTO_DESPUES'}[campo];
+  if (marca != null && !texto.contains('[$marca:')) return '${texto.trimRight()}\n[$marca: $nombre]';
+  return _conGaleria(texto, [..._galeria(texto), nombre]);
+}
+
+/// [texto] sin la foto [nombre] (lo que se deshace si el PC no la restaura).
+String textoSinFoto(String texto, String nombre) {
+  var t = texto;
+  for (final marca in const ['FOTO', 'FOTO_DESPUES']) {
+    t = t.replaceAll(RegExp('\\n?\\[$marca:\\s*${RegExp.escape(nombre)}\\s*\\]'), '');
+  }
+  return _galeria(t).contains(nombre) ? _conGaleria(t, _galeria(t)..remove(nombre)) : t;
+}
+
+final RegExp _reGaleria = RegExp(r'\n?\[FOTOS:\s*(.*?)\]');
+
+List<String> _galeria(String texto) =>
+    _reGaleria.firstMatch(texto)?.group(1)!.split(',').map((e) => e.trim()).where((e) => e.isNotEmpty).toList() ?? [];
+
+String _conGaleria(String texto, List<String> nombres) {
+  final t = texto.replaceAll(_reGaleria, '').trimRight();
+  if (nombres.isEmpty) return t;
+  return '$t${t.isEmpty ? '' : '\n'}[FOTOS: ${nombres.join(', ')}]';
+}
+
+bool _saleEn(String texto, String nombre) =>
+    _galeria(texto).contains(nombre) ||
+    RegExp('\\[(FOTO|FOTO_DESPUES):\\s*${RegExp.escape(nombre)}\\s*\\]').hasMatch(texto);
+
+/// Un trabajo de la caché del historial (ver `mapaHistorialDeApi`) con la foto puesta o quitada.
+Map<String, dynamic> _trabajoConFoto(Map<String, dynamic> m, String nombre, String campo, bool poner) {
+  final galeria = [for (final x in (m['serverFotosExtra'] as List? ?? const [])) '$x'];
+  final sale = m['serverImageName'] == nombre || m['serverImageNameDespues'] == nombre || galeria.contains(nombre);
+  if (poner && !sale) {
+    final hueco = const {'antes': 'serverImageName', 'despues': 'serverImageNameDespues'}[campo];
+    if (hueco != null && '${m[hueco] ?? ''}'.isEmpty) {
+      m[hueco] = nombre;
+    } else {
+      galeria.add(nombre);
+    }
+  } else if (!poner) {
+    for (final hueco in const ['serverImageName', 'serverImageNameDespues']) {
+      if (m[hueco] == nombre) m[hueco] = null;
+    }
+    galeria.remove(nombre);
+  }
+  m['serverFotosExtra'] = galeria;
+  final original = m['imagePath'];
+  if (original is String && original.contains('[')) {
+    m['imagePath'] = poner ? textoConFoto(original, nombre, campo) : textoSinFoto(original, nombre);
+  }
+  return m;
+}
+
+/// Pone (o quita) la foto restaurada en lo que el móvil tiene guardado de su trabajo o pendiente, también en los
+/// cambios aún sin enviar (van detrás de la restauración y, sin ella, la volverían a quitar).
+/// Con [colas] en false solo se toca la caché (lo que se refresca al sincronizar), no los cambios sin enviar.
+Future<void> ponerFoto(SharedPreferences prefs, Object? foto, {bool poner = true, bool colas = true}) async {
+  if (foto is! Map || foto['padre'] is! Map) return;
+  final padre = foto['padre'] as Map, id = padre['id'];
+  final nombre = '${foto['nombre']}', campo = '${foto['campo']}';
+  if (id == null) return;          // el trabajo o pendiente no está: lo dirá el PC
+
+  Future<void> cambiar(String clave, void Function(Map<String, dynamic>) cambio) async {
+    if (prefs.getString(clave) == null) return;
+    final lista = _lista(prefs, clave);
+    var hay = false;
+    for (var i = 0; i < lista.length; i++) {
+      final e = lista[i];
+      if (e is Map && mismoIdCola(e['id'], id)) {
+        final m = Map<String, dynamic>.from(e);
+        cambio(m);
+        lista[i] = m;
+        hay = true;
+      }
+    }
+    if (hay) await _guardar(prefs, clave, lista);
+  }
+
+  void enDetalles(Map<String, dynamic> m) {
+    final texto = m['detalles'];
+    if (texto is String) m['detalles'] = poner ? textoConFoto(texto, nombre, campo) : textoSinFoto(texto, nombre);
+  }
+
+  if (padre['tipo'] == 'pendiente') {
+    for (final c in ['trabajos_pc', if (colas) ...['cola_ediciones', 'cola_salida']]) {
+      await cambiar(c, enDetalles);
+    }
+    return;
+  }
+  for (final c in ['historial_cache', ...prefs.getKeys().where((k) => k.startsWith('historial_maquina_'))]) {
+    await cambiar(c, (m) => _trabajoConFoto(m, nombre, campo, poner));
+  }
+  if (!colas) return;
+  await cambiar('historial_cola_ediciones', (m) {
+    final lista = m['fotosExtraMantener'];
+    if (lista is! List) return;
+    final nombres = [for (final x in lista) '$x']..remove(nombre);
+    if (poner) nombres.add(nombre);      // el PC solo conserva de esta lista las que ya son de la colección
+    m['fotosExtraMantener'] = nombres;
+  });
 }
 
 Future<void> _quitarLocal(SharedPreferences prefs, Object? id) =>
@@ -265,7 +375,8 @@ Future<void> superponerRestaurados(SharedPreferences prefs) async {
       _lista(prefs, c.key).any((e) => mismoIdCola(e is Map ? e['id'] : e, id)));
   for (final r in listaPapelera(prefs, kColaRestaurarPapelera)) {
     final elemento = r['elemento'], tipo = '${r['tipo']}';
-    if (elemento is! Map || consumido(tipo, r['idTemp'])) continue;
+    if (tipo == 'foto') await ponerFoto(prefs, r['foto']);
+    if (elemento is! Map || !kCachePorTipo.containsKey(tipo) || consumido(tipo, r['idTemp'])) continue;
     await _insertar(prefs, kCachePorTipo[tipo]!, Map<String, dynamic>.from(elemento));
   }
   for (final l in listaPapelera(prefs, kPapeleraLocal)) {
@@ -315,7 +426,12 @@ Future<List<FalloRestaurar>> descartarRecuperaciones(SharedPreferences prefs) as
 /// Guarda la lista recién bajada del servidor y la cruza con las copias locales. Devuelve de lo que hay que avisar.
 Future<List<FalloRestaurar>> reconciliarPapelera(SharedPreferences prefs, List<dynamic> bajadas) async {
   final fallos = <FalloRestaurar>[];
-  var entradas = bajadas.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+  // Lo de un tipo que esta versión no conoce no se enseña (lo traerá un PC más nuevo)
+  var entradas = bajadas
+      .whereType<Map>()
+      .map((e) => Map<String, dynamic>.from(e))
+      .where((e) => e['tipo'] == 'foto' || kCachePorTipo.containsKey(e['tipo']))
+      .toList();
   final enCola = {for (final r in listaPapelera(prefs, kColaRestaurarPapelera)) r['uuid_entrada']};
   entradas.removeWhere((e) => enCola.contains(e['uuid']));
   await _guardar(prefs, kPapeleraCache, entradas);
@@ -387,6 +503,7 @@ Future<void> _apuntarEnMapa(SharedPreferences prefs, String tipo, Object? tempor
 
 /// ¿Queda alguna cola o caché con ese id?
 bool _referenciado(SharedPreferences prefs, String tipo, String id) {
+  if (!kCachePorTipo.containsKey(tipo)) return false;
   bool es(Object? x) => '${x is Map ? x['id'] : x}' == id;
   final listas = [
     for (final c in kTipoDeCola.entries)
@@ -427,6 +544,7 @@ Future<void> podarMapa(SharedPreferences prefs, {DateTime? ahora}) async {
 /// Devuelve cuántos cambios sin enviar se han descartado.
 Future<int> _renombrar(SharedPreferences prefs, String tipo, String viejo, int? nuevo, String? uuid) async {
   var descartados = 0;
+  if (!kCachePorTipo.containsKey(tipo)) return descartados;   // un tipo que esta versión no conoce: se ignora
   bool esEl(Object? id) => '$id' == viejo;
 
   // [texto]: el id se guarda como texto en esa cola.
@@ -527,7 +645,7 @@ Future<List<String>> aplicarMapa(SharedPreferences prefs) async {
 typedef RespuestaRestaurar = ({int codigo, String cuerpo});
 
 /// Resultado de una restauración que no se ha podido hacer (para avisar al usuario). [resultado]: el del servidor
-/// («no_existe», «caducada», «sin_permiso», «error»), «rechazada» (403/400, con el [motivo] del servidor),
+/// («no_existe», «caducada», «sin_permiso», «error», «padre_no_existe»), «rechazada» (403/400, con el [motivo] del servidor),
 /// «pc_antiguo» (404/405: el PC no tiene papelera), «sin_confirmar» (su entrada nunca apareció) o «descartados»
 /// (cambios sobre algo que no se restauró).
 class FalloRestaurar {
@@ -557,7 +675,9 @@ Future<List<FalloRestaurar>> enviarRestauraciones(SharedPreferences prefs,
     {required Future<RespuestaRestaurar?> Function(Map<String, dynamic> entrada) enviar,
     bool Function(Map<String, dynamic> entrada)? apartar}) async {
   final fallos = <FalloRestaurar>[];
-  for (final r in listaPapelera(prefs, kColaRestaurarPapelera)) {
+  // Las fotos, detrás: si van con el trabajo o pendiente del que eran, este tiene que estar ya.
+  final cola = listaPapelera(prefs, kColaRestaurarPapelera);
+  for (final r in [...cola.where((r) => r['tipo'] != 'foto'), ...cola.where((r) => r['tipo'] == 'foto')]) {
     final res = await enviar(r);
     if (res == null) break;
     String? resultado, motivo;
@@ -585,7 +705,12 @@ Future<List<FalloRestaurar>> enviarRestauraciones(SharedPreferences prefs,
     }
     final bien = resultado == 'restaurado';
     if (const ['sin_permiso', 'rechazada', 'pc_antiguo'].contains(resultado) && (apartar?.call(r) ?? false)) continue;
-    await _apuntarEnMapa(prefs, '${r['tipo']}', r['idTemp'], id, uuid, r['titulo']);
+    if (r['tipo'] != 'foto') {
+      await _apuntarEnMapa(prefs, '${r['tipo']}', r['idTemp'], id, uuid, r['titulo']);
+    } else if (!bien) {
+      // «no_existe»: puede que el PC aún no tenga el fichero; lo apuntado sin enviar se queda como está
+      await ponerFoto(prefs, r['foto'], poner: false, colas: resultado != 'no_existe');
+    }
     if (!bien) fallos.add(FalloRestaurar('${r['titulo'] ?? ''}', resultado, motivo));
     for (final t in await aplicarMapa(prefs)) {
       fallos.add(FalloRestaurar(t, 'descartados'));

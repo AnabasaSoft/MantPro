@@ -63,6 +63,33 @@ def con_fotos_galeria(texto, nombres):
     return texto
 
 
+def quitadas(antes, despues):
+    """Las fotos que una edición ha quitado: [(nombre, «antes»|«despues»|«galeria»)] de las marcas de [antes] cuyo
+    fichero ya no sale en ninguna marca de [despues] (moverla de sitio no es quitarla)."""
+    quedan = set(_nombres_de_todas(despues))
+    res, vistas = [], set()
+    halladas = [(m.group(2).split("]")[0].strip(), "antes" if m.group(1) == "FOTO" else "despues")
+                for m in re.finditer(r"\[(FOTO|FOTO_DESPUES):\s*(.*?)\]", antes or "")]
+    halladas += [(f.strip(), "galeria") for m in _RE_GALERIA.finditer(antes or "") for f in m.group(1).split(",")]
+    for nombre, campo in halladas:
+        if nombre and nombre not in quedan and nombre not in vistas:
+            vistas.add(nombre)
+            res.append((nombre, campo))
+    return res
+
+
+def con_foto_repuesta(texto, nombre, campo):
+    """[texto] con la foto [nombre] de vuelta: en su sitio («antes»/«despues») si está libre y, si no, en la colección.
+    Si ya sale en el texto, no cambia."""
+    texto = texto or ""
+    if nombre in _nombres_de_todas(texto):
+        return texto
+    marca = {"antes": "FOTO", "despues": "FOTO_DESPUES"}.get(campo)
+    if marca and not re.search(rf"\[{marca}:", texto):
+        return texto.rstrip() + f"\n[{marca}: {nombre}]"
+    return con_fotos_galeria(texto, fotos_galeria(texto) + [nombre])
+
+
 def quitar_marcas_foto(texto):
     """Quita del texto todas las marcas de foto ([FOTO:], [FOTO_DESPUES:],
     [FOTOS:]) y la de referencia [REF:], para mostrarlo."""

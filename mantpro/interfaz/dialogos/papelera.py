@@ -22,18 +22,31 @@
 Todos los usuarios con acceso la ven (un técnico, solo lo que ha borrado él); eliminar definitivamente, vaciarla y
 cambiar los días que se guarda es cosa del administrador."""
 
-from PyQt6.QtCore import Qt
+import os
+
+from PyQt6.QtCore import QSize, Qt
+from PyQt6.QtGui import QIcon
 from PyQt6.QtWidgets import (QAbstractItemView, QComboBox, QDialog, QHBoxLayout, QHeaderView, QLabel, QMessageBox,
                              QPushButton, QSpinBox, QTableWidget, QTableWidgetItem, QVBoxLayout)
 
 from ...idiomas import formato_fecha_localizada, t
-from ..comun import tt
-from ...nucleo import papelera, usuarios
+from ..comun import pixmap_de, tt
+from ...nucleo import papelera, seguridad, usuarios
 
 
 def nombres_tipo():
     return {"trabajo": tt("papelera_tipo_trabajo", "Trabajo"), "pendiente": tt("papelera_tipo_pendiente", "Pendiente"),
-            "aviso": tt("papelera_tipo_aviso", "Aviso")}
+            "aviso": tt("papelera_tipo_aviso", "Aviso"), "foto": tt("papelera_tipo_foto", "Foto")}
+
+
+def miniatura(nombre):
+    """El icono de la foto [nombre] de la carpeta de fotos (nulo si es un vídeo o no está)."""
+    ruta = os.path.join(papelera.carpeta_fotos(), nombre or "")
+    if not nombre or seguridad.es_video(nombre) or not os.path.isfile(ruta):
+        return QIcon()
+    pixmap = pixmap_de(ruta)
+    return QIcon() if pixmap.isNull() else QIcon(
+        pixmap.scaled(64, 64, Qt.AspectRatioMode.KeepAspectRatio, Qt.TransformationMode.SmoothTransformation))
 
 
 def fecha_hora(fecha_borrado):
@@ -76,6 +89,7 @@ class DialogoPapelera(QDialog):
         self.tabla.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.tabla.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.tabla.setAlternatingRowColors(True)
+        self.tabla.setIconSize(QSize(64, 64))
         self.tabla.verticalHeader().setVisible(False)
         cab = self.tabla.horizontalHeader()
         cab.setSectionResizeMode(1, QHeaderView.ResizeMode.Stretch)
@@ -118,7 +132,11 @@ class DialogoPapelera(QDialog):
                 item = QTableWidgetItem(valor)
                 if col == 0:
                     item.setData(Qt.ItemDataRole.UserRole, e["id"])
+                elif col == 1 and e["tipo"] == "foto":
+                    item.setIcon(miniatura(e["nombre"]))
                 self.tabla.setItem(fila, col, item)
+            # las filas con miniatura, más altas
+            self.tabla.setRowHeight(fila, 70 if e["tipo"] == "foto" else self.tabla.verticalHeader().defaultSectionSize())
         self.lbl_vacia.setVisible(not entradas)
         self.tabla.setVisible(bool(entradas))
 
@@ -135,14 +153,17 @@ class DialogoPapelera(QDialog):
         ids = self._ids()
         if not ids:
             return
+        motivos = set()
         try:
-            n, saltados = papelera.restaurar(self.db, usuarios.SESION_ACTUAL, ids)
+            n, saltados = papelera.restaurar(self.db, usuarios.SESION_ACTUAL, ids, motivos)
         except ValueError as e:
             QMessageBox.warning(self, t("aviso"), papelera.texto_error(str(e)))
             return
         if saltados:
-            QMessageBox.information(self, t("aviso"), tt(
-                "papelera_msg_saltados", "{n} elemento(s) no se han podido restaurar (no tienes permiso o ya no están).").format(n=saltados))
+            aviso = tt("papelera_msg_saltados", "{n} elemento(s) no se han podido restaurar (no tienes permiso o ya no están).").format(n=saltados)
+            if "padre_no_existe" in motivos:
+                aviso += "\n\n" + tt("papelera_err_padre_no_existe", "Restaura antes el trabajo o pendiente al que pertenece la foto.")
+            QMessageBox.information(self, t("aviso"), aviso)
         self.cargar()
         if n:
             self._refrescar_ventana()

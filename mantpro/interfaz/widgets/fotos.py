@@ -461,7 +461,7 @@ class DialogoDibujarFoto(QDialog):
         self.resize(1000, 760)
         self.ruta_resultado = None
         l = QVBoxLayout(self)
-        ayuda = QLabel(tt("lbl_dibujar_ayuda", "Dibuja con el ratón sobre la foto. Al guardar se añade como una foto nueva; la original no se cambia."))
+        ayuda = QLabel(tt("lbl_dibujar_ayuda", "Dibuja con el ratón sobre la foto. Al guardar se añade como una foto nueva; si sustituye a la original en su sitio, la original queda en la papelera."))
         ayuda.setWordWrap(True); l.addWidget(ayuda)
         self.lienzo = _LienzoDibujo(imagen_de(ruta), self)
         l.addWidget(self.lienzo, 1)

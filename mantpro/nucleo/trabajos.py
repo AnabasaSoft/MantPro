@@ -213,7 +213,7 @@ def _descompletar_aviso(db, fecha, descripcion, tarea_id=None):
 
 def editar(db, usuario, tarea_id, fecha, texto, tags="", maquina_id=None, horas_paro=None, autor_id=MANTENER,
            repuestos=MANTENER, minutos=MANTENER, personas=1, foto=MANTENER, foto_despues=MANTENER, fotos=MANTENER,
-           contrata_id=MANTENER, contrata_importe=MANTENER, contrata_factura=MANTENER, estricto=True):
+           contrata_id=MANTENER, contrata_importe=MANTENER, contrata_factura=MANTENER, estricto=True, en_papelera=None):
     """Guarda los cambios de un trabajo del historial (el diálogo «Editar» del PC). [texto]: título y detalles
     (la referencia del móvil se conserva). [autor_id]: solo lo cambia un administrador (None = «Histórico»).
     [repuestos]: la lista nueva; el stock se ajusta por la diferencia (los que ya tenía valen aunque sean de un
@@ -266,16 +266,17 @@ def editar(db, usuario, tarea_id, fecha, texto, tags="", maquina_id=None, horas_
     nuevas = [n for n in (foto, foto_despues) if isinstance(n, str) and n] + (list(fotos) if isinstance(fotos, (list, tuple)) else [])
     guardar_editado(db, tarea_id, fecha, descripcion_nueva, tags, autor_id, autor_nombre, maquina_id, horas_paro,
                     items, minutos, personas, usuario, contrata_id, contrata_importe, contrata_factura, estricto,
-                    extra=nuevas)
+                    extra=nuevas, en_papelera=en_papelera)
     return True
 
 
 def guardar_editado(db, tarea_id, fecha, descripcion_nueva, tags, autor_id, autor_nombre, maquina_id, horas_paro,
                     repuestos=None, minutos=MANTENER, personas=1, usuario=None, contrata_id=MANTENER,
-                    contrata_importe=MANTENER, contrata_factura=MANTENER, estricto=True, extra=()):
+                    contrata_importe=MANTENER, contrata_factura=MANTENER, estricto=True, extra=(), en_papelera=None):
     """Guarda un trabajo editado ya comprobado (lo usan editar() y el diálogo del PC, que comprueba con sus
     desplegables): los datos, el tiempo (MANTENER = no se toca) y los repuestos (None = no se tocan; si cambian,
-    el stock se ajusta por la diferencia). La contrata se resuelve como en `editar` (contratas.preparar)."""
+    el stock se ajusta por la diferencia). La contrata se resuelve como en `editar` (contratas.preparar). Las fotos
+    que se quitan van a la papelera; sus ids se añaden a la lista [en_papelera] (para el «Deshacer»)."""
     de_contrata = contratas.preparar(usuario, contratas.de_tarea(tarea_id), contrata_id, contrata_importe,
                                      contrata_factura, MANTENER, tarea_id, estricto)
     if repuestos is not None:
@@ -293,7 +294,13 @@ def guardar_editado(db, tarea_id, fecha, descripcion_nueva, tags, autor_id, auto
     descripcion_nueva = _fotos.guardar_descripcion_segura(db, usuario, descripcion_nueva,
                                                           extra=list(extra or ()) + _fotos.nombres_canonicos(original),
                                                           refs=_fotos.refs_en(original))
-    db.actualizar_tarea(tarea_id, fecha, descripcion_nueva, tags or "", autor_id, autor_nombre, maquina_id, horas_paro)
+    fotos_quitadas = papelera.apuntar_fotos(usuario, "trabajo", tarea_id, original, descripcion_nueva)
+    if db.actualizar_tarea(tarea_id, fecha, descripcion_nueva, tags or "", autor_id, autor_nombre, maquina_id, horas_paro):
+        if en_papelera is not None:
+            en_papelera.extend(fotos_quitadas)
+    else:
+        for pid in fotos_quitadas:
+            papelera.descartar(pid)
     contratas.aplicar(tarea_id, de_contrata)
     if minutos is not MANTENER:
         mano_obra.fijar_tiempo(tarea_id, minutos, personas)
@@ -379,6 +386,7 @@ def revertir(db, usuario, tarea_id):
                                  sede_id=sedes.sede_de("tareas", tid))
     if not nuevo:
         raise ValueError("no_guardado")
+    papelera.mover_fotos("trabajo", tid, "pendiente", nuevo)
     adjuntos.pasar_a_pendiente(tid, nuevo)   # los demás vuelven al pendiente (antes de borrar el trabajo)
     con = db.conectar()
     try:

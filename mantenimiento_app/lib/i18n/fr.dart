@@ -398,6 +398,8 @@ const Map<String, String> traduccionesFr = {
     "papelera_tipo_trabajo": "Intervention",
     "papelera_tipo_pendiente": "Intervention en attente",
     "papelera_tipo_aviso": "Rappel",
+    "papelera_tipo_foto": "Photo",
+    "papelera_err_padre_no_existe": "Restaurez d'abord le travail ou la tâche en attente auquel appartient la photo.",
     "papelera_btn_restaurar": "♻️ Restaurer",
     "papelera_msg_movido": "🗑️ Placé dans la corbeille",
     "papelera_msg_deshecho": "↩ Récupéré : {n} élément(s)",

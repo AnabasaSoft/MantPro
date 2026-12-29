@@ -398,6 +398,8 @@ const Map<String, String> traduccionesPt = {
     "papelera_tipo_trabajo": "Serviço",
     "papelera_tipo_pendiente": "Serviço pendente",
     "papelera_tipo_aviso": "Aviso",
+    "papelera_tipo_foto": "Foto",
+    "papelera_err_padre_no_existe": "Restaure antes o trabalho ou a pendência a que a foto pertence.",
     "papelera_btn_restaurar": "♻️ Restaurar",
     "papelera_msg_movido": "🗑️ Enviado para a lixeira",
     "papelera_msg_deshecho": "↩ Recuperado: {n} item(ns)",

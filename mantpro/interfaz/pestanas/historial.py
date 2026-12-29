@@ -357,10 +357,11 @@ class PestanaHistorial:
                 fecha, desc, tags, nuevo_uid, nuevo_nombre, nueva_maquina_id, nuevas_horas_paro = dlg.get_data()
                 # Lo guarda el núcleo, igual que MantPro Web: tiempo y repuestos (el stock se ajusta por la diferencia);
                 # la contrata solo cambia si se ha tocado (lo demás va como MANTENER)
+                fotos_quitadas = []
                 try:
                     trabajos.guardar_editado(self.db, i, fecha, desc, tags, nuevo_uid, nuevo_nombre, nueva_maquina_id,
                                              nuevas_horas_paro, dlg.repuestos.items(), dlg.tiempo.minutos(), dlg.tiempo.personas(),
-                                             usuario=usuarios.SESION_ACTUAL,
+                                             usuario=usuarios.SESION_ACTUAL, en_papelera=fotos_quitadas,
                                              extra=[getattr(dlg, "foto_filename", None), getattr(dlg, "foto_despues_filename", None),
                                                     *(dlg.galeria.nombres() if hasattr(dlg, "galeria") else [])],
                                              **dlg.contrata.kw())
@@ -373,6 +374,7 @@ class PestanaHistorial:
                 self.refresh_all()
                 if hasattr(self, 'arbol_maquinas'):
                     self.refrescar_arbol_maquinas()
+                mostrar_deshacer(self, fotos_quitadas, self.refresh_all, fotos=True)
 
     def del_rec(self, tabla_widget):
         filas = sorted({ix.row() for ix in tabla_widget.selectionModel().selectedRows()})

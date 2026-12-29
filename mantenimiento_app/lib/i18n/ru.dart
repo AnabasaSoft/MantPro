@@ -383,6 +383,8 @@ const Map<String, String> traduccionesRu = {
     "papelera_tipo_trabajo": "Работа",
     "papelera_tipo_pendiente": "Задача",
     "papelera_tipo_aviso": "Напоминание",
+    "papelera_tipo_foto": "Фото",
+    "papelera_err_padre_no_existe": "Сначала восстановите работу или невыполненную задачу, к которой относится фото.",
     "papelera_btn_restaurar": "♻️ Восстановить",
     "papelera_msg_movido": "🗑️ Перемещено в корзину",
     "papelera_msg_deshecho": "↩ Восстановлено: {n}",

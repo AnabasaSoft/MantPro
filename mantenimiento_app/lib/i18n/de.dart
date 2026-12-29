@@ -395,6 +395,8 @@ const Map<String, String> traduccionesDe = {
     "papelera_tipo_trabajo": "Arbeit",
     "papelera_tipo_pendiente": "Offene Arbeit",
     "papelera_tipo_aviso": "Wartung",
+    "papelera_tipo_foto": "Foto",
+    "papelera_err_padre_no_existe": "Stellen Sie zuerst die Arbeit oder die offene Arbeit wieder her, zu der das Foto gehört.",
     "papelera_btn_restaurar": "♻️ Wiederherstellen",
     "papelera_msg_movido": "🗑️ In den Papierkorb verschoben",
     "papelera_msg_deshecho": "↩ Wiederhergestellt: {n} Element(e)",

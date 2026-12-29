@@ -24,7 +24,10 @@ library;
 
 import 'dart:async';
 import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
+import 'package:path/path.dart' as path;
+import 'package:path_provider/path_provider.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'conexion_segura.dart';
 import 'i18n/strings.dart';
@@ -39,7 +42,7 @@ class PapeleraCache {
     if (!AuthService.puedeHacerTrabajos) return;
     await serializarEnvioSinError(() async {
       try {
-        final url = Uri.parse("$esquemaPC://$ip/api/papelera");
+        final url = Uri.parse("$esquemaPC://$ip/api/papelera?fotos=1");
         final alPc = urlEsDelPc(url);
         final res = await httpGetAuth(url).timeout(const Duration(seconds: 10));
         if (!envioVigente()) return;
@@ -67,11 +70,15 @@ class PantallaPapelera extends StatefulWidget {
 class _PantallaPapeleraState extends State<PantallaPapelera> {
   List<Map<String, dynamic>> _filas = [];
   final Set<String> _marcadas = {};
+  String? _dirDocs;          // donde la app guarda las fotos descargadas
 
   @override
   void initState() {
     super.initState();
     datosSincronizadosNotifier.addListener(_cargar);
+    getApplicationDocumentsDirectory().then((d) {
+      if (mounted) setState(() => _dirDocs = d.path);
+    }).catchError((_) {});
     _cargar();
     unawaited(_refrescar());
   }
@@ -96,6 +103,20 @@ class _PantallaPapeleraState extends State<PantallaPapelera> {
     if (ip == null) return;
     await PapeleraCache.sincronizar(ip);
     await _cargar();
+  }
+
+  /// La miniatura de una fila de foto (un icono si la foto no está en el móvil); null en las demás.
+  Widget? _miniatura(Map<String, dynamic> f) {
+    if (f['tipo'] != 'foto') return null;
+    final nombre = '${((f['entrada'] as Map?)?['foto'] as Map?)?['nombre'] ?? ''}';
+    final fichero = _dirDocs == null || nombre.isEmpty ? null : File(path.join(_dirDocs!, nombre));
+    final hay = fichero != null && !esVideoNombre(nombre) && fichero.existsSync();
+    return SizedBox(
+        width: 56,
+        height: 56,
+        child: hay
+            ? Image.file(fichero, fit: BoxFit.cover, cacheWidth: 112, errorBuilder: (ctx, error, pila) => const Icon(Icons.broken_image))
+            : const Icon(Icons.image_outlined));
   }
 
   Future<void> _restaurar() async {
@@ -144,6 +165,7 @@ class _PantallaPapeleraState extends State<PantallaPapelera> {
                     onChanged: (v) => setState(() => v == true ? _marcadas.add(clave) : _marcadas.remove(clave)),
                     title: Text('${f['titulo']}'),
                     subtitle: Text(_detalle(f)),
+                    secondary: _miniatura(f),
                   );
                 },
               ),

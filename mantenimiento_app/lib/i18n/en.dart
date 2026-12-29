@@ -383,6 +383,8 @@ const Map<String, String> traduccionesEn = {
     "papelera_tipo_trabajo": "Job",
     "papelera_tipo_pendiente": "Pending job",
     "papelera_tipo_aviso": "Alert",
+    "papelera_tipo_foto": "Photo",
+    "papelera_err_padre_no_existe": "First restore the job or pending task the photo belongs to.",
     "papelera_btn_restaurar": "♻️ Restore",
     "papelera_msg_movido": "🗑️ Moved to the recycle bin",
     "papelera_msg_deshecho": "↩ Recovered: {n} item(s)",

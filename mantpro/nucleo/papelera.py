@@ -50,6 +50,7 @@ trabajo con datos de contrata o un aviso solo los restaura un administrador. Eli
 el administrador. Almacén y operario no tienen papelera. Los errores son CÓDIGOS (ValueError); TEXTOS da su clave."""
 
 import json
+import os
 import re
 import uuid as _uuid
 from datetime import datetime, timedelta
@@ -68,9 +69,11 @@ MAX_BYTES = 56 * 1024                  # la nube rechaza registros de más de 64
 # Espacio de nombres propio de MantPro para los uuid de lo restaurado (uuid5): dos PCs que restauren la misma entrada
 # obtienen los mismos uuid y la sincronización los junta en vez de duplicarlos
 ESPACIO_UUID = _uuid.UUID("3f6c1e5a-8b7d-4c2e-9a41-5d0e7b9a2c11")
-TIPOS = ("trabajo", "pendiente", "aviso")
+TIPOS = ("trabajo", "pendiente", "aviso", "foto")   # «foto»: una quitada o sustituida al editar (ver `apuntar_fotos`)
 CATEGORIA = {"trabajo": "trabajos", "pendiente": "pendientes", "aviso": "avisos"}
 TABLA = {"trabajo": "tareas", "pendiente": "pendientes", "aviso": "avisos_recurrentes"}
+TEXTO_DE = {"trabajo": "descripcion", "pendiente": "detalles"}   # dónde están las marcas de foto de un padre
+CARPETA_FOTOS = None                        # la de este proceso (ver `fijar_carpeta_fotos`)
 FORMATO_FECHA = "%Y-%m-%d %H:%M:%S"
 VERSION = 1
 PREFIJO_PREVENTIVO = "Mantenimiento Preventivo: "
@@ -387,7 +390,7 @@ def guardar(db, usuario, tipo, id_local, extra=None):
     """Guarda la instantánea de un trabajo, pendiente o aviso ANTES de borrarlo. Devuelve el id de la papelera (None
     si ya no existe). [extra]: {"aviso": {"aviso_id", "ultima_completada_anterior"}} (lo que dio `_descompletar_aviso`).
     Si falla, lanza la excepción: quien borra no debe borrar sin papelera."""
-    if tipo not in TIPOS:
+    if tipo not in TABLA:
         raise ValueError("tipo_no_valido")
     purgar_caducados(db)
     actor = usuario or _usuarios.SESION_ACTUAL or {}
@@ -416,6 +419,144 @@ def descartar(papelera_id):
         con.close()
 
 
+# ---------------------------------------------------------------- fotos quitadas al editar
+
+def fijar_carpeta_fotos(ruta):
+    """La carpeta de fotos de este proceso (la de la nube no es la del PC)."""
+    global CARPETA_FOTOS
+    CARPETA_FOTOS = ruta
+
+
+def carpeta_fotos():
+    from . import rutas
+    return CARPETA_FOTOS or rutas.carpeta_fotos()
+
+
+def _usa_otro_registro(cons, nombre, tipo_padre, id_padre):
+    """¿Usa la foto [nombre] algo que no sea el padre que se edita? (entonces no se ha quitado de la empresa)."""
+    from . import fotos
+    patron = "%" + fotos._escapar_like(nombre) + "%"
+    for tipo, columna in TEXTO_DE.items():
+        for id_, texto in cons["mant"].execute(
+                f"SELECT id, {columna} FROM {TABLA[tipo]} WHERE {columna} LIKE ? ESCAPE '\\'", (patron,)).fetchall():
+            if (tipo, id_) != (tipo_padre, id_padre) and nombre in fotos.nombres_en(texto):
+                return True
+    return False
+
+
+def apuntar_fotos(usuario, tipo_padre, id_padre, antes, despues, solo=None):
+    """Apunta en la papelera las fotos que la edición del trabajo o pendiente [id_padre] quita al pasar de [antes] a
+    [despues]. Devuelve los ids de las entradas. Se llama ANTES de guardar (si el guardado falla, `descartar`); si no
+    puede apuntarlas, lanza: no se quita una foto sin papelera. [solo](nombre): si se da, apunta solo las que lo
+    cumplen (la reparación de una foto que falta no «quita» ningún fichero)."""
+    from . import fotos
+    id_padre = int(id_padre)
+    quitadas = [(n, c) for n, c in fotos.quitadas(antes, despues) if fotos._nombre_marca_valido(n) and (solo is None or solo(n))]
+    if not quitadas:
+        return []
+    actor = usuario or _usuarios.SESION_ACTUAL or {}
+    ids = []
+    with _Conexiones() as cons:
+        tabla = TABLA[tipo_padre]
+        fila = cons["mant"].execute(f"SELECT * FROM {tabla} WHERE id = ?", (id_padre,)).fetchone()
+        if fila is None:
+            return []
+        titulo = fotos.quitar_marcas_foto(_titulo_de(tipo_padre, fila))
+        sede_id = fila["sede_id"] if "sede_id" in fila.keys() else None
+        clave = _clave(cons, "mant", tabla, id_padre)
+        con = cons["mant"]
+        for nombre, campo in quitadas:
+            if _usa_otro_registro(cons, nombre, tipo_padre, id_padre):
+                continue
+            # «fila»: la marca, para que un MantPro anterior a las fotos en la papelera tampoco borre el fichero
+            datos = {"version": VERSION, "tipo": "foto", "nombre": nombre, "campo": campo,
+                     "padre": {"tipo": tipo_padre, "clave": clave, "id": id_padre},
+                     "fila": {"marca": f"[FOTOS: {nombre}]"}}
+            ids.append(con.execute(
+                "INSERT INTO papelera (tipo, titulo, fecha_borrado, borrado_por, borrado_por_nombre, sede_id, datos) "
+                "VALUES ('foto', ?, ?, ?, ?, ?, ?)",
+                (titulo, _ahora(), actor.get("id"), actor.get("nombre") or "", sede_id,
+                 json.dumps(datos, ensure_ascii=False, separators=(",", ":")))).lastrowid)
+        con.commit()
+    return ids
+
+
+def _reapuntar_fotos(cons, tipo_viejo, clave_vieja, tipo_nuevo, id_nuevo):
+    """Las fotos de la papelera que eran del padre [clave_vieja] pasan a ser del [id_nuevo] (restaurado, completado o
+    revertido). En la transacción de [cons]; no hace commit."""
+    if not clave_vieja:
+        return
+    clave_nueva = _clave(cons, "mant", TABLA[tipo_nuevo], id_nuevo)
+    con = cons["mant"]
+    for pid, texto in con.execute("SELECT id, datos FROM papelera WHERE tipo = 'foto' AND datos LIKE ?",
+                                  (f'%"{clave_vieja}"%',)).fetchall():
+        try:
+            datos = json.loads(texto)
+        except (TypeError, ValueError):
+            continue
+        padre = datos.get("padre") or {}
+        if padre.get("tipo") == tipo_viejo and padre.get("clave") == clave_vieja:
+            datos["padre"] = {"tipo": tipo_nuevo, "clave": clave_nueva, "id": id_nuevo}
+            con.execute("UPDATE papelera SET datos = ? WHERE id = ?",
+                        (json.dumps(datos, ensure_ascii=False, separators=(",", ":")), pid))
+
+
+def mover_fotos(tipo_viejo, id_viejo, tipo_nuevo, id_nuevo):
+    """Al completar un pendiente o revertir un trabajo (se llama con el viejo aún en la base)."""
+    with _Conexiones() as cons:
+        clave = _clave(cons, "mant", TABLA[tipo_viejo], id_viejo)
+        _reapuntar_fotos(cons, tipo_viejo, clave, tipo_nuevo, id_nuevo)
+        cons["mant"].commit()
+
+
+def _padre_local(cons, datos):
+    """(tipo, id local o None) del padre de una entrada «foto»."""
+    padre = datos.get("padre") or {}
+    tipo = padre.get("tipo")
+    if tipo not in TEXTO_DE:
+        return None, None
+    return tipo, _local(cons, "mant", TABLA[tipo], padre.get("clave"))
+
+
+def _puede_con_la_foto(cons, usuario, datos):
+    """Un técnico, además de haberla quitado él: que pueda modificar aquello de lo que era (si aún existe)."""
+    tipo, id_ = _padre_local(cons, datos)
+    if tipo is None:
+        return False
+    if id_ is None:
+        return True                     # en la papelera o desaparecido: al restaurarla se dirá «padre_no_existe»
+    tabla = TABLA[tipo]
+    fila = cons["mant"].execute(f"SELECT * FROM {tabla} WHERE id = ?", (id_,)).fetchone()
+    columnas = fila.keys()
+    if "sede_id" in columnas and not sedes.de_la_sede(fila["sede_id"], sedes.permitidas(usuario)):
+        return False
+    if tipo == "trabajo":
+        from . import trabajos
+        return trabajos.puede_modificar(usuario, (None, None, None, None, fila["usuario_id"]))
+    return _usuarios.asignacion_visible(usuario, fila["asignado_a"] if "asignado_a" in columnas else None,
+                                        fila["especialidad_id"] if "especialidad_id" in columnas else None)
+
+
+def _reinsertar_foto(cons, datos):
+    """Vuelve a poner la foto en su trabajo o pendiente. Devuelve (resultado, id del padre, texto antes, texto
+    después); resultado: «restaurado», «padre_no_existe», «no_existe» (falta el fichero) o «error». No hace commit."""
+    from . import fotos
+    nombre = datos.get("nombre") or ""
+    tipo, id_ = _padre_local(cons, datos)
+    if tipo is None or not fotos._nombre_marca_valido(nombre):
+        return "error", None, "", ""
+    if id_ is None:
+        return "padre_no_existe", None, "", ""
+    if not os.path.isfile(os.path.join(carpeta_fotos(), nombre)):
+        return "no_existe", None, "", ""
+    tabla, columna = TABLA[tipo], TEXTO_DE[tipo]
+    antes = cons["mant"].execute(f"SELECT {columna} FROM {tabla} WHERE id = ?", (id_,)).fetchone()[0] or ""
+    despues = fotos.con_foto_repuesta(antes, nombre, datos.get("campo"))
+    if despues != antes:
+        cons["mant"].execute(f"UPDATE {tabla} SET {columna} = ? WHERE id = ?", (despues, id_))
+    return "restaurado", id_, antes, despues
+
+
 # ---------------------------------------------------------------- listar
 
 def _puede_ver(usuario):
@@ -431,24 +572,60 @@ def _restantes(fecha_borrado, d):
     return max(0, d - (datetime.now() - borrado).days)
 
 
+def _la_ve(cons, usuario, borrado_por, sede_id, tipo, datos_texto):
+    """¿Sale esta entrada en la papelera de [usuario]? (todo para un administrador). Una foto rota no la ve nadie."""
+    admin = _usuarios.es_admin(usuario)
+    if not (admin or (borrado_por == usuario.get("id") and sedes.de_la_sede(sede_id, sedes.permitidas(usuario)))):
+        return False
+    if tipo != "foto":
+        return True
+    try:
+        datos = json.loads(datos_texto)
+        datos["nombre"], datos["campo"]      # sin ellos no hay qué enseñar
+        return admin or _puede_con_la_foto(cons, usuario, datos)
+    except Exception as e:      # noqa: BLE001  (una entrada rota no deja a nadie sin papelera)
+        print(f"Error leyendo una foto de la papelera: {e}")
+        return False
+
+
+def foto_de_entrada(db, usuario, pid):
+    """El nombre del fichero de la entrada «foto» [pid] si [usuario] la ve en `listar` (para su miniatura); None si no.
+    «sin_permiso» si su rol no tiene papelera."""
+    _puede_ver(usuario)
+    fila = _fila_entrada(pid)
+    if fila is None or fila["tipo"] != "foto" or _caducada(fila["fecha_borrado"]):
+        return None
+    with _Conexiones() as cons:
+        if not _la_ve(cons, usuario, fila["borrado_por"], fila["sede_id"], "foto", fila["datos"]):
+            return None
+    return json.loads(fila["datos"])["nombre"]
+
+
 def listar(db, usuario, tipo=None):
     """Lo que hay en la papelera (lo más reciente primero): todo para un administrador; para un técnico, lo que borró
     él y hoy vería por sede. Otros roles: ValueError «sin_permiso». Antes elimina lo caducado."""
     _puede_ver(usuario)
     purgar_caducados(db)
     d = dias()
-    admin = _usuarios.es_admin(usuario)
-    permitidas = sedes.permitidas(usuario)
     con = _con_mant()
     try:
-        sql = "SELECT id, tipo, titulo, fecha_borrado, borrado_por, borrado_por_nombre, sede_id FROM papelera"
+        sql = "SELECT id, tipo, titulo, fecha_borrado, borrado_por, borrado_por_nombre, sede_id, datos FROM papelera"
         filas = con.execute(sql + (" WHERE tipo = ?" if tipo else "") + " ORDER BY fecha_borrado DESC, id DESC",
                             (tipo,) if tipo else ()).fetchall()
     finally:
         con.close()
-    return [{"id": f[0], "tipo": f[1], "titulo": f[2] or "", "fecha_borrado": f[3], "borrado_por": f[4],
-             "borrado_por_nombre": f[5] or "", "dias_restantes": _restantes(f[3], d)}
-            for f in filas if admin or (f[4] == usuario.get("id") and sedes.de_la_sede(f[6], permitidas))]
+    res = []
+    with _Conexiones() as cons:
+        for f in filas:
+            if not _la_ve(cons, usuario, f[4], f[6], f[1], f[7]):
+                continue
+            entrada = {"id": f[0], "tipo": f[1], "titulo": f[2] or "", "fecha_borrado": f[3], "borrado_por": f[4],
+                       "borrado_por_nombre": f[5] or "", "dias_restantes": _restantes(f[3], d)}
+            if f[1] == "foto":
+                datos = json.loads(f[7])
+                entrada.update(nombre=datos["nombre"], campo=datos["campo"])
+            res.append(entrada)
+    return res
 
 
 # ---------------------------------------------------------------- restaurar
@@ -456,6 +633,22 @@ def listar(db, usuario, tipo=None):
 def _auditar(usuario, accion, tipo, titulo, detalle=""):
     actor = usuario or {}
     _usuarios.registrar_auditoria(actor.get("id"), None, accion, detalle, CATEGORIA.get(tipo, "trabajos"), titulo)
+
+
+def _para_auditar(tipo, datos_texto):
+    """El tipo con el que se apunta en el registro de cambios: una foto, con el de su trabajo o pendiente."""
+    if tipo == "foto":
+        try:
+            return json.loads(datos_texto)["padre"]["tipo"]
+        except (TypeError, ValueError, KeyError):
+            pass
+    return tipo
+
+
+def _tipo_para_auditar(pid):
+    """Como `_para_auditar`, de la entrada [pid] (antes de restaurarla: después ya no está)."""
+    fila = _fila_entrada(pid)
+    return _para_auditar(fila["tipo"], fila["datos"]) if fila else None
 
 
 def _con_datos_de_contrata(datos):
@@ -472,6 +665,8 @@ def _puede_restaurar(cons, usuario, fila_papelera, datos):
     if not sedes.de_la_sede(fila_papelera["sede_id"], sedes.permitidas(usuario)):
         return False
     tipo = fila_papelera["tipo"]
+    if tipo == "foto":
+        return _puede_con_la_foto(cons, usuario, datos)
     if tipo == "aviso":
         return False
     if tipo == "trabajo":
@@ -504,6 +699,7 @@ def _reinsertar(cons, tipo, datos, uuid_papelera, creados):
             if id_lec is not None:       # solo si sigue suelta: una lectura que ya apunta a otro trabajo no se roba
                 cons["mant"].execute("UPDATE lecturas_contador SET tarea_id = ?, aviso_id = ? WHERE id = ? AND tarea_id IS NULL",
                                      (nuevo, _id_de(cons, "mant.avisos_recurrentes", lec.get("aviso_uuid")), id_lec))
+        _reapuntar_fotos(cons, tipo, datos.get("uuid_original"), tipo, nuevo)
         return nuevo
     if tipo == "pendiente":
         nuevo = _insertar(cons, "mant", "pendientes", datos["fila"], uuid_fijo=u("pendientes", 0), creados=creados)
@@ -511,6 +707,7 @@ def _reinsertar(cons, tipo, datos, uuid_papelera, creados):
             _insertar(cons, "mant", "checklist_borradores", datos["borrador"], {"pendiente_id": nuevo}, u("checklist_borradores", 0), creados)
         for i, h in enumerate(datos.get("adjuntos_trabajo") or []):
             _insertar(cons, "mant", "trabajo_adjuntos", h, {"pendiente_id": nuevo, "tarea_id": None}, u("trabajo_adjuntos", i), creados)
+        _reapuntar_fotos(cons, tipo, datos.get("uuid_original"), tipo, nuevo)
         return nuevo
     nuevo = _insertar(cons, "mant", "avisos_recurrentes", datos["fila"], uuid_fijo=u("avisos_recurrentes", 0), creados=creados)
     if datos.get("borrador"):
@@ -600,7 +797,8 @@ def _fila_entrada(pid):
 
 def _restaurar_entrada(usuario, pid):
     """Restaura UNA entrada. Devuelve (resultado, tipo, título, id nuevo, uuid nuevo); resultado: «restaurado»,
-    «no_existe», «caducada» (y se elimina), «sin_permiso» (sin tipo ni título) o «error»."""
+    «no_existe», «caducada» (y se elimina), «sin_permiso» (sin tipo ni título), «padre_no_existe» (una foto cuyo
+    trabajo o pendiente no está) o «error». De una foto, el id y el uuid son los de su trabajo o pendiente."""
     fila = _fila_entrada(pid)
     if fila is None:
         return "no_existe", None, "", None, None
@@ -631,6 +829,21 @@ def _restaurar_entrada(usuario, pid):
             if cons["mant"].execute("DELETE FROM papelera WHERE id = ?", (pid,)).rowcount != 1:
                 cons["mant"].rollback()
                 return "no_existe", tipo, titulo, None, None
+            if tipo == "foto":
+                resultado, nuevo, antes, despues = _reinsertar_foto(cons, datos)
+                if resultado != "restaurado":
+                    cons["mant"].rollback()      # la entrada sigue en la papelera
+                    return resultado, tipo, titulo, None, None
+                padre = datos["padre"]["tipo"]
+                uuid_nuevo = _clave(cons, "mant", TABLA[padre], nuevo) if _tiene_uuid(cons, "mant", TABLA[padre]) else None
+                cons["mant"].commit()
+                if despues != antes:             # como cualquier edición, en el registro de cambios
+                    _usuarios.registrar_auditoria(
+                        (usuario or {}).get("id"), nuevo if padre == "trabajo" else None, "editar", "",
+                        CATEGORIA[padre], titulo,
+                        [{"campo": "Descripción" if padre == "trabajo" else "Detalles",
+                          "antes": antes[:2000], "despues": despues[:2000]}])
+                return resultado, tipo, titulo, nuevo, uuid_nuevo
             nuevo = _reinsertar(cons, tipo, datos, fila["uuid"], creados)
             if tipo == "trabajo":
                 _recompletar_aviso(cons, datos)
@@ -712,10 +925,11 @@ def restaurar_uno(db, usuario, referencia, huella=None):
     hay uuid y es un administrador. «sin_permiso» (ValueError) si el rol no tiene papelera."""
     _puede_ver(usuario)
     pid = _id_de_referencia(referencia, huella)
+    auditar_como = _tipo_para_auditar(pid) if pid is not None else None
     resultado, tipo, titulo, nuevo, uuid_nuevo = (_restaurar_entrada(usuario, pid) if pid is not None
                                                   else ("no_existe", None, "", None, None))
     if resultado == "restaurado":
-        _auditar(usuario, "recuperar", tipo, titulo)
+        _auditar(usuario, "recuperar", auditar_como, titulo)
     elif resultado == "no_existe":
         hecha = _ya_restaurada(usuario, referencia)
         if hecha:
@@ -723,26 +937,40 @@ def restaurar_uno(db, usuario, referencia, huella=None):
     return {"resultado": resultado, "tipo": tipo, "uuid_nuevo": uuid_nuevo, "id_nuevo": nuevo}
 
 
-def _restaurar_sin_registro(db, usuario, ids):
+def _fotos_al_final(ids):
+    """Los ids con las fotos detrás: así, si van con el trabajo o pendiente del que eran, este ya está al llegarles."""
+    con = _con_mant()
+    try:
+        fotos = {f[0] for f in con.execute("SELECT id FROM papelera WHERE tipo = 'foto'")}
+    finally:
+        con.close()
+    return sorted((int(i) for i in ids), key=lambda i: i in fotos)
+
+
+def _restaurar_sin_registro(db, usuario, ids, motivos=None):
     """Restaura las entradas [ids] que [usuario] puede. Devuelve (restaurados, saltados, lista de (tipo, título, id nuevo)).
     Orden: se inserta todo sin confirmar; se confirma almacen.db, y por último mantenimiento.db, en cuya misma transacción
     se borra la entrada de la papelera. Si algo falla antes, nada queda a medias (y la entrada sigue en la papelera); si
     falla esa última confirmación, se deshace lo de almacen.db. Con uuid (nube) reintentar es idempotente."""
     _puede_ver(usuario)
     hechos, saltados = [], 0
-    for pid in [int(i) for i in ids]:
+    for pid in _fotos_al_final(ids):
+        auditar_como = _tipo_para_auditar(pid)
         resultado, tipo, titulo, nuevo, _uuid_nuevo = _restaurar_entrada(usuario, pid)
         if resultado == "restaurado":
-            hechos.append((tipo, titulo, nuevo))
+            hechos.append((auditar_como, titulo, nuevo))
         else:
             saltados += 1
+            if motivos is not None:
+                motivos.add(resultado)
     return len(hechos), saltados, hechos
 
 
-def restaurar(db, usuario, ids):
+def restaurar(db, usuario, ids, motivos=None):
     """Restaura lo que hay en la papelera con esos ids (con id y uuid nuevos). Devuelve (restaurados, saltados): saltadas
-    las que [usuario] no puede (ver la cabecera) o que ya no están. «sin_permiso» si no es admin ni técnico."""
-    n, saltados, hechos = _restaurar_sin_registro(db, usuario, ids)
+    las que [usuario] no puede (ver la cabecera) o que ya no están.
+    En [motivos] (un conjunto) se apuntan los resultados de las saltadas (ver `_restaurar_entrada`). «sin_permiso» si no es admin ni técnico."""
+    n, saltados, hechos = _restaurar_sin_registro(db, usuario, ids, motivos)
     for tipo, titulo, _nuevo in hechos:
         _auditar(usuario, "recuperar", tipo, titulo)
     return n, saltados
@@ -822,7 +1050,14 @@ def vista_movil(cons, entrada, datos, uuid_papelera):
     conexión, reinsertarla: en «elemento», la misma forma que en la lista de la API de su tipo, con «id» nulo y el
     uuid que tendrá al restaurarla (nulo sin MantPro Cloud). «uuid» (de la entrada) es «id:N» sin MantPro Cloud."""
     tipo, fila = entrada["tipo"], datos.get("fila") or {}
-    if tipo == "pendiente":
+    foto = None
+    if tipo == "foto":
+        # Sin «elemento»: la app vuelve a poner la marca en el trabajo o pendiente que tenga guardado
+        elemento = None
+        padre_tipo, padre_id = _padre_local(cons, datos)
+        foto = {"nombre": datos.get("nombre"), "campo": datos.get("campo"),
+                "padre": {"tipo": padre_tipo, "clave": (datos.get("padre") or {}).get("clave"), "id": padre_id}}
+    elif tipo == "pendiente":
         elemento = _elemento_pendiente(cons, fila)
     elif tipo == "trabajo":
         elemento = _elemento_trabajo(cons, datos)
@@ -833,16 +1068,20 @@ def vista_movil(cons, entrada, datos, uuid_papelera):
     return {"uuid": uuid_papelera or f"id:{entrada['id']}", "uuid_original": datos.get("uuid_original"),
             "tipo": tipo, "titulo": entrada["titulo"], "fecha_borrado": entrada["fecha_borrado"],
             "borrado_por": entrada["borrado_por"], "borrado_por_nombre": entrada["borrado_por_nombre"],
-            "dias_restantes": entrada["dias_restantes"], "elemento": elemento}
+            "dias_restantes": entrada["dias_restantes"], "elemento": elemento,
+            **({"foto": foto} if foto else {})}
 
 
-def listar_movil(db, usuario):
+def listar_movil(db, usuario, fotos=False):
     """La papelera para la app: solo lo que [usuario] puede restaurar (un técnico, ni avisos ni trabajos con datos de
-    contrata), cada entrada como `vista_movil`. «sin_permiso» si el rol no tiene papelera."""
+    contrata), cada entrada como `vista_movil`. «sin_permiso» si el rol no tiene papelera. Las «foto» solo con [fotos]:
+    las apps ya publicadas no conocen ese tipo y se atascarían con él."""
     entradas = listar(db, usuario)
     resultado = []
     with _Conexiones() as cons:
         for entrada in entradas:
+            if entrada["tipo"] == "foto" and not fotos:
+                continue
             fila = _fila_entrada(entrada["id"])
             if fila is None:
                 continue
@@ -907,7 +1146,14 @@ def _migrar_datos(cons, tipo, d):
             if nuevas != d_[clave]:
                 d_[clave], cambiado = nuevas, True
 
-    tabla = {"trabajo": "tareas", "pendiente": "pendientes", "aviso": "avisos_recurrentes"}[tipo]
+    if tipo == "foto":
+        padre = d.get("padre")
+        if isinstance(padre, dict) and padre.get("tipo") in TEXTO_DE:
+            nuevo = _a_uuid(cons, f"mant.{TABLA[padre['tipo']]}", padre.get("clave"))
+            if nuevo != padre.get("clave"):
+                padre["clave"], cambiado = nuevo, True
+        return cambiado
+    tabla = TABLA[tipo]
     fila("mant", tabla, d.get("fila"))
     nuevo = _a_uuid(cons, f"mant.{tabla}", d.get("uuid_original"))
     if nuevo != d.get("uuid_original"):
@@ -975,7 +1221,7 @@ def _ficheros_de_adjuntos(datos_texto):
 
 def _eliminar_filas(ids=None, antes_de=None):
     """Borra de la papelera las entradas [ids] (None = todas) o las de antes de [antes_de] y, ya fuera, los ficheros
-    de adjuntos que nadie más usa. Devuelve [(tipo, título)] de lo borrado."""
+    de adjuntos que nadie más usa. Devuelve [(tipo para el registro, título)] de lo borrado."""
     from . import contratas
     con = _con_mant()
     try:
@@ -996,7 +1242,7 @@ def _eliminar_filas(ids=None, antes_de=None):
         nombres |= _ficheros_de_adjuntos(f[3])
     if nombres:
         contratas._borrar_ficheros(contratas._almacen_del_proceso(), nombres)
-    return [(f[1], f[2] or "") for f in filas]
+    return [(_para_auditar(f[1], f[3]), f[2] or "") for f in filas]
 
 
 def eliminar(db, usuario, ids):

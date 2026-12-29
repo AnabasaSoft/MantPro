@@ -19,7 +19,7 @@
 # GNU junto con este programa. Si no, consulta <https://www.gnu.org/licenses/>.
 
 """Aviso temporal «N elemento(s) a la papelera · ↩ Deshacer» en la barra de estado, tras borrar un trabajo, un
-pendiente o un aviso (los tres sitios lo usan). Dura 10 segundos; si se borra otra cosa antes, sustituye al anterior."""
+pendiente o un aviso (los tres sitios lo usan), y «N foto(s) a la papelera» tras una edición que quita fotos. Dura 10 segundos; si se borra otra cosa antes, sustituye al anterior."""
 
 from PyQt6.QtCore import QTimer
 from PyQt6.QtWidgets import QHBoxLayout, QLabel, QMessageBox, QPushButton, QWidget
@@ -58,7 +58,7 @@ def _quitar(ventana, aviso):
         ventana._aviso_deshacer = None
 
 
-def mostrar_deshacer(ventana, ids_papelera, refrescar):
+def mostrar_deshacer(ventana, ids_papelera, refrescar, fotos=False):
     """Enseña el aviso con el botón «Deshacer» para las entradas [ids_papelera] recién creadas; al pulsarlo se
     restauran y se llama a [refrescar]()."""
     if not ids_papelera:
@@ -69,7 +69,9 @@ def mostrar_deshacer(ventana, ids_papelera, refrescar):
     aviso = QWidget()
     lay = QHBoxLayout(aviso)
     lay.setContentsMargins(6, 0, 6, 0)
-    lay.addWidget(QLabel(tt("papelera_n_a_papelera", "🗑️ {n} elemento(s) a la papelera").format(n=len(ids_papelera))))
+    texto = tt("papelera_n_fotos", "🗑️ {n} foto(s) a la papelera") if fotos else \
+        tt("papelera_n_a_papelera", "🗑️ {n} elemento(s) a la papelera")
+    lay.addWidget(QLabel(texto.format(n=len(ids_papelera))))
     boton = QPushButton(tt("papelera_btn_deshacer", "↩ Deshacer"))
     lay.addWidget(boton)
 

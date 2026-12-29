@@ -381,6 +381,8 @@ const Map<String, String> traduccionesEu = {
     "papelera_tipo_trabajo": "Lana",
     "papelera_tipo_pendiente": "Egiteke dagoen lana",
     "papelera_tipo_aviso": "Abisua",
+    "papelera_tipo_foto": "Argazkia",
+    "papelera_err_padre_no_existe": "Aurretik berreskuratu argazkia zein lan edo zeregin zintzilikoren den.",
     "papelera_btn_restaurar": "♻️ Berreskuratu",
     "papelera_msg_movido": "🗑️ Paperontzira eraman da",
     "papelera_msg_deshecho": "↩ Berreskuratuta: {n} elementu",

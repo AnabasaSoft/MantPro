@@ -481,14 +481,17 @@ class PestanaPendientes:
                         QMessageBox.warning(self, t("title_error"), t("msg_no_imagen_valida"))
                         nombre_final = os.path.basename(ruta_foto_actual) if ruta_foto_actual else None
                     except: pass
+            fotos_quitadas = []
             try:
                 guardado = pendientes_nucleo.editar(
                     self.db, usuarios.SESION_ACTUAL, pid, nuevo_t, nuevo_d, nueva_prioridad,
                     asignado_id=nuevo_asignado_id, especialidad_id=nueva_especialidad_id, checklist_id=dlg.checklist_id(),
-                    sede_id=dlg.sede_elegida(), foto=nombre_final, fotos=fotos_coleccion, maquina_id=dlg.maquina_elegida())
+                    sede_id=dlg.sede_elegida(), foto=nombre_final, fotos=fotos_coleccion, maquina_id=dlg.maquina_elegida(),
+                    en_papelera=fotos_quitadas)
             except ValueError:
                 guardado = False
             if guardado:
                 dlg.adjuntos.aplicar("pendiente", pid)
                 self.refresh_todos()
                 self.statusBar().showMessage(t("msg_pendiente_actualizado"), 3000)
+                mostrar_deshacer(self, fotos_quitadas, self.refresh_todos, fotos=True)

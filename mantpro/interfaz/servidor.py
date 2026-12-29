@@ -39,7 +39,7 @@ except ImportError:      # servidor de MantPro Cloud: sin escritorio ni Qt, solo
 
 from .. import idiomas
 from ..nucleo import operaciones_movil, frecuencias, ids_movil, identidad_datos
-from ..nucleo import certificado, usuarios, almacen, almacenes, sedes, maquinas, seguridad, checklists, consumos, mano_obra, contadores, revisiones_almacen, proveedores, compras, firmas, documentos, ficha_stock
+from ..nucleo import certificado, usuarios, almacen, almacenes, sedes, maquinas, seguridad, checklists, consumos, mano_obra, contadores, revisiones_almacen, proveedores, compras, firmas, documentos, ficha_stock, papelera
 from ..nucleo.basedatos import get_db_connection, LectorBD, foto_tarea, foto_pendiente, ETIQ_TAREA, ETIQ_PENDIENTE
 from ..nucleo.fotos import con_fotos_galeria, fotos_galeria
 from ..nucleo import fotos as fotos_nucleo
@@ -50,7 +50,6 @@ from ..nucleo import nube
 from ..nucleo import cifrado_ficheros
 from ..nucleo import trabajos as trabajos_nucleo
 from ..nucleo import contratas
-from ..nucleo import papelera
 
 PUERTO_POR_DEFECTO = 5000
 # Cada cuánto, como mucho, pide el PC los anuncios a MantPro Cloud cuando un móvil sincroniza (GET /api/anuncios)
@@ -255,12 +254,30 @@ class ServidorSincronizacion(QThread):
 
     error_arranque = pyqtSignal(str)
 
+    @staticmethod
+    def _descartar_fotos(ids, conn=None):
+        """La edición no se ha llegado a guardar: fuera las entradas de la papelera que apuntó (ver `apuntar_fotos`).
+        Antes se suelta [conn], que puede tener la base cogida."""
+        if not ids:
+            return
+        try:
+            if conn is not None:
+                try:
+                    conn.close()          # cerrar deshace lo que no se ha guardado
+                except Exception as e:      # noqa: BLE001
+                    print(f"Error cerrando la base tras una edición fallida: {e}")
+            for pid in ids:
+                papelera.descartar(pid)
+        except Exception as e:      # noqa: BLE001  (se responde con el error original)
+            print(f"Error descartando fotos de la papelera: {e}")
+
     def __init__(self, carpeta_destino, db_path, puerto=None, carpeta_documentos=None):
         super().__init__()
         self.carpeta_destino = carpeta_destino
         # Manuales y planos de las máquinas: carpeta propia, hermana de la de fotos (el móvil solo los lee)
         self.almacen_documentos = documentos.AlmacenLocal(carpeta_documentos or documentos.carpeta_hermana(carpeta_destino))
         documentos.configurar_almacen(self.almacen_documentos)
+        papelera.fijar_carpeta_fotos(carpeta_destino)
         self.db_path = db_path
         # Anuncios del operador de MantPro Cloud para las apps móviles (GET /api/anuncios). En el PC salen de lo último
         # que trajo la comprobación de la licencia; el trabajador de la nube (MantPro-Cloud/servidor/movil_trabajador.py)
@@ -1667,6 +1684,7 @@ class ServidorSincronizacion(QThread):
         @requiere_sede("pendientes")
         @requiere_tecnico
         def api_editar_pendiente():
+            en_papelera, conn = [], None
             try:
                 id_p = request.form.get('id')
                 if not _pendiente_es_suyo(id_p):
@@ -1717,6 +1735,8 @@ class ServidorSincronizacion(QThread):
                 antes = foto_pendiente(self._lector, id_p)
                 conn = self._conn()
                 c = conn.cursor()
+                # Las fotos que la edición quita, a la papelera (antes de escribir nada en esta conexión)
+                en_papelera = papelera.apuntar_fotos(g.usuario_mantpro, "pendiente", id_p, original, detalles)
                 # Actualizamos título y detalles (y prioridad si el móvil la ha enviado)
                 if prioridad:
                     c.execute('UPDATE pendientes SET titulo=?, detalles=?, prioridad=? WHERE id=?', (titulo, detalles, prioridad, id_p))
@@ -1729,12 +1749,14 @@ class ServidorSincronizacion(QThread):
                 maquina_id = _maquina_valida(conn, maquina_raw)
                 if _maquina_de_otra_sede(maquina_id):
                     conn.rollback(); conn.close()
+                    self._descartar_fotos(en_papelera)
                     return _sede_no_permitida()
                 if maquina_id is not None:
                     c.execute('UPDATE pendientes SET maquina_id=? WHERE id=?', (maquina_id, id_p))
                 elif maquina_raw is not None and not maquina_raw.strip():
                     c.execute('UPDATE pendientes SET maquina_id=NULL WHERE id=?', (id_p,))
                 conn.commit()
+                en_papelera = []          # guardado: ya no hay que deshacer nada
                 conn.close()
                 # Datos del trabajo empezado (materiales, tiempo...): el borrador nuevo sustituye al anterior
                 if (request.form.get('borrador') or '').strip() \
@@ -1752,7 +1774,9 @@ class ServidorSincronizacion(QThread):
 
                 self.pendiente_actualizado.emit()
                 return jsonify({"status": "ok"})
-            except Exception: return _error_interno()
+            except Exception:
+                self._descartar_fotos(en_papelera, conn)
+                return _error_interno()
 
         @self.app.route('/api/eliminar_pendiente', methods=['POST'])
         @requiere_token
@@ -1793,7 +1817,8 @@ class ServidorSincronizacion(QThread):
         @requiere_tecnico
         def api_papelera():
             try:
-                return jsonify(papelera.listar_movil(self._lector, g.usuario_mantpro))
+                # «?fotos=1»: la app que sabe enseñar las fotos sueltas; las ya publicadas no las reciben
+                return jsonify(papelera.listar_movil(self._lector, g.usuario_mantpro, request.args.get("fotos") == "1"))
             except Exception:
                 return _error_interno("error")
 
@@ -2218,6 +2243,7 @@ class ServidorSincronizacion(QThread):
         @requiere_sede("tareas")
         @requiere_tecnico
         def api_editar_historial():
+            en_papelera, conn = [], None
             try:
                 id_t = request.form.get('id')
                 if not _trabajo_es_suyo(id_t):
@@ -2268,6 +2294,7 @@ class ServidorSincronizacion(QThread):
                 desc_final = _segura(desc_final, extra=[filename, filename_d, *nuevas_galeria, *fotos_nucleo.nombres_canonicos(desc_actual)],
                                      refs=fotos_nucleo.refs_en(desc_actual) + fotos_nucleo.refs_en(request.form.get('detalles') or ""))
 
+                en_papelera = papelera.apuntar_fotos(g.usuario_mantpro, "trabajo", id_t, desc_actual, desc_final)
                 # Máquina: vacía la quita; una que no existe o de una sede que no ve se ignora (el resto se aplica)
                 maquina_raw = request.form.get('maquina_id')
                 maquina_id = _maquina_valida(conn, maquina_raw)
@@ -2276,6 +2303,7 @@ class ServidorSincronizacion(QThread):
                 else:
                     c.execute("UPDATE tareas SET descripcion=?, tags=? WHERE id=?", (desc_final, tags, id_t))
                 conn.commit()
+                en_papelera = []          # guardado: ya no hay que deshacer nada
                 # Repuestos usados corregidos en el móvil: el stock se ajusta por la diferencia
                 if 'materiales' in request.form:
                     try:
@@ -2302,13 +2330,16 @@ class ServidorSincronizacion(QThread):
 
                 self.pendiente_actualizado.emit() # Para refrescar la UI de escritorio
                 return jsonify({"status": "ok"})
-            except Exception: return _error_interno()
+            except Exception:
+                self._descartar_fotos(en_papelera, conn)
+                return _error_interno()
 
         @self.app.route('/api/restaurar_foto', methods=['POST'])
         @requiere_token
         @requiere_sede("tareas")      # un trabajo suyo de una sede a la que ya no tiene acceso tampoco vale
         @requiere_tecnico
         def api_restaurar_foto():
+            en_papelera, conn = [], None
             # Endpoint de reparación manual: sube una foto (antes o después) para un registro
             # existente SIN tocar el resto de la descripción ni la otra foto.
             try:
@@ -2329,7 +2360,7 @@ class ServidorSincronizacion(QThread):
                 if not row:
                     conn.close()
                     return jsonify({"status": "error", "message": idiomas.t("api_registro_no_encontrado")}), 404
-                desc = row[0]
+                desc = anterior = row[0]
 
                 if tipo == 'galeria':
                     # 'nombre' es el fichero que falta en el PC: se sustituye
@@ -2349,13 +2380,20 @@ class ServidorSincronizacion(QThread):
                     else:
                         desc += f"\n[FOTO_DESPUES: {filename}]"
 
+                # Se llega aquí porque falta una foto: solo va a la papelera la que sí esté en la carpeta
+                en_papelera = papelera.apuntar_fotos(
+                    g.usuario_mantpro, "trabajo", id_t, anterior, desc,
+                    solo=lambda n: os.path.isfile(os.path.join(self.carpeta_destino, n)))
                 c.execute("UPDATE tareas SET descripcion=? WHERE id=?", (desc, id_t))
                 conn.commit()
+                en_papelera = []          # guardado: ya no hay que deshacer nada
                 conn.close()
 
                 self.pendiente_actualizado.emit()
                 return jsonify({"status": "ok", "filename": filename})
-            except Exception: return _error_interno()
+            except Exception:
+                self._descartar_fotos(en_papelera, conn)
+                return _error_interno()
 
         @self.app.route('/api/descompletar_aviso', methods=['POST'])
         @requiere_token
