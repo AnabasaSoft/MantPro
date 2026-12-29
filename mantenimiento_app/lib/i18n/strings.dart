@@ -31,6 +31,7 @@ import 'fr.dart';
 import 'de.dart';
 import 'ru.dart';
 import 'zh.dart';
+import 'it.dart';
 
 // ==========================================
 // SISTEMA DE IDIOMAS - MantPro (Móvil)
@@ -65,6 +66,7 @@ const List<Map<String, String>> idiomasDisponibles = [
   {"codigo": "de", "nombre": "Deutsch"},
   {"codigo": "ru", "nombre": "Русский"},
   {"codigo": "zh", "nombre": "简体中文"},
+  {"codigo": "it", "nombre": "Italiano"},
 ];
 
 const Map<String, Map<String, String>> _traducciones = {
@@ -78,6 +80,7 @@ const Map<String, Map<String, String>> _traducciones = {
   "de": traduccionesDe,
   "ru": traduccionesRu,
   "zh": traduccionesZh,
+  "it": traduccionesIt,
 };
 
 /// Idioma activo en memoria. Escúchalo con ValueListenableBuilder para que

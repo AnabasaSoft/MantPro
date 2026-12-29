@@ -293,6 +293,57 @@ _SINONIMOS_ROLES["operario"] = _SINONIMOS_ROLES["operario"] + ["操作员", "操
 _PALABRAS_SUELO = _PALABRAS_SUELO + ["地面", "地上", "落地", "地面位置"]
 
 
+# Italiano: lo que suele llamarse así en un Excel en italiano (además de las traducciones de it.json)
+for _clave, _palabras in {
+    ("maquinas", "nombre"): ["macchina", "macchinario", "impianto", "attrezzatura", "apparecchiatura",
+                             "nome macchina", "nome"],
+    ("maquinas", "padre"): ["macchina superiore", "macchina padre", "linea", "fa parte di"],
+    ("articulos", "nombre"): ["nome", "articolo", "ricambio", "materiale", "denominazione", "descrizione articolo"],
+    ("articulos", "codigo"): ["codice", "codice articolo", "codice ricambio", "riferimento"],
+    ("articulos", "stock"): ["quantità", "giacenza", "scorta", "disponibilità", "esistenza"],
+    ("articulos", "minimo"): ["minimo", "scorta minima", "giacenza minima"],
+    ("articulos", "unidad"): ["unità", "unità di misura", "um"],
+    ("articulos", "estanteria"): ["scaffale", "scaffalatura"],
+    ("articulos", "balda"): ["ripiano", "mensola", "livello"],
+    ("avisos", "titulo"): ["avviso", "manutenzione", "attività", "intervento", "promemoria"],
+    ("avisos", "fecha_inicio"): ["inizio", "data inizio", "data di inizio", "data"],
+    ("avisos", "frecuencia"): ["frequenza", "periodicità", "intervallo"],
+    ("avisos", "margen"): ["giorni", "preavviso", "giorni di preavviso"],
+    ("avisos", "tecnico"): ["tecnico", "responsabile", "manutentore", "assegnato a"],
+    ("avisos", "ultima"): ["ultima volta", "ultima esecuzione", "ultimo intervento"],
+    ("usuarios", "login"): ["utente", "nome utente", "accesso"],
+    ("usuarios", "nombre"): ["nome", "nome completo", "nominativo"],
+    ("usuarios", "roles"): ["ruolo", "ruoli", "profilo"],
+    ("pendientes", "titulo"): ["lavoro", "attività", "titolo", "compito"],
+    ("pendientes", "detalles"): ["descrizione", "dettagli", "note", "osservazioni", "commenti"],
+    ("pendientes", "prioridad"): ["priorità", "urgenza"],
+    ("pendientes", "tecnico"): ["tecnico", "responsabile", "assegnato a"],
+    ("historial", "fecha"): ["data", "giorno"],
+    ("historial", "titulo"): ["lavoro", "intervento", "attività", "titolo"],
+    ("historial", "detalles"): ["descrizione", "dettagli", "note", "osservazioni", "commenti"],
+    ("historial", "etiquetas"): ["etichette", "tipo", "categoria"],
+    ("historial", "maquina"): ["macchina", "macchinario", "impianto"],
+    ("historial", "tecnico"): ["tecnico", "eseguito da", "fatto da"],
+    ("historial", "horas_paro"): ["fermo", "ore di fermo", "fermo macchina"],
+    ("historial", "minutos_trabajo"): ["minuti", "tempo impiegato", "durata"],
+}.items():
+    _SINONIMOS[_clave] = _SINONIMOS[_clave] + _palabras
+for _clave, _palabras in {"freq_diario": ["giornaliero", "giornaliera", "quotidiano", "quotidiana", "ogni giorno"],
+                          "freq_semanal": ["settimanale", "ogni settimana"],
+                          "freq_mensual": ["mensile", "ogni mese"],
+                          "freq_trimestral": ["trimestrale", "ogni tre mesi", "ogni 3 mesi"],
+                          "freq_semestral": ["semestrale", "ogni sei mesi", "ogni 6 mesi"],
+                          "freq_anual": ["annuale", "annua", "ogni anno"]}.items():
+    _SINONIMOS_FRECUENCIA[_clave] = _SINONIMOS_FRECUENCIA[_clave] + _palabras
+for _n, _nombre in {2: "biennale", 3: "triennale", 4: "quadriennale", 5: "quinquennale", 10: "decennale"}.items():
+    _SINONIMOS_FRECUENCIA[f"freq_cada_{_n}_anios"] += [_nombre, f"ogni {_n} anni", f"{_n} anni"]
+_SINONIMOS_ROLES["admin"] = _SINONIMOS_ROLES["admin"] + ["amministratore"]
+_SINONIMOS_ROLES["tecnico"] = _SINONIMOS_ROLES["tecnico"] + ["manutentore"]
+_SINONIMOS_ROLES["almacen"] = _SINONIMOS_ROLES["almacen"] + ["magazzino", "magazziniere"]
+_SINONIMOS_ROLES["operario"] = _SINONIMOS_ROLES["operario"] + ["operatore", "operaio"]
+_PALABRAS_SUELO = _PALABRAS_SUELO + ["pavimento", "a terra", "posto a terra", "spazio a terra"]
+
+
 class ErrorLectura(Exception):
     """El fichero no se puede leer (formato no soportado, dañado...). El
     mensaje ya va traducido y listo para enseñarlo."""
@@ -418,6 +469,10 @@ _SINONIMOS_PRIORIDAD["Baja"] += ["低"]          # chino
 _SINONIMOS_PRIORIDAD["Media"] += ["中", "普通", "一般"]
 _SINONIMOS_PRIORIDAD["Alta"] += ["高"]
 _SINONIMOS_PRIORIDAD["Crítica"] += ["紧急", "关键", "严重"]
+_SINONIMOS_PRIORIDAD["Baja"] += ["basso"]          # italiano («bassa» y «critica» ya están arriba)
+_SINONIMOS_PRIORIDAD["Media"] += ["medio", "normale"]
+_SINONIMOS_PRIORIDAD["Alta"] += ["alto", "elevata"]
+_SINONIMOS_PRIORIDAD["Crítica"] += ["critico", "urgentissima"]
 
 
 def _prioridad(v):

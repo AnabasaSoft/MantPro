@@ -52,6 +52,7 @@ IDIOMAS_DISPONIBLES = [
     ("de", "Deutsch"),
     ("ru", "Русский"),
     ("zh", "简体中文"),
+    ("it", "Italiano"),
 ]
 
 _DIR_IDIOMAS = os.path.dirname(os.path.abspath(__file__))

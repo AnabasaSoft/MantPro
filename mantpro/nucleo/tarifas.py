@@ -108,6 +108,20 @@ for _campo, _palabras in {
     _SINONIMOS[_campo] = _SINONIMOS[_campo] + _palabras
 
 
+# Italiano
+for _campo, _palabras in {
+    "referencia": ["codice", "codice articolo", "riferimento", "codice fornitore"],
+    "precio": ["prezzo", "prezzo unitario", "prezzo netto", "listino", "prezzo di listino"],
+    "descripcion": ["descrizione", "denominazione", "nome articolo", "descrizione articolo"],
+    "descuento": ["sconto"],
+    "multiplo": ["confezione", "pezzi per confezione", "imballo", "quantità minima", "ordine minimo"],
+    "ean": ["codice a barre", "codice ean"],
+    "plazo": ["tempo di consegna", "tempi di consegna", "termine di consegna", "giorni di consegna"],
+    "validez": ["validità", "valido fino a", "valido fino al"],
+}.items():
+    _SINONIMOS[_campo] = _SINONIMOS[_campo] + _palabras
+
+
 def _sinonimos(campo):
     return {importar.normalizar(x) for x in _SINONIMOS.get(campo, [])}
 
