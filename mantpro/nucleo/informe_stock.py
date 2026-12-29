@@ -143,11 +143,11 @@ def a_pdf(destino, titulo_txt, lista, usuario=None):
     fecha, resumen = _textos(lista)
     styles = fuentes_pdf.estilos()
     doc = SimpleDocTemplate(destino, pagesize=A4, rightMargin=30, leftMargin=30, topMargin=30, bottomMargin=30, title=titulo_txt,
-                            initialFontName=fuentes_pdf.FUENTE)
+                            initialFontName=fuentes_pdf.fuente())
     celda = ParagraphStyle("CeldaStock", parent=styles["BodyText"], fontSize=9, leading=11)
-    celda_cab = ParagraphStyle("CabStock", parent=celda, textColor=colors.whitesmoke, fontName=fuentes_pdf.FUENTE_NEGRITA, fontSize=8)
+    celda_cab = ParagraphStyle("CabStock", parent=celda, textColor=colors.whitesmoke, fontName=fuentes_pdf.fuente_negrita(), fontSize=8)
     celda_num = ParagraphStyle("NumStock", parent=celda, alignment=2)
-    celda_rojo = ParagraphStyle("RojoStock", parent=celda_num, textColor=colors.HexColor("#c0392b"), fontName=fuentes_pdf.FUENTE_NEGRITA)
+    celda_rojo = ParagraphStyle("RojoStock", parent=celda_num, textColor=colors.HexColor("#c0392b"), fontName=fuentes_pdf.fuente_negrita())
 
     def esc(s):
         return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -172,7 +172,7 @@ def a_pdf(destino, titulo_txt, lista, usuario=None):
                       Paragraph(f"{m['stock_minimo']:g}", celda_num), Paragraph(esc(m.get("unidad") or ""), celda)])
     tabla = Table(datos, colWidths=[1.9 * cm, 4.5 * cm, 4.6 * cm, 2.0 * cm, 2.8 * cm, 2.2 * cm], repeatRows=1)
     tabla.setStyle(TableStyle([
-        ("FONTNAME", (0, 0), (-1, -1), fuentes_pdf.FUENTE),
+        ("FONTNAME", (0, 0), (-1, -1), fuentes_pdf.fuente()),
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#3daee9")),
         ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),

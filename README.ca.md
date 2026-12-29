@@ -8,6 +8,7 @@
   <a href="README.fr.md"><img src="https://img.shields.io/badge/Fran%C3%A7ais-6e7781?style=for-the-badge" alt="Français"></a>
   <a href="README.de.md"><img src="https://img.shields.io/badge/Deutsch-6e7781?style=for-the-badge" alt="Deutsch"></a>
   <a href="README.ru.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-6e7781?style=for-the-badge" alt="Русский"></a>
+  <a href="README.zh.md"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-6e7781?style=for-the-badge" alt="简体中文"></a>
 </p>
 
 # MantPro
@@ -62,6 +63,7 @@
 - [Contribuir](#-contribuir)
 - [Llicència](#-llicència)
 - [Contacte](#-contacte)
+- [Agraïments](#-agraïments)
 
 ---
 
@@ -180,7 +182,7 @@ estables. Els canvis de cada versió són a [CHANGELOG.md](CHANGELOG.md).
 - **📅 Calendari interactiu**: visualitza i gestiona les tasques de manteniment amb codis de color (festius, vacances, dies amb tasques)
 - **🔁 Avisos recurrents de diari a cada 10 anys**: diari, setmanal, mensual, trimestral, semestral, anual i cada 2, 3, 4, 5 o 10 anys, per a les inspeccions reglamentàries (OCA de baixa tensió cada 5 o 10 anys, alta tensió cada 3); la propera data es compta des del dia en què de debò es va fer
 - **📝 Historial complet**: registre històric de totes les intervencions fetes, amb fotos d'abans/després i una **col·lecció de fotos** addicional per treball; es poden esborrar diversos registres alhora
-- **📄 Informes PDF**: generació automàtica d'informes professionals amb logotip personalitzable
+- **📄 Informes PDF**: generació automàtica d'informes professionals amb logotip personalitzable (només administradors)
 - **📸 Gestió d'imatges**: emmagatzematge i visualització de fotos de les intervencions
 - **📱 Sincronització mòbil**: servidor integrat (s'engega automàticament) per sincronitzar amb l'aplicació mòbil mitjançant QR
 - **🔍 Sistema de cerca**: cerca avançada per dates, etiquetes i contingut
@@ -197,8 +199,8 @@ estables. Els canvis de cada versió són a [CHANGELOG.md](CHANGELOG.md).
 - **🔁 Recordatoris**: avisos de manteniment que es repeteixen automàticament. Si es passa la data no se salten: queden en **Pendent** (taronja) mentre dura el marge i després en **Endarrerit** (vermell) fins que es fan, i la data següent es compta des del dia real en què es va fer el treball
 - **📟 Preventiu per comptador**: avisos per **hores d'ús, cicles o km** d'una màquina («canvi d'oli cada 500 h, avisa 50 h abans»), sols o juntament amb una freqüència per data (**el que arribi abans**: «cada 500 h o cada any»). Les lectures s'apunten al PC, a la fitxa de la màquina al mòbil (també sense connexió) i en completar el preventiu; des d'aquesta lectura es compta el següent, i s'estima quan s'hi arribarà segons l'ús mitjà
 - **🔗 Avisos preventius associats a una màquina**: en crear-los es poden triar diverses màquines (un avís per cadascuna); els de comptador prenen la màquina del comptador. La màquina es veu sota el títol de l'avís i davant de la feina a l'historial, i la fitxa de cada màquina (PC, app MantPro, també sense connexió, i MantPro Web) llista els seus avisos; des de l'app s'obren per completar-los
-- **☑️ Llistes de comprovació**: plantilles reutilitzables («Revisió mensual del compressor») amb punts que es marquen bé / malament / no s'aplica i lectures amb la seva unitat i el seu rang correcte (fora de rang, «malament» automàticament); s'assignen a avisos i pendents i s'omplen en completar-los, al PC o al mòbil (també sense connexió). Es desen amb el treball, es veuen a l'historial i surten a les exportacions a PDF, Excel i CSV; els punts de tipus **motor trifàsic** desen tres lectures (L1, L2, L3), cadascuna amb el mateix rang, i calculen el desequilibri entre fases per veure si una consumeix més (si passa del desequilibri màxim del punt, «malament» automàticament). Una llista llarga es pot deixar a mitges i continuar un altre dia: el que s'ha apuntat queda desat (📝 a l'avís o pendent). Des del treball de l'historial, la llista emplenada s'imprimeix o s'exporta a PDF i Excel. Els separadors agrupen els punts per zones o màquines
-- **📈 Evolució de les lectures**: a la pestanya Màquines, «📈 Lectures» mostra com evolucionen les mesures de les llistes de comprovació (resistència de terra, aïllament, temps de dispar…) d'una màquina i les seves submàquines, revisió a revisió: gràfic amb la banda del rang correcte i els valors fora de rang en vermell, i taula amb data, màquina, tècnic i nota (doble clic obre el treball). S'exporta a PDF (amb logo) i a Excel (amb el seu gràfic); en els motors trifàsics, una línia per fase (L1, L2, L3) i el desequilibri de cada revisió. També al mòbil, sense connexió: «📈 Evolució de les lectures» a la fitxa de la màquina (en escanejar-ne el QR), amb el gràfic i la llista de les darreres lectures de cada mesura.
+- **☑️ Llistes de comprovació**: plantilles reutilitzables («Revisió mensual del compressor») amb punts que es marquen bé / malament / no s'aplica i lectures amb la seva unitat i el seu rang correcte (fora de rang, «malament» automàticament); s'assignen a avisos i pendents i s'omplen en completar-los, al PC o al mòbil (també sense connexió). Es desen amb el treball, es veuen a l'historial i surten a les exportacions a PDF, Excel i CSV; els punts de tipus **motor trifàsic** desen tres lectures (L1, L2, L3), cadascuna amb el mateix rang, i calculen el desequilibri entre fases per veure si una consumeix més (si passa del desequilibri màxim del punt, «malament» automàticament). Una llista llarga es pot deixar a mitges i continuar un altre dia: el que s'ha apuntat queda desat (📝 a l'avís o pendent). Des del treball de l'historial, la llista emplenada s'imprimeix o s'exporta a PDF i Excel (exportar, només administradors). Els separadors agrupen els punts per zones o màquines
+- **📈 Evolució de les lectures**: a la pestanya Màquines, «📈 Lectures» mostra com evolucionen les mesures de les llistes de comprovació (resistència de terra, aïllament, temps de dispar…) d'una màquina i les seves submàquines, revisió a revisió: gràfic amb la banda del rang correcte i els valors fora de rang en vermell, i taula amb data, màquina, tècnic i nota (doble clic obre el treball). S'exporta a PDF (amb logo) i a Excel (amb el seu gràfic), només administradors; en els motors trifàsics, una línia per fase (L1, L2, L3) i el desequilibri de cada revisió. També al mòbil, sense connexió: «📈 Evolució de les lectures» a la fitxa de la màquina (en escanejar-ne el QR), amb el gràfic i la llista de les darreres lectures de cada mesura.
 - **📦 Control de l'estoc del magatzem**: estructura de prestatgeries, prestatges i seccions configurable, fitxa de materials amb foto, entrades/sortides amb historial i alertes d'estoc per sota del mínim
 - **📄 Exportar l'estoc**: botó "📄 Exportar" a la pestanya d'estoc per treure el magatzem sencer, una zona o una prestatgeria a PDF, CSV o Excel, ordenat per ubicació; la pestanya d'estoc per sota del mínim també té el seu botó per exportar només els materials en alerta (només administradors)
 - **🏭 Proveïdors i proveïdor habitual**: llista de proveïdors (nom, persona de contacte, telèfon, correu i notes) des del botó «🏭 Proveïdors» de la pestanya d'estoc, i camp «Proveïdor habitual» a cada article. Historial de preus per proveïdor per a administradors («💶 Preus per proveïdor…» a la fitxa, i proveïdor i preu a les entrades d'estoc). Estoc objectiu i múltiple de comanda per article, amb la quantitat que se suggeriria demanar. Comanda suggerida (què demanar ara, descomptant el que ja està demanat i pendent d'arribar) i comandes desades amb la seva data, que s'envien per correu, WhatsApp, telèfon o impreses; cada entrada d'estoc descompta el pendent. Només administradors
@@ -208,17 +210,17 @@ estables. Els canvis de cada versió són a [CHANGELOG.md](CHANGELOG.md).
 - **📥 Recepció de comandes**: en donar entrada amb proveïdor i preu, el preu real queda a la comanda i MantPro avisa si el proveïdor ha cobrat diferent del que es va demanar; la finestra de comandes mostra el preu estimat i el real de cada línia i la diferència. Cada proveïdor pot tenir el seu termini d'entrega habitual, i el botó «🛒 Comandes» avisa de les comandes sense enviar i de les que van amb retard. Només administradors
 - **💶 Tarifes de proveïdor (Excel/CSV)**: a «🏭 Proveïdors», «📥 Importar tarifa…» carrega la tarifa d'un proveïdor. MantPro troba la fila de capçalera encara que hi hagi títols a sobre, aparella les columnes sol i les recorda per a la propera tarifa d'aquest proveïdor; entén «12,50 €», «1.234,56» i «35 %», i calcula el preu net amb el descompte de la tarifa o el descompte general del proveïdor. Cada línia s'enllaça amb el seu article per la referència del proveïdor (cada article en desa una per proveïdor) o pel codi; el que no encaixa s'enllaça a mà (i queda recordat) o es crea com a article nou. Abans d'aplicar es veu el preu actual, el nou i la variació; tot queda a l'historial de preus i el preu de l'article només canvia en els marcats (per defecte, els del seu proveïdor habitual). Només administradors
 - **📦 Revisió del magatzem per magatzem**: cada magatzem té el seu cicle de revisió (diari, setmanal o mensual) i el seu nombre d'articles per revisió, i la revisió s'activa o es desactiva per seu
-- **♻️ Paperera de reciclatge**: el que s'esborra (treballs, pendents i avisos) es guarda uns dies per restaurar-lo des de `Eines → 🗑️ Paperera…`, i just en esborrar apareix un botó «↩ Desfer». L'app MantPro també té paperera i funciona sense connexió: el que s'esborra al mòbil apareix a l'instant i es restaura des de la mateixa app; en esborrar un pendent també surt «↩ Desfer»; les fotos que es treuen o se substitueixen en editar un treball o un pendent (inclosa l'original en fer servir «✏️ Dibuixar») també es recuperen des de la paperera
+- **♻️ Paperera de reciclatge**: el que s'esborra (treballs, pendents i avisos) es guarda uns dies per restaurar-lo des de `Eines → 🗑️ Paperera…`, i just en esborrar apareix un botó «↩ Desfer». L'app MantPro també té paperera i funciona sense connexió: el que s'esborra al mòbil apareix a l'instant i es restaura des de la mateixa app; en esborrar un pendent també surt «↩ Desfer»; les fotos que es treuen o se substitueixen en editar un treball o un pendent (inclosa l'original en fer servir «✏️ Dibuixar») també es recuperen des de la paperera. L'administrador fixa els dies que es guarda el que s'esborra (d'1 a 365; 30 per defecte) i pot eliminar definitivament o buidar la paperera; el tècnic només veu el que ha esborrat ell
 - **🗑️ Temps màxim de conservació**: `Eines` permet esborrar de l'historial els treballs més antics que un nombre d'anys, mesos o dies, amb les seves fotos i una còpia de seguretat prèvia (només administradors)
 - **📥 Importar des d'Excel/CSV**: `Arxiu > Importar des d'Excel/CSV…` (només administradors) porta màquines, articles del magatzem, avisos recurrents, usuaris, pendents i historial de treballs antic des d'una plantilla descarregable o des del teu propi Excel (un full o tot el llibre d'una vegada), aparellant soles les columnes, amb previsualització fila a fila i còpia de seguretat prèvia. Les ubicacions (zones, prestatgeries, prestatges) i màquines superiors que no existeixin es creen soles, i els usuaris reben una contrasenya temporal que hauran de canviar en entrar
 - **🏭 Control de maquinària**: arbre de màquines i submàquines amb foto adjunta, comptador de treballs per any i mes, i vincle directe des de cada treball registrat o editat (vegeu [Maquinària](#-maquinària))
 - **📊 Exportació**: a PDF, CSV i Excel, amb filtre opcional per tècnic i indicant la màquina/submàquina de cada treball, si en té (només administradors)
-- **📖 Ajuda integrada**: `Ajuda > 📖 Instruccions` obre un manual complet per apartats (primers passos, usuaris, cada pestanya, menús, apps del mòbil i problemes freqüents), amb índex i cercador, en els 9 idiomes. Amb **F1** s'obre directament a l'apartat de la pestanya on ets
+- **📖 Ajuda integrada**: `Ajuda > 📖 Instruccions` obre un manual complet per apartats (primers passos, usuaris, cada pestanya, menús, apps del mòbil i problemes freqüents), amb índex i cercador, en els 10 idiomes. Amb **F1** s'obre directament a l'apartat de la pestanya on ets
 - **👥 Estadístiques per tècnic**: botó al Dashboard amb els treballs de cada tècnic per any i mes, avaries, preventius, hores d'aturada i pendents assignats ara mateix, amb gràfic de barres; filtrable per tipus (tots, treballs i avaries o manteniment preventiu) i exportable a PDF (amb logotip) i Excel (només administradors)
 - **🔩 Recanvis per màquina**: quins articles del magatzem porta cada màquina i quants, amb el seu estoc i ubicació, i a quines màquines s'utilitza cada article (vegeu [Maquinària](#-maquinària))
 - **💶 Recanvis utilitzats i el seu cost**: en registrar, completar o editar un treball s'hi apunten els recanvis utilitzats (es proposen primer els de la màquina); surten de l'estoc i queden desats amb el treball i el preu d'aquell moment, així que el cost no canvia encara que després canviï el preu. En corregir-los s'ajusta l'estoc. Cada article pot tenir preu unitari (moneda configurable). `Màquines > 💶 Cost de recanvis` mostra el cost per màquina, amb les submàquines, per any i exportable a Excel; l'historial, el PDF, l'Excel i el CSV els inclouen Els costos només els veuen els administradors.
 - **⏱️ Temps treballat**: quant va durar cada treball i quantes persones, **apuntat després** (sense cronòmetre: en una avaria primer s'arregla), al PC o al mòbil, també en completar avisos i pendents, i corregible a l'historial. Amb un cost de l'hora intern (només administradors; cada treball desa la tarifa del moment), `Màquines > 💶 Costos` mostra hores, mà d'obra, recanvis i total per màquina, i les estadístiques per tècnic inclouen les seves hores
-- **🔧 Contractes externes**: les contractes tenen la seva pròpia finestra a *Eines → 🔧 Contractes…*, separades dels proveïdors d'articles (que ara també tenen el seu accés a *Eines → 🏭 Proveïdors…*), amb la seva especialitat, contacte i documentació (assegurances, certificats…) amb data de venciment; el tauler avisa del que està a punt de caducar o ha caducat, sense impedir mai assignar-la. En registrar, completar o editar un treball es tria la contracta que l'ha fet; els administradors hi apunten, a més, l'import, el número de factura i adjunts (factura, albarà), que sumen en els costos per màquina i surten a les exportacions. Els tècnics veuen quina contracta ha fet cada treball, però no els imports. Documentació i imports, només administradors
+- **🔧 Contractes externes**: les contractes tenen la seva pròpia finestra a *Eines → 🔧 Contractes…*, separades dels proveïdors d'articles (que ara també tenen el seu accés a *Eines → 🏭 Proveïdors…*), amb la seva especialitat, contacte i documentació (assegurances, certificats…) amb data de venciment; el tauler avisa del que està a punt de caducar o ha caducat, sense impedir mai assignar-la. En registrar, completar o editar un treball es tria la contracta que l'ha fet; els administradors hi apunten, a més, l'import, el número de factura i adjunts (factura, albarà), que sumen en els costos per màquina i surten a les exportacions. Els tècnics veuen quina contracta ha fet cada treball, però no els imports. Documentació i imports, només administradors. Els avisos preventius també es poden completar com a fets per una contracta, i cada avís pot tenir la seva contracta habitual («A càrrec de»)
 - **🏷️ Etiquetes QR per màquina**: PDF d'etiquetes per enganxar a les màquines; en escanejar-les amb l'app MantPro s'obre la fitxa de la màquina
 - **🔍 Avís de repetits**: en crear o reanomenar una màquina, o en crear o editar un article, avisa si ja n'hi ha un altre amb el mateix codi o un nom igual o molt semblant (per exemple «Extractor de fins» / «Extracció de fins»), sense avisar quan només canvia el número («Lora 1» / «Lora 2»)
 - **📲 Instal·lar les apps amb un QR**: `Eines > 📱 Instal·lar MantPro al mòbil`, `📦 Instal·lar MantPro Stock al mòbil` i `📲 Instal·lar MantPro Operarios a la tauleta` mostren un QR que, en escanejar-lo amb la càmera del mòbil, baixa l'última versió estable de l'app
@@ -251,8 +253,8 @@ estables. Els canvis de cada versió són a [CHANGELOG.md](CHANGELOG.md).
 - **🔄 Connectada en segon pla**: mentre l'app és oberta, encara que sigui en segon pla, continua sincronitzant amb el PC i mostra una notificació («Connectat al PC» / «Sense connexió amb el PC») amb un botó «Tancar». En tancar-la del tot deixa de gastar bateria
 - **📶 Primera sincronització amb progrés**: barra de progrés en baixar les dades i les fotos, amb baixada en paral·lel perquè sigui més ràpida
 - **🏷️ Escanejar la màquina**: el botó d'escanejar llegeix l'etiqueta QR d'una màquina i n'obre la fitxa, sense connexió: on és, els seus últims treballs, els seus **recanvis** amb l'estoc del magatzem, i un botó per registrar un treball ja vinculat a ella
-- **📡 Etiquetes NFC**: l'etiqueta NFC porta el mateix contingut que el QR i es fa servir igual (el botó d'escanejar accepta QR o NFC); en apropar el mòbil s'obre la fitxa de la màquina, també amb l'app tancada i sense connexió. Un administrador les grava des de la fitxa de la màquina, a l'app
-- **🔧 Fet per contracta**: en completar, registrar o editar un treball es pot triar la contracta que l'ha fet, també sense connexió (es desa a l'esborrany del pendent), i l'historial mostra «Contracta: X». El mòbil no rep mai imports ni factures
+- **📡 Etiquetes NFC**: l'etiqueta NFC porta el mateix contingut que el QR i es fa servir igual (el botó d'escanejar accepta QR o NFC); en apropar el mòbil s'obre la fitxa de la màquina, també amb l'app tancada i sense connexió. Un administrador les grava des de la fitxa de la màquina, a l'app, i a més pot bloquejar l'etiqueta contra escriptura (és irreversible)
+- **🔧 Fet per contracta**: en completar, registrar o editar un treball es pot triar la contracta que l'ha fet, també sense connexió (es desa a l'esborrany del pendent), i l'historial mostra «Contracta: X». El mòbil no rep mai imports ni factures. Els avisos preventius també es poden completar com a fets per una contracta, i cada avís pot tenir la seva contracta habitual («A càrrec de»)
 - **📟 Comptadors de la màquina**: a la fitxa de la màquina s'apunten les lectures dels seus comptadors (hores, cicles, km) sense connexió i es veuen els seus preventius per comptador amb el que falta; en completar-ne un, la lectura s'apunta en el mateix pas
 - **⬆️ Actualitzar des de l'app**: quan hi ha una versió nova, l'avís té els botons «Després» i «Actualitzar»; «Actualitzar» baixa l'APK amb una barra de progrés i obre l'instal·lador d'Android, sense passar per GitHub
 
@@ -289,12 +291,13 @@ MantPro des del navegador, sense instal·lar res, a [app.mantpro-cloud.com](http
 - **🧑‍🏭 Operaris**: un usuari amb el rol **Operari** només veu el formulari per avisar d'avaries i treballs pendents i els que ha avisat ell; res més
 - **🖥️ Igual que el PC**: les mateixes pestanyes (Dashboard, Calendari, Avisos, Registrar, Historial, Cercador, Pendents, Màquines, Estoc de magatzem i Estoc per sota del mínim), els mateixos menús i el mateix menú del botó dret
 - **📸 Fotos i vídeos**: es pugen des del navegador i es veuen al moment als PC i mòbils
-- **📄 Exportacions**: PDF, Excel i CSV amb els mateixos diàlegs que el PC
+- **📄 Exportacions**: PDF, Excel i CSV amb els mateixos diàlegs que el PC (només administradors, com al PC)
+- **📦 Exportar i importar-ho tot**: des del menú `Arxiu`, igual que al PC (només administradors; fitxers de fins a 1 GB)
 - **🛠️ Administració**: usuaris, sessions de dispositius, registre de canvis, seus, magatzems, llistes de comprovació, proveïdors, comandes i importació des d'Excel/CSV (només administradors)
 - **🔄 S'actualitza sola** quan algú canvia alguna cosa des d'un altre PC, mòbil o navegador
 - **📱 Funciona en tauleta**: pensada també per a pantalles tàctils (pulsació llarga en lloc del botó dret)
-- **🌍 9 idiomes** i tema fosc o clar
-- **🛡️ Segura**: només per HTTPS, sessions «🌐 Web» que caduquen per inactivitat i que es poden tancar des de «Sessions de dispositius»; amb la llicència caducada es pot consultar i exportar, però no modificar
+- **🌍 10 idiomes** i tema fosc o clar
+- **🛡️ Segura**: només per HTTPS, sessions «🌐 Web» que es tanquen després de 8 hores sense ús i, com a màxim, 7 dies després d'obrir-se, i que es poden tancar des de «Sessions de dispositius»; amb la llicència caducada es pot consultar i exportar, però no modificar
 - **📲 Sincronitzar App (QR)** també a MantPro Web: vincula les apps amb MantPro Cloud sense necessitat de PC.
 - **🔧 Contractes externes**: igual que al PC: contractes i la seva documentació amb venciment, «Fet per contracta» en registrar, completar i editar, la targeta del tauler, costos per màquina i exportacions. Els avisos preventius també es poden completar com a fets per una contracta, i cada avís pot tenir la seva contracta habitual.
 
@@ -321,7 +324,7 @@ MantPro des del navegador, sense instal·lar res, a [app.mantpro-cloud.com](http
 
 ### Aplicació mòbil
 
-S'aplica tant a `mantenimiento_app` (treballs) com a `mantpro_stock_app` (estoc):
+S'aplica a `mantenimiento_app`, `mantpro_stock_app` i `mantpro_operarios_app`:
 
 - **Flutter**: 3.47 o superior
 - **Dart SDK**: 3.13 o superior
@@ -468,6 +471,8 @@ mateix avís amb el botó «Actualitzar».
 
 ### Primera configuració
 
+En obrir-lo per primera vegada, MantPro (PC, MantPro Web i les apps) demana l'idioma, amb el del sistema o del navegador ja marcat; es pot canviar després al menú `🌐 Idioma`.
+
 #### Aplicació d'escriptori
 
 1. **Iniciar l'aplicació**: executa `python main.py` (el servidor de sincronització s'engega sol, no cal iniciar-lo a mà)
@@ -498,11 +503,11 @@ mateix avís amb el botó «Actualitzar».
 
 2. **Revisar els treballs completats**:
    - Els treballs sincronitzats des del mòbil apareixen automàticament
-   - Revisa les fotos (abans/després i col·lecció) i els detalls a la pestanya "🗂 Historial" o al "📅 Calendari"
+   - Revisa les fotos (abans/després i col·lecció) i els detalls a la pestanya "📋 Historial" o al "📅 Calendari"
    - La columna "Fet per" indica qui va fer cada treball, i el desplegable de dalt permet veure només els d'una persona
 
 3. **Generar informes**:
-   - Menú `Arxiu` > `📤 Exportar` > `📄 Opcions PDF` > `📄 Generar PDF ara`
+   - Menú `Arxiu` > `📤 Exportar` > `📄 Opcions PDF` > `📄 Generar PDF ara` (les exportacions són només per a administradors)
    - Al diàleg pots triar el tècnic, i el seu nom apareix al títol de l'informe
    - O exporta a `📄 CSV` / `📊 Excel` des de `Arxiu` > `📤 Exportar`
 
@@ -540,7 +545,7 @@ i magatzem). Rols disponibles:
 | Rol | Què pot fer |
 |-----|-------------|
 | **Administrador** | Tot el que fan el tècnic i el de magatzem, a més de donar d'alta i de baixa usuaris, canviar rols, restablir contrasenyes, editar o esborrar **qualsevol** registre de l'historial, reassignar l'autor d'un o diversos registres alhora, i consultar el registre d'auditoria de canvis |
-| **Tècnic** | Registrar treballs, completar pendents i avisos, editar o esborrar **només els seus propis** registres de l'historial, i canviar la seva pròpia contrasenya. Només veu els seus treballs, els no assignats sense especialitat i els no assignats de la seva especialitat; no pot editar ni completar els d'un altre |
+| **Tècnic** | Registrar treballs, completar pendents i avisos, editar o esborrar **només els seus propis** registres de l'historial, i canviar la seva pròpia contrasenya. Només veu els seus treballs, els no assignats sense especialitat i els no assignats de la seva especialitat; no pot editar ni completar els d'un altre. Consulta màquines i estoc sense poder modificar-los (tret de la fitxa de la màquina) i descompta recanvis en omplir els seus parts |
 | **Magatzem** | Només afegir, editar, consultar i retirar articles del magatzem (MantPro Stock, MantPro Web o el PC); res més |
 | **Operari** | Només **avisar d'avaries i treballs pendents** (títol, detalls, prioritat, especialitat i fotos) des del PC, MantPro Web, l'app MantPro o la tauleta compartida **MantPro Operarios**, i veure els que ha avisat ell mentre continuen sense fer. Entra amb un PIN propi de 4 dígits. No veu res més (ni altres pestanyes, ni historial, ni màquines, ni estoc) i no assigna tècnic. Va sol: amb un altre rol, compta l'altre |
 
@@ -549,9 +554,8 @@ Un usuari **només de magatzem** no pot crear pendents: només fa servir el maga
 Sempre ha de quedar **almenys un administrador actiu**: l'aplicació impedeix
 treure el rol o desactivar l'últim que queda.
 
-> Des de l'aplicació d'escriptori, qualsevol usuari (sigui quin sigui el seu
-> rol) pot registrar moviments d'estoc; el rol **Magatzem** és el que habilita
-> aquesta mateixa gestió (altes, edicions i moviments) des del mòbil.
+> Tant al PC com al mòbil, l'estoc (altes, edicions i moviments) el gestionen
+> els administradors i el rol **Magatzem**.
 
 ### Gestió des del PC
 
@@ -633,6 +637,10 @@ sessió es tanca sola si l'administrador desactiva l'usuari o li restableix la
 contrasenya; en aquest cas l'aplicació torna a la pantalla d'accés **sense
 perdre els registres que encara estiguin pendents de pujar**.
 
+Si una altra persona entra al mateix mòbil, els canvis sense enviar de l'anterior
+s'envien abans a nom seu; si la seva sessió ja no val, queden com a «Usuari
+anterior del mòbil» perquè l'administrador els reassigni.
+
 El token de sessió es desa al **Keystore d'Android** (emmagatzematge segur), no en clar. Després de **5 intents fallits** seguits d'inici de sessió, aquell usuari es bloqueja 15 minuts (i un mòbil, després de 20 intents fallits); l'aplicació mostra quant cal esperar. A la finestra del PC, 5 errors bloquegen l'inici de sessió un minut.
 
 ---
@@ -668,7 +676,7 @@ intervencions de cada equip al llarg del temps.
   magatzem que porta la màquina seleccionada, quants en porta, el seu estoc
   (en vermell si és per sota del mínim), la seva ubicació i una nota (per
   exemple «costat motor»). S'afegeixen amb «➕ Afegir recanvi», s'exporten a
-  PDF o Excel, i amb doble clic es salta a l'article al magatzem
+  PDF o Excel (només administradors), i amb doble clic es salta a l'article al magatzem
 - **📄 Documentació tècnica per màquina**: manuals, plànols i esquemes elèctrics (PDF o imatge) adjunts a cada màquina; s'afegeixen des del PC i s'obren sense connexió des del mòbil
 - **🏷️ Etiquetes QR**: el botó «🏷️ Etiquetes QR» genera un PDF de fulls A4 amb
   24 etiquetes de 70 × 37 mm (de la màquina seleccionada, amb les seves
@@ -677,7 +685,9 @@ intervencions de cada equip al llarg del temps.
 - **📟 Comptadors**: el botó «📟 Comptadors» gestiona les hores d'ús, cicles
   o km de la màquina seleccionada (els crea un administrador), amb l'última
   lectura, l'ús mitjà per dia i l'historial de lectures. Els preventius per
-  comptador en prenen les lectures
+  comptador en prenen les lectures. L'administrador pot corregir la data i el
+  valor d'una lectura ja apuntada (doble clic o «✏️ Edita la lectura»), i el
+  canvi queda al registre de canvis
 - **🔍 Noms semblants**: en crear o reanomenar una màquina, avisa si al mateix
   nivell ja n'hi ha una altra amb un nom igual o molt semblant
 
@@ -729,9 +739,10 @@ pestanya "📦 Estoc de magatzem", visible **només per als administradors**.
 
 ### Entrades, sortides i trasllats
 
-- **Qualsevol usuari** pot registrar entrades i sortides d'estoc; només la
-  configuració de l'estructura del magatzem està restringida als
-  administradors
+- Les entrades i sortides d'estoc les registren els **administradors** i els
+  usuaris de **magatzem**; el tècnic només consulta (i descompta recanvis en
+  omplir els seus parts). La configuració de l'estructura del magatzem és
+  exclusiva dels administradors
 - Cada moviment queda registrat amb data, quantitat, usuari i un motiu
   opcional, visible a l'historial al costat de cada material
 - Les sortides registrades a mà (PC o `mantpro_stock_app`) no poden deixar
@@ -762,11 +773,11 @@ La pestanya **"⚠️ Estoc per sota del mínim"** mostra, en una vista a part, 
 materials sense estoc o per sota del mínim establert. El mateix títol de la
 pestanya indica quants materials estan en alerta, i des d'allà es pot saltar
 directament al material a "Estoc de magatzem", registrar una entrada sense
-canviar de pestanya o exportar la llista amb el botó "📄 Exportar".
+canviar de pestanya o exportar la llista amb el botó "📄 Exportar" (només administradors).
 
 ### Exportar l'estoc
 
-A la pestanya **"📦 Estoc de magatzem"** del PC, el botó **"📄 Exportar"** obre
+A la pestanya **"📦 Estoc de magatzem"** del PC, el botó **"📄 Exportar"** (només administradors) obre
 una finestra per triar el **format** (PDF, CSV o Excel) i **què exportar**: tot
 el magatzem, una zona o una sola prestatgeria. La llista surt ordenada per
 ubicació, per poder recórrer el magatzem amb ella a la mà; el PDF i l'Excel

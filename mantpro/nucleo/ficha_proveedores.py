@@ -125,7 +125,7 @@ def variacion(precio, anterior):
     if abs(pct) < 0.05:
         return "=", None
     texto = f"{abs(pct):.1f}"
-    if idiomas.get_idioma() != "en":
+    if idiomas.get_idioma() not in ("en", "zh"):
         texto = texto.replace(".", ",")
     return (f"▲ {texto} %", COLOR_SUBE) if pct > 0 else (f"▼ {texto} %", COLOR_BAJA)
 

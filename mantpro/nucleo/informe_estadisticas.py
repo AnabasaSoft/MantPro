@@ -136,10 +136,10 @@ def generar_pdf(tab, salida, ruta_logo=None, grafico_png=None, usuario=None):
     # Con los meses la tabla tiene 18 columnas: en apaisado caben bien.
     pagina = landscape(A4) if tab["anio"] else A4
     doc = SimpleDocTemplate(salida, pagesize=pagina, rightMargin=30, leftMargin=30, topMargin=30, bottomMargin=30,
-                            initialFontName=fuentes_pdf.FUENTE)
+                            initialFontName=fuentes_pdf.fuente())
     styles = fuentes_pdf.estilos()
     celda = ParagraphStyle("CeldaEst", parent=styles["BodyText"], fontSize=8, leading=10)
-    celda_cab = ParagraphStyle("CabEst", parent=celda, textColor=colors.whitesmoke, fontName=fuentes_pdf.FUENTE_NEGRITA, fontSize=7, leading=9,
+    celda_cab = ParagraphStyle("CabEst", parent=celda, textColor=colors.whitesmoke, fontName=fuentes_pdf.fuente_negrita(), fontSize=7, leading=9,
                                alignment=1)
     nota = ParagraphStyle("NotaEst", parent=styles["Normal"], fontSize=8, textColor=colors.grey)
     esc = lambda s: (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")      # noqa: E731
@@ -181,13 +181,13 @@ def generar_pdf(tab, salida, ruta_logo=None, grafico_png=None, usuario=None):
         anchos = [ancho_nombre] + [resto / (fijas - 1)] * (fijas - 1)
     t = Table(datos, colWidths=anchos, repeatRows=1)
     t.setStyle(TableStyle([
-        ("FONTNAME", (0, 0), (-1, -1), fuentes_pdf.FUENTE),
+        ("FONTNAME", (0, 0), (-1, -1), fuentes_pdf.fuente()),
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#3daee9")),
         ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
         ("VALIGN", (0, 0), (-1, -1), "MIDDLE"),
         ("ALIGN", (1, 1), (-1, -1), "RIGHT"),
         ("FONTSIZE", (1, 1), (-1, -1), 8),
-        ("FONTNAME", (1, 1), (1, -1), fuentes_pdf.FUENTE_NEGRITA),
+        ("FONTNAME", (1, 1), (1, -1), fuentes_pdf.fuente_negrita()),
         ("ROWBACKGROUNDS", (0, 1), (-1, -1), [colors.white, colors.HexColor("#f2f6f9")]),
         # Meses: poco margen para que quepan abreviaturas de 4 letras («Janv»).
         ("LEFTPADDING", (fijas, 0), (-1, -1), 1), ("RIGHTPADDING", (fijas, 0), (-1, -1), 1),

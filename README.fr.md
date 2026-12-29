@@ -8,6 +8,7 @@
   <a href="README.fr.md"><img src="https://img.shields.io/badge/Fran%C3%A7ais-0969da?style=for-the-badge" alt="Français"></a>
   <a href="README.de.md"><img src="https://img.shields.io/badge/Deutsch-6e7781?style=for-the-badge" alt="Deutsch"></a>
   <a href="README.ru.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-6e7781?style=for-the-badge" alt="Русский"></a>
+  <a href="README.zh.md"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-6e7781?style=for-the-badge" alt="简体中文"></a>
 </p>
 
 # MantPro
@@ -62,6 +63,7 @@
 - [Contribuer](#-contribuer)
 - [Licence](#-licence)
 - [Contact](#-contact)
+- [Remerciements](#-remerciements)
 
 ---
 
@@ -180,7 +182,7 @@ dans [CHANGELOG.md](CHANGELOG.md).
 - **📅 Calendrier interactif** : visualisez et gérez les tâches de maintenance avec un code couleur (fériés, congés, jours avec tâches)
 - **🔁 Rappels récurrents de quotidien à tous les 10 ans** : quotidien, hebdomadaire, mensuel, trimestriel, semestriel, annuel et tous les 2, 3, 4, 5 ou 10 ans, pour les inspections réglementaires (en Espagne, basse tension tous les 5 ou 10 ans, haute tension tous les 3 ans) ; la date suivante se compte à partir du jour où il a vraiment été fait
 - **📝 Historique complet** : registre de toutes les interventions réalisées, avec photos avant/après et une **collection de photos** supplémentaire par intervention ; plusieurs enregistrements peuvent être supprimés à la fois
-- **📄 Rapports PDF** : génération automatique de rapports professionnels avec logo personnalisable
+- **📄 Rapports PDF** : génération automatique de rapports professionnels avec logo personnalisable (administrateurs uniquement)
 - **📸 Gestion des images** : stockage et affichage des photos des interventions
 - **📱 Synchronisation avec le mobile** : serveur intégré (démarrage automatique) pour se synchroniser avec l'application mobile via QR
 - **🔍 Moteur de recherche** : recherche avancée par dates, tags et contenu
@@ -197,8 +199,8 @@ dans [CHANGELOG.md](CHANGELOG.md).
 - **🔁 Rappels** : rappels de maintenance qui se répètent automatiquement. Si la date passe, ils ne sont pas sautés : ils restent **En attente** (orange) pendant la marge puis **En retard** (rouge) jusqu'à ce qu'ils soient faits, et la date suivante est calculée à partir du jour où l'intervention a réellement été faite
 - **📟 Préventif par compteur** : rappels selon les **heures d'utilisation, cycles ou km** d'une machine («vidange toutes les 500 h, prévenir 50 h avant»), seuls ou avec une fréquence par date (**au premier des deux** : «toutes les 500 h ou chaque année»). Les relevés se saisissent sur le PC, dans la fiche de la machine sur le mobile (même hors connexion) et en terminant le préventif ; le suivant est compté à partir de ce relevé, et la date d'échéance est estimée selon l'utilisation moyenne
 - **🔗 Rappels préventifs liés à une machine** : à leur création, on peut choisir plusieurs machines (un rappel pour chacune) ; ceux au compteur prennent la machine de leur compteur. La machine apparaît sous le titre du rappel et devant l'intervention dans l'historique, et la fiche de chaque machine (PC, application MantPro, y compris hors connexion, et MantPro Web) liste ses rappels ; depuis l'application, on les ouvre pour les terminer
-- **☑️ Listes de contrôle** : modèles réutilisables (« Contrôle mensuel du compresseur ») avec des points marqués bon / pas bon / sans objet et des relevés avec leur unité et leur plage correcte (hors plage, « pas bon » automatiquement) ; attribués aux rappels et aux interventions en attente et remplis à leur clôture, sur le PC ou le mobile (même hors connexion). Enregistrés avec l'intervention, visibles dans l'historique et inclus dans les exports PDF, Excel et CSV; les points de type **moteur triphasé** enregistrent trois relevés (L1, L2, L3), chacun avec la même plage, et calculent le déséquilibre entre phases pour voir si l'une consomme davantage (au-delà du déséquilibre maximal du point, « pas bon » automatiquement). Une longue liste peut être laissée inachevée et reprise un autre jour : ce qui a été saisi est conservé (📝 sur le rappel ou l'intervention). Depuis l'intervention de l'historique, la liste remplie s'imprime ou s'exporte en PDF et Excel. Les séparateurs regroupent les points par zone ou par machine
-- **📈 Évolution des relevés** : dans l'onglet Machines, « 📈 Relevés » montre l'évolution des mesures des listes de contrôle (résistance de terre, isolement, temps de déclenchement…) d'une machine et de ses sous-machines, contrôle après contrôle : graphique avec la bande de la plage correcte et les valeurs hors plage en rouge, et tableau avec date, machine, technicien et note (double-clic pour ouvrir le travail). Export en PDF (avec logo) et en Excel (avec son graphique); pour les moteurs triphasés, une courbe par phase (L1, L2, L3) et le déséquilibre de chaque contrôle. Aussi sur le téléphone, hors connexion : « 📈 Évolution des relevés » dans la fiche de la machine (en scannant son QR), avec le graphique et la liste des derniers relevés de chaque mesure.
+- **☑️ Listes de contrôle** : modèles réutilisables (« Contrôle mensuel du compresseur ») avec des points marqués bon / pas bon / sans objet et des relevés avec leur unité et leur plage correcte (hors plage, « pas bon » automatiquement) ; attribués aux rappels et aux interventions en attente et remplis à leur clôture, sur le PC ou le mobile (même hors connexion). Enregistrés avec l'intervention, visibles dans l'historique et inclus dans les exports PDF, Excel et CSV; les points de type **moteur triphasé** enregistrent trois relevés (L1, L2, L3), chacun avec la même plage, et calculent le déséquilibre entre phases pour voir si l'une consomme davantage (au-delà du déséquilibre maximal du point, « pas bon » automatiquement). Une longue liste peut être laissée inachevée et reprise un autre jour : ce qui a été saisi est conservé (📝 sur le rappel ou l'intervention). Depuis l'intervention de l'historique, la liste remplie s'imprime ou s'exporte en PDF et Excel (export réservé aux administrateurs). Les séparateurs regroupent les points par zone ou par machine
+- **📈 Évolution des relevés** : dans l'onglet Machines, « 📈 Relevés » montre l'évolution des mesures des listes de contrôle (résistance de terre, isolement, temps de déclenchement…) d'une machine et de ses sous-machines, contrôle après contrôle : graphique avec la bande de la plage correcte et les valeurs hors plage en rouge, et tableau avec date, machine, technicien et note (double-clic pour ouvrir le travail). Export en PDF (avec logo) et en Excel (avec son graphique), réservé aux administrateurs; pour les moteurs triphasés, une courbe par phase (L1, L2, L3) et le déséquilibre de chaque contrôle. Aussi sur le téléphone, hors connexion : « 📈 Évolution des relevés » dans la fiche de la machine (en scannant son QR), avec le graphique et la liste des derniers relevés de chaque mesure.
 - **📦 Gestion du stock du magasin** : structure configurable de rayonnages, tablettes et sections, fiche article avec photo, entrées/sorties avec historique et alertes de stock sous le minimum
 - **📄 Exporter le stock** : bouton « 📄 Exporter » dans l'onglet stock pour générer tout le magasin, une zone ou un rayonnage en PDF, CSV ou Excel, trié par emplacement ; l'onglet du stock sous le minimum a aussi son bouton pour n'exporter que les articles en alerte (administrateurs uniquement)
 - **🏭 Fournisseurs et fournisseur habituel** : liste des fournisseurs (nom, personne de contact, téléphone, e-mail et notes) depuis le bouton « 🏭 Fournisseurs » de l'onglet stock, et champ « Fournisseur habituel » sur chaque article. Historique des prix par fournisseur pour les administrateurs (« 💶 Prix par fournisseur… » dans la fiche, et fournisseur et prix lors des entrées de stock). Stock cible et multiple de commande par article, avec la quantité qui serait suggérée. Commande suggérée (quoi commander maintenant, en déduisant ce qui est déjà commandé et en attente de livraison) et commandes enregistrées avec leur date, envoyées par e-mail, WhatsApp, téléphone ou imprimées ; chaque entrée de stock déduit ce qui est en attente. Administrateurs uniquement
@@ -208,17 +210,17 @@ dans [CHANGELOG.md](CHANGELOG.md).
 - **📥 Réception des commandes** : lors d'une entrée avec fournisseur et prix, le prix réel est enregistré dans la commande et MantPro signale si le fournisseur a facturé un autre prix que celui commandé ; la fenêtre des commandes affiche le prix estimé et le prix réel de chaque ligne ainsi que l'écart. Chaque fournisseur peut avoir son délai de livraison habituel, et le bouton « 🛒 Commandes » signale les commandes non envoyées et celles en retard. Administrateurs uniquement
 - **💶 Tarifs fournisseurs (Excel/CSV)** : dans « 🏭 Fournisseurs », « 📥 Importer un tarif… » charge le tarif d'un fournisseur. MantPro trouve la ligne d'en-tête même avec des titres au-dessus, associe les colonnes tout seul et les retient pour le prochain tarif de ce fournisseur ; il comprend « 12,50 € », « 1.234,56 » et « 35 % », et calcule le prix net avec la remise du tarif ou la remise générale du fournisseur. Chaque ligne est liée à son article par la référence fournisseur (chaque article en garde une par fournisseur) ou par le code ; ce qui ne correspond pas se lie à la main (et reste mémorisé) ou se crée comme nouvel article. Avant d'appliquer, on voit le prix actuel, le nouveau et la variation ; tout reste dans l'historique des prix et le prix de l'article ne change que pour les articles cochés (par défaut, ceux de leur fournisseur habituel). Administrateurs uniquement
 - **📦 Contrôle du stock par entrepôt** : chaque entrepôt a son cycle de contrôle (quotidien, hebdomadaire ou mensuel) et son nombre d'articles par contrôle, et le contrôle s'active ou se désactive par site
-- **♻️ Corbeille** : les interventions supprimées, les tâches en attente et les rappels sont conservés quelques jours pour être restaurés depuis `Outils → 🗑️ Corbeille…`, et un bouton «↩ Annuler» apparaît juste après la suppression. L'application MantPro dispose aussi d'une corbeille et fonctionne hors connexion : ce qui est supprimé sur le téléphone apparaît aussitôt et se restaure depuis l'application elle-même ; lors de la suppression d'une tâche en attente, le bouton «↩ Annuler» apparaît aussi ; les photos supprimées ou remplacées en modifiant une intervention ou une tâche en attente (y compris l'originale avec «✏️ Dessiner») se restaurent aussi depuis la corbeille
+- **♻️ Corbeille** : les interventions supprimées, les tâches en attente et les rappels sont conservés quelques jours pour être restaurés depuis `Outils → 🗑️ Corbeille…`, et un bouton «↩ Annuler» apparaît juste après la suppression. L'application MantPro dispose aussi d'une corbeille et fonctionne hors connexion : ce qui est supprimé sur le téléphone apparaît aussitôt et se restaure depuis l'application elle-même ; lors de la suppression d'une tâche en attente, le bouton «↩ Annuler» apparaît aussi ; les photos supprimées ou remplacées en modifiant une intervention ou une tâche en attente (y compris l'originale avec «✏️ Dessiner») se restaurent aussi depuis la corbeille. L'administrateur fixe le nombre de jours de conservation des éléments supprimés (de 1 à 365 ; 30 par défaut) et peut supprimer définitivement ou vider la corbeille ; le technicien ne voit que ce qu'il a lui-même supprimé
 - **🗑️ Durée maximale de conservation** : `Outils` permet de supprimer de l'historique les interventions plus anciennes qu'un nombre d'années, de mois ou de jours, avec leurs photos et une sauvegarde préalable (administrateurs uniquement)
 - **📥 Importer depuis Excel/CSV** : `Fichier > Importer depuis Excel/CSV…` (administrateurs uniquement) importe machines, articles du magasin, rappels récurrents, utilisateurs, travaux en attente et historique des travaux depuis un modèle téléchargeable ou depuis votre propre Excel (une feuille ou le classeur entier en une fois), en associant les colonnes automatiquement, avec un aperçu ligne par ligne et une sauvegarde préalable. Les emplacements (zones, rayonnages, tablettes) et machines parentes inexistants sont créés automatiquement, et les utilisateurs reçoivent un mot de passe temporaire à changer à la première connexion
 - **🏭 Suivi des machines** : arborescence de machines et sous-machines avec photo jointe, compteur d'interventions par année et par mois et association directe depuis chaque intervention enregistrée ou modifiée (voir [Machines](#-machines))
 - **📊 Export** : vers PDF, CSV et Excel, avec filtre facultatif par technicien et indiquant la machine/sous-machine de chaque intervention, le cas échéant (administrateurs uniquement)
-- **📖 Aide intégrée** : `Aide > 📖 Instructions` ouvre un manuel complet par rubriques (premiers pas, utilisateurs, chaque onglet, menus, applications mobiles et problèmes fréquents), avec index et recherche, dans les 9 langues. Avec **F1**, il s'ouvre directement à la rubrique de l'onglet où vous êtes
+- **📖 Aide intégrée** : `Aide > 📖 Instructions` ouvre un manuel complet par rubriques (premiers pas, utilisateurs, chaque onglet, menus, applications mobiles et problèmes fréquents), avec index et recherche, dans les 10 langues. Avec **F1**, il s'ouvre directement à la rubrique de l'onglet où vous êtes
 - **👥 Statistiques par technicien** : bouton du tableau de bord affichant les interventions de chaque technicien par année et par mois, les pannes, les préventifs, les heures d'arrêt et les tâches en attente qui lui sont assignées en ce moment, avec un graphique en barres ; filtrable par type (toutes, interventions et pannes ou maintenance préventive) et exportable en PDF (avec logo) et Excel (administrateurs uniquement)
 - **🔩 Pièces de rechange par machine** : quels articles du magasin chaque machine porte et en quelle quantité, avec leur stock et leur emplacement, et dans quelles machines chaque article est utilisé (voir [Machines](#-machines))
 - **💶 Pièces utilisées et leur coût** : en enregistrant, en clôturant ou en modifiant une intervention, on note les pièces utilisées (celles de la machine sont proposées en premier) ; elles sortent du stock et sont enregistrées avec l'intervention et le prix du moment, donc le coût ne change pas si le prix change ensuite. Les corriger ajuste le stock. Chaque article peut avoir un prix unitaire (devise configurable). `Machines > 💶 Coût des pièces` affiche le coût par machine, sous-machines comprises, par année et exportable vers Excel ; l'historique, le PDF, l'Excel et le CSV les incluent Les coûts ne sont visibles que par les administrateurs.
 - **⏱️ Temps passé** : combien de temps a duré chaque intervention et combien de personnes, **noté après** (sans chronomètre : lors d'une panne, on répare d'abord), sur le PC ou le mobile, aussi à la clôture des rappels et des interventions en attente, et corrigeable dans l'historique. Avec un coût horaire interne (administrateurs uniquement ; chaque intervention garde le tarif du moment), `Machines > 💶 Coûts` affiche heures, main-d'œuvre, pièces et total par machine, et les statistiques par technicien incluent leurs heures
-- **🔧 Sous-traitants**: les sous-traitants ont leur propre fenêtre dans *Outils → 🔧 Sous-traitants…*, séparés des fournisseurs d'articles (qui ont aussi désormais leur raccourci dans *Outils → 🏭 Fournisseurs…*), avec leur spécialité, leurs coordonnées et leur documentation (assurances, certificats…) avec une date d'expiration ; le tableau de bord signale ce qui va expirer ou a expiré, sans jamais empêcher de l'attribuer. En enregistrant, en terminant ou en modifiant une intervention, on choisit le sous-traitant qui l'a réalisée ; les administrateurs notent en plus le montant, le numéro de facture et des pièces jointes (facture, bon de livraison), qui s'ajoutent aux coûts par machine et figurent dans les exports. Les techniciens voient quel sous-traitant a réalisé chaque intervention, mais pas les montants. Documentation et montants : administrateurs uniquement
+- **🔧 Sous-traitants**: les sous-traitants ont leur propre fenêtre dans *Outils → 🔧 Sous-traitants…*, séparés des fournisseurs d'articles (qui ont aussi désormais leur raccourci dans *Outils → 🏭 Fournisseurs…*), avec leur spécialité, leurs coordonnées et leur documentation (assurances, certificats…) avec une date d'expiration ; le tableau de bord signale ce qui va expirer ou a expiré, sans jamais empêcher de l'attribuer. En enregistrant, en terminant ou en modifiant une intervention, on choisit le sous-traitant qui l'a réalisée ; les administrateurs notent en plus le montant, le numéro de facture et des pièces jointes (facture, bon de livraison), qui s'ajoutent aux coûts par machine et figurent dans les exports. Les techniciens voient quel sous-traitant a réalisé chaque intervention, mais pas les montants. Documentation et montants : administrateurs uniquement. Les rappels préventifs peuvent aussi être terminés comme réalisés par un sous-traitant, et chaque rappel peut avoir son sous-traitant habituel (« Confié à »)
 - **🏷️ Étiquettes QR par machine** : PDF d'étiquettes à coller sur les machines ; en les scannant avec l'application MantPro, la fiche de la machine s'ouvre
 - **🔍 Alerte de doublons** : lors de la création ou du renommage d'une machine, ou de la création ou modification d'un article, avertit s'il en existe déjà un autre avec le même code ou un nom identique ou très similaire (par exemple « Extracteur de fines » / « Extraction de fines »), sans avertir quand seul le numéro change (« Lora 1 » / « Lora 2 »)
 - **📲 Installer les applications avec un QR code** : `Outils > 📱 Installer MantPro sur le mobile`, `📦 Installer MantPro Stock sur le mobile` et `📲 Installer MantPro Operarios sur la tablette` affichent un QR code qui, scanné avec l'appareil photo du mobile, télécharge la dernière version stable de l'application
@@ -251,8 +253,8 @@ dans [CHANGELOG.md](CHANGELOG.md).
 - **🔄 Connectée en arrière-plan** : tant que l'application est ouverte, même en arrière-plan, elle continue de se synchroniser avec le PC et affiche une notification (« Connecté au PC » / « Pas de connexion avec le PC ») avec un bouton « Fermer ». Une fois complètement fermée, elle ne consomme plus de batterie
 - **📶 Première synchronisation avec progression** : barre de progression pendant le téléchargement des données et des photos, téléchargées en parallèle pour aller plus vite
 - **🏷️ Scanner la machine** : le bouton de scan lit l'étiquette QR d'une machine et ouvre sa fiche, sans connexion : son emplacement, ses dernières interventions, ses **pièces de rechange** avec le stock du magasin, et un bouton pour enregistrer une intervention déjà liée à elle
-- **📡 Étiquettes NFC** : l'autocollant NFC porte le même contenu que le QR et s'utilise de la même façon (le bouton de scan accepte QR ou NFC) ; approcher le téléphone ouvre la fiche de la machine, même application fermée et sans connexion. Un administrateur les enregistre depuis la fiche de la machine, dans l'application
-- **🔧 Réalisé par un sous-traitant**: en terminant, en enregistrant ou en modifiant une intervention, on peut choisir le sous-traitant qui l'a réalisée, même hors ligne (le choix est gardé dans le brouillon de la tâche), et l'historique affiche « Sous-traitant : X ». Le téléphone ne reçoit jamais de montants ni de factures
+- **📡 Étiquettes NFC** : l'autocollant NFC porte le même contenu que le QR et s'utilise de la même façon (le bouton de scan accepte QR ou NFC) ; approcher le téléphone ouvre la fiche de la machine, même application fermée et sans connexion. Un administrateur les enregistre depuis la fiche de la machine, dans l'application, et peut en outre verrouiller l'étiquette en écriture (c'est irréversible)
+- **🔧 Réalisé par un sous-traitant**: en terminant, en enregistrant ou en modifiant une intervention, on peut choisir le sous-traitant qui l'a réalisée, même hors ligne (le choix est gardé dans le brouillon de la tâche), et l'historique affiche « Sous-traitant : X ». Le téléphone ne reçoit jamais de montants ni de factures. Les rappels préventifs peuvent aussi être terminés comme réalisés par un sous-traitant, et chaque rappel peut avoir son sous-traitant habituel (« Confié à »)
 - **📟 Compteurs de la machine** : la fiche de la machine permet de saisir les relevés de ses compteurs (heures, cycles, km) hors connexion et affiche ses préventifs par compteur avec ce qui reste ; en terminant l'un d'eux, le relevé se saisit dans la même étape
 - **⬆️ Mise à jour depuis l'application** : quand une nouvelle version existe, l'avis propose les boutons « Plus tard » et « Mettre à jour » ; « Mettre à jour » télécharge l'APK avec une barre de progression et ouvre l'installateur d'Android, sans passer par GitHub
 
@@ -289,12 +291,13 @@ MantPro depuis le navigateur, sans rien installer, sur [app.mantpro-cloud.com](h
 - **🧑‍🏭 Opérateurs** : un utilisateur avec le rôle **Opérateur** ne voit que le formulaire pour signaler des pannes et des tâches en attente et celles qu'il a signalées ; rien d'autre
 - **🖥️ Comme sur le PC** : les mêmes onglets (Tableau de bord, Calendrier, Rappels, Enregistrer, Historique, Recherche, En attente, Machines, Stock du magasin et Stock sous le minimum), les mêmes menus et le même menu du clic droit
 - **📸 Photos et vidéos** : envoyées depuis le navigateur et visibles aussitôt sur les PC et téléphones
-- **📄 Exports** : PDF, Excel et CSV avec les mêmes boîtes de dialogue que le PC
+- **📄 Exports** : PDF, Excel et CSV avec les mêmes boîtes de dialogue que le PC (administrateurs uniquement, comme sur le PC)
+- **📦 Exporter et importer tout** : depuis le menu `Fichier`, comme sur le PC (administrateurs uniquement ; fichiers jusqu'à 1 Go)
 - **🛠️ Administration** : utilisateurs, sessions des appareils, journal des modifications, sites, magasins, listes de contrôle, fournisseurs, commandes et import depuis Excel/CSV (administrateurs uniquement)
 - **🔄 Se met à jour tout seul** quand quelqu'un modifie quelque chose depuis un autre PC, téléphone ou navigateur
 - **📱 Fonctionne sur tablette** : pensé aussi pour les écrans tactiles (appui long au lieu du clic droit)
-- **🌍 9 langues** et thème sombre ou clair
-- **🛡️ Sécurisé** : uniquement en HTTPS, sessions « 🌐 Web » qui expirent après une période d'inactivité et peuvent être fermées depuis « Sessions des appareils » ; avec une licence expirée, on peut consulter et exporter, mais pas modifier
+- **🌍 10 langues** et thème sombre ou clair
+- **🛡️ Sécurisé** : uniquement en HTTPS, sessions « 🌐 Web » qui se ferment après 8 heures sans utilisation et, au plus tard, 7 jours après leur ouverture, et qui peuvent être fermées depuis « Sessions des appareils » ; avec une licence expirée, on peut consulter et exporter, mais pas modifier
 - **📲 Synchroniser l'app (QR)** aussi dans MantPro Web : relie les applications à MantPro Cloud sans PC.
 - **🔧 Sous-traitants**: comme sur le PC : sous-traitants et leur documentation avec date d'expiration, « Réalisé par un sous-traitant » en enregistrant, en terminant et en modifiant, la carte du tableau de bord, coûts par machine et exports. Les rappels préventifs peuvent aussi être terminés comme réalisés par un sous-traitant, et chaque rappel peut avoir son sous-traitant habituel.
 
@@ -321,7 +324,7 @@ MantPro depuis le navigateur, sans rien installer, sur [app.mantpro-cloud.com](h
 
 ### Application mobile
 
-Valable aussi bien pour `mantenimiento_app` (interventions) que pour `mantpro_stock_app` (stock) :
+Valable pour `mantenimiento_app`, `mantpro_stock_app` et `mantpro_operarios_app` :
 
 - **Flutter** : 3.47 ou supérieur
 - **Dart SDK** : 3.13 ou supérieur
@@ -469,6 +472,8 @@ lui-même avec le bouton « Mettre à jour ».
 
 ### Première configuration
 
+À la première ouverture, MantPro (PC, MantPro Web et les applications) demande la langue, avec celle du système ou du navigateur déjà cochée ; on peut la changer ensuite dans le menu `🌐 Langue`.
+
 #### Application de bureau
 
 1. **Lancer l'application** : exécutez `python main.py` (le serveur de synchronisation démarre tout seul, inutile de le lancer à la main)
@@ -503,7 +508,7 @@ lui-même avec le bouton « Mettre à jour ».
    - La colonne « Réalisé par » indique qui a fait chaque intervention, et la liste au-dessus permet de n'afficher que celles d'une personne
 
 3. **Générer des rapports** :
-   - Menu `Fichier` > `📤 Exporter` > `📄 Options PDF` > `📄 Générer le PDF maintenant`
+   - Menu `Fichier` > `📤 Exporter` > `📄 Options PDF` > `📄 Générer le PDF maintenant` (les exports sont réservés aux administrateurs)
    - Dans la fenêtre, vous pouvez choisir le technicien, et son nom apparaît dans le titre du rapport
    - Ou exportez en `📄 CSV` / `📊 Excel` depuis `Fichier` > `📤 Exporter`
 
@@ -541,7 +546,7 @@ exemple technicien et magasin). Rôles disponibles :
 | Rôle | Ce qu'il peut faire |
 |------|---------------------|
 | **Administrateur** | Tout ce que font le technicien et le magasin, plus créer et désactiver des utilisateurs, changer les rôles, réinitialiser les mots de passe, modifier ou supprimer **n'importe quel** enregistrement de l'historique, réassigner l'auteur d'un ou plusieurs enregistrements à la fois et consulter le journal d'audit des modifications |
-| **Technicien** | Enregistrer des interventions, terminer les tâches en attente et les rappels, modifier ou supprimer **uniquement ses propres** enregistrements de l'historique et changer son propre mot de passe. Ne voit que ses interventions, les tâches non assignées sans spécialité et celles non assignées de sa spécialité ; ne peut ni modifier ni terminer celles d'un autre |
+| **Technicien** | Enregistrer des interventions, terminer les tâches en attente et les rappels, modifier ou supprimer **uniquement ses propres** enregistrements de l'historique et changer son propre mot de passe. Ne voit que ses interventions, les tâches non assignées sans spécialité et celles non assignées de sa spécialité ; ne peut ni modifier ni terminer celles d'un autre. Consulte les machines et le stock sans pouvoir les modifier (sauf la fiche de la machine) et sort les pièces de rechange du stock en remplissant ses interventions |
 | **Magasin** | Seulement ajouter, modifier, consulter et retirer les articles du magasin (MantPro Stock, MantPro Web ou le PC) ; rien d'autre |
 | **Opérateur** | Seulement **signaler des pannes et des tâches en attente** (titre, détails, priorité, spécialité et photos) depuis le PC, MantPro Web, l'application MantPro ou la tablette partagée **MantPro Operarios**, et voir celles qu'il a signalées tant qu'elles ne sont pas faites. Il se connecte avec son PIN personnel de 4 chiffres. Il ne voit rien d'autre (ni les autres onglets, ni l'historique, ni les machines, ni le stock) et n'assigne pas de technicien. Il va seul : avec un autre rôle, c'est l'autre qui compte |
 
@@ -550,10 +555,8 @@ Un utilisateur **uniquement magasin** ne peut pas créer de tâches en attente :
 Il doit toujours y avoir **au moins un administrateur actif** : l'application
 empêche de retirer le rôle ou de désactiver le dernier qui reste.
 
-> Dans l'application de bureau, n'importe quel utilisateur (quel que soit son
-> rôle) peut enregistrer des mouvements de stock ; le rôle **Magasin** est ce
-> qui autorise cette même gestion (créations, modifications et mouvements)
-> depuis le mobile.
+> Sur le PC comme sur le mobile, le stock (créations, modifications et
+> mouvements) est géré par les administrateurs et le rôle **Magasin**.
 
 ### Gestion depuis le PC
 
@@ -641,6 +644,11 @@ l'utilisateur ou réinitialise son mot de passe ; dans ce cas, l'application
 revient à l'écran de connexion **sans perdre les enregistrements encore en
 attente d'envoi**.
 
+Si une autre personne se connecte sur le même téléphone, les changements non
+envoyés du précédent sont d'abord envoyés à son nom ; si sa session n'est plus
+valable, ils restent sous « Utilisateur précédent du téléphone » pour que
+l'administrateur les réattribue.
+
 Le jeton de session est conservé dans le **Keystore d'Android** (stockage sécurisé), pas en clair. Après **5 tentatives de connexion échouées** d'affilée, l'utilisateur est bloqué 15 minutes (et un mobile, après 20 tentatives échouées) ; l'application indique combien de temps attendre. Dans la fenêtre du PC, 5 échecs bloquent la connexion une minute.
 
 ---
@@ -680,7 +688,7 @@ interventions de chaque équipement dans le temps.
   les articles du magasin montés sur la machine sélectionnée, combien elle en
   porte, leur stock (en rouge sous le minimum), leur emplacement et une note
   (par exemple « côté moteur »). On les ajoute avec « ➕ Ajouter une pièce »,
-  on les exporte en PDF ou Excel, et un double-clic ouvre l'article dans le
+  on les exporte en PDF ou Excel (administrateurs uniquement), et un double-clic ouvre l'article dans le
   magasin
 - **📄 Documentation technique par machine** : manuels, plans et schémas électriques (PDF ou image) joints à chaque machine ; ils s'ajoutent depuis le PC et s'ouvrent sans connexion depuis le téléphone
 - **🏷️ Étiquettes QR** : le bouton « 🏷️ Étiquettes QR » génère un PDF de
@@ -690,7 +698,10 @@ interventions de chaque équipement dans le temps.
 - **📟 Compteurs** : le bouton «📟 Compteurs» gère les heures d'utilisation,
   cycles ou km de la machine sélectionnée (créés par un administrateur), avec
   le dernier relevé, l'utilisation moyenne par jour et l'historique des
-  relevés. Les préventifs par compteur y prennent leurs relevés
+  relevés. Les préventifs par compteur y prennent leurs relevés.
+  L'administrateur peut corriger la date et la valeur d'un relevé déjà saisi
+  (double-clic ou « ✏️ Modifier le relevé »), et le changement est consigné
+  dans le journal des modifications
 - **🔍 Noms similaires** : lors de la création ou du renommage d'une machine,
   avertit s'il en existe déjà une autre au même niveau avec un nom identique
   ou très similaire
@@ -746,9 +757,10 @@ administrateurs**.
 
 ### Entrées, sorties et transferts
 
-- **N'importe quel utilisateur** peut enregistrer des entrées et des sorties
-  de stock ; seule la configuration de la structure du magasin est réservée
-  aux administrateurs
+- Les entrées et sorties de stock sont enregistrées par les **administrateurs**
+  et les utilisateurs **magasin** ; le technicien ne fait que consulter (et
+  sort les pièces de rechange en remplissant ses interventions). La
+  configuration de la structure du magasin est réservée aux administrateurs
 - Chaque mouvement est enregistré avec la date, la quantité, l'utilisateur et
   un motif facultatif, visible dans l'historique de chaque article
 - Les sorties enregistrées manuellement (PC ou `mantpro_stock_app`) ne peuvent
@@ -781,11 +793,11 @@ L'onglet **« ⚠️ Stock sous le minimum »** affiche, dans une vue séparée,
 articles en rupture ou sous le minimum défini. Le titre de l'onglet indique
 lui-même combien d'articles sont en alerte, et de là on peut aller
 directement à l'article dans « Stock du magasin », enregistrer une entrée sans
-changer d'onglet ou exporter la liste avec le bouton « 📄 Exporter ».
+changer d'onglet ou exporter la liste avec le bouton « 📄 Exporter » (administrateurs uniquement).
 
 ### Exporter le stock
 
-Dans l'onglet **« 📦 Stock du magasin »** du PC, le bouton **« 📄 Exporter »**
+Dans l'onglet **« 📦 Stock du magasin »** du PC, le bouton **« 📄 Exporter »** (administrateurs uniquement)
 ouvre une fenêtre pour choisir le **format** (PDF, CSV ou Excel) et **quoi
 exporter** : tout le magasin, une zone ou un seul rayonnage. La liste est
 triée par emplacement, pour parcourir le magasin avec elle en main ; le PDF et

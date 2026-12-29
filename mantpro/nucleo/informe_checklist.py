@@ -146,8 +146,8 @@ def _escribir_pdf(tarea_id, ruta, ruta_logo, items, carpeta_fotos):
         return False
     estilos = fuentes_pdf.estilos()
     celda = ParagraphStyle("CeldaChk", parent=estilos["BodyText"], fontSize=8.5, leading=10.5)
-    celda_mal = ParagraphStyle("CeldaChkMal", parent=celda, textColor=colors.HexColor("#c0392b"), fontName=fuentes_pdf.FUENTE_NEGRITA)
-    celda_cab = ParagraphStyle("CabChk", parent=celda, textColor=colors.whitesmoke, fontName=fuentes_pdf.FUENTE_NEGRITA)
+    celda_mal = ParagraphStyle("CeldaChkMal", parent=celda, textColor=colors.HexColor("#c0392b"), fontName=fuentes_pdf.fuente_negrita())
+    celda_cab = ParagraphStyle("CabChk", parent=celda, textColor=colors.whitesmoke, fontName=fuentes_pdf.fuente_negrita())
     celda_sec = ParagraphStyle("SecChk", parent=celda, fontSize=10, leading=13, textColor=colors.HexColor("#1d5f86"))
     esc = lambda s: escape(str(s or "")).replace("\n", "<br/>")   # noqa: E731
 
@@ -187,7 +187,7 @@ def _escribir_pdf(tarea_id, ruta, ruta_logo, items, carpeta_fotos):
     anchos.append(ancho - sum(anchos))
     tabla = Table(filas, colWidths=anchos, repeatRows=1)
     estilo = [
-        ("FONTNAME", (0, 0), (-1, -1), fuentes_pdf.FUENTE),
+        ("FONTNAME", (0, 0), (-1, -1), fuentes_pdf.fuente()),
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#3daee9")),
         ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),
@@ -209,7 +209,7 @@ def _escribir_pdf(tarea_id, ruta, ruta_logo, items, carpeta_fotos):
                 elementos.append(miniatura)
         elementos.append(Paragraph(f"<b>{esc(_firmas.texto(datos_firma))}</b>", estilos["Normal"]))
     SimpleDocTemplate(ruta, pagesize=A4, rightMargin=1.5 * cm, leftMargin=1.5 * cm, topMargin=1.5 * cm,
-                      bottomMargin=1.5 * cm, initialFontName=fuentes_pdf.FUENTE,
+                      bottomMargin=1.5 * cm, initialFontName=fuentes_pdf.fuente(),
                       title=f"{_t('title_checklist')} - {d['titulo']}").build(elementos)
     return True
 

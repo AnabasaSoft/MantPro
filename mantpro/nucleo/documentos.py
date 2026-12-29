@@ -427,12 +427,12 @@ def en_uso(db):
 
 
 def tamano_legible(n):
-    """«1,2 MB», «340 KB»… para las tablas (coma decimal salvo en inglés)."""
+    """«1,2 MB», «340 KB»… para las tablas (coma decimal salvo en inglés y chino)."""
     n = float(n or 0)
     for unidad in ("B", "KB", "MB", "GB"):
         if n < 1024 or unidad == "GB":
             texto = f"{n:.0f}" if unidad == "B" else f"{n:.1f}"
-            if idiomas.get_idioma() != "en":
+            if idiomas.get_idioma() not in ("en", "zh"):
                 texto = texto.replace(".", ",")
             return f"{texto} {unidad}"
         n /= 1024

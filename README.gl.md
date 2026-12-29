@@ -8,6 +8,7 @@
   <a href="README.fr.md"><img src="https://img.shields.io/badge/Fran%C3%A7ais-6e7781?style=for-the-badge" alt="Français"></a>
   <a href="README.de.md"><img src="https://img.shields.io/badge/Deutsch-6e7781?style=for-the-badge" alt="Deutsch"></a>
   <a href="README.ru.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-6e7781?style=for-the-badge" alt="Русский"></a>
+  <a href="README.zh.md"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-6e7781?style=for-the-badge" alt="简体中文"></a>
 </p>
 
 # MantPro
@@ -62,6 +63,7 @@
 - [Contribuír](#-contribuír)
 - [Licenza](#-licenza)
 - [Contacto](#-contacto)
+- [Agradecementos](#-agradecementos)
 
 ---
 
@@ -179,7 +181,7 @@ Os cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 - **📅 Calendario interactivo**: visualiza e xestiona as tarefas de mantemento con códigos de cor (festivos, vacacións, días con tarefas)
 - **🔁 Avisos recorrentes de diario a cada 10 anos**: diario, semanal, mensual, trimestral, semestral, anual e cada 2, 3, 4, 5 ou 10 anos, para as inspeccións regulamentarias (OCA de baixa tensión cada 5 ou 10 anos, alta tensión cada 3); a próxima data cóntase desde o día en que de verdade se fixo
 - **📝 Historial completo**: rexistro histórico de todas as intervencións feitas, con fotos de antes/despois e unha **colección de fotos** adicional por traballo; pódense borrar varios rexistros á vez
-- **📄 Informes PDF**: xeración automática de informes profesionais con logotipo personalizable
+- **📄 Informes PDF**: xeración automática de informes profesionais con logotipo personalizable (só administradores)
 - **📸 Xestión de imaxes**: almacenamento e visualización das fotos das intervencións
 - **📱 Sincronización móbil**: servidor integrado (arranca automaticamente) para sincronizar coa aplicación móbil mediante QR
 - **🔍 Sistema de busca**: busca avanzada por datas, etiquetas e contido
@@ -196,8 +198,8 @@ Os cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 - **🔁 Lembretes**: avisos de mantemento que se repiten automaticamente. Se pasa a data non se saltan: quedan en **Pendente** (laranxa) mentres dura a marxe e despois en **Atrasado** (vermello) ata que se fan, e a data seguinte cóntase dende o día real en que se fixo o traballo
 - **📟 Preventivo por contador**: avisos por **horas de uso, ciclos ou km** dunha máquina («cambio de aceite cada 500 h, avisar 50 h antes»), sós ou xunto a unha frecuencia por data (**o que antes chegue**: «cada 500 h ou cada ano»). As lecturas apúntanse no PC, na ficha da máquina no móbil (tamén sen conexión) e ao completar o preventivo; desde esa lectura cóntase o seguinte, e calcúlase cando se chegará segundo o uso medio
 - **🔗 Avisos preventivos asociados a unha máquina**: ao crealos pódense escoller varias máquinas (un aviso por cada unha); os de contador toman a máquina do contador. A máquina vese baixo o título do aviso e diante do traballo no historial, e a ficha de cada máquina (PC, app MantPro, tamén sen conexión, e MantPro Web) lista os seus avisos; desde a app ábrense para completalos
-- **☑️ Listas de comprobación**: modelos reutilizables («Revisión mensual do compresor») con puntos que se marcan ben / mal / non aplica e lecturas coa súa unidade e o seu rango correcto (fóra de rango, «mal» automaticamente); asígnanse a avisos e pendentes e énchense ao completalos, no PC ou no móbil (tamén sen conexión). Gárdanse co traballo, vense no historial e saen nas exportacións a PDF, Excel e CSV; os puntos de tipo **motor trifásico** gardan tres lecturas (L1, L2, L3), cada unha co mesmo rango, e calculan o desequilibrio entre fases para ver se unha consome máis (se supera o desequilibrio máximo do punto, «mal» automaticamente). Unha lista longa pódese deixar a medias e seguir outro día: o anotado queda gardado (📝 no aviso ou pendente). Desde o traballo do historial, a lista enchida imprímese ou expórtase a PDF e Excel. Os separadores agrupan os puntos por zonas ou máquinas
-- **📈 Evolución das lecturas**: na pestana Máquinas, «📈 Lecturas» amosa como evolucionan as medidas das listas de comprobación (resistencia de terra, illamento, tempo de disparo…) dunha máquina e as súas submáquinas, revisión a revisión: gráfico coa banda do rango correcto e os valores fóra de rango en vermello, e táboa con data, máquina, técnico e nota (dobre clic abre o traballo). Expórtase a PDF (con logo) e a Excel (co seu gráfico); nos motores trifásicos, unha liña por fase (L1, L2, L3) e o desequilibrio de cada revisión. Tamén no móbil, sen conexión: «📈 Evolución das lecturas» na ficha da máquina (ao escanear o seu QR), co gráfico e a lista das últimas lecturas de cada medida.
+- **☑️ Listas de comprobación**: modelos reutilizables («Revisión mensual do compresor») con puntos que se marcan ben / mal / non aplica e lecturas coa súa unidade e o seu rango correcto (fóra de rango, «mal» automaticamente); asígnanse a avisos e pendentes e énchense ao completalos, no PC ou no móbil (tamén sen conexión). Gárdanse co traballo, vense no historial e saen nas exportacións a PDF, Excel e CSV; os puntos de tipo **motor trifásico** gardan tres lecturas (L1, L2, L3), cada unha co mesmo rango, e calculan o desequilibrio entre fases para ver se unha consome máis (se supera o desequilibrio máximo do punto, «mal» automaticamente). Unha lista longa pódese deixar a medias e seguir outro día: o anotado queda gardado (📝 no aviso ou pendente). Desde o traballo do historial, a lista enchida imprímese ou expórtase a PDF e Excel (exportar, só administradores). Os separadores agrupan os puntos por zonas ou máquinas
+- **📈 Evolución das lecturas**: na pestana Máquinas, «📈 Lecturas» amosa como evolucionan as medidas das listas de comprobación (resistencia de terra, illamento, tempo de disparo…) dunha máquina e as súas submáquinas, revisión a revisión: gráfico coa banda do rango correcto e os valores fóra de rango en vermello, e táboa con data, máquina, técnico e nota (dobre clic abre o traballo). Expórtase a PDF (con logo) e a Excel (co seu gráfico), só administradores; nos motores trifásicos, unha liña por fase (L1, L2, L3) e o desequilibrio de cada revisión. Tamén no móbil, sen conexión: «📈 Evolución das lecturas» na ficha da máquina (ao escanear o seu QR), co gráfico e a lista das últimas lecturas de cada medida.
 - **📦 Control do stock do almacén**: estrutura de andeis, baldas e seccións configurable, ficha de materiais con foto, entradas/saídas con historial e alertas de stock por baixo do mínimo
 - **📄 Exportar o stock**: botón "📄 Exportar" na lapela de stock para sacar o almacén enteiro, unha zona ou un andel a PDF, CSV ou Excel, ordenado por localización; a lapela de stock por baixo do mínimo tamén ten o seu botón para exportar só os materiais en alerta (só administradores)
 - **🏭 Provedores e provedor habitual**: lista de provedores (nome, persoa de contacto, teléfono, correo e notas) dende o botón «🏭 Provedores» da lapela de stock, e campo «Provedor habitual» en cada artigo. Historial de prezos por provedor para administradores («💶 Prezos por provedor…» na ficha, e provedor e prezo nas entradas de stock). Stock obxectivo e múltiplo de pedido por artigo, coa cantidade que se suxeriría pedir. Pedido suxerido (que pedir agora, descontando o xa pedido e pendente de chegar) e pedidos gardados coa súa data, que se envían por correo, WhatsApp, teléfono ou impresos; cada entrada de stock desconta o pendente. Só administradores
@@ -207,17 +209,17 @@ Os cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 - **📥 Recepción de pedidos**: ao dar entrada con provedor e prezo, o prezo real queda no pedido e MantPro avisa se o provedor cobrou distinto do pedido; a xanela de pedidos amosa o prezo estimado e o real de cada liña e a diferenza. Cada provedor pode ter o seu prazo de entrega habitual, e o botón «🛒 Pedidos» avisa dos pedidos sen enviar e dos que van con atraso. Só administradores
 - **💶 Tarifas de provedor (Excel/CSV)**: en «🏭 Provedores», «📥 Importar tarifa…» carga a tarifa dun provedor. MantPro atopa a fila de cabeceira aínda que haxa títulos enriba, empareja as columnas só e lémbraas para a próxima tarifa dese provedor; entende «12,50 €», «1.234,56» e «35 %», e calcula o prezo neto co desconto da tarifa ou o desconto xeral do provedor. Cada liña lígase co seu artigo pola referencia do provedor (cada artigo garda unha por provedor) ou polo código; o que non encaixa lígase a man (e queda lembrado) ou créase como artigo novo. Antes de aplicar vese o prezo actual, o novo e a variación; todo queda no historial de prezos e o prezo do artigo só cambia nos marcados (de serie, os do seu provedor habitual). Só administradores
 - **📦 Revisión do almacén por almacén**: cada almacén ten o seu ciclo de revisión (diario, semanal ou mensual) e o seu número de artigos por revisión, e a revisión actívase ou desactívase por sede
-- **♻️ Papeleira de reciclaxe**: o borrado (traballos, pendentes e avisos) consérvase uns días para restauralo desde `Ferramentas → 🗑️ Papeleira…`, e logo de borrar aparece un botón «↩ Desfacer». A app MantPro tamén ten papeleira e funciona sen conexión: o que se borra no móbil aparece ao momento e restáurase desde a propia app; ao borrar un pendente tamén aparece o botón «↩ Desfacer»; as fotos que se quitan ou substitúen ao editar un traballo ou un pendente (tamén a orixinal ao usar «✏️ Debuxar») tamén se recuperan desde a papeleira
+- **♻️ Papeleira de reciclaxe**: o borrado (traballos, pendentes e avisos) consérvase uns días para restauralo desde `Ferramentas → 🗑️ Papeleira…`, e logo de borrar aparece un botón «↩ Desfacer». A app MantPro tamén ten papeleira e funciona sen conexión: o que se borra no móbil aparece ao momento e restáurase desde a propia app; ao borrar un pendente tamén aparece o botón «↩ Desfacer»; as fotos que se quitan ou substitúen ao editar un traballo ou un pendente (tamén a orixinal ao usar «✏️ Debuxar») tamén se recuperan desde a papeleira. O administrador fixa os días que se garda o borrado (de 1 a 365; 30 por defecto) e pode eliminar definitivamente ou baleirar a papeleira; o técnico só ve o que borrou el
 - **🗑️ Tempo máximo de gardado**: `Ferramentas` permite borrar do historial os traballos máis antigos que un número de anos, meses ou días, coas súas fotos e unha copia de seguranza previa (só administradores)
 - **📥 Importar dende Excel/CSV**: `Ficheiro > Importar dende Excel/CSV…` (só administradores) trae máquinas, artigos do almacén, avisos recorrentes, usuarios, pendentes e historial de traballos antigo dende un modelo descargable ou dende o teu propio Excel (unha folla ou todo o libro dunha vez), emparellando soas as columnas, con vista previa fila a fila e copia de seguranza previa. As localizacións (zonas, andeis, baldas) e máquinas superiores que non existan créanse soas, e os usuarios reciben un contrasinal temporal que terán que cambiar ao entrar
 - **🏭 Control de maquinaria**: árbore de máquinas e submáquinas con foto achegada, contador de traballos por ano e mes, e vínculo directo dende cada traballo rexistrado ou editado (ver [Maquinaria](#-maquinaria))
 - **📊 Exportación**: a PDF, CSV e Excel, con filtro opcional por técnico e indicando a máquina/submáquina de cada traballo, se a ten (só administradores)
-- **📖 Axuda integrada**: `Axuda > 📖 Instrucións` abre un manual completo por apartados (primeiros pasos, usuarios, cada lapela, menús, apps do móbil e problemas frecuentes), con índice e buscador, nos 9 idiomas. Con **F1** ábrese directamente no apartado da lapela na que esteas
+- **📖 Axuda integrada**: `Axuda > 📖 Instrucións` abre un manual completo por apartados (primeiros pasos, usuarios, cada lapela, menús, apps do móbil e problemas frecuentes), con índice e buscador, nos 10 idiomas. Con **F1** ábrese directamente no apartado da lapela na que esteas
 - **👥 Estatísticas por técnico**: botón no Dashboard cos traballos de cada técnico por ano e mes, avarías, preventivos, horas de parada e pendentes asignados agora mesmo, con gráfico de barras; filtrable por tipo (todos, traballos e avarías ou mantemento preventivo) e exportable a PDF (con logotipo) e Excel (só administradores)
 - **🔩 Recambios por máquina**: que artigos do almacén leva cada máquina e cantos, co seu stock e localización, e en que máquinas se usa cada artigo (ver [Maquinaria](#-maquinaria))
 - **💶 Recambios usados e o seu custo**: ao rexistrar, completar ou editar un traballo apúntanse os recambios usados (propóñense primeiro os da máquina); saen do stock e quedan gardados co traballo e o prezo dese momento, así que o custo non cambia aínda que despois cambie o prezo. Ao corrixilos axústase o stock. Cada artigo pode ter prezo unitario (moeda configurable). `Máquinas > 💶 Custo de recambios` mostra o custo por máquina, coas súas submáquinas, por ano e exportable a Excel; o historial, o PDF, o Excel e o CSV inclúenos Os custos só os ven os administradores.
 - **⏱️ Tempo traballado**: canto durou cada traballo e cantas persoas, **apuntado despois** (sen cronómetro: nunha avaría primeiro arránxase), no PC ou no móbil, tamén ao completar avisos e pendentes, e corrixible no historial. Cun custo da hora interno (só administradores; cada traballo garda a tarifa do momento), `Máquinas > 💶 Custos` mostra horas, man de obra, recambios e total por máquina, e as estatísticas por técnico inclúen as súas horas
-- **🔧 Contratas externas**: as contratas teñen a súa propia xanela en *Ferramentas → 🔧 Contratas…*, separadas dos provedores de artigos (que agora tamén teñen o seu acceso en *Ferramentas → 🏭 Provedores…*), coa súa especialidade, contacto e documentación (seguros, certificados…) con data de vencemento; o panel avisa do que vai caducar ou xa caducou, sen impedir nunca asignala. Ao rexistrar, completar ou editar un traballo escóllese a contrata que o fixo; os administradores anotan ademais o importe, o número de factura e anexos (factura, albará), que suman nos custos por máquina e saen nas exportacións. Os técnicos ven que contrata fixo cada traballo, pero non os importes. Documentación e importes, só administradores
+- **🔧 Contratas externas**: as contratas teñen a súa propia xanela en *Ferramentas → 🔧 Contratas…*, separadas dos provedores de artigos (que agora tamén teñen o seu acceso en *Ferramentas → 🏭 Provedores…*), coa súa especialidade, contacto e documentación (seguros, certificados…) con data de vencemento; o panel avisa do que vai caducar ou xa caducou, sen impedir nunca asignala. Ao rexistrar, completar ou editar un traballo escóllese a contrata que o fixo; os administradores anotan ademais o importe, o número de factura e anexos (factura, albará), que suman nos custos por máquina e saen nas exportacións. Os técnicos ven que contrata fixo cada traballo, pero non os importes. Documentación e importes, só administradores. Os avisos preventivos tamén se poden completar como feitos por unha contrata, e cada aviso pode ter a súa contrata habitual («A cargo de»)
 - **🏷️ Etiquetas QR por máquina**: PDF de etiquetas para pegar nas máquinas; ao escanealas coa app MantPro ábrese a ficha da máquina
 - **🔍 Aviso de repetidos**: ao crear ou renomear unha máquina, ou ao crear ou editar un artigo, avisa se xa hai outro co mesmo código ou un nome igual ou moi parecido (por exemplo «Extractor de finos» / «Extracción de finos»), sen avisar cando só cambia o número («Lora 1» / «Lora 2»)
 - **📲 Instalar as apps cun QR**: `Ferramentas > 📱 Instalar MantPro no móbil`, `📦 Instalar MantPro Stock no móbil` e `📲 Instalar MantPro Operarios na tableta` mostran un QR que, ao escanealo coa cámara do móbil, descarga a última versión estable da app
@@ -250,8 +252,8 @@ Os cambios de cada versión están en [CHANGELOG.md](CHANGELOG.md).
 - **🔄 Conectada en segundo plano**: mentres a app está aberta, aínda que sexa en segundo plano, segue sincronizando co PC e mostra unha notificación («Conectado ao PC» / «Sen conexión co PC») cun botón «Pechar». Ao pechala de todo deixa de gastar batería
 - **📶 Primeira sincronización con progreso**: barra de progreso ao descargar os datos e as fotos, con descarga en paralelo para que sexa máis rápida
 - **🏷️ Escanear a máquina**: o botón de escanear le a etiqueta QR dunha máquina e abre a súa ficha, sen conexión: onde está, os seus últimos traballos, os seus **recambios** co stock do almacén, e un botón para rexistrar un traballo xa vinculado a ela
-- **📡 Etiquetas NFC**: a etiqueta NFC leva o mesmo contido que o QR e úsase igual (o botón de escanear acepta QR ou NFC); achegar o móbil abre a ficha da máquina, tamén coa app pechada e sen conexión. Un administrador grábaas desde a ficha da máquina, na app
-- **🔧 Feito por contrata**: ao completar, rexistrar ou editar un traballo pódese escoller a contrata que o fixo, tamén sen conexión (gárdase no borrador do pendente), e o historial mostra «Contrata: X». O móbil nunca recibe importes nin facturas
+- **📡 Etiquetas NFC**: a etiqueta NFC leva o mesmo contido que o QR e úsase igual (o botón de escanear acepta QR ou NFC); achegar o móbil abre a ficha da máquina, tamén coa app pechada e sen conexión. Un administrador grábaas desde a ficha da máquina, na app, e ademais pode bloquear a etiqueta contra escritura (é irreversible)
+- **🔧 Feito por contrata**: ao completar, rexistrar ou editar un traballo pódese escoller a contrata que o fixo, tamén sen conexión (gárdase no borrador do pendente), e o historial mostra «Contrata: X». O móbil nunca recibe importes nin facturas. Os avisos preventivos tamén se poden completar como feitos por unha contrata, e cada aviso pode ter a súa contrata habitual («A cargo de»)
 - **📟 Contadores da máquina**: na ficha da máquina apúntanse as lecturas dos seus contadores (horas, ciclos, km) sen conexión e vense os seus preventivos por contador co que falta; ao completar un, a lectura apúntase no mesmo paso
 - **⬆️ Actualizar dende a app**: cando hai unha versión nova, o aviso ten os botóns «Despois» e «Actualizar»; «Actualizar» descarga o APK cunha barra de progreso e abre o instalador de Android, sen pasar por GitHub
 
@@ -287,12 +289,13 @@ MantPro dende o navegador, sen instalar nada, en [app.mantpro-cloud.com](https:/
 - **🧑‍🏭 Operarios**: un usuario co rol **Operario** só ve o formulario para avisar de avarías e traballos pendentes e os que avisou el; nada máis
 - **🖥️ Igual que o PC**: as mesmas pestanas (Dashboard, Calendario, Avisos, Rexistrar, Historial, Buscador, Pendentes, Máquinas, Stock de almacén e Stock por baixo do mínimo), os mesmos menús e o mesmo menú do botón dereito
 - **📸 Fotos e vídeos**: súbense dende o navegador e vense ao momento nos PC e móbiles
-- **📄 Exportacións**: PDF, Excel e CSV cos mesmos diálogos que o PC
+- **📄 Exportacións**: PDF, Excel e CSV cos mesmos diálogos que o PC (só administradores, como no PC)
+- **📦 Exportar e importar todo**: desde o menú `Ficheiro`, igual que no PC (só administradores; ficheiros de ata 1 GB)
 - **🛠️ Administración**: usuarios, sesións de dispositivos, rexistro de cambios, sedes, almacéns, listas de comprobación, provedores, pedidos e importación dende Excel/CSV (só administradores)
 - **🔄 Actualízase soa** cando alguén cambia algo dende outro PC, móbil ou navegador
 - **📱 Funciona en tableta**: pensada tamén para pantallas táctiles (pulsación longa en vez do botón dereito)
-- **🌍 9 idiomas** e tema escuro ou claro
-- **🛡️ Segura**: só por HTTPS, sesións «🌐 Web» que caducan por inactividade e que se poden pechar dende «Sesións de dispositivos»; coa licenza caducada pódese consultar e exportar, pero non modificar
+- **🌍 10 idiomas** e tema escuro ou claro
+- **🛡️ Segura**: só por HTTPS, sesións «🌐 Web» que se pechan tras 8 horas sen uso e, como máximo, 7 días despois de abrirse, e que se poden pechar dende «Sesións de dispositivos»; coa licenza caducada pódese consultar e exportar, pero non modificar
 - **📲 Sincronizar App (QR)** tamén en MantPro Web: vincula as apps con MantPro Cloud sen necesidade de PC.
 - **🔧 Contratas externas**: igual ca no PC: contratas e a súa documentación con vencemento, «Feito por contrata» ao rexistrar, completar e editar, a tarxeta do panel, custos por máquina e exportacións. Os avisos preventivos tamén se poden completar como feitos por unha contrata, e cada aviso pode ter a súa contrata habitual.
 
@@ -319,7 +322,7 @@ MantPro dende o navegador, sen instalar nada, en [app.mantpro-cloud.com](https:/
 
 ### Aplicación móbil
 
-Aplícase tanto a `mantenimiento_app` (traballos) como a `mantpro_stock_app` (stock):
+Aplícase a `mantenimiento_app`, `mantpro_stock_app` e `mantpro_operarios_app`:
 
 - **Flutter**: 3.47 ou superior
 - **Dart SDK**: 3.13 ou superior
@@ -466,6 +469,8 @@ aviso co botón «Actualizar».
 
 ### Primeira configuración
 
+Ao abrir por primeira vez, MantPro (PC, MantPro Web e as apps) pide o idioma, co do sistema ou do navegador xa marcado; pódese cambiar despois no menú `🌐 Idioma`.
+
 #### Aplicación de escritorio
 
 1. **Iniciar a aplicación**: executa `python main.py` (o servidor de sincronización arranca só, non fai falta inicialo a man)
@@ -496,11 +501,11 @@ aviso co botón «Actualizar».
 
 2. **Revisar os traballos completados**:
    - Os traballos sincronizados dende o móbil aparecen automaticamente
-   - Revisa as fotos (antes/despois e colección) e os detalles na lapela "🗂 Historial" ou no "📅 Calendario"
+   - Revisa as fotos (antes/despois e colección) e os detalles na lapela "📋 Historial" ou no "📅 Calendario"
    - A columna "Feito por" indica quen fixo cada traballo, e o despregable de arriba permite ver só os dunha persoa
 
 3. **Xerar informes**:
-   - Menú `Ficheiro` > `📤 Exportar` > `📄 Opcións PDF` > `📄 Xerar PDF agora`
+   - Menú `Ficheiro` > `📤 Exportar` > `📄 Opcións PDF` > `📄 Xerar PDF agora` (as exportacións son só para administradores)
    - No diálogo podes escoller o técnico, e o seu nome aparece no título do informe
    - Ou exporta a `📄 CSV` / `📊 Excel` dende `Ficheiro` > `📤 Exportar`
 
@@ -538,7 +543,7 @@ almacén). Roles dispoñibles:
 | Rol | Que pode facer |
 |-----|----------------|
 | **Administrador** | Todo o que fan o técnico e o de almacén, ademais de dar de alta e de baixa usuarios, cambiar roles, restablecer contrasinais, editar ou borrar **calquera** rexistro do historial, reasignar o autor dun ou varios rexistros á vez, e consultar o rexistro de auditoría de cambios |
-| **Técnico** | Rexistrar traballos, completar pendentes e avisos, editar ou borrar **só os seus propios** rexistros do historial, e cambiar o seu propio contrasinal. Só ve os seus traballos, os non asignados sen especialidade e os non asignados da súa especialidade; non pode editar nin completar os de outro |
+| **Técnico** | Rexistrar traballos, completar pendentes e avisos, editar ou borrar **só os seus propios** rexistros do historial, e cambiar o seu propio contrasinal. Só ve os seus traballos, os non asignados sen especialidade e os non asignados da súa especialidade; non pode editar nin completar os de outro. Consulta máquinas e stock sen poder modificalos (salvo a ficha da máquina) e desconta recambios ao encher os seus partes |
 | **Almacén** | Só engadir, editar, consultar e retirar artigos do almacén (MantPro Stock, MantPro Web ou o PC); nada máis |
 | **Operario** | Só **avisar de avarías e traballos pendentes** (título, detalles, prioridade, especialidade e fotos) dende o PC, MantPro Web, a app MantPro ou a tableta compartida **MantPro Operarios**, e ver os que avisou el mentres seguen sen facer. Entra cun PIN propio de 4 cifras. Non ve nada máis (nin outras pestanas, nin historial, nin máquinas, nin stock) e non asigna técnico. Vai só: con outro rol, conta o outro |
 
@@ -547,9 +552,8 @@ Un usuario **só de almacén** non pode crear pendentes: só usa o almacén.
 Sempre debe quedar **polo menos un administrador activo**: a aplicación impide
 quitarlle o rol ou desactivar o último que queda.
 
-> Dende a aplicación de escritorio, calquera usuario (sexa cal sexa o seu rol)
-> pode rexistrar movementos de stock; o rol **Almacén** é o que habilita esa
-> mesma xestión (altas, edicións e movementos) dende o móbil.
+> Tanto no PC como no móbil, o stock (altas, edicións e movementos)
+> xestiónano os administradores e o rol **Almacén**.
 
 ### Xestión dende o PC
 
@@ -631,6 +635,10 @@ sesión péchase soa se o administrador desactiva o usuario ou lle restablece o
 contrasinal; nese caso a aplicación volve á pantalla de acceso **sen perder os
 rexistros que aínda estean pendentes de subir**.
 
+Se outra persoa entra no mesmo móbil, os cambios sen enviar do anterior
+envíanse antes no seu nome; se a súa sesión xa non vale, quedan como «Usuario
+anterior do móbil» para que o administrador os reasigne.
+
 O token de sesión gárdase no **Keystore de Android** (almacenamento seguro), non en claro. Tras **5 intentos fallidos** seguidos de inicio de sesión, ese usuario bloquéase 15 minutos (e un móbil, tras 20 intentos fallidos); a app mostra canto hai que agardar. Na xanela do PC, 5 fallos bloquean o inicio de sesión un minuto.
 
 ---
@@ -667,7 +675,7 @@ intervencións de cada equipo ao longo do tempo.
   almacén que leva a máquina seleccionada, cantos leva, o seu stock (en
   vermello se está por baixo do mínimo), a súa localización e unha nota (por
   exemplo «lado motor»). Engádense con «➕ Engadir recambio», expórtanse a PDF
-  ou Excel, e con dobre clic sáltase ao artigo no almacén
+  ou Excel (só administradores), e con dobre clic sáltase ao artigo no almacén
 - **📄 Documentación técnica por máquina**: manuais, planos e esquemas eléctricos (PDF ou imaxe) adxuntos a cada máquina; engádense desde o PC e ábrense sen conexión desde o móbil
 - **🏷️ Etiquetas QR**: o botón «🏷️ Etiquetas QR» xera un PDF de follas A4 con
   24 etiquetas de 70 × 37 mm (da máquina seleccionada, coas súas submáquinas
@@ -675,7 +683,9 @@ intervencións de cada equipo ao longo do tempo.
 - **📟 Contadores**: o botón «📟 Contadores» xestiona as horas de uso, ciclos
   ou km da máquina seleccionada (créaos un administrador), coa última lectura,
   o uso medio por día e o historial de lecturas. Os preventivos por contador
-  toman de aquí as súas lecturas
+  toman de aquí as súas lecturas. O administrador pode corrixir a data e o
+  valor dunha lectura xa anotada (dobre clic ou «✏️ Editar lectura»), e o
+  cambio queda no rexistro de cambios
 - **🔍 Nomes parecidos**: ao crear ou renomear unha máquina, avisa se no mesmo
   nivel xa hai outra cun nome igual ou moi parecido
 
@@ -726,8 +736,10 @@ A estrutura xestiónase dende o botón **"⚙️ Configurar almacén"** da lapel
 
 ### Entradas, saídas e traslados
 
-- **Calquera usuario** pode rexistrar entradas e saídas de stock; só a
-  configuración da estrutura do almacén está restrinxida aos administradores
+- As entradas e saídas de stock rexístranas os **administradores** e os
+  usuarios de **almacén**; o técnico só consulta (e desconta recambios ao
+  encher os seus partes). A configuración da estrutura do almacén é exclusiva
+  dos administradores
 - Cada movemento queda rexistrado con data, cantidade, usuario e un motivo
   opcional, visible no historial xunto a cada material
 - As saídas rexistradas a man (PC ou `mantpro_stock_app`) non poden deixar o
@@ -757,11 +769,11 @@ A lapela **"⚠️ Stock por baixo do mínimo"** amosa, nunha vista á parte, os
 materiais sen stock ou por baixo do mínimo establecido. O propio título da
 lapela indica cantos materiais están en alerta, e dende alí pódese saltar
 directamente ao material en "Stock de almacén", rexistrar unha entrada sen
-cambiar de lapela ou exportar a lista co botón "📄 Exportar".
+cambiar de lapela ou exportar a lista co botón "📄 Exportar" (só administradores).
 
 ### Exportar o stock
 
-Na lapela **"📦 Stock de almacén"** do PC, o botón **"📄 Exportar"** abre unha
+Na lapela **"📦 Stock de almacén"** do PC, o botón **"📄 Exportar"** (só administradores) abre unha
 xanela para escoller o **formato** (PDF, CSV ou Excel) e **que exportar**: todo
 o almacén, unha zona ou un só andel. A lista sae ordenada por localización,
 para poder percorrer o almacén con ela na man; o PDF e o Excel inclúen ademais

@@ -246,6 +246,53 @@ _SINONIMOS_ROLES["operario"] = _SINONIMOS_ROLES["operario"] + ["оператор
 _PALABRAS_SUELO = _PALABRAS_SUELO + ["напольное место", "пол", "на полу", "место на полу"]
 
 
+# Chino simplificado: lo que suele llamarse así en un Excel en chino (además de las traducciones de zh.json)
+for _clave, _palabras in {
+    ("maquinas", "nombre"): ["设备", "机器", "机械", "设备名称", "机器名称"],
+    ("maquinas", "padre"): ["上级设备", "父设备", "所属设备", "生产线"],
+    ("articulos", "nombre"): ["名称", "品名", "物料", "备件", "物料名称", "备件名称"],
+    ("articulos", "codigo"): ["编码", "编号", "代码", "货号", "料号", "物料编码", "备件编号"],
+    ("articulos", "stock"): ["数量", "库存", "库存数量", "现有库存"],
+    ("articulos", "minimo"): ["最低库存", "最小库存", "安全库存"],
+    ("articulos", "unidad"): ["单位", "计量单位"],
+    ("articulos", "estanteria"): ["货架"],
+    ("articulos", "balda"): ["层", "层板", "货架层"],
+    ("avisos", "titulo"): ["提醒", "任务", "保养", "维护"],
+    ("avisos", "fecha_inicio"): ["开始日期", "开始时间", "日期"],
+    ("avisos", "frecuencia"): ["频率", "周期", "间隔"],
+    ("avisos", "margen"): ["天数", "提前天数"],
+    ("avisos", "tecnico"): ["技术员", "负责人"],
+    ("avisos", "ultima"): ["上次执行", "上次完成", "最后一次"],
+    ("usuarios", "login"): ["账号", "用户名", "登录名"],
+    ("usuarios", "nombre"): ["姓名", "全名"],
+    ("usuarios", "roles"): ["角色", "权限"],
+    ("pendientes", "titulo"): ["任务", "工作", "标题", "待办"],
+    ("pendientes", "detalles"): ["描述", "详情", "说明", "备注"],
+    ("pendientes", "prioridad"): ["优先级", "紧急程度"],
+    ("pendientes", "tecnico"): ["技术员", "负责人", "指派给"],
+    ("historial", "fecha"): ["日期"],
+    ("historial", "titulo"): ["工作", "任务", "标题", "工作内容"],
+    ("historial", "detalles"): ["描述", "详情", "说明", "备注"],
+    ("historial", "etiquetas"): ["标签", "类型", "类别"],
+    ("historial", "maquina"): ["设备", "机器"],
+    ("historial", "tecnico"): ["技术员", "执行人", "维修人员"],
+    ("historial", "horas_paro"): ["停机", "停机时间", "停机小时数"],
+    ("historial", "minutos_trabajo"): ["分钟", "工时", "用时"],
+}.items():
+    _SINONIMOS[_clave] = _SINONIMOS[_clave] + _palabras
+for _clave, _palabras in {"freq_diario": ["每天", "每日"], "freq_semanal": ["每周", "每星期"],
+                          "freq_mensual": ["每月", "每个月"], "freq_trimestral": ["每季度", "每季", "每三个月"],
+                          "freq_semestral": ["每半年", "半年一次"], "freq_anual": ["每年", "一年一次"]}.items():
+    _SINONIMOS_FRECUENCIA[_clave] = _SINONIMOS_FRECUENCIA[_clave] + _palabras
+for _n in _NOMBRES_ANIOS:
+    _SINONIMOS_FRECUENCIA[f"freq_cada_{_n}_anios"] += [p.format(n=_n) for p in ("每{n}年", "{n}年", "{n}年一次")]
+_SINONIMOS_ROLES["admin"] = _SINONIMOS_ROLES["admin"] + ["管理员"]
+_SINONIMOS_ROLES["tecnico"] = _SINONIMOS_ROLES["tecnico"] + ["技术员", "维修工"]
+_SINONIMOS_ROLES["almacen"] = _SINONIMOS_ROLES["almacen"] + ["仓库", "仓管员", "库管员"]
+_SINONIMOS_ROLES["operario"] = _SINONIMOS_ROLES["operario"] + ["操作员", "操作工"]
+_PALABRAS_SUELO = _PALABRAS_SUELO + ["地面", "地上", "落地", "地面位置"]
+
+
 class ErrorLectura(Exception):
     """El fichero no se puede leer (formato no soportado, dañado...). El
     mensaje ya va traducido y listo para enseñarlo."""
@@ -256,10 +303,10 @@ class ErrorLectura(Exception):
 def normalizar(texto):
     """Minúsculas, sin tildes, sin lo que va entre paréntesis y sin signos:
     'Código (opcional)' -> 'codigo'. Para comparar cabeceras y palabras clave."""
-    texto = re.sub(r"\(.*?\)", " ", str(texto or ""))
+    texto = re.sub(r"[(（].*?[)）]", " ", str(texto or ""))       # también los paréntesis anchos del chino
     texto = unicodedata.normalize("NFKD", texto)
     texto = "".join(c for c in texto if not unicodedata.combining(c)).lower()
-    texto = re.sub(r"[\W_]+", " ", texto)          # letras y números de cualquier alfabeto (también cirílico)
+    texto = re.sub(r"[\W_]+", " ", texto)          # letras y números de cualquier alfabeto (cirílico, chino)
     return " ".join(texto.split())
 
 
@@ -314,7 +361,7 @@ def _numero(v):
 def _fecha(v):
     """Fecha en formato AAAA-MM-DD o None si la celda está vacía. Acepta
     celdas de fecha del Excel, AAAA-MM-DD, AAAA/MM/DD (euskera) y DD/MM/AAAA
-    (resto de idiomas de la app), también con puntos (DD.MM.AAAA, alemán y ruso). Lanza
+    (resto de idiomas de la app; el chino, como el euskera), también con puntos (DD.MM.AAAA, alemán y ruso). Lanza
     ValueError si no se entiende."""
     if v is None or (isinstance(v, str) and not v.strip()):
         return None
@@ -367,6 +414,10 @@ _SINONIMOS_PRIORIDAD["Baja"] += ["низкий", "низкая"]          # ruso
 _SINONIMOS_PRIORIDAD["Media"] += ["средний", "средняя", "обычный"]
 _SINONIMOS_PRIORIDAD["Alta"] += ["высокий", "высокая"]
 _SINONIMOS_PRIORIDAD["Crítica"] += ["критический", "критическая", "срочный", "срочная"]
+_SINONIMOS_PRIORIDAD["Baja"] += ["低"]          # chino
+_SINONIMOS_PRIORIDAD["Media"] += ["中", "普通", "一般"]
+_SINONIMOS_PRIORIDAD["Alta"] += ["高"]
+_SINONIMOS_PRIORIDAD["Crítica"] += ["紧急", "关键", "严重"]
 
 
 def _prioridad(v):
@@ -386,7 +437,7 @@ def _roles(v):
     """(roles reconocidos, textos no reconocidos) a partir de una celda tipo
     'Técnico, Almacén'."""
     reconocidos, desconocidos = [], []
-    for trozo in re.split(r"[,;/+|]", texto_celda(v)):
+    for trozo in re.split(r"[,;/+|，、；／｜＋]", texto_celda(v)):
         n = normalizar(trozo)
         if not n:
             continue
@@ -422,6 +473,8 @@ def _balda(v):
     suelo = {normalizar(x) for x in _PALABRAS_SUELO + _traducciones_de("txt_hueco_suelo_corto")}
     if (n and n in suelo) or n == "0":
         return 0, False
+    n = re.sub(r"[一二三四五六七八九十]+", lambda m: _numero_chino(m.group()), n)   # «第三层» → «第3层»
+    n = " ".join(re.sub(r"[\u4e00-\u9fff]+", " ", n).split())     # «第3层», «层板B»
     ultimo = n.split(" ")[-1] if n else ""
     if ultimo.isdigit():
         return int(ultimo), False
@@ -429,6 +482,20 @@ def _balda(v):
     if ultimo.isascii() and ultimo.isalpha() and len(ultimo) <= 3:   # baldas: letras latinas
         return _indice_letras(ultimo), True
     raise ValueError
+
+
+_CIFRAS_CHINAS = {c: i for i, c in enumerate("一二三四五六七八九", 1)}
+
+
+def _numero_chino(texto):
+    """Número escrito con cifras chinas (1 a 99: «三», «十», «十二», «二十», «二十三») en cifras
+    árabes; si no es un número así, lo devuelve tal cual."""
+    if "十" not in texto:
+        return str(_CIFRAS_CHINAS[texto]) if len(texto) == 1 else texto
+    decenas, _, unidades = texto.partition("十")
+    if len(decenas) > 1 or len(unidades) > 1 or "十" in unidades:
+        return texto
+    return str(_CIFRAS_CHINAS.get(decenas, 1) * 10 + _CIFRAS_CHINAS.get(unidades, 0))
 
 
 def _password_temporal():
@@ -506,8 +573,11 @@ def _leer_csv(ruta):
     with open(ruta, "rb") as f:
         bruto = f.read()
     # El Excel en español guarda los CSV en Windows-1252 y con ";"; el resto,
-    # en UTF-8 (a veces con BOM) y con ",".
-    for codificacion in ("utf-8-sig", "cp1252"):
+    # en UTF-8 (a veces con BOM) y con ",". El Excel chino de Windows, en GB18030 (GBK):
+    # solo se prueba con la interfaz en chino, porque GB18030 «lee» casi cualquier
+    # fichero y estropearía un CSV en Windows-1252.
+    codificaciones = ("utf-8-sig", "gb18030", "cp1252") if idiomas.get_idioma() == "zh" else ("utf-8-sig", "cp1252")
+    for codificacion in codificaciones:
         try:
             texto = bruto.decode(codificacion)
             break
@@ -1322,7 +1392,7 @@ class _ImportadorUsuarios(_ImportadorAvisos):
         nombre = texto_celda(celda("nombre"))
         roles, desconocidos = _roles(celda("roles"))
         avisos = [t("imp_aviso_rol_desconocido").format(rol=d) for d in desconocidos]
-        nombres_esp = [e.strip() for e in re.split(r"[,;/|]", texto_celda(celda("especialidad"))) if e.strip()]
+        nombres_esp = [e.strip() for e in re.split(r"[,;/|，、；／｜]", texto_celda(celda("especialidad"))) if e.strip()]
 
         self._repetida(_clave(login), r)
         existente = self.todos.get(_clave(login))

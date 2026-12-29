@@ -94,6 +94,20 @@ for _campo, _palabras in {
     _SINONIMOS[_campo] = _SINONIMOS[_campo] + _palabras
 
 
+# Chino simplificado
+for _campo, _palabras in {
+    "referencia": ["货号", "编码", "料号", "型号", "产品编码", "供应商编码"],
+    "precio": ["价格", "单价", "含税单价", "不含税单价"],
+    "descripcion": ["名称", "品名", "描述", "产品名称"],
+    "descuento": ["折扣"],
+    "multiplo": ["包装", "包装数量", "起订量", "最小订购量"],
+    "ean": ["条码", "条形码"],
+    "plazo": ["交货期", "货期", "交货天数"],
+    "validez": ["有效期", "有效期至"],
+}.items():
+    _SINONIMOS[_campo] = _SINONIMOS[_campo] + _palabras
+
+
 def _sinonimos(campo):
     return {importar.normalizar(x) for x in _SINONIMOS.get(campo, [])}
 
@@ -717,7 +731,7 @@ def texto_pct(valor):
     if valor is None:
         return ""
     texto = f"{valor:.1f}"
-    return texto if idiomas.get_idioma() == "en" else texto.replace(".", ",")
+    return texto if idiomas.get_idioma() in ("en", "zh") else texto.replace(".", ",")
 
 
 def texto_variacion(variacion):

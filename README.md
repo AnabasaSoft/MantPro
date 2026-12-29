@@ -8,6 +8,7 @@
   <a href="README.fr.md"><img src="https://img.shields.io/badge/Fran%C3%A7ais-6e7781?style=for-the-badge" alt="Français"></a>
   <a href="README.de.md"><img src="https://img.shields.io/badge/Deutsch-6e7781?style=for-the-badge" alt="Deutsch"></a>
   <a href="README.ru.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-6e7781?style=for-the-badge" alt="Русский"></a>
+  <a href="README.zh.md"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-6e7781?style=for-the-badge" alt="简体中文"></a>
 </p>
 
 # MantPro
@@ -62,6 +63,7 @@
 - [Contributing](#-contributing)
 - [License](#-license)
 - [Contact](#-contact)
+- [Acknowledgements](#-acknowledgements)
 
 ---
 
@@ -177,7 +179,7 @@ The changes in each version are listed in [CHANGELOG.md](CHANGELOG.md).
 - **📅 Interactive Calendar**: View and manage maintenance tasks with colour codes (public holidays, vacations, days with tasks)
 - **🔁 Recurring Reminders from Daily to Every 10 Years**: daily, weekly, monthly, quarterly, half-yearly, yearly and every 2, 3, 4, 5 or 10 years, for statutory inspections (low-voltage every 5 or 10 years, high-voltage every 3 in Spain); the next date counts from the day it was actually done
 - **📝 Full History**: record of every job carried out, with before/after photos and an extra **photo collection** per job; several records can be deleted at once
-- **📄 PDF Reports**: Automatic generation of professional reports with a customisable logo
+- **📄 PDF Reports**: Automatic generation of professional reports with a customisable logo (administrators only)
 - **📸 Image Management**: Storage and display of job photos
 - **📱 Mobile Sync**: Built-in server (starts automatically) to sync with the mobile app via QR code
 - **🔍 Search**: Advanced search by date, tags and content
@@ -194,8 +196,8 @@ The changes in each version are listed in [CHANGELOG.md](CHANGELOG.md).
 - **🔁 Reminders**: Maintenance alerts that repeat automatically. If the date passes they are not skipped: they stay **Pending** (orange) during the margin and then **Overdue** (red) until done, and the next date is counted from the day the job was actually done
 - **📟 Counter-based Preventive Maintenance**: alerts by a machine's **hours of use, cycles or km** («oil change every 500 h, warn 50 h before»), alone or together with a date frequency (**whichever comes first**: «every 500 h or every year»). Readings are entered on the PC, in the machine's page on the phone (also offline) and when completing the task; the next one counts from that reading, and the date it will be reached is estimated from the average use
 - **🔗 Preventive Alerts Linked to a Machine**: when creating them you can pick several machines (one alert for each); counter-based alerts take the machine of their counter. The machine is shown under the alert's title and in front of the job in the history, and each machine's page (PC, MantPro app, also offline, and MantPro Web) lists its alerts; from the app they open to be completed
-- **☑️ Checklists**: reusable templates ("Monthly compressor inspection") with items marked OK / not OK / N/A and readings with their unit and correct range (out of range is marked not OK automatically); assigned to reminders and pending jobs and filled in when completing them, on the PC or the phone (also offline). Saved with the job, shown in the history and included in the PDF, Excel and CSV exports; **three-phase motor** points store three readings (L1, L2, L3), each with the same range, and work out the phase imbalance to spot a phase drawing more current (above the point's maximum imbalance, automatically "bad"). A long checklist can be left half-done and continued another day: what was entered is kept (📝 on the reminder or pending job). From the job in the history, the filled-in checklist can be printed or exported to PDF and Excel. Separators group the items by area or machine
-- **📈 Readings Over Time**: in the Machines tab, "📈 Readings" shows how checklist measurements (earth resistance, insulation, trip time…) of a machine and its sub-machines change from one inspection to the next: a chart with the correct-range band and out-of-range values in red, and a table with date, machine, technician and note (double-click opens the job). It can be exported to PDF (with logo) and Excel (with its chart); for three-phase motors, one line per phase (L1, L2, L3) and the imbalance of each inspection. Also on the phone, offline: "📈 Reading trends" in the machine card (when scanning its QR), with the chart and the list of the latest readings of each measurement.
+- **☑️ Checklists**: reusable templates ("Monthly compressor inspection") with items marked OK / not OK / N/A and readings with their unit and correct range (out of range is marked not OK automatically); assigned to reminders and pending jobs and filled in when completing them, on the PC or the phone (also offline). Saved with the job, shown in the history and included in the PDF, Excel and CSV exports; **three-phase motor** points store three readings (L1, L2, L3), each with the same range, and work out the phase imbalance to spot a phase drawing more current (above the point's maximum imbalance, automatically "bad"). A long checklist can be left half-done and continued another day: what was entered is kept (📝 on the reminder or pending job). From the job in the history, the filled-in checklist can be printed or exported to PDF and Excel (exporting, administrators only). Separators group the items by area or machine
+- **📈 Readings Over Time**: in the Machines tab, "📈 Readings" shows how checklist measurements (earth resistance, insulation, trip time…) of a machine and its sub-machines change from one inspection to the next: a chart with the correct-range band and out-of-range values in red, and a table with date, machine, technician and note (double-click opens the job). It can be exported to PDF (with logo) and Excel (with its chart), administrators only; for three-phase motors, one line per phase (L1, L2, L3) and the imbalance of each inspection. Also on the phone, offline: "📈 Reading trends" in the machine card (when scanning its QR), with the chart and the list of the latest readings of each measurement.
 - **📦 Warehouse Stock Control**: Configurable structure of shelving units, shelves and sections, material records with photo, stock in/out with history and low-stock alerts
 - **📄 Stock Export**: "📄 Export" button in the stock tab to export the whole warehouse, a zone or a single shelving unit to PDF, CSV or Excel, sorted by location; the low stock tab also has its own button to export only the materials on alert (administrators only)
 - **🏭 Suppliers and usual supplier**: supplier list (name, contact person, phone, email and notes) from the "🏭 Suppliers" button in the stock tab, and a "Usual supplier" field on every item. Price history per supplier for administrators ("💶 Prices by supplier…" in the item form, and supplier and price on stock entries). Target stock and order multiple per item, with the quantity that would be suggested. Suggested order (what to order now, taking into account what is already ordered and on its way) and saved orders with their date, which you can send by email, WhatsApp, phone or print; each stock entry deducts what is pending. Administrators only
@@ -205,17 +207,17 @@ The changes in each version are listed in [CHANGELOG.md](CHANGELOG.md).
 - **📥 Order Receipt**: when you receive stock with a supplier and price, the actual price is stored in the order and MantPro warns you if the supplier charged differently from what was ordered; the orders window shows the estimated and actual price of each line and the difference. Each supplier can have its usual delivery time, and the "🛒 Orders" button warns about orders not yet sent and late orders. Administrators only
 - **💶 Supplier Price Lists (Excel/CSV)**: in "🏭 Suppliers", "📥 Import price list…" loads a supplier's price list. MantPro finds the header row even with titles above it, matches the columns by itself and remembers them for that supplier's next price list; it understands "12,50 €", "1.234,56" and "35 %", and calculates the net price with the price list discount or the supplier's general discount. Each line is linked to its item by the supplier reference (each item keeps one per supplier) or by the code; whatever does not match can be linked by hand (and is remembered) or created as a new item. Before applying you see the current price, the new one and the change; everything goes to the price history and the item price only changes on the checked ones (by default, those from their usual supplier). Administrators only
 - **📦 Warehouse Check per Warehouse**: each warehouse has its own check cycle (daily, weekly or monthly) and number of items per check, and the check can be turned on or off per site
-- **♻️ Recycle Bin**: deleted jobs, pending tasks and reminders are kept for a few days so they can be restored from `Tools → 🗑️ Recycle bin…`, and an «↩ Undo» button appears right after deleting. The MantPro app also has a recycle bin and works offline: what is deleted on the phone shows up there at once and can be restored from the app itself; deleting a pending task also shows «↩ Undo»; photos removed or replaced when editing a job or a pending task (including the original when using «✏️ Draw») can also be restored from the recycle bin
+- **♻️ Recycle Bin**: deleted jobs, pending tasks and reminders are kept for a few days so they can be restored from `Tools → 🗑️ Recycle bin…`, and an «↩ Undo» button appears right after deleting. The MantPro app also has a recycle bin and works offline: what is deleted on the phone shows up there at once and can be restored from the app itself; deleting a pending task also shows «↩ Undo»; photos removed or replaced when editing a job or a pending task (including the original when using «✏️ Draw») can also be restored from the recycle bin. The administrator sets how many days deleted items are kept (1 to 365; 30 by default) and can delete them permanently or empty the recycle bin; a technician only sees what they deleted themselves
 - **🗑️ Maximum Retention Time**: `Tools` lets you delete from the history the jobs older than a number of years, months or days, together with their photos and a backup made beforehand (administrators only)
 - **📥 Import from Excel/CSV**: `File > Import from Excel/CSV…` (administrators only) brings in machines, warehouse items, recurring reminders, users, pending jobs and old work history from a downloadable template or from your own Excel (one sheet or the whole workbook at once), with automatic column matching, a row-by-row preview and a backup made beforehand. Missing locations (zones, shelving units, shelves) and parent machines are created automatically, and users get a temporary password they must change on first login
 - **🏭 Machinery Control**: Tree of machines and sub-machines with an attached photo, job counter per year and month, and a direct link from every job logged or edited (see [Machinery](#-machinery))
 - **📊 Export**: To PDF, CSV and Excel, with an optional technician filter and showing each job's machine/sub-machine, if it has one (administrators only)
-- **📖 Built-in Help**: `Help > 📖 Instructions` opens a full manual by section (getting started, users, each tab, menus, mobile apps and common problems), with an index and search box, in all 9 languages. **F1** opens it directly at the section of the tab you are on
+- **📖 Built-in Help**: `Help > 📖 Instructions` opens a full manual by section (getting started, users, each tab, menus, mobile apps and common problems), with an index and search box, in all 10 languages. **F1** opens it directly at the section of the tab you are on
 - **👥 Statistics by Technician**: button on the Dashboard showing each technician's jobs by year and month, breakdowns, preventive jobs, downtime hours and pending jobs assigned right now, with a bar chart; can be filtered by type (all, work orders and breakdowns, or preventive maintenance) and exported to PDF (with logo) and Excel (administrators only)
 - **🔩 Spare Parts per Machine**: which warehouse items each machine has fitted and how many, with their stock and location, and which machines use each item (see [Machinery](#-machinery))
 - **💶 Spare Parts Used and Cost**: when logging, completing or editing a job you note the spare parts used (the machine's own parts are offered first); they come out of stock and are saved with the job and the price at that moment, so the cost does not change if the price changes later. Correcting them adjusts the stock. Each item can have a unit price (configurable currency). `Machines > 💶 Spare parts cost` shows the cost per machine, including sub-machines, by year, exportable to Excel; the history, PDF, Excel and CSV include them Costs are only visible to administrators.
 - **⏱️ Time Worked**: how long each job took and how many people, **noted afterwards** (no stopwatch: in a breakdown you go and fix it first), on the PC or the phone, also when completing reminders and pending jobs, and it can be corrected in the history. With an internal cost per hour (administrators only; each job keeps the rate in force), `Machines > 💶 Costs` shows hours, labour, spare parts and total per machine, and the statistics by technician include their hours
-- **🔧 External contractors**: contractors have their own window in *Tools → 🔧 Contractors…*, separate from the item suppliers (which now also have a shortcut in *Tools → 🏭 Suppliers…*), with their trade, contact details and documentation (insurance, certificates…) with an expiry date; the dashboard warns about what is about to expire or has expired, without ever stopping you from assigning it. When logging, completing or editing a job you choose the contractor that did it; administrators also note the amount, the invoice number and attachments (invoice, delivery note), which add up in the costs per machine and appear in the exports. Technicians see which contractor did each job, but not the amounts. Administrators only for documentation and amounts
+- **🔧 External contractors**: contractors have their own window in *Tools → 🔧 Contractors…*, separate from the item suppliers (which now also have a shortcut in *Tools → 🏭 Suppliers…*), with their trade, contact details and documentation (insurance, certificates…) with an expiry date; the dashboard warns about what is about to expire or has expired, without ever stopping you from assigning it. When logging, completing or editing a job you choose the contractor that did it; administrators also note the amount, the invoice number and attachments (invoice, delivery note), which add up in the costs per machine and appear in the exports. Technicians see which contractor did each job, but not the amounts. Administrators only for documentation and amounts. Preventive alerts can also be completed as done by a contractor, and each alert can have its usual contractor ("Contractor")
 - **🏷️ QR Labels per Machine**: PDF of labels to stick on the machines; scanning them with the MantPro app opens the machine's page
 - **🔍 Duplicate Warning**: when creating or renaming a machine, or creating or editing an item, it warns if there is already another one with the same code or the same or a very similar name (e.g. “Fines extractor” / “Fines extraction”), without warning when only the number changes (“Lora 1” / “Lora 2”)
 - **📲 Install the Apps with a QR Code**: `Tools > 📱 Install MantPro on phone`, `📦 Install MantPro Stock on phone` and `📲 Install MantPro Operarios on tablet` show a QR code that, when scanned with the phone's camera, downloads the latest stable version of the app
@@ -248,8 +250,8 @@ The changes in each version are listed in [CHANGELOG.md](CHANGELOG.md).
 - **🔄 Connected in the Background**: while the app is open, even in the background, it keeps syncing with the PC and shows a notification (“Connected to the PC” / “No connection to the PC”) with a “Close” button. Once fully closed it stops using battery
 - **📶 First Sync with Progress**: progress bar while downloading the data and photos, downloaded in parallel so it is faster
 - **🏷️ Scan the Machine**: the scan button reads a machine's QR label and opens its page, offline: where it is, its latest jobs, its **spare parts** with the warehouse stock, and a button to register a job already linked to it
-- **📡 NFC labels**: the NFC sticker carries the same content as the QR and is used the same way (the scan button accepts QR or NFC); bringing the phone close opens the machine's page, even with the app closed and offline. An administrator writes them from the machine's page in the app
-- **🔧 Done by a contractor**: when completing, logging or editing a job you can choose the contractor that did it, also offline (it is kept in the pending job's draft), and the history shows "Contractor: X". The phone never receives amounts or invoices
+- **📡 NFC labels**: the NFC sticker carries the same content as the QR and is used the same way (the scan button accepts QR or NFC); bringing the phone close opens the machine's page, even with the app closed and offline. An administrator writes them from the machine's page in the app, and can also lock the tag against writing (this cannot be undone)
+- **🔧 Done by a contractor**: when completing, logging or editing a job you can choose the contractor that did it, also offline (it is kept in the pending job's draft), and the history shows "Contractor: X". The phone never receives amounts or invoices. Preventive alerts can also be completed as done by a contractor, and each alert can have its usual contractor ("Contractor")
 - **📟 Machine Counters**: the machine's page lets you enter its counter readings (hours, cycles, km) offline and shows its counter-based preventive tasks with what is left; when completing one, the reading is entered in the same step
 - **⬆️ Update from the App**: when there is a new version, the notice has “Later” and “Update” buttons; “Update” downloads the APK with a progress bar and opens the Android installer, without going to GitHub
 
@@ -285,12 +287,13 @@ MantPro from the browser, nothing to install, at [app.mantpro-cloud.com](https:/
 - **🧑‍🏭 Operators**: a user with the **Operator** role only sees the form to report breakdowns and pending jobs and the ones they reported; nothing else
 - **🖥️ Just like the PC**: the same tabs (Dashboard, Calendar, Alerts, New Entry, History, Search, Pending, Machines, Warehouse stock and Low stock), the same menus and the same right-click menu
 - **📸 Photos and videos**: uploaded from the browser and visible straight away on PCs and phones
-- **📄 Exports**: PDF, Excel and CSV with the same dialogs as the PC
+- **📄 Exports**: PDF, Excel and CSV with the same dialogs as the PC (administrators only, as on the PC)
+- **📦 Export and import everything**: from the `File` menu, just like on the PC (administrators only; files of up to 1 GB)
 - **🛠️ Administration**: users, device sessions, change log, sites, warehouses, checklists, suppliers, orders and import from Excel/CSV (administrators only)
 - **🔄 Refreshes itself** when someone changes something from another PC, phone or browser
 - **📱 Works on tablets**: also designed for touch screens (long press instead of right-click)
-- **🌍 9 languages** and dark or light theme
-- **🛡️ Secure**: HTTPS only, «🌐 Web» sessions that expire after inactivity and can be closed from «Device sessions»; with an expired licence you can view and export, but not modify
+- **🌍 10 languages** and dark or light theme
+- **🛡️ Secure**: HTTPS only, «🌐 Web» sessions that close after 8 hours without use and, at most, 7 days after being opened, and that can be closed from «Device sessions»; with an expired licence you can view and export, but not modify
 - **📲 Sync App (QR)** also in MantPro Web: links the apps with MantPro Cloud without needing a PC.
 - **🔧 External contractors**: the same as on the PC: contractors and their documentation with expiry dates, "Done by contractor" when logging, completing and editing, the dashboard card, costs per machine and exports. Preventive alerts can also be completed as done by a contractor, and each alert can have its usual contractor.
 
@@ -317,7 +320,7 @@ MantPro from the browser, nothing to install, at [app.mantpro-cloud.com](https:/
 
 ### Mobile Application
 
-Applies to both `mantenimiento_app` (jobs) and `mantpro_stock_app` (stock):
+Applies to `mantenimiento_app`, `mantpro_stock_app` and `mantpro_operarios_app`:
 
 - **Flutter**: 3.47 or later
 - **Dart SDK**: 3.13 or later
@@ -464,6 +467,8 @@ the notice with the “Update” button.
 
 ### Initial Setup
 
+The first time it is opened, MantPro (PC, MantPro Web and the apps) asks for the language, with the system or browser language already selected; you can change it later in the `🌐 Language` menu.
+
 #### Desktop Application
 
 1. **Start the application**: Run `python main.py` (the sync server starts on its own, there is no need to start it by hand)
@@ -498,7 +503,7 @@ the notice with the “Update” button.
    - The "Performed by" column shows who did each job, and the drop-down above lets you see only one person's jobs
 
 3. **Generate reports**:
-   - `File` menu > `📤 Export` > `📄 PDF Options` > `📄 Generate PDF Now`
+   - `File` menu > `📤 Export` > `📄 PDF Options` > `📄 Generate PDF Now` (exports are for administrators only)
    - In the dialog you can choose the technician, and their name appears in the report title
    - Or export to `📄 CSV` / `📊 Excel` from `File` > `📤 Export`
 
@@ -536,7 +541,7 @@ technician and warehouse). Available roles:
 | Role | Can do |
 |-----|-------------|
 | **Administrator** | Everything a technician and warehouse user can do, plus adding and deactivating users, changing roles, resetting passwords, editing or deleting **any** history record, reassigning the author of one or several records at once, and viewing the change audit log |
-| **Technician** | Log jobs, complete pending tasks and alerts, edit or delete **only their own** history records, and change their own password. Sees only their own jobs, the unassigned ones without specialty and the unassigned ones in their specialty; cannot edit or complete someone else's |
+| **Technician** | Log jobs, complete pending tasks and alerts, edit or delete **only their own** history records, and change their own password. Sees only their own jobs, the unassigned ones without specialty and the unassigned ones in their specialty; cannot edit or complete someone else's. Views machines and stock without being able to change them (except the machine's page) and deducts spare parts when filling in their job reports |
 | **Warehouse** | Only add, edit, look up and withdraw warehouse items (MantPro Stock, MantPro Web or the PC); nothing else |
 | **Operator** | Only **reports breakdowns and pending jobs** (title, details, priority, specialty and photos) from the PC, MantPro Web, the MantPro app or the shared **MantPro Operarios** tablet, and sees the ones they reported while they are still open. Signs in with their own 4-digit PIN. Sees nothing else (no other tabs, history, machines or stock) and does not assign a technician. It goes alone: with another role, the other one counts |
 
@@ -545,9 +550,8 @@ A **warehouse-only** user cannot create pending jobs: they only use the warehous
 There must always be **at least one active administrator**: the application
 prevents removing the role from, or deactivating, the last one left.
 
-> In the desktop application, any user (whatever their role) can log stock
-> movements; the **Warehouse** role is what enables that same management
-> (adding, editing and movements) from the phone.
+> Both on the PC and on the phone, stock (adding, editing and movements) is
+> managed by administrators and the **Warehouse** role.
 
 ### Management from the PC
 
@@ -626,6 +630,10 @@ session ends on its own if the administrator deactivates the user or resets
 their password; in that case the app returns to the sign-in screen **without
 losing any records still waiting to be uploaded**.
 
+If someone else signs in on the same phone, the previous user's unsent changes
+are sent first under their name; if their session is no longer valid, they are
+kept as "Previous phone user" so that the administrator can reassign them.
+
 The session token is stored in the **Android Keystore** (secure storage), not in plain text. After **5 failed sign-in attempts** in a row the user is blocked for 15 minutes (and a phone, after 20 failed attempts); the app shows how long to wait. In the PC window, 5 failed attempts block sign-in for one minute.
 
 ---
@@ -659,7 +667,7 @@ on each piece of equipment over time.
 - **🔩 Spare parts for each machine**: below the tree you can see the warehouse
   items fitted to the selected machine, how many it has, their stock (in red
   if below the minimum), their location and a note (e.g. “motor side”). They
-  are added with “➕ Add spare part”, exported to PDF or Excel, and
+  are added with “➕ Add spare part”, exported to PDF or Excel (administrators only), and
   double-clicking jumps to the item in the warehouse
 - **📄 Technical documentation per machine**: manuals, drawings and wiring diagrams (PDF or image) attached to each machine; they are added from the PC and can be opened offline from the phone
 - **🏷️ QR labels**: the “🏷️ QR labels” button generates a PDF of A4 sheets
@@ -669,7 +677,9 @@ on each piece of equipment over time.
 - **📟 Counters**: the «📟 Counters» button manages the hours of use, cycles or
   km of the selected machine (created by an administrator), with the last
   reading, the average use per day and the reading history. Counter-based
-  preventive tasks take their readings from here
+  preventive tasks take their readings from here. The administrator can correct
+  the date and value of a reading already entered (double-click or «✏️ Edit
+  reading»), and the change is recorded in the change log
 - **🔍 Similar names**: when creating or renaming a machine, it warns if there
   is already another one at the same level with the same or a very similar
   name
@@ -721,8 +731,9 @@ The structure is managed from the **"⚙️ Configure warehouse"** button in the
 
 ### Stock in, stock out and transfers
 
-- **Any user** can log stock in and out; only configuring the warehouse
-  structure is restricted to administrators
+- Stock in and out are logged by **administrators** and **warehouse** users;
+  technicians only view (and deduct spare parts when filling in their job
+  reports). Configuring the warehouse structure is for administrators only
 - Each movement is recorded with date, quantity, user and an optional
   reason, visible in the history next to each material
 - Stock-outs logged by hand (PC or `mantpro_stock_app`) cannot take stock
@@ -753,11 +764,11 @@ The **"⚠️ Low stock"** tab shows, in a separate view, the materials that
 are out of stock or below the set minimum. The tab title itself shows how
 many materials are on alert, and from there you can jump straight to the
 material in "Warehouse stock", log a stock-in without switching tabs, or
-export the list with the "📄 Export" button.
+export the list with the "📄 Export" button (administrators only).
 
 ### Exporting stock
 
-In the PC's **"📦 Warehouse stock"** tab, the **"📄 Export"** button opens a
+In the PC's **"📦 Warehouse stock"** tab, the **"📄 Export"** button (administrators only) opens a
 window to choose the **format** (PDF, CSV or Excel) and **what to export**:
 the whole warehouse, a zone or a single shelving unit. The list is sorted by
 location, so you can walk through the warehouse with it in hand; the PDF and

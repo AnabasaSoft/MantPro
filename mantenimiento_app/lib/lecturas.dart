@@ -90,13 +90,14 @@ bool hayLecturas(List<Map<String, dynamic>> planas, int maquinaId) =>
     evolucionLecturas(planas, idsConSubmaquinas(planas, maquinaId)).isNotEmpty;
 
 /// Fecha corta en el orden de cada idioma (igual que el PC):
-/// AAAA/MM/DD en euskera, DD.MM.AAAA en alemán y ruso y DD/MM/AAAA en el resto.
+/// AAAA/MM/DD en euskera y chino, DD.MM.AAAA en alemán y ruso y DD/MM/AAAA en el resto.
 String fechaCortaIdioma(String? iso) {
   final s = (iso ?? '');
   if (s.length < 10) return s;
   final a = s.substring(0, 4), m = s.substring(5, 7), d = s.substring(8, 10);
   switch (idiomaNotifier.value) {
-    case 'eu': return '$a/$m/$d';
+    case 'eu':
+    case 'zh': return '$a/$m/$d';
     case 'de':
     case 'ru': return '$d.$m.$a';
     default: return '$d/$m/$a';

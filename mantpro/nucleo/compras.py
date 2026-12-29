@@ -638,7 +638,7 @@ def generar_pdf(pedido_id, ruta, firma=""):
             filas.append([Paragraph(escape(l["referencia"] or l["codigo"]), celda), Paragraph(escape(l["nombre"]), celda),
                           Paragraph(escape(f"{_cantidad_texto(l['cantidad'])} {l['unidad']}".strip()), celda)])
         tabla = Table(filas, colWidths=[3.5 * cm, 10 * cm, 3.5 * cm], repeatRows=1)
-        tabla.setStyle(TableStyle([("FONTNAME", (0, 0), (-1, -1), fuentes_pdf.FUENTE),
+        tabla.setStyle(TableStyle([("FONTNAME", (0, 0), (-1, -1), fuentes_pdf.fuente()),
                                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8e8e8")),
                                    ("GRID", (0, 0), (-1, -1), 0.4, colors.HexColor("#999999")),
                                    ("VALIGN", (0, 0), (-1, -1), "TOP")]))
@@ -659,5 +659,5 @@ def generar_pdf(pedido_id, ruta, firma=""):
         historia.append(Paragraph(escape(firma), normal))
     SimpleDocTemplate(ruta, pagesize=A4, rightMargin=2 * cm, leftMargin=2 * cm, topMargin=2 * cm, bottomMargin=2 * cm,
                       title=_t("cmp_pdf_titulo", n=pedido["id"]),
-                      initialFontName=fuentes_pdf.FUENTE).build(historia)
+                      initialFontName=fuentes_pdf.fuente()).build(historia)
     return True, None

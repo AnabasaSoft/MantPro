@@ -8,6 +8,7 @@
   <a href="README.fr.md"><img src="https://img.shields.io/badge/Fran%C3%A7ais-6e7781?style=for-the-badge" alt="Français"></a>
   <a href="README.de.md"><img src="https://img.shields.io/badge/Deutsch-0969da?style=for-the-badge" alt="Deutsch"></a>
   <a href="README.ru.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-6e7781?style=for-the-badge" alt="Русский"></a>
+  <a href="README.zh.md"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-6e7781?style=for-the-badge" alt="简体中文"></a>
 </p>
 
 # MantPro
@@ -62,6 +63,7 @@
 - [Mitwirken](#-mitwirken)
 - [Lizenz](#-lizenz)
 - [Kontakt](#-kontakt)
+- [Danksagungen](#-danksagungen)
 
 ---
 
@@ -180,7 +182,7 @@ Hinweise auf stabile Versionen. Die Änderungen jeder Version stehen in
 - **📅 Interaktiver Kalender**: Wartungsaufgaben mit Farbcodes anzeigen und verwalten (Feiertage, Urlaub, Tage mit Arbeiten)
 - **🔁 Wiederkehrende Wartungen von täglich bis alle 10 Jahre**: täglich, wöchentlich, monatlich, vierteljährlich, halbjährlich, jährlich und alle 2, 3, 4, 5 oder 10 Jahre, für gesetzliche Prüfungen (in Spanien Niederspannung alle 5 oder 10 Jahre, Hochspannung alle 3); das nächste Datum zählt ab dem Tag, an dem es tatsächlich erledigt wurde
 - **📝 Vollständiger Verlauf**: Verlauf aller ausgeführten Einsätze, mit Fotos vorher/nachher und einer zusätzlichen **Fotosammlung** pro Arbeit; mehrere Einträge lassen sich auf einmal löschen
-- **📄 PDF-Berichte**: Automatische Erstellung professioneller Berichte mit anpassbarem Logo
+- **📄 PDF-Berichte**: Automatische Erstellung professioneller Berichte mit anpassbarem Logo (nur Administratoren)
 - **📸 Bildverwaltung**: Speichern und Anzeigen der Fotos der Einsätze
 - **📱 Handy-Synchronisierung**: Integrierter Server (startet automatisch) zur Synchronisierung mit der Handy-App per QR-Code
 - **🔍 Suchsystem**: Erweiterte Suche nach Datum, Tags und Inhalt
@@ -197,8 +199,8 @@ Hinweise auf stabile Versionen. Die Änderungen jeder Version stehen in
 - **🔁 Wartungen**: Wartungen, die sich automatisch wiederholen. Verstreicht das Datum, werden sie nicht übersprungen: Sie bleiben **Offen** (orange), solange der Spielraum läuft, und danach **Überfällig** (rot), bis sie erledigt sind, und das nächste Datum wird ab dem tatsächlichen Tag der Arbeit gezählt
 - **📟 Zählerbasierte Wartung**: Wartungen nach **Betriebsstunden, Zyklen oder km** einer Maschine („Ölwechsel alle 500 h, 50 h vorher erinnern“), allein oder zusammen mit einer Häufigkeit nach Datum (**was zuerst eintritt**: „alle 500 h oder jedes Jahr“). Die Ablesungen werden auf dem PC, auf der Maschinenseite auf dem Handy (auch ohne Verbindung) und beim Erledigen der Wartung erfasst; ab dieser Ablesung wird die nächste gezählt, und es wird geschätzt, wann sie anhand der mittleren Nutzung erreicht wird
 - **🔗 Vorbeugende Wartungen mit Maschinenbezug**: Beim Anlegen können mehrere Maschinen gewählt werden (eine Wartung für jede); bei zählerbasierten wird die Maschine ihres Zählers übernommen. Die Maschine steht unter dem Titel der Wartung und vor der Arbeit im Verlauf, und die Seite jeder Maschine (PC, MantPro-App, auch offline, und MantPro Web) listet ihre Wartungen; aus der App öffnen sie sich zum Erledigen
-- **☑️ Checklisten**: wiederverwendbare Vorlagen („Monatliche Prüfung Kompressor“) mit Punkten, die als in Ordnung / nicht in Ordnung / entfällt markiert werden, und Messwerten mit Einheit und gültigem Bereich (außerhalb des Bereichs automatisch „nicht in Ordnung“); sie werden Wartungen und offenen Arbeiten zugewiesen und beim Erledigen ausgefüllt, auf dem PC oder auf dem Handy (auch ohne Verbindung). Sie werden mit der Arbeit gespeichert, sind im Verlauf sichtbar und erscheinen in den Exporten als PDF, Excel und CSV; Punkte vom Typ **Drehstrommotor** speichern drei Messwerte (L1, L2, L3), jeweils mit demselben Bereich, und berechnen die Unsymmetrie zwischen den Phasen, um zu erkennen, ob eine Phase mehr Strom zieht (über der maximalen Unsymmetrie des Punkts automatisch „nicht in Ordnung“). Eine lange Checkliste kann unvollständig bleiben und an einem anderen Tag fortgesetzt werden: das Eingetragene bleibt gespeichert (📝 an der Wartung oder offenen Arbeit). Von der Arbeit im Verlauf aus lässt sich die ausgefüllte Checkliste drucken oder als PDF und Excel exportieren. Trenner gruppieren die Punkte nach Bereichen oder Maschinen
-- **📈 Verlauf der Messwerte**: im Reiter Maschinen zeigt „📈 Messwerte“ den Verlauf der Checklisten-Messungen (Erdungswiderstand, Isolation, Auslösezeit …) einer Maschine und ihrer Untermaschinen von Prüfung zu Prüfung: Diagramm mit dem Sollbereich als Band und Werten außerhalb in Rot, dazu eine Tabelle mit Datum, Maschine, Techniker und Notiz (Doppelklick öffnet die Arbeit). Export als PDF (mit Logo) und Excel (mit Diagramm); bei Drehstrommotoren eine Linie pro Phase (L1, L2, L3) und die Unsymmetrie jeder Prüfung. Auch auf dem Handy, ohne Verbindung: „📈 Verlauf der Messwerte“ im Maschinenblatt (beim Scannen ihres QR-Codes), mit dem Diagramm und der Liste der letzten Messwerte jeder Messgröße.
+- **☑️ Checklisten**: wiederverwendbare Vorlagen („Monatliche Prüfung Kompressor“) mit Punkten, die als in Ordnung / nicht in Ordnung / entfällt markiert werden, und Messwerten mit Einheit und gültigem Bereich (außerhalb des Bereichs automatisch „nicht in Ordnung“); sie werden Wartungen und offenen Arbeiten zugewiesen und beim Erledigen ausgefüllt, auf dem PC oder auf dem Handy (auch ohne Verbindung). Sie werden mit der Arbeit gespeichert, sind im Verlauf sichtbar und erscheinen in den Exporten als PDF, Excel und CSV; Punkte vom Typ **Drehstrommotor** speichern drei Messwerte (L1, L2, L3), jeweils mit demselben Bereich, und berechnen die Unsymmetrie zwischen den Phasen, um zu erkennen, ob eine Phase mehr Strom zieht (über der maximalen Unsymmetrie des Punkts automatisch „nicht in Ordnung“). Eine lange Checkliste kann unvollständig bleiben und an einem anderen Tag fortgesetzt werden: das Eingetragene bleibt gespeichert (📝 an der Wartung oder offenen Arbeit). Von der Arbeit im Verlauf aus lässt sich die ausgefüllte Checkliste drucken oder als PDF und Excel exportieren (Export nur für Administratoren). Trenner gruppieren die Punkte nach Bereichen oder Maschinen
+- **📈 Verlauf der Messwerte**: im Reiter Maschinen zeigt „📈 Messwerte“ den Verlauf der Checklisten-Messungen (Erdungswiderstand, Isolation, Auslösezeit …) einer Maschine und ihrer Untermaschinen von Prüfung zu Prüfung: Diagramm mit dem Sollbereich als Band und Werten außerhalb in Rot, dazu eine Tabelle mit Datum, Maschine, Techniker und Notiz (Doppelklick öffnet die Arbeit). Export als PDF (mit Logo) und Excel (mit Diagramm), nur für Administratoren; bei Drehstrommotoren eine Linie pro Phase (L1, L2, L3) und die Unsymmetrie jeder Prüfung. Auch auf dem Handy, ohne Verbindung: „📈 Verlauf der Messwerte“ im Maschinenblatt (beim Scannen ihres QR-Codes), mit dem Diagramm und der Liste der letzten Messwerte jeder Messgröße.
 - **📦 Lagerbestandsverwaltung**: Konfigurierbare Struktur aus Regalen, Fachböden und Fächern, Artikeldaten mit Foto, Zu- und Abgänge mit Verlauf und Warnungen bei Bestand unter Mindestbestand
 - **📄 Bestand exportieren**: Schaltfläche „📄 Exportieren“ im Reiter Lagerbestand, um das ganze Lager, eine Zone oder ein Regal als PDF, CSV oder Excel auszugeben, nach Lagerort sortiert; der Reiter Bestand unter Mindestbestand hat ebenfalls eine Schaltfläche, um nur die Artikel mit Warnung zu exportieren (nur Administratoren)
 - **🏭 Lieferanten und Stammlieferant**: Lieferantenliste (Name, Ansprechpartner, Telefon, E-Mail und Notizen) über die Schaltfläche „🏭 Lieferanten“ im Reiter Lagerbestand und das Feld „Stammlieferant“ bei jedem Artikel. Preisverlauf pro Lieferant für Administratoren („💶 Preise pro Lieferant…“ in den Artikeldaten sowie Lieferant und Preis bei den Zugängen). Zielbestand und Bestellvielfaches pro Artikel, mit der vorgeschlagenen Bestellmenge. Bestellvorschlag (was jetzt zu bestellen ist, abzüglich bereits bestellter und noch ausstehender Mengen) und gespeicherte Bestellungen mit Datum, die per E-Mail, WhatsApp, Telefon oder ausgedruckt versendet werden; jeder Zugang verrechnet das Ausstehende. Nur Administratoren
@@ -208,17 +210,17 @@ Hinweise auf stabile Versionen. Die Änderungen jeder Version stehen in
 - **📥 Wareneingang von Bestellungen**: bei einem Zugang mit Lieferant und Preis wird der tatsächliche Preis in der Bestellung gespeichert, und MantPro weist darauf hin, wenn der Lieferant anders berechnet hat als bestellt; das Bestellfenster zeigt den geschätzten und den tatsächlichen Preis jeder Zeile und die Abweichung. Jeder Lieferant kann seine übliche Lieferzeit haben, und die Schaltfläche „🛒 Bestellungen“ weist auf nicht gesendete und verspätete Bestellungen hin. Nur für Administratoren
 - **💶 Lieferanten-Preislisten (Excel/CSV)**: unter „🏭 Lieferanten“ lädt „📥 Preisliste importieren…“ die Preisliste eines Lieferanten. MantPro findet die Kopfzeile auch mit Titeln darüber, ordnet die Spalten selbst zu und merkt sie sich für die nächste Preisliste dieses Lieferanten; es versteht „12,50 €“, „1.234,56“ und „35 %“ und berechnet den Nettopreis mit dem Rabatt der Preisliste oder dem allgemeinen Rabatt des Lieferanten. Jede Zeile wird über die Lieferanten-Artikelnummer (jeder Artikel speichert eine pro Lieferant) oder über den Code mit ihrem Artikel verknüpft; was nicht passt, wird von Hand verknüpft (und gemerkt) oder als neuer Artikel angelegt. Vor dem Übernehmen sieht man den aktuellen Preis, den neuen und die Änderung; alles landet im Preisverlauf, und der Artikelpreis ändert sich nur bei den markierten (standardmäßig die ihres Stammlieferanten). Nur für Administratoren
 - **📦 Lagerprüfung pro Lager**: jedes Lager hat seinen eigenen Prüfzyklus (täglich, wöchentlich oder monatlich) und seine Anzahl Artikel pro Prüfung, und die Prüfung wird pro Standort ein- oder ausgeschaltet
-- **♻️ Papierkorb**: Gelöschte Arbeiten, offene Arbeiten und Wartungen bleiben einige Tage erhalten und lassen sich unter `Werkzeuge → 🗑️ Papierkorb…` wiederherstellen; direkt nach dem Löschen erscheint eine Schaltfläche „↩ Rückgängig“. Auch die App MantPro hat einen Papierkorb und funktioniert ohne Verbindung: Was auf dem Handy gelöscht wird, erscheint sofort dort und lässt sich in der App selbst wiederherstellen; beim Löschen einer offenen Arbeit erscheint außerdem „↩ Rückgängig“; Fotos, die beim Bearbeiten einer Arbeit oder einer offenen Arbeit entfernt oder ersetzt werden (auch das Original bei „✏️ Zeichnen“), lassen sich ebenfalls aus dem Papierkorb wiederherstellen
+- **♻️ Papierkorb**: Gelöschte Arbeiten, offene Arbeiten und Wartungen bleiben einige Tage erhalten und lassen sich unter `Werkzeuge → 🗑️ Papierkorb…` wiederherstellen; direkt nach dem Löschen erscheint eine Schaltfläche „↩ Rückgängig“. Auch die App MantPro hat einen Papierkorb und funktioniert ohne Verbindung: Was auf dem Handy gelöscht wird, erscheint sofort dort und lässt sich in der App selbst wiederherstellen; beim Löschen einer offenen Arbeit erscheint außerdem „↩ Rückgängig“; Fotos, die beim Bearbeiten einer Arbeit oder einer offenen Arbeit entfernt oder ersetzt werden (auch das Original bei „✏️ Zeichnen“), lassen sich ebenfalls aus dem Papierkorb wiederherstellen. Der Administrator legt fest, wie viele Tage Gelöschtes aufbewahrt wird (1 bis 365; standardmäßig 30), und kann Einträge endgültig löschen oder den Papierkorb leeren; der Techniker sieht nur, was er selbst gelöscht hat
 - **🗑️ Maximale Aufbewahrungsdauer**: Unter `Werkzeuge` lassen sich Arbeiten, die älter als eine bestimmte Zahl von Jahren, Monaten oder Tagen sind, mit ihren Fotos und einer vorherigen Sicherung aus dem Verlauf löschen (nur Administratoren)
 - **📥 Aus Excel/CSV importieren**: `Datei > Aus Excel/CSV importieren…` (nur Administratoren) übernimmt Maschinen, Lagerartikel, wiederkehrende Wartungen, Benutzer, offene Arbeiten und alte Arbeitsverläufe aus einer herunterladbaren Vorlage oder aus Ihrer eigenen Excel-Datei (ein Blatt oder die ganze Arbeitsmappe auf einmal), ordnet die Spalten selbst zu, mit Vorschau Zeile für Zeile und vorheriger Sicherung. Nicht vorhandene Lagerorte (Zonen, Regale, Fachböden) und übergeordnete Maschinen werden automatisch angelegt, und die Benutzer erhalten ein vorläufiges Passwort, das sie bei der Anmeldung ändern müssen
 - **🏭 Maschinenverwaltung**: Baum aus Maschinen und Untermaschinen mit Foto, Zähler der Arbeiten pro Jahr und Monat und direkter Verknüpfung aus jeder erfassten oder bearbeiteten Arbeit (siehe [Maschinen](#-maschinen))
 - **📊 Export**: Als PDF, CSV und Excel, mit optionalem Filter nach Techniker und Angabe der Maschine/Untermaschine jeder Arbeit, falls vorhanden (nur Administratoren)
-- **📖 Integrierte Hilfe**: `Hilfe > 📖 Anleitung` öffnet ein vollständiges Handbuch nach Abschnitten (erste Schritte, Benutzer, jeder Reiter, Menüs, Handy-Apps und häufige Probleme), mit Inhaltsverzeichnis und Suche, in 9 Sprachen. Mit **F1** öffnet es sich direkt beim Abschnitt des Reiters, in dem Sie sich befinden
+- **📖 Integrierte Hilfe**: `Hilfe > 📖 Anleitung` öffnet ein vollständiges Handbuch nach Abschnitten (erste Schritte, Benutzer, jeder Reiter, Menüs, Handy-Apps und häufige Probleme), mit Inhaltsverzeichnis und Suche, in 10 Sprachen. Mit **F1** öffnet es sich direkt beim Abschnitt des Reiters, in dem Sie sich befinden
 - **👥 Statistik pro Techniker**: Schaltfläche im Dashboard mit den Arbeiten jedes Technikers pro Jahr und Monat, Störungen, vorbeugenden Wartungen, Stillstandsstunden und aktuell zugewiesenen offenen Arbeiten, mit Balkendiagramm; filterbar nach Art (alle, Arbeiten und Störungen oder vorbeugende Wartung) und exportierbar als PDF (mit Logo) und Excel (nur Administratoren)
 - **🔩 Ersatzteile pro Maschine**: welche Lagerartikel in jeder Maschine verbaut sind und wie viele, mit Bestand und Lagerort, und in welchen Maschinen jeder Artikel verwendet wird (siehe [Maschinen](#-maschinen))
 - **💶 Verbrauchte Ersatzteile und ihre Kosten**: Beim Erfassen, Erledigen oder Bearbeiten einer Arbeit werden die verbrauchten Ersatzteile eingetragen (die der Maschine werden zuerst vorgeschlagen); sie werden vom Bestand abgebucht und mit der Arbeit und dem damaligen Preis gespeichert, sodass sich die Kosten nicht ändern, auch wenn sich der Preis später ändert. Beim Korrigieren passt sich der Bestand an. Jeder Artikel kann einen Stückpreis haben (Währung einstellbar). `Maschinen > 💶 Ersatzteilkosten` zeigt die Kosten pro Maschine, mit ihren Untermaschinen, pro Jahr und als Excel exportierbar; Verlauf, PDF, Excel und CSV enthalten sie. Die Kosten sehen nur Administratoren.
 - **⏱️ Arbeitszeit**: wie lange jede Arbeit gedauert hat und wie viele Personen, **nachträglich erfasst** (ohne Stoppuhr: bei einer Störung wird zuerst repariert), auf dem PC oder auf dem Handy, auch beim Erledigen von Wartungen und offenen Arbeiten, und im Verlauf korrigierbar. Mit einem internen Stundensatz (nur Administratoren; jede Arbeit speichert den damaligen Satz) zeigt `Maschinen > 💶 Kosten` Stunden, Arbeitskosten, Ersatzteile und Summe pro Maschine, und die Statistik pro Techniker enthält seine Stunden
-- **🔧 Fremdfirmen**: Fremdfirmen haben ein eigenes Fenster unter *Werkzeuge → 🔧 Fremdfirmen…*, getrennt von den Artikel-Lieferanten (die jetzt ebenfalls einen Zugang unter *Werkzeuge → 🏭 Lieferanten…* haben), mit Fachgebiet, Kontaktdaten und Unterlagen (Versicherungen, Zertifikate…) mit Ablaufdatum; das Dashboard warnt vor dem, was bald abläuft oder abgelaufen ist, ohne die Zuweisung je zu verhindern. Beim Erfassen, Abschließen oder Bearbeiten einer Arbeit wählt man die Fremdfirma, die sie ausgeführt hat; Administratoren erfassen zusätzlich Betrag, Rechnungsnummer und Anhänge (Rechnung, Lieferschein), die in die Kosten je Maschine einfließen und in den Exporten erscheinen. Techniker sehen, welche Fremdfirma eine Arbeit ausgeführt hat, aber nicht die Beträge. Unterlagen und Beträge nur für Administratoren
+- **🔧 Fremdfirmen**: Fremdfirmen haben ein eigenes Fenster unter *Werkzeuge → 🔧 Fremdfirmen…*, getrennt von den Artikel-Lieferanten (die jetzt ebenfalls einen Zugang unter *Werkzeuge → 🏭 Lieferanten…* haben), mit Fachgebiet, Kontaktdaten und Unterlagen (Versicherungen, Zertifikate…) mit Ablaufdatum; das Dashboard warnt vor dem, was bald abläuft oder abgelaufen ist, ohne die Zuweisung je zu verhindern. Beim Erfassen, Abschließen oder Bearbeiten einer Arbeit wählt man die Fremdfirma, die sie ausgeführt hat; Administratoren erfassen zusätzlich Betrag, Rechnungsnummer und Anhänge (Rechnung, Lieferschein), die in die Kosten je Maschine einfließen und in den Exporten erscheinen. Techniker sehen, welche Fremdfirma eine Arbeit ausgeführt hat, aber nicht die Beträge. Unterlagen und Beträge nur für Administratoren. Vorbeugende Wartungen können auch als von einer Fremdfirma erledigt abgeschlossen werden, und jede Wartung kann ihre übliche Fremdfirma haben („Zuständige Fremdfirma“)
 - **🏷️ QR-Etiketten pro Maschine**: PDF mit Etiketten zum Aufkleben auf die Maschinen; beim Scannen mit der App MantPro öffnet sich die Maschinenseite
 - **🔍 Hinweis auf Doppelte**: Beim Anlegen oder Umbenennen einer Maschine oder beim Anlegen oder Bearbeiten eines Artikels weist es darauf hin, wenn es bereits einen mit demselben Code oder einem gleichen bzw. sehr ähnlichen Namen gibt (zum Beispiel „Feinstaubabsaugung“ / „Feinstaub-Absaugung“), ohne Hinweis, wenn sich nur die Nummer ändert („Lora 1“ / „Lora 2“)
 - **📲 Apps per QR-Code installieren**: `Werkzeuge > 📱 MantPro auf dem Handy installieren`, `📦 MantPro Stock auf dem Handy installieren` und `📲 MantPro Operarios auf dem Tablet installieren` zeigen einen QR-Code, der beim Scannen mit der Handykamera die neueste stabile Version der App herunterlädt
@@ -251,8 +253,8 @@ Hinweise auf stabile Versionen. Die Änderungen jeder Version stehen in
 - **🔄 Im Hintergrund verbunden**: Solange die App geöffnet ist, auch im Hintergrund, synchronisiert sie weiter mit dem PC und zeigt eine Benachrichtigung („Mit dem PC verbunden“ / „Keine Verbindung zum PC“) mit einer Schaltfläche „Schließen“. Ganz geschlossen verbraucht sie keinen Akku mehr
 - **📶 Erste Synchronisierung mit Fortschritt**: Fortschrittsbalken beim Herunterladen der Daten und Fotos, mit parallelem Download für mehr Tempo
 - **🏷️ Maschine scannen**: Die Scan-Schaltfläche liest das QR-Etikett einer Maschine und öffnet ihre Maschinenseite, ohne Verbindung: wo sie steht, ihre letzten Arbeiten, ihre **Ersatzteile** mit dem Lagerbestand und eine Schaltfläche, um eine bereits mit ihr verknüpfte Arbeit zu erfassen
-- **📡 NFC-Etiketten**: Der NFC-Aufkleber trägt denselben Inhalt wie der QR-Code und wird genauso verwendet (die Scan-Schaltfläche akzeptiert QR oder NFC); ans Handy gehalten öffnet er die Maschinenseite, auch bei geschlossener App und ohne Verbindung. Ein Administrator beschreibt sie in der App über die Maschinenseite
-- **🔧 Von Fremdfirma ausgeführt**: beim Abschließen, Erfassen oder Bearbeiten einer Arbeit kann die ausführende Fremdfirma gewählt werden, auch offline (sie wird im Entwurf der offenen Arbeit gespeichert), und der Verlauf zeigt „Fremdfirma: X“. Das Handy erhält nie Beträge oder Rechnungen
+- **📡 NFC-Etiketten**: Der NFC-Aufkleber trägt denselben Inhalt wie der QR-Code und wird genauso verwendet (die Scan-Schaltfläche akzeptiert QR oder NFC); ans Handy gehalten öffnet er die Maschinenseite, auch bei geschlossener App und ohne Verbindung. Ein Administrator beschreibt sie in der App über die Maschinenseite und kann das Etikett außerdem gegen Überschreiben sperren (nicht umkehrbar)
+- **🔧 Von Fremdfirma ausgeführt**: beim Abschließen, Erfassen oder Bearbeiten einer Arbeit kann die ausführende Fremdfirma gewählt werden, auch offline (sie wird im Entwurf der offenen Arbeit gespeichert), und der Verlauf zeigt „Fremdfirma: X“. Das Handy erhält nie Beträge oder Rechnungen. Vorbeugende Wartungen können auch als von einer Fremdfirma erledigt abgeschlossen werden, und jede Wartung kann ihre übliche Fremdfirma haben („Zuständige Fremdfirma“)
 - **📟 Zähler der Maschine**: Auf der Maschinenseite werden die Ablesungen ihrer Zähler (Stunden, Zyklen, km) ohne Verbindung erfasst, und ihre zählerbasierten Wartungen sind mit dem noch Fehlenden zu sehen; beim Erledigen einer davon wird die Ablesung im selben Schritt erfasst
 - **⬆️ Aus der App aktualisieren**: Gibt es eine neue Version, hat der Hinweis die Schaltflächen „Später“ und „Aktualisieren“; „Aktualisieren“ lädt das APK mit Fortschrittsbalken herunter und öffnet den Android-Installer, ohne Umweg über GitHub
 
@@ -288,12 +290,13 @@ MantPro im Browser, ohne Installation, unter [app.mantpro-cloud.com](https://app
 - **🧑‍🏭 Bediener**: Ein Benutzer mit der Rolle **Bediener** sieht nur das Formular zum Melden von Störungen und offenen Arbeiten und die von ihm gemeldeten; sonst nichts
 - **🖥️ Wie am PC**: dieselben Reiter (Dashboard, Kalender, Wartungsplan, Erfassen, Verlauf, Suche, Offene Arbeiten, Maschinen, Lagerbestand und Bestand unter Mindestbestand), dieselben Menüs und dasselbe Rechtsklickmenü
 - **📸 Fotos und Videos**: werden im Browser hochgeladen und sind sofort auf PCs und Smartphones sichtbar
-- **📄 Exporte**: PDF, Excel und CSV mit denselben Dialogen wie am PC
+- **📄 Exporte**: PDF, Excel und CSV mit denselben Dialogen wie am PC (nur Administratoren, wie am PC)
+- **📦 Alles exportieren und importieren**: über das Menü `Datei`, wie am PC (nur Administratoren; Dateien bis 1 GB)
 - **🛠️ Verwaltung**: Benutzer, Gerätesitzungen, Änderungsprotokoll, Standorte, Lager, Checklisten, Lieferanten, Bestellungen und Import aus Excel/CSV (nur Administratoren)
 - **🔄 Aktualisiert sich selbst**, wenn jemand an einem anderen PC, Smartphone oder Browser etwas ändert
 - **📱 Funktioniert auf Tablets**: auch für Touchscreens gedacht (langes Drücken statt Rechtsklick)
-- **🌍 9 Sprachen** und dunkles oder helles Design
-- **🛡️ Sicher**: nur über HTTPS, „🌐 Web“-Sitzungen laufen bei Inaktivität ab und lassen sich unter „Gerätesitzungen“ beenden; mit abgelaufener Lizenz kann man ansehen und exportieren, aber nichts ändern
+- **🌍 10 Sprachen** und dunkles oder helles Design
+- **🛡️ Sicher**: nur über HTTPS, „🌐 Web“-Sitzungen enden nach 8 Stunden ohne Nutzung und spätestens 7 Tage nach der Anmeldung und lassen sich unter „Gerätesitzungen“ beenden; mit abgelaufener Lizenz kann man ansehen und exportieren, aber nichts ändern
 - **📲 App synchronisieren (QR)** auch in MantPro Web: verknüpft die Apps ohne PC direkt mit MantPro Cloud.
 - **🔧 Fremdfirmen**: wie am PC: Fremdfirmen und ihre Unterlagen mit Ablaufdatum, „Von Fremdfirma ausgeführt“ beim Erfassen, Abschließen und Bearbeiten, die Dashboard-Karte, Kosten je Maschine und Exporte. Vorbeugende Wartungen können auch als von einer Fremdfirma erledigt abgeschlossen werden, und jede Wartung kann ihre übliche Fremdfirma haben.
 
@@ -320,7 +323,7 @@ MantPro im Browser, ohne Installation, unter [app.mantpro-cloud.com](https://app
 
 ### Handy-App
 
-Gilt sowohl für `mantenimiento_app` (Arbeiten) als auch für `mantpro_stock_app` (Lager):
+Gilt für `mantenimiento_app`, `mantpro_stock_app` und `mantpro_operarios_app`:
 
 - **Flutter**: 3.47 oder höher
 - **Dart SDK**: 3.13 oder höher
@@ -467,6 +470,8 @@ direkt aus dem Hinweis mit der Schaltfläche „Aktualisieren“.
 
 ### Ersteinrichtung
 
+Beim ersten Öffnen fragt MantPro (PC, MantPro Web und die Apps) nach der Sprache, wobei die des Systems oder Browsers bereits ausgewählt ist; sie lässt sich später im Menü `🌐 Sprache` ändern.
+
 #### Desktop-Anwendung
 
 1. **Anwendung starten**: Führen Sie `python main.py` aus (der Synchronisierungsserver startet von selbst, Sie müssen ihn nicht manuell starten)
@@ -501,7 +506,7 @@ direkt aus dem Hinweis mit der Schaltfläche „Aktualisieren“.
    - Die Spalte „Ausgeführt von“ zeigt, wer welche Arbeit erledigt hat, und die Auswahlliste oben zeigt nur die einer Person
 
 3. **Berichte erstellen**:
-   - Menü `Datei` > `📤 Exportieren` > `📄 PDF-Optionen` > `📄 PDF jetzt erstellen`
+   - Menü `Datei` > `📤 Exportieren` > `📄 PDF-Optionen` > `📄 PDF jetzt erstellen` (Exporte sind nur für Administratoren)
    - Im Dialog können Sie den Techniker wählen, und sein Name erscheint im Titel des Berichts
    - Oder exportieren Sie als `📄 CSV` / `📊 Excel` über `Datei` > `📤 Exportieren`
 
@@ -539,7 +544,7 @@ Techniker und Lager). Verfügbare Rollen:
 | Rolle | Darf |
 |-----|-------------|
 | **Administrator** | Alles, was Techniker und Lager dürfen, dazu Benutzer anlegen und löschen, Rollen ändern, Passwörter zurücksetzen, **jeden** Eintrag im Verlauf bearbeiten oder löschen, den Autor eines oder mehrerer Einträge auf einmal neu zuweisen und das Änderungsprotokoll einsehen |
-| **Techniker** | Arbeiten erfassen, offene Arbeiten und Wartungen erledigen, **nur seine eigenen** Einträge im Verlauf bearbeiten oder löschen und sein eigenes Passwort ändern. Sieht nur seine eigenen Arbeiten, die nicht zugewiesenen ohne Fachbereich und die nicht zugewiesenen seines Fachbereichs; fremde kann er weder bearbeiten noch erledigen |
+| **Techniker** | Arbeiten erfassen, offene Arbeiten und Wartungen erledigen, **nur seine eigenen** Einträge im Verlauf bearbeiten oder löschen und sein eigenes Passwort ändern. Sieht nur seine eigenen Arbeiten, die nicht zugewiesenen ohne Fachbereich und die nicht zugewiesenen seines Fachbereichs; fremde kann er weder bearbeiten noch erledigen. Sieht Maschinen und Lagerbestand ein, ohne sie ändern zu können (außer der Maschinenseite), und bucht beim Ausfüllen seiner Arbeitsberichte Ersatzteile ab |
 | **Lager** | Nur Artikel im Lager hinzufügen, bearbeiten, abfragen und entnehmen (MantPro Stock, MantPro Web oder am PC); sonst nichts |
 | **Bediener** | Nur **Störungen und offene Arbeiten melden** (Titel, Details, Priorität, Fachbereich und Fotos) am PC, in MantPro Web, in der App MantPro oder im gemeinsamen Tablet **MantPro Operarios**, und die selbst gemeldeten sehen, solange sie offen sind. Meldet sich mit einer eigenen 4-stelligen PIN an. Sieht sonst nichts (keine anderen Reiter, keinen Verlauf, keine Maschinen, keinen Bestand) und weist keinen Techniker zu. Steht allein: mit einer anderen Rolle zählt die andere |
 
@@ -548,9 +553,8 @@ Ein **reiner Lager**-Benutzer kann keine offenen Arbeiten anlegen: Er nutzt nur 
 Es muss immer **mindestens ein aktiver Administrator** übrig bleiben: Die Anwendung verhindert,
 dem letzten die Rolle zu entziehen oder ihn zu deaktivieren.
 
-> In der Desktop-Anwendung kann jeder Benutzer (gleich welcher Rolle)
-> Lagerbewegungen erfassen; die Rolle **Lager** schaltet dieselbe Verwaltung
-> (Neuanlagen, Änderungen und Bewegungen) auf dem Handy frei.
+> Am PC wie auf dem Handy wird der Lagerbestand (Neuanlagen, Änderungen und
+> Bewegungen) von den Administratoren und der Rolle **Lager** verwaltet.
 
 ### Verwaltung am PC
 
@@ -631,6 +635,11 @@ Sitzung schließt sich von selbst, wenn der Administrator den Benutzer deaktivie
 Passwort zurücksetzt; dann kehrt die App zum Anmeldebildschirm zurück, **ohne die
 noch nicht hochgeladenen Einträge zu verlieren**.
 
+Meldet sich eine andere Person auf demselben Handy an, werden die noch nicht
+gesendeten Änderungen der vorherigen zuerst unter ihrem Namen gesendet; ist ihre
+Sitzung nicht mehr gültig, bleiben sie als „Vorheriger Benutzer des Handys“
+erhalten, damit der Administrator sie neu zuweist.
+
 Das Sitzungstoken wird im **Android Keystore** (sicherer Speicher) abgelegt, nicht im Klartext. Nach **5 Fehlversuchen** hintereinander wird dieser Benutzer 15 Minuten gesperrt (ein Handy nach 20 Fehlversuchen); die App zeigt, wie lange zu warten ist. Im Fenster des PCs sperren 5 Fehlversuche die Anmeldung für eine Minute.
 
 ---
@@ -666,7 +675,7 @@ Einsätze jeder Anlage über die Zeit im Blick zu behalten.
 - **🔩 Ersatzteile jeder Maschine**: Unter dem Baum stehen die
   Lagerartikel, die in der ausgewählten Maschine verbaut sind, wie viele, ihr Bestand (rot,
   wenn unter Mindestbestand), ihr Lagerort und eine Notiz (zum Beispiel „Motorseite“). Sie
-  werden mit „➕ Ersatzteil hinzufügen“ hinzugefügt, als PDF oder Excel exportiert, und ein Doppelklick
+  werden mit „➕ Ersatzteil hinzufügen“ hinzugefügt, als PDF oder Excel exportiert (nur Administratoren), und ein Doppelklick
   springt zum Artikel im Lager
 - **📄 Technische Dokumentation pro Maschine**: Handbücher, Pläne und Schaltpläne (PDF oder Bild) an jeder Maschine; sie werden am PC hinzugefügt und ohne Verbindung über das Handy geöffnet
 - **🏷️ QR-Etiketten**: Die Schaltfläche „🏷️ QR-Etiketten“ erzeugt ein PDF auf A4-Bögen
@@ -676,7 +685,9 @@ Einsätze jeder Anlage über die Zeit im Blick zu behalten.
 - **📟 Zähler**: Die Schaltfläche „📟 Zähler“ verwaltet Betriebsstunden, Zyklen
   oder km der ausgewählten Maschine (ein Administrator legt sie an), mit ihrer letzten
   Ablesung, der mittleren Nutzung pro Tag und dem Ablesungsverlauf. Die zählerbasierten
-  Wartungen beziehen ihre Ablesungen von hier
+  Wartungen beziehen ihre Ablesungen von hier. Der Administrator kann Datum und
+  Wert einer bereits erfassten Ablesung korrigieren (Doppelklick oder „✏️ Ablesung
+  bearbeiten“), und die Änderung wird im Änderungsprotokoll festgehalten
 - **🔍 Ähnliche Namen**: Beim Anlegen oder Umbenennen einer Maschine weist es darauf hin, wenn es auf derselben
   Ebene bereits eine mit gleichem oder sehr ähnlichem Namen gibt
 
@@ -728,8 +739,10 @@ Reiter „📦 Lagerbestand“ verwaltet, die **nur für Administratoren** sicht
 
 ### Zugänge, Abgänge und Umlagerungen
 
-- **Jeder Benutzer** kann Zu- und Abgänge erfassen; nur die
-  Einrichtung der Lagerstruktur ist Administratoren vorbehalten
+- Zu- und Abgänge erfassen die **Administratoren** und die Benutzer mit der
+  Rolle **Lager**; der Techniker sieht den Bestand nur ein (und bucht beim
+  Ausfüllen seiner Arbeitsberichte Ersatzteile ab). Die Einrichtung der
+  Lagerstruktur ist Administratoren vorbehalten
 - Jede Bewegung wird mit Datum, Menge, Benutzer und optionalem
   Grund erfasst, sichtbar im Verlauf bei jedem Artikel
 - Manuell erfasste Abgänge (PC oder `mantpro_stock_app`) dürfen
@@ -762,11 +775,11 @@ Der Reiter **„⚠️ Bestand unter Mindestbestand“** zeigt in einer eigenen 
 Artikel ohne Bestand oder unter dem festgelegten Mindestbestand. Der Titel des
 Reiters zeigt, wie viele Artikel eine Warnung haben, und von dort lässt sich
 direkt zum Artikel im „Lagerbestand“ springen oder ein Zugang erfassen,
-ohne den Reiter zu wechseln, oder die Liste mit der Schaltfläche „📄 Exportieren“ exportieren.
+ohne den Reiter zu wechseln, oder die Liste mit der Schaltfläche „📄 Exportieren“ exportieren (nur Administratoren).
 
 ### Bestand exportieren
 
-Im Reiter **„📦 Lagerbestand“** am PC öffnet die Schaltfläche **„📄 Exportieren“**
+Im Reiter **„📦 Lagerbestand“** am PC öffnet die Schaltfläche **„📄 Exportieren“** (nur Administratoren)
 ein Fenster, um das **Format** (PDF, CSV oder Excel) und **was exportiert wird** zu wählen:
 das ganze Lager, eine Zone oder ein einzelnes Regal. Die Liste ist nach
 Lagerort sortiert, damit Sie damit in der Hand durch das Lager gehen können; PDF und

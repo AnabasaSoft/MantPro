@@ -51,6 +51,7 @@ IDIOMAS_DISPONIBLES = [
     ("fr", "Français"),
     ("de", "Deutsch"),
     ("ru", "Русский"),
+    ("zh", "简体中文"),
 ]
 
 _DIR_IDIOMAS = os.path.dirname(os.path.abspath(__file__))
@@ -105,14 +106,14 @@ def get_idioma():
 
 def formato_fecha_localizada(fecha_iso):
     """Convierte una fecha ISO (YYYY-MM-DD) al formato corto propio del idioma activo:
-    DD/MM/AAAA en general, AAAA/MM/DD en euskera (donde el orden va al revés) y
+    DD/MM/AAAA en general, AAAA/MM/DD en euskera y chino (donde el orden va al revés) y
     DD.MM.AAAA en alemán y ruso."""
     import datetime as _dt
     try:
         fecha_obj = _dt.datetime.strptime(fecha_iso, "%Y-%m-%d")
     except (ValueError, TypeError):
         return fecha_iso or ""
-    if _activo() == "eu":
+    if _activo() in ("eu", "zh"):
         return fecha_obj.strftime("%Y/%m/%d")
     if _activo() in ("de", "ru"):
         return fecha_obj.strftime("%d.%m.%Y")
@@ -121,10 +122,10 @@ def formato_fecha_localizada(fecha_iso):
 
 def formato_fecha_excel(corta=False):
     """Formato de número de Excel para fechas, según el idioma activo (el mismo orden que
-    formato_fecha_localizada): AAAA/MM/DD en euskera, DD.MM.AAAA en alemán y ruso, y DD/MM/AAAA en el resto.
+    formato_fecha_localizada): AAAA/MM/DD en euskera y chino, DD.MM.AAAA en alemán y ruso, y DD/MM/AAAA en el resto.
     [corta]: con el año en dos cifras (para los ejes de los gráficos)."""
     a = "yy" if corta else "yyyy"
-    if _activo() == "eu":
+    if _activo() in ("eu", "zh"):
         return f"{a}/mm/dd"
     if _activo() in ("de", "ru"):
         return f"dd.mm.{a}"
@@ -133,12 +134,12 @@ def formato_fecha_excel(corta=False):
 
 def formato_fecha_corta_qt():
     """Patrón día/mes (sin año) para QDate.toString(), según el idioma activo."""
-    return {"eu": "MM/dd", "de": "dd.MM.", "ru": "dd.MM."}.get(_activo(), "dd/MM")
+    return {"eu": "MM/dd", "zh": "MM/dd", "de": "dd.MM.", "ru": "dd.MM."}.get(_activo(), "dd/MM")
 
 
 def formato_fecha_corta_py():
     """Patrón día/mes (sin año) para datetime.strftime(), según el idioma activo."""
-    return {"eu": "%m/%d", "de": "%d.%m.", "ru": "%d.%m."}.get(_activo(), "%d/%m")
+    return {"eu": "%m/%d", "zh": "%m/%d", "de": "%d.%m.", "ru": "%d.%m."}.get(_activo(), "%d/%m")
 
 
 def t(clave):

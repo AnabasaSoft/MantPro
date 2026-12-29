@@ -102,7 +102,7 @@ class _DialogoProgreso(QDialog):
 def _texto_tamano(n):
     mb = n / (1024 * 1024)
     valor = f"{n / 1024:.0f} KB" if mb < 1 else f"{mb:.1f} MB"
-    return valor if get_idioma() == "en" else valor.replace(".", ",")
+    return valor if get_idioma() in ("en", "zh") else valor.replace(".", ",")
 
 
 def _lineas_recuentos(recuentos, ficheros):

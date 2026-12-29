@@ -8,6 +8,7 @@
   <a href="README.fr.md"><img src="https://img.shields.io/badge/Fran%C3%A7ais-6e7781?style=for-the-badge" alt="Français"></a>
   <a href="README.de.md"><img src="https://img.shields.io/badge/Deutsch-6e7781?style=for-the-badge" alt="Deutsch"></a>
   <a href="README.ru.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-6e7781?style=for-the-badge" alt="Русский"></a>
+  <a href="README.zh.md"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-6e7781?style=for-the-badge" alt="简体中文"></a>
 </p>
 
 # MantPro
@@ -62,6 +63,7 @@
 - [Lagundu](#-lagundu)
 - [Lizentzia](#-lizentzia)
 - [Harremana](#-harremana)
+- [Eskerrak](#-eskerrak)
 
 ---
 
@@ -182,7 +184,7 @@ abisuak bakarrik jasotzen dituzte. Bertsio bakoitzaren aldaketak
 - **📅 Egutegi interaktiboa**: Ikusi eta kudeatu mantentze-zereginak kolore-kodeekin (jaiegunak, oporrak, zereginak dituzten egunak)
 - **🔁 Abisu errepikariak egunero hasi eta 10 urtean behin arte**: egunero, astero, hilero, hiru hilean behin, sei hilean behin, urtero eta 2, 3, 4, 5 edo 10 urtean behin, araudiko ikuskapenetarako (behe-tentsioko OCA 5 edo 10 urtean behin, goi-tentsiokoa 3 urtean behin); hurrengo data benetan egin zen egunetik kontatzen da
 - **📝 Historia osoa**: Egindako lan guztien erregistro historikoa, aurreko/ondorengo argazkiekin eta lan bakoitzeko **argazki bilduma** gehigarri batekin; hainbat erregistro batera ezaba daitezke
-- **📄 PDF txostenak**: Txosten profesionalak automatikoki sortzea, logo pertsonalizagarriarekin
+- **📄 PDF txostenak**: Txosten profesionalak automatikoki sortzea, logo pertsonalizagarriarekin (administratzaileentzat soilik)
 - **📸 Irudien kudeaketa**: Lanen argazkiak gordetzea eta bistaratzea
 - **📱 Mugikorreko sinkronizazioa**: Zerbitzari integratua (automatikoki abiarazten da) mugikorreko aplikazioarekin QR bidez sinkronizatzeko
 - **🔍 Bilaketa-sistema**: Bilaketa aurreratua datetan, etiketetan eta edukian
@@ -199,8 +201,8 @@ abisuak bakarrik jasotzen dituzte. Bertsio bakoitzaren aldaketak
 - **🔁 Gogorarazleak**: Automatikoki errepikatzen diren mantentze-abisuak. Data pasatzen bada ez dira saltatzen: **Zain** (laranja) geratzen dira tartean, eta gero **Atzeratuta** (gorria) egin arte; hurrengo data lana benetan egin zen egunetik kontatzen da
 - **📟 Kontagailu bidezko prebentiboa**: makina baten **erabilera-orduen, zikloen edo km-en** araberako abisuak («olio-aldaketa 500 orduro, 50 h lehenago abisatu»), bakarrik edo dataren araberako maiztasun batekin batera (**lehenik iristen dena**: «500 orduro edo urtero»). Irakurketak PCan, mugikorreko makinaren fitxan (konexiorik gabe ere) eta prebentiboa osatzean idazten dira; irakurketa horretatik zenbatzen da hurrengoa, eta batez besteko erabileraren arabera noiz iritsiko den kalkulatzen da
 - **🔗 Makina bati lotutako abisu prebentiboak**: sortzean makina batzuk aukeratu daitezke (abisu bat bakoitzeko); kontagailu bidezkoek kontagailuaren makina hartzen dute. Makina abisuaren izenburuaren azpian eta historialeko lanaren aurrean ikusten da, eta makina bakoitzaren fitxak (PC, MantPro aplikazioa, konexiorik gabe ere, eta MantPro Web) bere abisuak zerrendatzen ditu; aplikaziotik irekitzen dira osatzeko
-- **☑️ Egiaztapen-zerrendak**: txantiloi berrerabilgarriak («Konpresorearen hileko berrikuspena») ondo / gaizki / ez dagokio markatzen diren puntuekin eta unitate eta tarte zuzena duten irakurketekin (tartetik kanpo, «gaizki» automatikoki); abisuei eta zain dauden lanei esleitzen zaizkie eta osatzean betetzen dira, PCan edo mugikorrean (konexiorik gabe ere). Lanarekin gordetzen dira, historian ikusten dira eta PDF, Excel eta CSV esportazioetan agertzen dira; **motor trifasikoa** motako puntuek hiru irakurketa gordetzen dituzte (L1, L2, L3), bakoitza tarte berarekin, eta faseen arteko desoreka kalkulatzen dute, fase batek gehiago kontsumitzen duen ikusteko (puntuaren gehieneko desoreka gainditzen badu, «gaizki» automatikoki). Zerrenda luze bat erdizka utzi eta beste egun batean jarraitu daiteke: idatzitakoa gordeta geratzen da (📝 abisuan edo lanean). Historialeko lanetik, betetako zerrenda inprimatu edo PDF eta Excel-era esporta daiteke. Bereizleek puntuak guneka edo makinaka multzokatzen dituzte
-- **📈 Irakurketen bilakaera**: Makinak fitxan, «📈 Irakurketak» botoiak makina baten eta haren azpimakinen egiaztapen-zerrendetako neurketen (lur-erresistentzia, isolamendua, jauzi-denbora…) bilakaera erakusten du, berrikuspenez berrikuspen: tarte zuzenaren banda duen grafikoa, tartetik kanpoko balioak gorriz, eta data, makina, teknikaria eta oharra dituen taula (klik bikoitzak lana irekitzen du). PDFra (logoarekin) eta Excelera (bere grafikoarekin) esporta daiteke; motor trifasikoetan, lerro bat fase bakoitzeko (L1, L2, L3) eta berrikuspen bakoitzaren desoreka. Mugikorrean ere bai, konexiorik gabe: «📈 Irakurketen bilakaera» makinaren fitxan (bere QRa eskaneatzean), grafikoarekin eta neurketa bakoitzaren azken irakurketen zerrendarekin.
+- **☑️ Egiaztapen-zerrendak**: txantiloi berrerabilgarriak («Konpresorearen hileko berrikuspena») ondo / gaizki / ez dagokio markatzen diren puntuekin eta unitate eta tarte zuzena duten irakurketekin (tartetik kanpo, «gaizki» automatikoki); abisuei eta zain dauden lanei esleitzen zaizkie eta osatzean betetzen dira, PCan edo mugikorrean (konexiorik gabe ere). Lanarekin gordetzen dira, historian ikusten dira eta PDF, Excel eta CSV esportazioetan agertzen dira; **motor trifasikoa** motako puntuek hiru irakurketa gordetzen dituzte (L1, L2, L3), bakoitza tarte berarekin, eta faseen arteko desoreka kalkulatzen dute, fase batek gehiago kontsumitzen duen ikusteko (puntuaren gehieneko desoreka gainditzen badu, «gaizki» automatikoki). Zerrenda luze bat erdizka utzi eta beste egun batean jarraitu daiteke: idatzitakoa gordeta geratzen da (📝 abisuan edo lanean). Historialeko lanetik, betetako zerrenda inprimatu edo PDF eta Excel-era esporta daiteke (esportatu, administratzaileek soilik). Bereizleek puntuak guneka edo makinaka multzokatzen dituzte
+- **📈 Irakurketen bilakaera**: Makinak fitxan, «📈 Irakurketak» botoiak makina baten eta haren azpimakinen egiaztapen-zerrendetako neurketen (lur-erresistentzia, isolamendua, jauzi-denbora…) bilakaera erakusten du, berrikuspenez berrikuspen: tarte zuzenaren banda duen grafikoa, tartetik kanpoko balioak gorriz, eta data, makina, teknikaria eta oharra dituen taula (klik bikoitzak lana irekitzen du). PDFra (logoarekin) eta Excelera (bere grafikoarekin) esporta daiteke, administratzaileek soilik; motor trifasikoetan, lerro bat fase bakoitzeko (L1, L2, L3) eta berrikuspen bakoitzaren desoreka. Mugikorrean ere bai, konexiorik gabe: «📈 Irakurketen bilakaera» makinaren fitxan (bere QRa eskaneatzean), grafikoarekin eta neurketa bakoitzaren azken irakurketen zerrendarekin.
 - **📦 Biltegiko stockaren kontrola**: Apalategi, apal eta ataleko egitura konfiguragarria, materialen fitxa argazkiarekin, sarrerak/irteerak historiarekin eta gutxienekoaren azpiko stockaren alertak
 - **📄 Stocka esportatu**: stock fitxako "📄 Esportatu" botoia, biltegi osoa, zona bat edo apalategi bakar bat PDF, CSV edo Excel formatura ateratzeko, kokapenaren arabera ordenatuta; gutxienekotik beherako stockaren fitxak ere badu bere botoia, alertan dauden materialak soilik esportatzeko (administratzaileak soilik)
 - **🏭 Hornitzaileak eta ohiko hornitzailea**: hornitzaileen zerrenda (izena, harremanetarako pertsona, telefonoa, posta eta oharrak) stock fitxako «🏭 Hornitzaileak» botoitik, eta «Ohiko hornitzailea» eremua artikulu bakoitzean. Hornitzaile bakoitzaren prezioen historia administratzaileentzat («💶 Hornitzaileen prezioak…» fitxan, eta hornitzailea eta prezioa stockaren sarreretan). Artikulu bakoitzaren helburuko stocka eta eskaeraren multiploa, iradokiko litzatekeen kopuruarekin. Eskaera iradokia (orain zer eskatu, dagoeneko eskatuta eta iristeke dagoena kenduta) eta data duten gordetako eskaerak, posta, WhatsApp, telefono edo inprimatuta bidal daitezkeenak; stockaren sarrera bakoitzak iristeke dagoena kentzen du. Administratzaileak soilik
@@ -210,17 +212,17 @@ abisuak bakarrik jasotzen dituzte. Bertsio bakoitzaren aldaketak
 - **📥 Eskaerak jasotzea**: hornitzailearekin eta prezioarekin sarrera ematean, benetako prezioa eskaeran geratzen da eta MantProk ohartarazten du hornitzaileak eskatutakoaz bestelako prezioa kobratu badu; eskaeren leihoak lerro bakoitzaren zenbatetsitako prezioa eta benetakoa erakusten ditu, baita aldea ere. Hornitzaile bakoitzak bere ohiko entrega-epea izan dezake, eta «🛒 Eskaerak» botoiak bidali gabeko eskaeren eta atzeratuta doazenen berri ematen du. Administratzaileentzat bakarrik
 - **💶 Hornitzaileen tarifak (Excel/CSV)**: «🏭 Hornitzaileak» atalean, «📥 Tarifa inportatu…» aukerak hornitzaile baten tarifa kargatzen du. MantProk goiburuko errenkada aurkitzen du gainean izenburuak egon arren, zutabeak berak lotzen ditu eta hornitzaile horren hurrengo tarifarako gogoratzen ditu; «12,50 €», «1.234,56» eta «35 %» ulertzen ditu, eta prezio garbia kalkulatzen du tarifaren deskontuarekin edo hornitzailearen deskontu orokorrarekin. Lerro bakoitza bere artikuluarekin lotzen da hornitzailearen erreferentziaren bidez (artikulu bakoitzak bat gordetzen du hornitzaile bakoitzeko) edo kodearen bidez; bat ez datorrena eskuz lotzen da (eta gogoratuta geratzen da) edo artikulu berri gisa sortzen da. Aplikatu aurretik uneko prezioa, berria eta aldaketa ikusten dira; dena prezioen historian geratzen da eta artikuluaren prezioa markatutakoetan bakarrik aldatzen da (berez, ohiko hornitzailearenak). Administratzaileentzat bakarrik
 - **📦 Biltegiaren berrikuspena biltegika**: biltegi bakoitzak bere berrikuspen-zikloa (egunero, astero edo hilero) eta berrikuspen bakoitzeko artikulu kopurua ditu, eta berrikuspena egoitzaka aktibatu edo desaktibatzen da
-- **♻️ Birziklatze-paperontzia**: ezabatutako lanak, egiteke daudenak eta abisuak egun batzuetan gordetzen dira, `Tresnak → 🗑️ Paperontzia…` menutik berreskuratzeko; ezabatu bezain laster «↩ Desegin» botoia agertzen da. MantPro aplikazioak ere birziklatze-paperontzia du eta konexiorik gabe funtzionatzen du: mugikorrean ezabatutakoa berehala agertzen da bertan, eta aplikaziotik bertatik berreskuratu daiteke; egiteke dagoen zeregin bat ezabatzean «↩ Desegin» botoia ere agertzen da; lanak edo egiteke dagoen zeregina editatzean kendutako edo ordezkatutako argazkiak ere paperontzitik berreskuratzen dira («✏️ Marraztu» erabiltzean jatorrizkoa barne)
+- **♻️ Birziklatze-paperontzia**: ezabatutako lanak, egiteke daudenak eta abisuak egun batzuetan gordetzen dira, `Tresnak → 🗑️ Paperontzia…` menutik berreskuratzeko; ezabatu bezain laster «↩ Desegin» botoia agertzen da. MantPro aplikazioak ere birziklatze-paperontzia du eta konexiorik gabe funtzionatzen du: mugikorrean ezabatutakoa berehala agertzen da bertan, eta aplikaziotik bertatik berreskuratu daiteke; egiteke dagoen zeregin bat ezabatzean «↩ Desegin» botoia ere agertzen da; lanak edo egiteke dagoen zeregina editatzean kendutako edo ordezkatutako argazkiak ere paperontzitik berreskuratzen dira («✏️ Marraztu» erabiltzean jatorrizkoa barne). Administratzaileak finkatzen du ezabatutakoa zenbat egunez gordetzen den (1etik 365era; lehenetsita 30), eta behin betiko ezabatu edo paperontzia hustu dezake; teknikariak berak ezabatutakoa baino ez du ikusten
 - **🗑️ Gordetzeko gehieneko denbora**: `Tresnak` menutik historiatik ezaba daitezke urte, hilabete edo egun kopuru bat baino zaharragoak diren lanak, haien argazkiekin eta aurretik segurtasun-kopia bat eginez (administratzaileak soilik)
 - **📥 Excel/CSV-tik inportatu**: `Fitxategia > Excel/CSV-tik inportatu…` (administratzaileak soilik) menutik makinak, biltegiko artikuluak, abisu errepikakorrak, erabiltzaileak, egiteke daudenak eta lanen historia zaharra ekar daitezke, deskarga daitekeen txantiloi batetik edo zure Excel-etik (orri bat edo liburu osoa batera), zutabeak berez parekatuz, errenkadaz errenkadako aurrebistarekin eta aurretik segurtasun-kopia eginez. Ez dauden kokapenak (eremuak, apalategiak, apalak) eta goiko makinak berez sortzen dira, eta erabiltzaileek aldi baterako pasahitz bat jasotzen dute, lehen aldiz sartzean aldatu beharko dutena
 - **🏭 Makineriaren kontrola**: Makinen eta azpimakinen zuhaitza argazki erantsiarekin, urteko eta hilabeteko lan-kontagailua, eta erregistratutako edo editatutako lan bakoitzetik zuzeneko lotura (ikusi [Makineria](#-makineria))
 - **📊 Esportazioa**: PDF, CSV eta Excelera, aukerako teknikari-iragazkiarekin eta lan bakoitzaren makina/azpimakina adieraziz, baldin badu (administratzaileak soilik)
-- **📖 Laguntza integratua**: `Laguntza > 📖 Jarraibideak` aukerak eskuliburu osoa irekitzen du ataletan (lehen urratsak, erabiltzaileak, fitxa bakoitza, menuak, mugikorreko aplikazioak eta ohiko arazoak), aurkibide eta bilatzailearekin, 9 hizkuntzetan. **F1** sakatuta, zauden fitxaren atalean irekitzen da zuzenean
+- **📖 Laguntza integratua**: `Laguntza > 📖 Jarraibideak` aukerak eskuliburu osoa irekitzen du ataletan (lehen urratsak, erabiltzaileak, fitxa bakoitza, menuak, mugikorreko aplikazioak eta ohiko arazoak), aurkibide eta bilatzailearekin, 10 hizkuntzetan. **F1** sakatuta, zauden fitxaren atalean irekitzen da zuzenean
 - **👥 Teknikarien estatistikak**: Aginte-mahaiko botoia, teknikari bakoitzaren lanak urteka eta hilabeteka, matxurak, prebentiboak, geldialdi-orduak eta une honetan esleituta dituen lanak erakusten dituena, barra-grafikoarekin; motaren arabera iragazten da (guztiak, lanak eta matxurak edo mantentze prebentiboa) eta PDFra (logoarekin) eta Excelera esportatzen da (administratzaileak soilik)
 - **🔩 Makina bakoitzeko ordezko piezak**: makina bakoitzak biltegiko zein artikulu daramatzan eta zenbat, haien stockarekin eta kokapenarekin, eta artikulu bakoitza zein makinatan erabiltzen den (ikus [Makineria](#-makineria))
 - **💶 Erabilitako ordezko piezak eta haien kostua**: lan bat erregistratzean, osatzean edo editatzean erabilitako ordezko piezak idazten dira (makinarenak lehenengo proposatzen dira); stocketik ateratzen dira eta lanarekin batera gordetzen dira momentu horretako prezioarekin, beraz kostua ez da aldatzen prezioa gero aldatzen bada ere. Zuzentzean stocka doitzen da. Artikulu bakoitzak unitateko prezioa izan dezake (moneta konfiguragarria). `Makinak > 💶 Ordezko piezen kostua` atalak makina bakoitzeko kostua erakusten du, azpimakinak barne, urteka eta Excelera esportagarria; historian, PDFan, Excelen eta CSVan agertzen dira Kostuak administratzaileek soilik ikusten dituzte.
 - **⏱️ Lan egindako denbora**: lan bakoitzak zenbat iraun zuen eta zenbat pertsonak, **gero idatzita** (kronometrorik gabe: matxura batean lehenik konpontzen da), PCan edo mugikorrean, abisuak eta zain dauden lanak osatzean ere, eta historian zuzen daiteke. Barneko orduko kostu batekin (administratzaileek bakarrik; lan bakoitzak uneko tarifa gordetzen du), `Makinak > 💶 Kostuak` atalak orduak, esku-lana, ordezko piezak eta guztizkoa erakusten ditu makinako, eta teknikarien estatistiketan haien orduak agertzen dira
-- **🔧 Kanpoko kontratistak**: kontratistek beren leihoa dute *Tresnak → 🔧 Kontratistak…* atalean, artikuluen hornitzaileetatik bereizita (hauek ere badute orain beren sarbidea *Tresnak → 🏭 Hornitzaileak…* atalean), espezialitatea, harremanetarako datuak eta dokumentazioa (aseguruak, ziurtagiriak…) iraungitze-datarekin; aginte-mahaiak iraungitzear dagoena edo iraungita dagoena abisatzen du, esleitzea inoiz eragotzi gabe. Lan bat erregistratzean, osatzean edo editatzean, egin duen kontratista aukeratzen da; administratzaileek, gainera, zenbatekoa, faktura-zenbakia eta eranskinak (faktura, albarana) idazten dituzte, makina bakoitzeko kostuetan batzen dira eta esportazioetan agertzen dira. Teknikariek ikusten dute zein kontratistak egin duen lan bakoitza, baina ez zenbatekoak. Dokumentazioa eta zenbatekoak, administratzaileek soilik
+- **🔧 Kanpoko kontratistak**: kontratistek beren leihoa dute *Tresnak → 🔧 Kontratistak…* atalean, artikuluen hornitzaileetatik bereizita (hauek ere badute orain beren sarbidea *Tresnak → 🏭 Hornitzaileak…* atalean), espezialitatea, harremanetarako datuak eta dokumentazioa (aseguruak, ziurtagiriak…) iraungitze-datarekin; aginte-mahaiak iraungitzear dagoena edo iraungita dagoena abisatzen du, esleitzea inoiz eragotzi gabe. Lan bat erregistratzean, osatzean edo editatzean, egin duen kontratista aukeratzen da; administratzaileek, gainera, zenbatekoa, faktura-zenbakia eta eranskinak (faktura, albarana) idazten dituzte, makina bakoitzeko kostuetan batzen dira eta esportazioetan agertzen dira. Teknikariek ikusten dute zein kontratistak egin duen lan bakoitza, baina ez zenbatekoak. Dokumentazioa eta zenbatekoak, administratzaileek soilik. Aurreko mantentze-abisuak ere kontratista batek egindakotzat osatu daitezke, eta abisu bakoitzak bere ohiko kontratista izan dezake («Kontrata arduraduna»)
 - **🏷️ Makina bakoitzeko QR etiketak**: makinetan itsasteko etiketen PDFa; MantPro aplikazioarekin eskaneatzean makinaren fitxa irekitzen da
 - **🔍 Bikoiztuen abisua**: makina bat sortzean edo izena aldatzean, edo artikulu bat sortzean edo editatzean, kode bera edo izen bera edo oso antzekoa duen beste bat badagoen abisatzen du (adib. «Finoen erauzgailua» / «Finoen erauzketa»), zenbakia bakarrik aldatzen denean abisatu gabe («Lora 1» / «Lora 2»)
 - **📲 Aplikazioak QR batekin instalatu**: `Tresnak > 📱 Instalatu MantPro mugikorrean`, `📦 Instalatu MantPro Stock mugikorrean` eta `📲 Instalatu MantPro Operarios tabletan` aukerek QR bat erakusten dute; mugikorraren kamerarekin eskaneatzean aplikazioaren azken bertsio egonkorra deskargatzen da
@@ -253,8 +255,8 @@ abisuak bakarrik jasotzen dituzte. Bertsio bakoitzaren aldaketak
 - **🔄 Atzeko planoan konektatuta**: aplikazioa irekita dagoen bitartean, atzeko planoan egon arren, ordenagailuarekin sinkronizatzen jarraitzen du eta jakinarazpen bat erakusten du («Ordenagailura konektatuta» / «Ordenagailuarekin konexiorik gabe») «Itxi» botoiarekin. Guztiz ixtean bateria gastatzeari uzten dio
 - **📶 Lehen sinkronizazioa aurrerapenarekin**: aurrerapen-barra datuak eta argazkiak deskargatzean, paraleloan deskargatuta azkarrago izan dadin
 - **🏷️ Makina eskaneatu**: eskaneatzeko botoiak makina baten QR etiketa irakurri eta haren fitxa irekitzen du, konexiorik gabe: non dagoen, azken lanak, bere **ordezko piezak** biltegiko stockarekin, eta hari lotutako lan bat erregistratzeko botoia
-- **📡 NFC etiketak**: NFC pegatinak QR kodeak duen eduki bera dauka eta berdin erabiltzen da (eskaneatzeko botoiak QR edo NFC onartzen ditu); telefonoa hurbilduta makinaren fitxa irekitzen du, aplikazioa itxita eta konexiorik gabe ere. Administratzaile batek grabatzen ditu aplikazioan, makinaren fitxatik
-- **🔧 Kontratistak egina**: lan bat osatzean, erregistratzean edo editatzean, egin duen kontratista aukera daiteke, konexiorik gabe ere bai (zereginaren zirriborroan gordetzen da), eta historiak «Kontratista: X» erakusten du. Mugikorrak ez du inoiz zenbatekorik edo fakturarik jasotzen
+- **📡 NFC etiketak**: NFC pegatinak QR kodeak duen eduki bera dauka eta berdin erabiltzen da (eskaneatzeko botoiak QR edo NFC onartzen ditu); telefonoa hurbilduta makinaren fitxa irekitzen du, aplikazioa itxita eta konexiorik gabe ere. Administratzaile batek grabatzen ditu aplikazioan, makinaren fitxatik, eta, gainera, etiketa idazketaren aurka blokeatu dezake (atzeraezina da)
+- **🔧 Kontratistak egina**: lan bat osatzean, erregistratzean edo editatzean, egin duen kontratista aukera daiteke, konexiorik gabe ere bai (zereginaren zirriborroan gordetzen da), eta historiak «Kontratista: X» erakusten du. Mugikorrak ez du inoiz zenbatekorik edo fakturarik jasotzen. Aurreko mantentze-abisuak ere kontratista batek egindakotzat osatu daitezke, eta abisu bakoitzak bere ohiko kontratista izan dezake («Kontrata arduraduna»)
 - **📟 Makinaren kontagailuak**: makinaren fitxan bere kontagailuen irakurketak (orduak, zikloak, km) idazten dira konexiorik gabe, eta kontagailuaren araberako prebentiboak falta denarekin ikusten dira; bat osatzean, irakurketa urrats berean idazten da
 - **⬆️ Aplikaziotik eguneratu**: bertsio berri bat dagoenean, abisuak «Geroago» eta «Eguneratu» botoiak ditu; «Eguneratu» botoiak APKa deskargatzen du aurrerapen-barrarekin eta Androiden instalatzailea irekitzen du, GitHubetik pasatu gabe
 
@@ -290,12 +292,13 @@ MantPro nabigatzailetik, ezer instalatu gabe, [app.mantpro-cloud.com](https://ap
 - **🧑‍🏭 Operadoreak**: **Operadorea** rola duen erabiltzaileak matxurak eta egiteko lanak abisatzeko formularioa eta berak abisatutakoak baino ez ditu ikusten; besterik ez
 - **🖥️ PCa bezalakoa**: fitxa berberak (Aginte-mahaia, Egutegia, Abisuak, Erregistratu, Historia, Bilatzailea, Egiteke, Makinak, Biltegiko stocka eta Gutxienekotik behera), menu berberak eta eskuineko botoiaren menu berbera
 - **📸 Argazkiak eta bideoak**: nabigatzailetik igotzen dira eta berehala ikusten dira PCetan eta mugikorretan
-- **📄 Esportazioak**: PDF, Excel eta CSV, PCko elkarrizketa-koadro berberekin
+- **📄 Esportazioak**: PDF, Excel eta CSV, PCko elkarrizketa-koadro berberekin (administratzaileentzat soilik, PCan bezala)
+- **📦 Dena esportatu eta inportatu**: `Fitxategia` menutik, PCan bezala (administratzaileentzat soilik; 1 GB-ra arteko fitxategiak)
 - **🛠️ Administrazioa**: erabiltzaileak, gailuen saioak, aldaketen erregistroa, egoitzak, biltegiak, egiaztapen-zerrendak, hornitzaileak, eskaerak eta Excel/CSVtik inportatzea (administratzaileak bakarrik)
 - **🔄 Bere kabuz eguneratzen da** norbaitek beste PC, mugikor edo nabigatzaile batetik zerbait aldatzen duenean
 - **📱 Tabletan dabil**: ukipen-pantailetarako ere pentsatua (sakatze luzea eskuineko botoiaren ordez)
-- **🌍 9 hizkuntza** eta gai iluna edo argia
-- **🛡️ Segurua**: HTTPS bidez bakarrik, «🌐 Web» saioak jarduerarik gabe iraungitzen dira eta «Gailuen saioak» atalean itxi daitezke; lizentzia iraungita, kontsultatu eta esportatu daiteke, baina ez aldatu
+- **🌍 10 hizkuntza** eta gai iluna edo argia
+- **🛡️ Segurua**: HTTPS bidez bakarrik, «🌐 Web» saioak 8 ordu erabili gabe egon ondoren ixten dira eta, gehienez, ireki eta 7 egunera, eta «Gailuen saioak» atalean itxi daitezke; lizentzia iraungita, kontsultatu eta esportatu daiteke, baina ez aldatu
 - **📲 Sinkronizatu Appa (QR)** MantPro Webean ere: aplikazioak MantPro Cloud-ekin lotzen ditu PCrik behar gabe.
 - **🔧 Kanpoko kontratistak**: PCan bezala: kontratistak eta haien dokumentazioa iraungitze-datarekin, «Kontratistak egina» erregistratzean, osatzean eta editatzean, aginte-mahaiko txartela, makina bakoitzeko kostuak eta esportazioak. Aurreko mantentze-abisuak ere kontratista batek egindakotzat markatu daitezke, eta abisu bakoitzak bere ohiko kontratista izan dezake.
 
@@ -322,7 +325,7 @@ MantPro nabigatzailetik, ezer instalatu gabe, [app.mantpro-cloud.com](https://ap
 
 ### Mugikorreko aplikazioa
 
-`mantenimiento_app` (lanak) eta `mantpro_stock_app` (stocka) aplikazioei aplikatzen zaie:
+`mantenimiento_app`, `mantpro_stock_app` eta `mantpro_operarios_app` aplikazioei aplikatzen zaie:
 
 - **Flutter**: 3.47 edo berriagoa
 - **Dart SDK**: 3.13 edo berriagoa
@@ -470,6 +473,8 @@ berriak jakinarazten dituzte eta abisutik bertatik eguneratzen dira
 
 ### Lehen konfigurazioa
 
+Lehen aldiz irekitzean, MantProk (PCa, MantPro Web eta aplikazioak) hizkuntza eskatzen du, sistemarena edo nabigatzailearena aurrez markatuta duela; gero `🌐 Hizkuntza` menuan alda daiteke.
+
 #### Mahaigaineko aplikazioa
 
 1. **Aplikazioa abiarazi**: Exekutatu `python main.py` (sinkronizazio-zerbitzaria bere kabuz abiarazten da, ez dago eskuz abiarazi beharrik)
@@ -504,7 +509,7 @@ berriak jakinarazten dituzte eta abisutik bertatik eguneratzen dira
    - "Nork egina" zutabeak lan bakoitza nork egin zuen adierazten du, eta goiko goitibeherakoak pertsona bakar batenak soilik ikusteko aukera ematen du
 
 3. **Txostenak sortu**:
-   - `Fitxategia` menua > `📤 Esportatu` > `📄 PDF Aukerak` > `📄 Sortu PDFa orain`
+   - `Fitxategia` menua > `📤 Esportatu` > `📄 PDF Aukerak` > `📄 Sortu PDFa orain` (esportazioak administratzaileentzat soilik dira)
    - Elkarrizketa-koadroan teknikaria aukera dezakezu, eta haren izena txostenaren izenburuan agertzen da
    - Edo esportatu `📄 CSV` / `📊 Excel` formatura `Fitxategia` > `📤 Esportatu` menutik
 
@@ -542,7 +547,7 @@ teknikaria eta biltegia). Rol erabilgarriak:
 | Rola | Zer egin dezakeen |
 |-----|-------------|
 | **Administratzailea** | Teknikariak eta biltegiak egin dezaketen guztia, gehi erabiltzaileei alta eta baja ematea, rolak aldatzea, pasahitzak berrezartzea, historiako **edozein** erregistro editatzea edo ezabatzea, erregistro baten edo batzuen egilea aldi berean berresleitzea, eta aldaketen auditoria-erregistroa kontsultatzea |
-| **Teknikaria** | Lanak erregistratzea, egitekoak eta abisuak osatzea, historiako **bere** erregistroak **soilik** editatzea edo ezabatzea, eta bere pasahitza aldatzea. Bere lanak soilik ikusten ditu, espezialitaterik gabeko esleitu gabeak eta bere espezialitateko esleitu gabeak; besterenak ezin ditu editatu ez osatu |
+| **Teknikaria** | Lanak erregistratzea, egitekoak eta abisuak osatzea, historiako **bere** erregistroak **soilik** editatzea edo ezabatzea, eta bere pasahitza aldatzea. Bere lanak soilik ikusten ditu, espezialitaterik gabeko esleitu gabeak eta bere espezialitateko esleitu gabeak; besterenak ezin ditu editatu ez osatu. Makinak eta stocka kontsultatzen ditu, baina ezin ditu aldatu (makinaren fitxa izan ezik), eta ordezko piezak deskontatzen ditu bere lan-parteak betetzean |
 | **Biltegia** | Biltegiko artikuluak soilik gehitu, editatu, kontsultatu eta ateratzea (MantPro Stock, MantPro Web edo PCa); ez beste ezer |
 | **Operadorea** | **Matxurak eta egiteko lanak abisatu** baino ez (izenburua, xehetasunak, lehentasuna, espezialitatea eta argazkiak) PCtik, MantPro Webetik, MantPro aplikaziotik edo partekatutako **MantPro Operarios** tabletatik, eta berak abisatutakoak ikusi oraindik egiteke dauden bitartean. Bere 4 zifrako PIN propioarekin sartzen da. Ez du beste ezer ikusten (ez beste fitxarik, ez historiarik, ez makinarik, ez stockik) eta ez du teknikaririk esleitzen. Bakarrik doa: beste rol batekin, bestea da kontuan hartzen dena |
 
@@ -551,9 +556,8 @@ teknikaria eta biltegia). Rol erabilgarriak:
 Beti egon behar du **gutxienez administratzaile aktibo batek**: aplikazioak
 eragotzi egiten du geratzen den azkenari rola kentzea edo hura desaktibatzea.
 
-> Mahaigaineko aplikaziotik, edozein erabiltzailek (edozein dela ere bere rola)
-> erregistra ditzake stock-mugimenduak; **Biltegia** rolak gaitzen du kudeaketa
-> hori bera (altak, edizioak eta mugimenduak) mugikorretik.
+> PCan zein mugikorrean, stocka (altak, edizioak eta mugimenduak)
+> administratzaileek eta **Biltegia** rolak kudeatzen dute.
 
 ### PCtiko kudeaketa
 
@@ -636,6 +640,11 @@ bere kabuz ixten da administratzaileak erabiltzailea desaktibatzen badu edo
 pasahitza berrezartzen badio; kasu horretan aplikazioa sarbide-pantailara
 itzultzen da **igotzeko dauden erregistroak galdu gabe**.
 
+Mugikor berean beste pertsona bat sartzen bada, aurrekoaren bidali gabeko
+aldaketak lehenik haren izenean bidaltzen dira; haren saioak jada balio ez badu,
+«Telefonoaren aurreko erabiltzailea» gisa geratzen dira, administratzaileak
+berresleitu ditzan.
+
 Saioaren tokena **Androiden Keystorean** (biltegiratze segurua) gordetzen da, ez testu argian. Saioa hasteko **5 saiakera huts** jarraian egin ondoren, erabiltzaile hori 15 minutuz blokeatzen da (eta mugikor bat, 20 saiakera huts egin ondoren); aplikazioak zenbat itxaron behar den erakusten du. PCko leihoan, 5 hutsegitek minutu batez blokeatzen dute saio-hasiera.
 
 ---
@@ -672,7 +681,7 @@ denboran zehar eramateko pentsatua.
   makinak daramatzan biltegiko artikuluak ikusten dira, zenbat daramatzan,
   haien stocka (gorriz gutxienekoaren azpitik badago), kokapena eta ohar bat
   (adib. «motorraren aldea»). «➕ Gehitu ordezko pieza» botoiarekin gehitzen
-  dira, PDFra edo Excelera esportatzen dira, eta klik bikoitzarekin biltegiko
+  dira, PDFra edo Excelera esportatzen dira (administratzaileek soilik), eta klik bikoitzarekin biltegiko
   artikulura joaten da
 - **📄 Makina bakoitzeko dokumentazio teknikoa**: eskuliburuak, planoak eta eskema elektrikoak (PDF edo irudia) makina bakoitzari erantsita; PCtik gehitzen dira eta konexiorik gabe irekitzen dira mugikorretik
 - **🏷️ QR etiketak**: «🏷️ QR etiketak» botoiak A4 orrien PDF bat sortzen du,
@@ -683,7 +692,9 @@ denboran zehar eramateko pentsatua.
   erabilera-orduak, zikloak edo km-ak kudeatzen ditu (administratzaileak
   sortzen ditu), azken irakurketarekin, eguneko batez besteko erabilerarekin
   eta irakurketen historiarekin. Kontagailu bidezko prebentiboek hemendik
-  hartzen dituzte irakurketak
+  hartzen dituzte irakurketak. Administratzaileak dagoeneko apuntatutako
+  irakurketa baten data eta balioa zuzendu ditzake (klik bikoitza edo «✏️
+  Editatu irakurketa»), eta aldaketa aldaketen erregistroan geratzen da
 - **🔍 Antzeko izenak**: makina bat sortzean edo izena aldatzean, maila berean
   izen bera edo oso antzekoa duen beste bat badagoen abisatzen du
 
@@ -735,9 +746,10 @@ stocka" fitxan, **administratzaileentzat soilik** ikusgai.
 
 ### Sarrerak, irteerak eta lekualdaketak
 
-- **Edozein erabiltzailek** erregistra ditzake stockaren sarrerak eta
-  irteerak; biltegiaren egituraren konfigurazioa baino ez dago
-  administratzaileentzat mugatuta
+- Stockaren sarrerak eta irteerak **administratzaileek** eta **biltegiko**
+  erabiltzaileek erregistratzen dituzte; teknikariak kontsultatu besterik ez du
+  egiten (eta ordezko piezak deskontatzen ditu bere lan-parteak betetzean).
+  Biltegiaren egituraren konfigurazioa administratzaileentzat soilik da
 - Mugimendu bakoitza data, kantitate, erabiltzaile eta aukerako arrazoi
   batekin erregistratzen da, material bakoitzaren ondoko historian ikusgai
 - Eskuz erregistratutako irteerek (PC edo `mantpro_stock_app`) ezin dute
@@ -768,11 +780,11 @@ edo ezarritako gutxienekotik beherako materialak erakusten ditu. Fitxaren
 izenburuak berak zenbat material dauden alertan adierazten du, eta bertatik
 zuzenean jauzi daiteke materialera "Biltegiko stocka" fitxan, edo sarrera bat
 erregistratu fitxaz aldatu gabe, edo zerrenda "📄 Esportatu" botoiarekin
-esportatu.
+esportatu (administratzaileek soilik).
 
 ### Stocka esportatu
 
-PCko **"📦 Biltegiko stocka"** fitxan, **"📄 Esportatu"** botoiak leiho bat
+PCko **"📦 Biltegiko stocka"** fitxan, **"📄 Esportatu"** botoiak (administratzaileentzat soilik) leiho bat
 irekitzen du **formatua** (PDF, CSV edo Excel) eta **zer esportatu**
 aukeratzeko: biltegi osoa, zona bat edo apalategi bakar bat. Zerrenda
 kokapenaren arabera ordenatuta ateratzen da, biltegia eskuan hartuta

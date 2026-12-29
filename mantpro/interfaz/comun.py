@@ -165,6 +165,34 @@ def _carpetas_traducciones_qt():
     return [c for c in carpetas if c and os.path.isdir(c)]
 
 
+def cargar_fuente_china(app):
+    """Registra en Qt la Noto Sans SC que va con MantPro (la misma de los PDF) y la pone de
+    reserva de las fuentes de la interfaz. Sin ella, en un ordenador sin fuentes chinas
+    instaladas (muchos Linux) el chino sale en cuadraditos: Qt solo tira de las del sistema.
+    Se carga siempre, no solo en chino: así también se ven los datos escritos en chino
+    (nombres de máquinas, artículos…) con la interfaz en otro idioma.
+    Devuelve el nombre de la familia registrada, o None si no se pudo cargar."""
+    from PyQt6.QtGui import QFont, QFontDatabase
+    from ..nucleo.fuentes_pdf import CARPETA_FUENTES
+    familias = []
+    for fichero in ("NotoSansSC-Regular.ttf", "NotoSansSC-Bold.ttf"):
+        id_fuente = QFontDatabase.addApplicationFont(os.path.join(CARPETA_FUENTES, fichero))
+        if id_fuente >= 0:
+            familias += QFontDatabase.applicationFontFamilies(id_fuente)
+    if not familias:
+        return None
+    china = familias[0]
+    # Las sustitutas de una familia entran en la lista de reserva de Qt: los caracteres que
+    # no tenga la fuente principal (los chinos) se dibujan con esta. Van la fuente por
+    # defecto de la app y las que fijan los temas (temas.py) o algún widget.
+    for familia in {app.font().family(), "Segoe UI", "Tahoma", "MS Sans Serif",
+                    "sans-serif", "Sans Serif", "monospace"}:
+        # Qt guarda las sustitutas en minúsculas: se compara así para no repetirla.
+        if china.lower() not in [s.lower() for s in QFont.substitutes(familia)]:
+            QFont.insertSubstitution(familia, china)
+    return china
+
+
 def instalar_traductor_qt(app, codigo_idioma):
     """Traduce los textos propios de Qt (menú contextual de cortar/copiar/pegar,
     botones de QMessageBox, etc.) al idioma de la app. Sin esto, esos textos
@@ -185,8 +213,8 @@ def instalar_traductor_qt(app, codigo_idioma):
         _instalar(TraductorQtExtra(codigo_idioma, app))
         return
     traductor = QTranslator(app)
-    # Qt trae el portugués de Brasil como "pt_BR", no como "pt".
-    codigo_qt = {"pt": "pt_BR"}.get(codigo_idioma, codigo_idioma)
+    # Qt trae el portugués de Brasil como "pt_BR", no como "pt", y el chino simplificado como "zh_CN".
+    codigo_qt = {"pt": "pt_BR", "zh": "zh_CN"}.get(codigo_idioma, codigo_idioma)
     for ruta_traducciones in _carpetas_traducciones_qt():
         if traductor.load(f"qtbase_{codigo_qt}", ruta_traducciones):
             _instalar(traductor)

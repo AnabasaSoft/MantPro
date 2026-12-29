@@ -37,7 +37,7 @@ def _importe_corto(valor):
     """Importe abreviado para las barras del gráfico mensual: «850», «1,2k»."""
     if valor >= 1000:
         texto = f"{valor / 1000:.1f}k"
-        return texto if idiomas.get_idioma() == "en" else texto.replace(".", ",")
+        return texto if idiomas.get_idioma() in ("en", "zh") else texto.replace(".", ",")
     return f"{valor:.0f}"
 
 

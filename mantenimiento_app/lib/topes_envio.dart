@@ -52,7 +52,7 @@ String? motivoRechazoAdjunto(int tamanoActualBytes, int tamanoNuevoBytes, {bool 
 /// MB con un decimal y el separador del idioma.
 String enMB(int bytes) {
   final v = (bytes / kMega).toStringAsFixed(1);
-  return idiomaNotifier.value == 'en' ? v : v.replaceAll('.', ',');
+  return idiomaNotifier.value == 'en' || idiomaNotifier.value == 'zh' ? v : v.replaceAll('.', ',');
 }
 
 /// Texto del rechazo [clave] de [motivoRechazoAdjunto].

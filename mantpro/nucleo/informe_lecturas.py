@@ -206,11 +206,11 @@ def pdf(destino, p, texto_maquina, usuario=None):
     from reportlab.platypus import Image as PDFImage, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
 
     doc = SimpleDocTemplate(destino, pagesize=A4, rightMargin=30, leftMargin=30, topMargin=30, bottomMargin=30,
-                            title=t("title_lect_informe"), initialFontName=fuentes_pdf.FUENTE)
+                            title=t("title_lect_informe"), initialFontName=fuentes_pdf.fuente())
     styles = fuentes_pdf.estilos()
     celda = ParagraphStyle("CeldaLect", parent=styles["BodyText"], fontSize=8, leading=10)
-    celda_mal = ParagraphStyle("CeldaLectMal", parent=celda, textColor=colors.HexColor(ROJO), fontName=fuentes_pdf.FUENTE_NEGRITA)
-    celda_cab = ParagraphStyle("CabLect", parent=celda, textColor=colors.whitesmoke, fontName=fuentes_pdf.FUENTE_NEGRITA)
+    celda_mal = ParagraphStyle("CeldaLectMal", parent=celda, textColor=colors.HexColor(ROJO), fontName=fuentes_pdf.fuente_negrita())
+    celda_cab = ParagraphStyle("CabLect", parent=celda, textColor=colors.whitesmoke, fontName=fuentes_pdf.fuente_negrita())
 
     def esc(s):
         return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -243,7 +243,7 @@ def pdf(destino, p, texto_maquina, usuario=None):
     anchos.append(ancho_util - sum(anchos))
     tabla = Table(datos, colWidths=anchos, repeatRows=1)
     tabla.setStyle(TableStyle([
-        ("FONTNAME", (0, 0), (-1, -1), fuentes_pdf.FUENTE),
+        ("FONTNAME", (0, 0), (-1, -1), fuentes_pdf.fuente()),
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#3daee9")),
         ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),

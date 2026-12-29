@@ -95,11 +95,11 @@ def pdf(destino, maquina_id, usuario=None):
     lista = ficha_maquinas.repuestos(maquina_id)
     styles = fuentes_pdf.estilos()
     doc = SimpleDocTemplate(destino, pagesize=A4, rightMargin=30, leftMargin=30, topMargin=30, bottomMargin=30,
-                            title=titulo(maquina_id), initialFontName=fuentes_pdf.FUENTE)
+                            title=titulo(maquina_id), initialFontName=fuentes_pdf.fuente())
     celda = ParagraphStyle("CeldaRep", parent=styles["BodyText"], fontSize=9, leading=11)
-    celda_cab = ParagraphStyle("CabRep", parent=celda, textColor=colors.whitesmoke, fontName=fuentes_pdf.FUENTE_NEGRITA, fontSize=7)
+    celda_cab = ParagraphStyle("CabRep", parent=celda, textColor=colors.whitesmoke, fontName=fuentes_pdf.fuente_negrita(), fontSize=7)
     celda_num = ParagraphStyle("NumRep", parent=celda, alignment=2)
-    celda_rojo = ParagraphStyle("RojoRep", parent=celda_num, textColor=colors.HexColor("#c0392b"), fontName=fuentes_pdf.FUENTE_NEGRITA)
+    celda_rojo = ParagraphStyle("RojoRep", parent=celda_num, textColor=colors.HexColor("#c0392b"), fontName=fuentes_pdf.fuente_negrita())
 
     def esc(s):
         return (s or "").replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;")
@@ -124,7 +124,7 @@ def pdf(destino, maquina_id, usuario=None):
                       Paragraph(esc(r["ubicacion"]), celda), Paragraph(esc(r.get("notas") or ""), celda)])
     tabla = Table(datos, colWidths=[1.9 * cm, 4.2 * cm, 2.6 * cm, 2.0 * cm, 4.4 * cm, 3.0 * cm], repeatRows=1)
     tabla.setStyle(TableStyle([
-        ("FONTNAME", (0, 0), (-1, -1), fuentes_pdf.FUENTE),
+        ("FONTNAME", (0, 0), (-1, -1), fuentes_pdf.fuente()),
         ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#3daee9")),
         ("GRID", (0, 0), (-1, -1), 0.4, colors.grey),
         ("VALIGN", (0, 0), (-1, -1), "TOP"),

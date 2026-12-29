@@ -1,0 +1,37 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="944" height="372" viewBox="0 0 944 372" font-family="Segoe UI, 'Microsoft YaHei', 'Noto Sans SC', 'Noto Sans CJK SC', 'PingFang SC', sans-serif" role="img" aria-label="Windows 已保护你的电脑: 点击“更多信息”, 点击“仍要运行”">
+<title>Windows 已保护你的电脑</title>
+<g transform="translate(0,46)">
+<rect width="460" height="300" fill="#0a5fb4"/>
+<text x="438" y="26" font-size="15" font-weight="400" fill="#fff" text-anchor="end">✕</text>
+<text x="26" y="50" font-size="22" font-weight="600" fill="#fff" text-anchor="start">Windows 已保护你的电脑</text>
+<text x="26" y="84" font-size="13" font-weight="400" fill="#fff" text-anchor="start">Microsoft Defender SmartScreen</text>
+<text x="26" y="103" font-size="13" font-weight="400" fill="#fff" text-anchor="start">阻止了无法识别的应用启动。运行此应用可能会导致你的电脑存在风</text>
+<text x="26" y="122" font-size="13" font-weight="400" fill="#fff" text-anchor="start">险。</text>
+<text x="26" y="151" font-size="13" fill="#fff" text-decoration="underline">更多信息</text>
+<rect x="19" y="133" width="74.8" height="27" rx="6" fill="none" stroke="#ffb900" stroke-width="3.5"/>
+<rect x="304" y="248" width="130" height="32" fill="#fff" fill-opacity="0.12" stroke="#fff" stroke-width="1.5"/>
+<text x="369.0" y="269" font-size="13" font-weight="400" fill="#fff" text-anchor="middle">不运行</text>
+</g>
+<circle cx="14" cy="22" r="14" fill="#ffb900"/>
+<text x="14" y="27" font-size="15" font-weight="700" fill="#1b1b1b" text-anchor="middle">1</text>
+<text x="36" y="27" font-size="15" font-weight="600" fill="#555" text-anchor="start">点击“更多信息”</text>
+<g transform="translate(484,46)">
+<rect width="460" height="300" fill="#0a5fb4"/>
+<text x="438" y="26" font-size="15" font-weight="400" fill="#fff" text-anchor="end">✕</text>
+<text x="26" y="50" font-size="22" font-weight="600" fill="#fff" text-anchor="start">Windows 已保护你的电脑</text>
+<text x="26" y="84" font-size="13" font-weight="400" fill="#fff" text-anchor="start">Microsoft Defender SmartScreen</text>
+<text x="26" y="103" font-size="13" font-weight="400" fill="#fff" text-anchor="start">阻止了无法识别的应用启动。运行此应用可能会导致你的电脑存在风</text>
+<text x="26" y="122" font-size="13" font-weight="400" fill="#fff" text-anchor="start">险。</text>
+<text x="26" y="151" font-size="13" font-weight="400" fill="#fff" text-anchor="start">应用: MantPro_Setup.exe</text>
+<text x="26" y="171" font-size="13" font-weight="400" fill="#fff" text-anchor="start">发布者: 未知发布者</text>
+<rect x="162" y="248" width="130" height="32" fill="#fff" fill-opacity="0.12" stroke="#fff" stroke-width="1.5"/>
+<text x="227.0" y="269" font-size="13" font-weight="400" fill="#fff" text-anchor="middle">仍要运行</text>
+<rect x="157" y="243" width="140" height="42" rx="6" fill="none" stroke="#ffb900" stroke-width="3.5"/>
+<rect x="304" y="248" width="130" height="32" fill="#fff" fill-opacity="0.12" stroke="#fff" stroke-width="1.5"/>
+<text x="369.0" y="269" font-size="13" font-weight="400" fill="#fff" text-anchor="middle">不运行</text>
+</g>
+<circle cx="498" cy="22" r="14" fill="#ffb900"/>
+<text x="498" y="27" font-size="15" font-weight="700" fill="#1b1b1b" text-anchor="middle">2</text>
+<text x="520" y="27" font-size="15" font-weight="600" fill="#555" text-anchor="start">点击“仍要运行”</text>
+<text x="944" y="366" font-size="11" font-weight="400" fill="#888" text-anchor="end">示意图</text>
+</svg>

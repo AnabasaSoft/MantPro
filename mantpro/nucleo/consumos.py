@@ -277,10 +277,10 @@ def consumo_por_tareas(tareas):
 
 
 def formato_importe(valor, moneda="€"):
-    """«1.234,50 €» (en inglés, «1,234.50 €»); la moneda es la configurada."""
+    """«1.234,50 €» (en inglés y chino, «1,234.50 €»); la moneda es la configurada."""
     from .. import idiomas
     texto = f"{valor:,.2f}"
-    if idiomas.get_idioma() != "en":
+    if idiomas.get_idioma() not in ("en", "zh"):
         texto = texto.replace(",", "X").replace(".", ",").replace("X", ".")
     return f"{texto} {moneda}".strip()
 

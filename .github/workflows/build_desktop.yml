@@ -82,12 +82,12 @@ jobs:
         done
         echo "El ejecutable lleva SQLCipher y keyring.backends.Windows"
         # Traducciones de Qt (selector de ficheros, botones estándar, menú de copiar/pegar)
-        for q in qtbase_es.qm qtbase_ca.qm qtbase_fr.qm qtbase_pt_BR.qm qtbase_de.qm qtbase_ru.qm; do
+        for q in qtbase_es.qm qtbase_ca.qm qtbase_fr.qm qtbase_pt_BR.qm qtbase_de.qm qtbase_ru.qm qtbase_zh_CN.qm; do
           grep -q "$q" contenido.txt || { echo "::error::Falta $q en el ejecutable (los textos de Qt saldrían en inglés)"; exit 1; }
         done
         echo "El ejecutable lleva las traducciones de Qt"
         # Fuente de los PDF (sin ella no salen los informes)
-        for f in DejaVuSans.ttf DejaVuSans-Bold.ttf; do
+        for f in DejaVuSans.ttf DejaVuSans-Bold.ttf NotoSansSC-Regular.ttf NotoSansSC-Bold.ttf; do
           grep -q "$f" contenido.txt || { echo "::error::Falta $f en el ejecutable (no se podrían generar los PDF)"; exit 1; }
         done
         echo "El ejecutable lleva la fuente de los PDF"
@@ -221,12 +221,12 @@ jobs:
         done
         echo "El ejecutable lleva SQLCipher y keyring.backends.SecretService"
         # Traducciones de Qt (selector de ficheros, botones estándar, menú de copiar/pegar)
-        for q in qtbase_es.qm qtbase_ca.qm qtbase_fr.qm qtbase_pt_BR.qm qtbase_de.qm qtbase_ru.qm; do
+        for q in qtbase_es.qm qtbase_ca.qm qtbase_fr.qm qtbase_pt_BR.qm qtbase_de.qm qtbase_ru.qm qtbase_zh_CN.qm; do
           grep -q "$q" contenido.txt || { echo "::error::Falta $q en el ejecutable (los textos de Qt saldrían en inglés)"; exit 1; }
         done
         echo "El ejecutable lleva las traducciones de Qt"
         # Fuente de los PDF (sin ella no salen los informes)
-        for f in DejaVuSans.ttf DejaVuSans-Bold.ttf; do
+        for f in DejaVuSans.ttf DejaVuSans-Bold.ttf NotoSansSC-Regular.ttf NotoSansSC-Bold.ttf; do
           grep -q "$f" contenido.txt || { echo "::error::Falta $f en el ejecutable (no se podrían generar los PDF)"; exit 1; }
         done
         echo "El ejecutable lleva la fuente de los PDF"

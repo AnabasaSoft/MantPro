@@ -8,6 +8,7 @@
   <a href="README.fr.md"><img src="https://img.shields.io/badge/Fran%C3%A7ais-6e7781?style=for-the-badge" alt="Français"></a>
   <a href="README.de.md"><img src="https://img.shields.io/badge/Deutsch-6e7781?style=for-the-badge" alt="Deutsch"></a>
   <a href="README.ru.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-6e7781?style=for-the-badge" alt="Русский"></a>
+  <a href="README.zh.md"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-6e7781?style=for-the-badge" alt="简体中文"></a>
 </p>
 
 # MantPro
@@ -62,6 +63,7 @@
 - [Contribuir](#-contribuir)
 - [Licença](#-licença)
 - [Contato](#-contato)
+- [Agradecimentos](#-agradecimentos)
 
 ---
 
@@ -179,7 +181,7 @@ As mudanças de cada versão estão em [CHANGELOG.md](CHANGELOG.md).
 - **📅 Calendário interativo**: visualize e gerencie as tarefas de manutenção com códigos de cores (feriados, férias, dias com tarefas)
 - **🔁 Avisos recorrentes de diário a cada 10 anos**: diário, semanal, mensal, trimestral, semestral, anual e a cada 2, 3, 4, 5 ou 10 anos, para as inspeções obrigatórias (na Espanha, baixa tensão a cada 5 ou 10 anos, alta tensão a cada 3); a próxima data conta a partir do dia em que foi realmente feito
 - **📝 Histórico completo**: registro histórico de todas as intervenções realizadas, com fotos de antes/depois e uma **coleção de fotos** adicional por serviço; é possível excluir vários registros de uma vez
-- **📄 Relatórios em PDF**: geração automática de relatórios profissionais com logo personalizável
+- **📄 Relatórios em PDF**: geração automática de relatórios profissionais com logo personalizável (somente administradores)
 - **📸 Gerenciamento de imagens**: armazenamento e visualização das fotos das intervenções
 - **📱 Sincronização com o celular**: servidor integrado (inicia automaticamente) para sincronizar com o aplicativo do celular via QR
 - **🔍 Sistema de busca**: busca avançada por datas, tags e conteúdo
@@ -196,8 +198,8 @@ As mudanças de cada versão estão em [CHANGELOG.md](CHANGELOG.md).
 - **🔁 Lembretes**: avisos de manutenção que se repetem automaticamente. Se a data passar, eles não são pulados: ficam **Pendentes** (laranja) durante a margem e depois **Atrasados** (vermelho) até serem feitos, e a próxima data é contada a partir do dia em que o serviço foi realmente feito
 - **📟 Preventiva por contador**: avisos por **horas de uso, ciclos ou km** de uma máquina («troca de óleo a cada 500 h, avisar 50 h antes»), sozinhos ou junto com uma frequência por data (**o que vier primeiro**: «a cada 500 h ou a cada ano»). As leituras são anotadas no PC, na ficha da máquina no celular (também sem conexão) e ao concluir a preventiva; o próximo conta a partir dessa leitura, e estima-se quando será atingido pelo uso médio
 - **🔗 Avisos preventivos vinculados a uma máquina**: ao criá-los podem-se escolher várias máquinas (um aviso para cada uma); os de contador pegam a máquina do contador. A máquina aparece sob o título do aviso e antes do trabalho no histórico, e a ficha de cada máquina (PC, aplicativo MantPro, também sem conexão, e MantPro Web) lista os seus avisos; no aplicativo abrem-se para concluí-los
-- **☑️ Checklists**: modelos reutilizáveis («Revisão mensal do compressor») com itens marcados como OK / com problema / não se aplica e leituras com a unidade e a faixa correta (fora da faixa, «com problema» automaticamente); são atribuídos a avisos e serviços pendentes e preenchidos ao concluí-los, no PC ou no celular (também sem conexão). Ficam salvos com o serviço, aparecem no histórico e nas exportações em PDF, Excel e CSV; os pontos do tipo **motor trifásico** guardam três leituras (L1, L2, L3), cada uma com o mesmo intervalo, e calculam o desequilíbrio entre fases para ver se uma consome mais (se ultrapassar o desequilíbrio máximo do ponto, «com problema» automaticamente). Um checklist longo pode ficar a meio e continuar noutro dia: o que foi anotado fica guardado (📝 no aviso ou serviço pendente). A partir do serviço no histórico, o checklist preenchido pode ser impresso ou exportado para PDF e Excel. Os separadores agrupam os itens por zonas ou máquinas
-- **📈 Evolução das leituras**: na aba Máquinas, «📈 Leituras» mostra como evoluem as medições das listas de verificação (resistência de aterramento, isolamento, tempo de disparo…) de uma máquina e das suas submáquinas, inspeção a inspeção: gráfico com a faixa correta e os valores fora da faixa em vermelho, e tabela com data, máquina, técnico e nota (clique duplo abre o trabalho). Exporta para PDF (com logotipo) e Excel (com o seu gráfico); nos motores trifásicos, uma linha por fase (L1, L2, L3) e o desequilíbrio de cada revisão. Também no celular, sem conexão: «📈 Evolução das leituras» na ficha da máquina (ao escanear o seu QR), com o gráfico e a lista das últimas leituras de cada medição.
+- **☑️ Checklists**: modelos reutilizáveis («Revisão mensal do compressor») com itens marcados como OK / com problema / não se aplica e leituras com a unidade e a faixa correta (fora da faixa, «com problema» automaticamente); são atribuídos a avisos e serviços pendentes e preenchidos ao concluí-los, no PC ou no celular (também sem conexão). Ficam salvos com o serviço, aparecem no histórico e nas exportações em PDF, Excel e CSV; os pontos do tipo **motor trifásico** guardam três leituras (L1, L2, L3), cada uma com o mesmo intervalo, e calculam o desequilíbrio entre fases para ver se uma consome mais (se ultrapassar o desequilíbrio máximo do ponto, «com problema» automaticamente). Um checklist longo pode ficar a meio e continuar noutro dia: o que foi anotado fica guardado (📝 no aviso ou serviço pendente). A partir do serviço no histórico, o checklist preenchido pode ser impresso ou exportado para PDF e Excel (exportar, somente administradores). Os separadores agrupam os itens por zonas ou máquinas
+- **📈 Evolução das leituras**: na aba Máquinas, «📈 Leituras» mostra como evoluem as medições das listas de verificação (resistência de aterramento, isolamento, tempo de disparo…) de uma máquina e das suas submáquinas, inspeção a inspeção: gráfico com a faixa correta e os valores fora da faixa em vermelho, e tabela com data, máquina, técnico e nota (clique duplo abre o trabalho). Exporta para PDF (com logotipo) e Excel (com o seu gráfico), somente administradores; nos motores trifásicos, uma linha por fase (L1, L2, L3) e o desequilíbrio de cada revisão. Também no celular, sem conexão: «📈 Evolução das leituras» na ficha da máquina (ao escanear o seu QR), com o gráfico e a lista das últimas leituras de cada medição.
 - **📦 Controle do estoque do almoxarifado**: estrutura configurável de estantes, prateleiras e seções, ficha de materiais com foto, entradas/saídas com histórico e alertas de estoque abaixo do mínimo
 - **📄 Exportar o estoque**: botão "📄 Exportar" na aba de estoque para gerar o almoxarifado inteiro, uma zona ou uma estante em PDF, CSV ou Excel, ordenado por localização; a aba de estoque abaixo do mínimo também tem seu botão para exportar apenas os materiais em alerta (somente administradores)
 - **🏭 Fornecedores e fornecedor habitual**: lista de fornecedores (nome, pessoa de contacto, telefone, e-mail e notas) a partir do botão «🏭 Fornecedores» da aba de estoque, e campo «Fornecedor habitual» em cada artigo. Histórico de preços por fornecedor para administradores («💶 Preços por fornecedor…» na ficha, e fornecedor e preço nas entradas de estoque). Estoque objetivo e múltiplo de encomenda por artigo, com a quantidade que se sugeriria encomendar. Encomenda sugerida (o que encomendar agora, descontando o que já está encomendado e por chegar) e encomendas guardadas com a sua data, que se enviam por e-mail, WhatsApp, telefone ou impressas; cada entrada de estoque desconta o pendente. Só administradores
@@ -207,17 +209,17 @@ As mudanças de cada versão estão em [CHANGELOG.md](CHANGELOG.md).
 - **📥 Recebimento de pedidos**: ao dar entrada com fornecedor e preço, o preço real fica no pedido e o MantPro avisa se o fornecedor cobrou diferente do pedido; a janela de pedidos mostra o preço estimado e o real de cada linha e a diferença. Cada fornecedor pode ter seu prazo de entrega habitual, e o botão «🛒 Pedidos» avisa dos pedidos por enviar e dos atrasados. Somente administradores
 - **💶 Tabelas de preços de fornecedor (Excel/CSV)**: em «🏭 Fornecedores», «📥 Importar tabela de preços…» carrega a tabela de um fornecedor. O MantPro encontra a linha de cabeçalho mesmo com títulos acima, associa as colunas sozinho e as lembra para a próxima tabela desse fornecedor; entende «12,50 €», «1.234,56» e «35 %», e calcula o preço líquido com o desconto da tabela ou o desconto geral do fornecedor. Cada linha é vinculada ao seu artigo pela referência do fornecedor (cada artigo guarda uma por fornecedor) ou pelo código; o que não se encaixa é vinculado manualmente (e fica lembrado) ou criado como artigo novo. Antes de aplicar, vê-se o preço atual, o novo e a variação; tudo fica no histórico de preços e o preço do artigo só muda nos marcados (por padrão, os do seu fornecedor habitual). Somente administradores
 - **📦 Revisão do almoxarifado por almoxarifado**: cada almoxarifado tem seu ciclo de revisão (diário, semanal ou mensal) e seu número de artigos por revisão, e a revisão é ativada ou desativada por sede
-- **♻️ Lixeira**: os serviços excluídos, os pendentes e os lembretes ficam guardados por alguns dias para serem restaurados em `Ferramentas → 🗑️ Lixeira…`, e logo após excluir aparece o botão «↩ Desfazer». O aplicativo MantPro também tem lixeira e funciona sem conexão: o que for excluído no celular aparece na hora e pode ser restaurado pelo próprio aplicativo; ao excluir um pendente, também aparece o botão «↩ Desfazer»; as fotos removidas ou substituídas ao editar um trabalho ou um pendente (inclusive a original ao usar «✏️ Desenhar») também se restauram pela lixeira
+- **♻️ Lixeira**: os serviços excluídos, os pendentes e os lembretes ficam guardados por alguns dias para serem restaurados em `Ferramentas → 🗑️ Lixeira…`, e logo após excluir aparece o botão «↩ Desfazer». O aplicativo MantPro também tem lixeira e funciona sem conexão: o que for excluído no celular aparece na hora e pode ser restaurado pelo próprio aplicativo; ao excluir um pendente, também aparece o botão «↩ Desfazer»; as fotos removidas ou substituídas ao editar um trabalho ou um pendente (inclusive a original ao usar «✏️ Desenhar») também se restauram pela lixeira. O administrador define por quantos dias o que foi excluído fica guardado (de 1 a 365; 30 por padrão) e pode excluir definitivamente ou esvaziar a lixeira; o técnico só vê o que ele mesmo excluiu
 - **🗑️ Tempo máximo de armazenamento**: `Ferramentas` permite excluir do histórico os serviços mais antigos que um número de anos, meses ou dias, com suas fotos e uma cópia de segurança prévia (somente administradores)
 - **📥 Importar do Excel/CSV**: `Arquivo > Importar do Excel/CSV…` (somente administradores) traz máquinas, itens do almoxarifado, avisos recorrentes, usuários, pendentes e histórico de trabalhos antigo de um modelo para baixar ou do seu próprio Excel (uma planilha ou a pasta de trabalho inteira de uma vez), associando as colunas automaticamente, com pré-visualização linha a linha e cópia de segurança prévia. Localizações (zonas, estantes, prateleiras) e máquinas superiores que não existirem são criadas automaticamente, e os usuários recebem uma senha temporária que terão de alterar no primeiro acesso
 - **🏭 Controle de máquinas**: árvore de máquinas e submáquinas com foto anexada, contador de serviços por ano e mês e vínculo direto a partir de cada serviço registrado ou editado (veja [Máquinas](#-máquinas))
 - **📊 Exportação**: para PDF, CSV e Excel, com filtro opcional por técnico e indicando a máquina/submáquina de cada serviço, se houver (somente administradores)
-- **📖 Ajuda integrada**: `Ajuda > 📖 Instruções` abre um manual completo por tópicos (primeiros passos, usuários, cada aba, menus, aplicativos do celular e problemas comuns), com índice e busca, nos 9 idiomas. Com **F1** ele abre direto no tópico da aba em que você está
+- **📖 Ajuda integrada**: `Ajuda > 📖 Instruções` abre um manual completo por tópicos (primeiros passos, usuários, cada aba, menus, aplicativos do celular e problemas comuns), com índice e busca, nos 10 idiomas. Com **F1** ele abre direto no tópico da aba em que você está
 - **👥 Estatísticas por técnico**: botão no Painel com os serviços de cada técnico por ano e mês, falhas, preventivos, horas de parada e pendentes atribuídos agora, com gráfico de barras; filtrável por tipo (todos, serviços e falhas ou manutenção preventiva) e exportável para PDF (com logo) e Excel (somente administradores)
 - **🔩 Peças de reposição por máquina**: quais itens do almoxarifado cada máquina leva e quantos, com seu estoque e localização, e em quais máquinas cada item é usado (veja [Máquinas](#-máquinas))
 - **💶 Peças usadas e seu custo**: ao registrar, concluir ou editar um serviço, anotam-se as peças usadas (as da máquina aparecem primeiro); elas saem do estoque e ficam salvas com o serviço e o preço daquele momento, então o custo não muda mesmo que o preço mude depois. Ao corrigi-las, o estoque é ajustado. Cada item pode ter preço unitário (moeda configurável). `Máquinas > 💶 Custo de peças` mostra o custo por máquina, incluindo as submáquinas, por ano e exportável para Excel; o histórico, o PDF, o Excel e o CSV as incluem Os custos só são vistos pelos administradores.
 - **⏱️ Tempo trabalhado**: quanto durou cada serviço e quantas pessoas, **anotado depois** (sem cronômetro: numa avaria primeiro se conserta), no PC ou no celular, também ao concluir avisos e pendentes, e corrigível no histórico. Com um custo da hora interno (somente administradores; cada serviço guarda a tarifa do momento), `Máquinas > 💶 Custos` mostra horas, mão de obra, peças e total por máquina, e as estatísticas por técnico incluem suas horas
-- **🔧 Terceirizadas**: as terceirizadas têm sua própria janela em *Ferramentas → 🔧 Terceirizadas…*, separadas dos fornecedores de itens (que agora também têm seu atalho em *Ferramentas → 🏭 Fornecedores…*), com sua especialidade, contato e documentação (seguros, certificados…) com data de validade; o painel avisa o que está para vencer ou já venceu, sem nunca impedir de atribuí-la. Ao registrar, concluir ou editar um trabalho, escolhe-se a terceirizada que o fez; os administradores anotam também o valor, o número da nota fiscal e anexos (nota fiscal, romaneio), que somam nos custos por máquina e saem nas exportações. Os técnicos veem qual terceirizada fez cada trabalho, mas não os valores. Documentação e valores, só administradores
+- **🔧 Terceirizadas**: as terceirizadas têm sua própria janela em *Ferramentas → 🔧 Terceirizadas…*, separadas dos fornecedores de itens (que agora também têm seu atalho em *Ferramentas → 🏭 Fornecedores…*), com sua especialidade, contato e documentação (seguros, certificados…) com data de validade; o painel avisa o que está para vencer ou já venceu, sem nunca impedir de atribuí-la. Ao registrar, concluir ou editar um trabalho, escolhe-se a terceirizada que o fez; os administradores anotam também o valor, o número da nota fiscal e anexos (nota fiscal, romaneio), que somam nos custos por máquina e saem nas exportações. Os técnicos veem qual terceirizada fez cada trabalho, mas não os valores. Documentação e valores, só administradores. Os avisos preventivos também podem ser concluídos como feitos por uma terceirizada, e cada aviso pode ter sua terceirizada habitual («A cargo de»)
 - **🏷️ Etiquetas QR por máquina**: PDF de etiquetas para colar nas máquinas; ao escaneá-las com o aplicativo MantPro abre-se a ficha da máquina
 - **🔍 Aviso de duplicados**: ao criar ou renomear uma máquina, ou ao criar ou editar um item, avisa se já existe outro com o mesmo código ou um nome igual ou muito parecido (por exemplo «Extrator de finos» / «Extração de finos»), sem avisar quando só muda o número («Lora 1» / «Lora 2»)
 - **📲 Instalar os aplicativos com um QR**: `Ferramentas > 📱 Instalar MantPro no celular`, `📦 Instalar MantPro Stock no celular` e `📲 Instalar MantPro Operarios no tablet` mostram um QR que, ao ser escaneado com a câmera do celular, baixa a última versão estável do aplicativo
@@ -250,8 +252,8 @@ As mudanças de cada versão estão em [CHANGELOG.md](CHANGELOG.md).
 - **🔄 Conectado em segundo plano**: enquanto o aplicativo está aberto, mesmo em segundo plano, ele continua sincronizando com o PC e mostra uma notificação («Conectado ao PC» / «Sem conexão com o PC») com um botão «Fechar». Ao fechá-lo totalmente, ele para de gastar bateria
 - **📶 Primeira sincronização com progresso**: barra de progresso ao baixar os dados e as fotos, com download em paralelo para ser mais rápido
 - **🏷️ Escanear a máquina**: o botão de escanear lê a etiqueta QR de uma máquina e abre sua ficha, sem conexão: onde ela está, seus últimos serviços, suas **peças de reposição** com o estoque do almoxarifado, e um botão para registrar um serviço já vinculado a ela
-- **📡 Etiquetas NFC**: a etiqueta NFC leva o mesmo conteúdo que o QR e é usada da mesma forma (o botão de escanear aceita QR ou NFC); aproximar o celular abre a ficha da máquina, mesmo com o aplicativo fechado e sem conexão. Um administrador as grava pelo aplicativo, na ficha da máquina
-- **🔧 Feito por terceirizada**: ao concluir, registrar ou editar um trabalho, dá para escolher a terceirizada que o fez, também sem conexão (fica salvo no rascunho da pendência), e o histórico mostra «Terceirizada: X». O celular nunca recebe valores nem notas fiscais
+- **📡 Etiquetas NFC**: a etiqueta NFC leva o mesmo conteúdo que o QR e é usada da mesma forma (o botão de escanear aceita QR ou NFC); aproximar o celular abre a ficha da máquina, mesmo com o aplicativo fechado e sem conexão. Um administrador as grava pelo aplicativo, na ficha da máquina, e pode ainda bloquear a etiqueta contra gravação (é irreversível)
+- **🔧 Feito por terceirizada**: ao concluir, registrar ou editar um trabalho, dá para escolher a terceirizada que o fez, também sem conexão (fica salvo no rascunho da pendência), e o histórico mostra «Terceirizada: X». O celular nunca recebe valores nem notas fiscais. Os avisos preventivos também podem ser concluídos como feitos por uma terceirizada, e cada aviso pode ter sua terceirizada habitual («A cargo de»)
 - **📟 Contadores da máquina**: na ficha da máquina anotam-se as leituras dos contadores (horas, ciclos, km) sem conexão e veem-se as preventivas por contador com o que falta; ao concluir uma, a leitura é anotada no mesmo passo
 - **⬆️ Atualizar pelo aplicativo**: quando há uma versão nova, o aviso tem os botões «Depois» e «Atualizar»; «Atualizar» baixa o APK com uma barra de progresso e abre o instalador do Android, sem passar pelo GitHub
 
@@ -288,12 +290,13 @@ O MantPro pelo navegador, sem instalar nada, em [app.mantpro-cloud.com](https://
 - **🧑‍🏭 Operadores**: um usuário com a função **Operador** só vê o formulário para avisar de avarias e trabalhos pendentes e os que avisou; nada mais
 - **🖥️ Igual ao PC**: as mesmas abas (Painel, Calendário, Avisos, Registrar, Histórico, Busca, Pendentes, Máquinas, Estoque do almoxarifado e Estoque abaixo do mínimo), os mesmos menus e o mesmo menu do botão direito
 - **📸 Fotos e vídeos**: enviados pelo navegador e vistos na hora nos PCs e celulares
-- **📄 Exportações**: PDF, Excel e CSV com as mesmas caixas de diálogo do PC
+- **📄 Exportações**: PDF, Excel e CSV com as mesmas caixas de diálogo do PC (somente administradores, como no PC)
+- **📦 Exportar e importar tudo**: pelo menu `Arquivo`, igual no PC (somente administradores; arquivos de até 1 GB)
 - **🛠️ Administração**: usuários, sessões de dispositivos, registro de alterações, unidades, almoxarifados, checklists, fornecedores, pedidos e importação de Excel/CSV (só administradores)
 - **🔄 Atualiza-se sozinho** quando alguém muda algo em outro PC, celular ou navegador
 - **📱 Funciona em tablet**: pensado também para telas sensíveis ao toque (toque longo no lugar do botão direito)
-- **🌍 9 idiomas** e tema escuro ou claro
-- **🛡️ Seguro**: só por HTTPS, sessões «🌐 Web» que expiram por inatividade e podem ser encerradas em «Sessões de dispositivos»; com a licença expirada é possível consultar e exportar, mas não modificar
+- **🌍 10 idiomas** e tema escuro ou claro
+- **🛡️ Seguro**: só por HTTPS, sessões «🌐 Web» que se encerram após 8 horas sem uso e, no máximo, 7 dias depois de abertas, e que podem ser encerradas em «Sessões de dispositivos»; com a licença expirada é possível consultar e exportar, mas não modificar
 - **📲 Sincronizar App (QR)** também no MantPro Web: vincula os aplicativos ao MantPro Cloud sem precisar de PC.
 - **🔧 Terceirizadas**: igual ao PC: terceirizadas e sua documentação com validade, «Feito por terceirizada» ao registrar, concluir e editar, o cartão do painel, custos por máquina e exportações. Os avisos preventivos também podem ser concluídos como feitos por uma terceirizada, e cada aviso pode ter a sua terceirizada habitual.
 
@@ -320,7 +323,7 @@ O MantPro pelo navegador, sem instalar nada, em [app.mantpro-cloud.com](https://
 
 ### Aplicativo para celular
 
-Vale tanto para o `mantenimiento_app` (serviços) quanto para o `mantpro_stock_app` (estoque):
+Vale para o `mantenimiento_app`, o `mantpro_stock_app` e o `mantpro_operarios_app`:
 
 - **Flutter**: 3.47 ou superior
 - **Dart SDK**: 3.13 ou superior
@@ -467,6 +470,8 @@ partir do próprio aviso com o botão «Atualizar».
 
 ### Primeira configuração
 
+Ao abrir pela primeira vez, o MantPro (PC, MantPro Web e os aplicativos) pede o idioma, com o do sistema ou do navegador já marcado; dá para mudar depois no menu `🌐 Idioma`.
+
 #### Aplicativo para desktop
 
 1. **Iniciar o aplicativo**: execute `python main.py` (o servidor de sincronização inicia sozinho, não é preciso iniciá-lo manualmente)
@@ -501,7 +506,7 @@ partir do próprio aviso com o botão «Atualizar».
    - A coluna "Realizado por" indica quem fez cada serviço, e a lista acima permite ver apenas os de uma pessoa
 
 3. **Gerar relatórios**:
-   - Menu `Arquivo` > `📤 Exportar` > `📄 Opções de PDF` > `📄 Gerar PDF Agora`
+   - Menu `Arquivo` > `📤 Exportar` > `📄 Opções de PDF` > `📄 Gerar PDF Agora` (as exportações são somente para administradores)
    - Na janela você pode escolher o técnico, e o nome dele aparece no título do relatório
    - Ou exporte para `📄 CSV` / `📊 Excel` em `Arquivo` > `📤 Exportar`
 
@@ -539,7 +544,7 @@ exemplo, técnico e almoxarifado). Funções disponíveis:
 | Função | O que pode fazer |
 |--------|------------------|
 | **Administrador** | Tudo o que o técnico e o almoxarifado fazem, além de cadastrar e desativar usuários, alterar funções, redefinir senhas, editar ou excluir **qualquer** registro do histórico, reatribuir o autor de um ou vários registros de uma vez e consultar o registro de auditoria de alterações |
-| **Técnico** | Registrar serviços, concluir pendentes e avisos, editar ou excluir **apenas os próprios** registros do histórico e alterar a própria senha. Vê apenas os seus serviços, os não atribuídos sem especialidade e os não atribuídos da sua especialidade; não pode editar nem concluir os de outro |
+| **Técnico** | Registrar serviços, concluir pendentes e avisos, editar ou excluir **apenas os próprios** registros do histórico e alterar a própria senha. Vê apenas os seus serviços, os não atribuídos sem especialidade e os não atribuídos da sua especialidade; não pode editar nem concluir os de outro. Consulta máquinas e estoque sem poder alterá-los (exceto a ficha da máquina) e dá baixa nas peças ao preencher os seus serviços |
 | **Almoxarifado** | Só adicionar, editar, consultar e retirar itens do almoxarifado (MantPro Stock, MantPro Web ou o PC); nada mais |
 | **Operador** | Só **avisar de avarias e trabalhos pendentes** (título, detalhes, prioridade, especialidade e fotos) pelo PC, pelo MantPro Web, pelo aplicativo MantPro ou pelo tablet compartilhado **MantPro Operarios**, e ver os que avisou enquanto continuam por fazer. Entra com um PIN próprio de 4 dígitos. Não vê mais nada (nem outras abas, nem histórico, nem máquinas, nem estoque) e não atribui técnico. Vai sozinho: com outra função, vale a outra |
 
@@ -548,9 +553,8 @@ Um usuário **só de almoxarifado** não pode criar pendentes: só usa o almoxar
 Sempre deve existir **pelo menos um administrador ativo**: o aplicativo impede
 remover a função ou desativar o último que restar.
 
-> No aplicativo para desktop, qualquer usuário (seja qual for sua função) pode
-> registrar movimentações de estoque; a função **Almoxarifado** é o que habilita
-> esse mesmo gerenciamento (cadastros, edições e movimentações) pelo celular.
+> Tanto no PC quanto no celular, o estoque (cadastros, edições e movimentações)
+> é gerenciado pelos administradores e pela função **Almoxarifado**.
 
 ### Gerenciamento pelo PC
 
@@ -632,6 +636,10 @@ encerrada sozinha se o administrador desativar o usuário ou redefinir a senha
 dele; nesse caso, o aplicativo volta para a tela de acesso **sem perder os
 registros que ainda estiverem pendentes de envio**.
 
+Se outra pessoa entrar no mesmo celular, as alterações não enviadas do anterior
+são enviadas antes no nome dele; se a sessão dele não valer mais, ficam como
+«Usuário anterior do celular» para que o administrador as reatribua.
+
 O token de sessão fica guardado no **Keystore do Android** (armazenamento seguro), não em texto puro. Depois de **5 tentativas de login erradas** seguidas, esse usuário fica bloqueado por 15 minutos (e um celular, depois de 20 tentativas erradas); o aplicativo mostra quanto tempo falta. Na janela do PC, 5 erros bloqueiam o login por um minuto.
 
 ---
@@ -668,7 +676,7 @@ cada equipamento ao longo do tempo.
   do almoxarifado montados na máquina selecionada, quantos ela leva, seu
   estoque (em vermelho se abaixo do mínimo), sua localização e uma observação
   (por exemplo «lado do motor»). São adicionados com «➕ Adicionar peça»,
-  exportados para PDF ou Excel, e com clique duplo você vai ao item no
+  exportados para PDF ou Excel (somente administradores), e com clique duplo você vai ao item no
   almoxarifado
 - **📄 Documentação técnica por máquina**: manuais, plantas e esquemas elétricos (PDF ou imagem) anexados a cada máquina; são adicionados pelo PC e abertos sem conexão pelo celular
 - **🏷️ Etiquetas QR**: o botão «🏷️ Etiquetas QR» gera um PDF de folhas A4 com
@@ -678,7 +686,9 @@ cada equipamento ao longo do tempo.
 - **📟 Contadores**: o botão «📟 Contadores» gerencia as horas de uso, ciclos
   ou km da máquina selecionada (criados por um administrador), com a última
   leitura, o uso médio por dia e o histórico de leituras. As preventivas por
-  contador usam essas leituras
+  contador usam essas leituras. O administrador pode corrigir a data e o valor
+  de uma leitura já anotada (clique duplo ou «✏️ Editar leitura»), e a
+  alteração fica no registro de alterações
 - **🔍 Nomes parecidos**: ao criar ou renomear uma máquina, avisa se no mesmo
   nível já existe outra com um nome igual ou muito parecido
 
@@ -730,8 +740,10 @@ A estrutura é gerenciada pelo botão **"⚙️ Configurar almoxarifado"** da ab
 
 ### Entradas, saídas e transferências
 
-- **Qualquer usuário** pode registrar entradas e saídas de estoque; somente a
-  configuração da estrutura do almoxarifado é restrita a administradores
+- As entradas e saídas de estoque são registradas pelos **administradores** e
+  pelos usuários de **almoxarifado**; o técnico só consulta (e dá baixa nas
+  peças ao preencher os seus serviços). A configuração da estrutura do
+  almoxarifado é exclusiva dos administradores
 - Cada movimentação fica registrada com data, quantidade, usuário e um motivo
   opcional, visível no histórico de cada material
 - As saídas registradas manualmente (PC ou `mantpro_stock_app`) não podem
@@ -764,11 +776,11 @@ A aba **"⚠️ Estoque abaixo do mínimo"** mostra, em uma visualização separ
 os materiais sem estoque ou abaixo do mínimo definido. O próprio título da aba
 indica quantos materiais estão em alerta, e dali é possível ir direto ao
 material em "Estoque do almoxarifado", registrar uma entrada sem trocar de aba
-ou exportar a lista com o botão "📄 Exportar".
+ou exportar a lista com o botão "📄 Exportar" (somente administradores).
 
 ### Exportar o estoque
 
-Na aba **"📦 Estoque do almoxarifado"** do PC, o botão **"📄 Exportar"** abre
+Na aba **"📦 Estoque do almoxarifado"** do PC, o botão **"📄 Exportar"** (somente administradores) abre
 uma janela para escolher o **formato** (PDF, CSV ou Excel) e **o que
 exportar**: o almoxarifado inteiro, uma zona ou uma só estante. A lista sai
 ordenada por localização, para percorrer o almoxarifado com ela em mãos; o PDF

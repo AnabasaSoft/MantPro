@@ -29,9 +29,8 @@ def _tt(clave, defecto):
 def _lienzo(ancho, alto):
     from reportlab.graphics.shapes import Drawing, Rect
     from reportlab.lib import colors
-    fuentes_pdf.registrar()
     d = Drawing(ancho, alto)
-    d.initialFontName = fuentes_pdf.FUENTE
+    d.initialFontName = fuentes_pdf.fuente()
     d.add(Rect(0, 0, ancho, alto, fillColor=colors.HexColor(FONDO), strokeColor=None))
     return d
 
@@ -39,7 +38,7 @@ def _lienzo(ancho, alto):
 def _texto(x, y, texto, **atributos):
     """String de reportlab con la fuente de los PDF."""
     from reportlab.graphics.shapes import String
-    return String(x, y, texto, fontName=fuentes_pdf.FUENTE, **atributos)
+    return String(x, y, texto, fontName=fuentes_pdf.fuente(), **atributos)
 
 
 def _vacio(d, ancho, alto, texto):
@@ -52,9 +51,9 @@ def _recortar(texto, ancho_pt, tam):
     """Corta [texto] con «…» para que quepa en [ancho_pt] (como elidedText del PC)."""
     from reportlab.pdfbase.pdfmetrics import stringWidth
     texto = str(texto)
-    if stringWidth(texto, fuentes_pdf.FUENTE, tam) <= ancho_pt:
+    if stringWidth(texto, fuentes_pdf.fuente(), tam) <= ancho_pt:
         return texto
-    while texto and stringWidth(texto + "…", fuentes_pdf.FUENTE, tam) > ancho_pt:
+    while texto and stringWidth(texto + "…", fuentes_pdf.fuente(), tam) > ancho_pt:
         texto = texto[:-1]
     return texto + "…"
 
@@ -73,7 +72,7 @@ def ranking(pares, ancho, alto, color, formato=str, alto_fila_max=None):
     if alto_fila_max:
         alto_fila = min(alto_fila, alto_fila_max)
     ancho_etiqueta = min(130, ancho * 0.3)
-    ancho_valor = max(24, max(stringWidth(formato(v), fuentes_pdf.FUENTE, tam) for _, v in pares) + 6)
+    ancho_valor = max(24, max(stringWidth(formato(v), fuentes_pdf.fuente(), tam) for _, v in pares) + 6)
     x_barra = ancho_etiqueta + 6
     disponible = max(ancho - x_barra - ancho_valor - 6, 10)
     for i, (etiqueta, valor) in enumerate(pares):

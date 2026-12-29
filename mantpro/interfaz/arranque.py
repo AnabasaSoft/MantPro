@@ -239,6 +239,8 @@ def main():
     # YA NO forzamos "xcb", dejamos que Wayland gestione la ventana nativamente
 
     app = QApplication(sys.argv)
+    from .comun import cargar_fuente_china
+    cargar_fuente_china(app)   # el chino, aunque el sistema no tenga fuentes chinas
     from .widgets import columnas
     columnas.instalar(app)   # columnas de todas las tablas ajustables arrastrando
     from .widgets import rueda

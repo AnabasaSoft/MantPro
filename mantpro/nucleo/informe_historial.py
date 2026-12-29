@@ -398,7 +398,7 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
 
     for trabajo in lista_trabajos:
         doc = SimpleDocTemplate(trabajo["archivo"], pagesize=A4, rightMargin=30, leftMargin=30, topMargin=30, bottomMargin=18,
-                                initialFontName=fuentes_pdf.FUENTE)
+                                initialFontName=fuentes_pdf.fuente())
         elements = []
 
         if ruta_logo and os.path.exists(ruta_logo):
@@ -417,7 +417,7 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
         elements.append(Spacer(1, 12))
 
         style_cell = styles["BodyText"]; style_cell.fontSize = 9
-        style_header = ParagraphStyle("CabeceraTabla", parent=style_cell, textColor=colors.whitesmoke, fontName=fuentes_pdf.FUENTE_NEGRITA, fontSize=9)
+        style_header = ParagraphStyle("CabeceraTabla", parent=style_cell, textColor=colors.whitesmoke, fontName=fuentes_pdf.fuente_negrita(), fontSize=9)
 
         def cab(texto):
             return Paragraph(texto, style_header)
@@ -508,7 +508,7 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
                 lineas = [miniaturas[i:i + 6] for i in range(0, len(miniaturas), 6)]
                 lineas[-1] += [""] * (6 - len(lineas[-1]))
                 rejilla = Table(lineas, colWidths=[2.75 * cm] * 6)
-                rejilla.setStyle(TableStyle([('FONTNAME', (0, 0), (-1, -1), fuentes_pdf.FUENTE),
+                rejilla.setStyle(TableStyle([('FONTNAME', (0, 0), (-1, -1), fuentes_pdf.fuente()),
                                              ('ALIGN', (0, 0), (-1, -1), 'CENTER'), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
                                              ('LEFTPADDING', (0, 0), (-1, -1), 1), ('RIGHTPADDING', (0, 0), (-1, -1), 1)]))
                 filas_coleccion.append(len(data_tabla))
@@ -526,8 +526,8 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
             ('BACKGROUND', (0, 0), (-1, 0), colors.darkblue),
             ('TEXTCOLOR', (0, 0), (-1, 0), colors.whitesmoke),
             ('ALIGN', (0, 0), (-1, -1), 'LEFT'),
-            ('FONTNAME', (0, 0), (-1, -1), fuentes_pdf.FUENTE),
-            ('FONTNAME', (0, 0), (-1, 0), fuentes_pdf.FUENTE_NEGRITA),
+            ('FONTNAME', (0, 0), (-1, -1), fuentes_pdf.fuente()),
+            ('FONTNAME', (0, 0), (-1, 0), fuentes_pdf.fuente_negrita()),
             ('FONTSIZE', (0, 0), (-1, 0), 10),
             ('LEFTPADDING', (0, 0), (-1, -1), 3),
             ('RIGHTPADDING', (0, 0), (-1, -1), 3),

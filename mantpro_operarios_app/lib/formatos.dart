@@ -18,11 +18,11 @@
 // Deberías haber recibido una copia de la Licencia Pública General Affero de
 // GNU junto con este programa. Si no, consulta <https://www.gnu.org/licenses/>.
 
-/// Formato de fechas: el euskera escribe la fecha corta como AAAA/MM/DD, el
+/// Formato de fechas: el euskera y el chino escriben la fecha corta como AAAA/MM/DD, el
 /// alemán y el ruso como DD.MM.AAAA y el resto de idiomas como DD/MM/AAAA.
 String _dos(int n) => n.toString().padLeft(2, '0');
 
-String formatearFecha(DateTime f, String idioma) => idioma == 'eu'
+String formatearFecha(DateTime f, String idioma) => idioma == 'eu' || idioma == 'zh'
     ? '${f.year}/${_dos(f.month)}/${_dos(f.day)}'
     : idioma == 'ru' || idioma == 'de'
         ? '${_dos(f.day)}.${_dos(f.month)}.${f.year}'
