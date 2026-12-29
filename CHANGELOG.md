@@ -29,6 +29,7 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 - MantPro Cloud: el servidor podía borrar al arrancar los usuarios aún no subidos.
 - MantPro Cloud: al eliminar una empresa en la nube no se borraban sus copias previas.
 - Apps móviles: con MantPro Cloud suspendida, pasan al PC por wifi al momento en vez de esperar 15 minutos.
+- MantPro Cloud: con la cuenta suspendida, el QR del PC no llevaba la ruta de la nube, y los móviles vinculados o escaneados en ese tiempo no volvían a usar la nube al pagar hasta escanearlo otra vez. Ahora el QR la lleva siempre: mientras dure la suspensión las apps usan el PC por wifi y, al levantarse, vuelven a la nube solas.
 - App MantPro: si un pendiente se completaba o se borraba mientras una edición suya esperaba en el móvil (por ejemplo, por ser demasiado grande para MantPro Cloud), la edición se perdía sin aviso. Ahora el PC responde que el pendiente ya no existe y el móvil la quita de la cola avisando y enseñando el texto que no se ha guardado, para poder volver a escribirlo.
 - MantPro Stock: una salida que el PC rechaza por falta de stock (o porque el artículo ya no existe) se quedaba en la cola reintentándose para siempre; ahora sale de la cola, avisa de qué movimiento no se ha aplicado y por qué, y el móvil vuelve a enseñar el stock del PC.
 

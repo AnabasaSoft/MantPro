@@ -98,12 +98,13 @@ def url_base():
 def parametros_qr(carpeta=None):
     """Lo que el QR de vinculación de los móviles añade cuando este PC tiene sesión de MantPro Cloud:
     «&n=dominio&e=uuid-de-la-empresa». Con eso la app puede sincronizar directamente con la nube (en
-    `https://dominio/m/uuid`) cuando el PC no responde. Sin sesión, con la licencia suspendida o sin
-    dirección HTTPS devuelve "" y el QR queda como siempre (solo el PC). Las apps antiguas ignoran
-    estos parámetros."""
+    `https://dominio/m/uuid`) cuando el PC no responde. Sin sesión o sin dirección HTTPS devuelve "" y el
+    QR queda como siempre (solo el PC). Con la cuenta suspendida también se añade: las apps pasan al PC
+    en cuanto la nube les dice que está suspendida, y así al pagar o levantar la suspensión vuelven a
+    usar la nube solas, sin tener que escanear otra vez. Las apps antiguas ignoran estos parámetros."""
     ses = sesion(carpeta) or {}
     empresa = str((ses.get("empresa") or {}).get("uuid") or "")
-    if not re.fullmatch(r"[0-9a-f]{32}", empresa) or (ses.get("licencia") or {}).get("estado") == "suspendida":
+    if not re.fullmatch(r"[0-9a-f]{32}", empresa):
         return ""
     p = urlparse(url_base())
     if p.scheme != "https" or not p.netloc or not re.fullmatch(r"[A-Za-z0-9.:-]+", p.netloc):
