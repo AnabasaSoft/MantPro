@@ -28,7 +28,7 @@ Cada aviso es una fila de GestorBaseDatos.obtener_avisos:
 (id, titulo, fecha_inicio, frecuencia, duracion_dias, ultima_completada, asignado_a, asignado_nombre, especialidad_id)."""
 
 import math
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 
 from .. import idiomas
 from . import (checklists, consumos, contadores, contratas, firmas as _firmas, fotos as _fotos, frecuencias, mano_obra, maquinas,
@@ -198,8 +198,56 @@ def contratas_habituales():
         con.close()
     if not filas_:
         return {}
-    por_id = {c["id"]: {"id": c["id"], "uuid": c["uuid"], "nombre": c["nombre"]} for c in proveedores.contratas_para_elegir()}
+    por_id = contratas_por_id()
     return {aviso: por_id[contrata] for aviso, contrata in filas_ if contrata in por_id}
+
+
+def ciclo_movil(finicio, frecuencia, duracion, ultima, hoy=None):
+    """El ciclo de un aviso tal como lo recibe el móvil (/api/avisos y la papelera): frecuencia, rango, estado, color
+    y las fechas. None si no tiene una fecha de inicio válida."""
+    if not finicio:
+        return None
+    try:
+        fi = datetime.strptime(finicio, "%Y-%m-%d").date()
+    except (TypeError, ValueError):
+        return None
+    hoy = hoy or datetime.now().date()
+    freq = idiomas.normalizar_frecuencia(frecuencia or "Anual")
+    # Un aviso "Diario" no necesita ventana: un margen de varios días daría un "rango" confuso.
+    dur_ventana = 0 if freq == "Diario" else duracion
+    # La próxima vez se cuenta desde la ÚLTIMA VEZ QUE SE HIZO DE VERDAD, no desde el calendario fijo original: con
+    # retraso, el aviso se queda en "Pendiente" hasta completarlo y el siguiente se cuenta desde ese día.
+    ocurrencia = fi
+    if ultima:
+        try:
+            ocurrencia = frecuencias.avanzar(datetime.strptime(ultima, "%Y-%m-%d").date(), freq)
+        except Exception:      # noqa: BLE001  (un aviso raro no tumba /api/avisos)
+            ocurrencia = fi
+    fin = ocurrencia + timedelta(days=dur_ventana)
+    if ultima == hoy.strftime("%Y-%m-%d"):       # completado "para hoy" solo si se hizo justo hoy
+        estado, color = "OK", "green"
+    elif hoy > fin:                              # se ha pasado el margen sin hacerlo
+        estado, color = "ATRASADO", "red"
+    elif hoy >= ocurrencia:
+        estado, color = "PENDIENTE", "orange"
+    else:
+        estado, color = "FUTURO", "blue"
+    # Las frecuencias de varios años no las conocen las apps antiguas (avanzar les devuelve la misma fecha y el aviso
+    # saldría atrasado al día siguiente de hacerlo). Se les manda ya calculada: como inicio, la próxima vez que toca
+    # y, sin última completada (salvo si fue hoy, para verlo en verde).
+    inicio_movil, ultima_movil = finicio, ultima or ""
+    if freq in frecuencias.NUEVAS:
+        inicio_movil = ocurrencia.strftime("%Y-%m-%d")
+        ultima_movil = ultima if ultima == hoy.strftime("%Y-%m-%d") else ""
+    fmt = idiomas.formato_fecha_corta_py()
+    return {"frecuencia": freq, "rango": f"{ocurrencia.strftime(fmt)} - {fin.strftime(fmt)}", "estado": estado,
+            "color": color, "raw_inicio": ocurrencia.strftime("%Y-%m-%d"), "raw_fin": fin.strftime("%Y-%m-%d"),
+            "fecha_inicio_raw": inicio_movil, "ultima_completada": ultima_movil}
+
+
+def contratas_por_id():
+    """{id: {id, uuid, nombre}} de las contratas: lo que puede ver un técnico."""
+    return {c["id"]: {"id": c["id"], "uuid": c["uuid"], "nombre": c["nombre"]} for c in proveedores.contratas_para_elegir()}
 
 
 def contrata_de(aviso_id):

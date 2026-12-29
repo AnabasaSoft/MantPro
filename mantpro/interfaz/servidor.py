@@ -50,6 +50,7 @@ from ..nucleo import nube
 from ..nucleo import cifrado_ficheros
 from ..nucleo import trabajos as trabajos_nucleo
 from ..nucleo import contratas
+from ..nucleo import papelera
 
 PUERTO_POR_DEFECTO = 5000
 # Cada cuánto, como mucho, pide el PC los anuncios a MantPro Cloud cuando un móvil sincroniza (GET /api/anuncios)
@@ -121,6 +122,10 @@ CAMPOS_ID_API = ("id", "material_id")
 RUTAS_SIN_SESION = frozenset(("/api/login", "/api/movil/adjudicado", "/api/tls", "/api/ping"))
 _log = logging.getLogger(__name__)
 _RE_ID_CANONICO = re.compile(r"-?[0-9]{1,18}")      # 18 cifras: cabe en el INTEGER de SQLite
+
+
+MAX_RESTAURAR = 100                  # entradas de la papelera por petición
+_RE_REF_PAPELERA = re.compile(r"id:[0-9]{1,18}|[0-9A-Za-z-]{8,64}")
 
 
 def id_canonico(valor):
@@ -1780,6 +1785,39 @@ class ServidorSincronizacion(QThread):
                 return jsonify({"status": "ok"})
             except Exception: return _error_interno()
 
+        # --- PAPELERA (nucleo/papelera.py) ----------------------------------
+        # El administrador ve y restaura todo; un técnico, lo que borró él. Almacén y operario, 403 (además de que
+        # sus listas blancas no incluyen estas rutas). Eliminar, vaciar y los días, solo en el PC y la web.
+        @self.app.route('/api/papelera', methods=['GET'])
+        @requiere_token
+        @requiere_tecnico
+        def api_papelera():
+            try:
+                return jsonify(papelera.listar_movil(self._lector, g.usuario_mantpro))
+            except Exception:
+                return _error_interno("error")
+
+        @self.app.route('/api/papelera/restaurar', methods=['POST'])
+        @requiere_token
+        @requiere_tecnico
+        def api_papelera_restaurar():
+            """{"uuids": [uuid o «id:N», ...]} -> {"resultados": [...]}. El resultado de cada uno no es un error HTTP
+            (así la cola del móvil nunca se atasca)."""
+            cuerpo = _cuerpo_dict()
+            uuids, huellas = cuerpo.get("uuids"), cuerpo.get("huellas", {})
+            if not isinstance(uuids, list) or not 0 < len(uuids) <= MAX_RESTAURAR \
+                    or not all(isinstance(u, str) and _RE_REF_PAPELERA.fullmatch(u) for u in uuids) \
+                    or not isinstance(huellas, dict):
+                return jsonify({"status": "error", "error": "cuerpo_no_valido",
+                                "message": idiomas.t("api_datos_no_validos")}), 400
+            try:
+                resultados = [{"uuid": u, **papelera.restaurar_uno(self._lector, g.usuario_mantpro, u, huellas.get(u))} for u in uuids]
+            except Exception:
+                return _error_interno()
+            if any(r["resultado"] == "restaurado" for r in resultados):
+                self.pendiente_actualizado.emit()
+            return jsonify({"status": "ok", "resultados": resultados})
+
         # ==========================================
         # --- NUEVAS RUTAS PARA EL MÓVIL ---
         # ==========================================
@@ -1909,18 +1947,7 @@ class ServidorSincronizacion(QThread):
                 # Procesamos para extraer nombre de foto si existe
                 resultados = []
                 for r in filas:
-                    desc = r[2]
-                    foto = None
-                    m = re.search(r"\[FOTO:\s*(.*?)\]", desc)
-                    if m: foto = m.group(1).split("]")[0].strip()
-
-                    foto_d = None
-                    m_d = re.search(r"\[FOTO_DESPUES:\s*(.*?)\]", desc)
-                    if m_d: foto_d = m_d.group(1).split("]")[0].strip()
-
-                    # Limpieza visual para el móvil
-                    desc_limpia = re.sub(r"\[FOTO.*?:.*?\]", "", desc)
-                    desc_limpia = re.sub(r"\[REF:.*?\]", "", desc_limpia).strip()
+                    partes = fotos_nucleo.partes_movil(r[2])     # nombres de sus fotos y texto limpio para el móvil
 
                     maquina_id = r[5] if len(r) > 5 else None
                     sin_datos_contrata = contratas.quitar_datos_de_contrata(de_contrata.get(r[0]) or {})
@@ -1928,12 +1955,8 @@ class ServidorSincronizacion(QThread):
                         "sede_id": sedes.efectiva(r[6]),
                         "id": r[0],
                         "fecha": r[1],
-                        "descripcion": desc_limpia,
+                        **partes,          # «raw_desc» hace falta para editar
                         "tags": r[3],
-                        "foto": foto,
-                        "foto_d": foto_d,
-                        "fotos": fotos_galeria(desc),
-                        "raw_desc": desc, # Necesario para editar
                         "usuario": r[4] if len(r) > 4 else "",
                         "maquina_id": maquina_id,
                         "maquina_nombre": nombres_maquinas.get(maquina_id, "") if maquina_id else "",
@@ -1999,97 +2022,33 @@ class ServidorSincronizacion(QThread):
                 con_lista = checklists.checklists_de("aviso")
                 por_contador = contadores.estados_avisos()
                 habituales = avisos_nucleo.contratas_habituales()      # solo id y nombre: nunca importes
-                hoy = datetime.now().date()
-
                 for aid, tit, finicio, freq, dur, ult, asignado_a, asignado_nombre, especialidad_id in raw_avisos:
-                    if not finicio: continue
-                    try:
-                        fi = datetime.strptime(finicio, "%Y-%m-%d").date()
-                    except: continue
-
-                    if not freq: freq = "Anual"
-                    freq = idiomas.normalizar_frecuencia(freq)
-
-                    # Un aviso "Diario" no necesita ventana: un margen de varios días
-                    # daría un "rango" confuso para un recordatorio de todos los días.
-                    dur_ventana = 0 if freq == "Diario" else dur
-
-                    def _avanzar(fecha, freq=freq):
-                        return frecuencias.avanzar(fecha, freq)
-
-                    # La fecha en que toca la próxima vez se cuenta desde la ÚLTIMA
-                    # VEZ QUE SE HIZO DE VERDAD (ult), no desde el calendario fijo
-                    # original. Así, si te retrasas, el aviso se queda en
-                    # "Pendiente" (no salta al ciclo siguiente sin más) hasta que
-                    # lo completas, y el siguiente se cuenta desde ese día real.
-                    if ult:
-                        try:
-                            fecha_ult = datetime.strptime(ult, "%Y-%m-%d").date()
-                            ocurrencia = _avanzar(fecha_ult)
-                        except: ocurrencia = fi
-                    else:
-                        ocurrencia = fi
-
-                    fin_ocurrencia = ocurrencia + timedelta(days=dur_ventana)
-
-                    # Completado "para hoy" solo si se hizo justo hoy: ahora esa
-                    # fecha decide cuándo toca el siguiente, no si el ciclo
-                    # actual ya está hecho.
-                    estado = "FUTURO"
-                    color_code = "blue"
-                    es_completado = (ult == hoy.strftime("%Y-%m-%d"))
-                    es_activo = hoy >= ocurrencia
-                    # Distinguimos "toca ahora" (dentro del margen configurado)
-                    # de "se ha pasado ese margen sin hacerlo" (atrasado).
-                    es_atrasado = hoy > fin_ocurrencia
-
-                    if es_completado:
-                        estado = "OK"
-                        color_code = "green"
-                    elif es_atrasado:
-                        estado = "ATRASADO"
-                        color_code = "red"
-                    elif es_activo:
-                        estado = "PENDIENTE"
-                        color_code = "orange"
-                    else:
-                        estado = "FUTURO"
-                        color_code = "blue"
-
-                    rango = f"{ocurrencia.strftime(idiomas.formato_fecha_corta_py())} - {fin_ocurrencia.strftime(idiomas.formato_fecha_corta_py())}"
+                    ciclo = avisos_nucleo.ciclo_movil(finicio, freq, dur, ult)
+                    if ciclo is None: continue
+                    estado, color_code, rango = ciclo["estado"], ciclo["color"], ciclo["rango"]
                     # Preventivo por contador: toca lo que antes llegue (o solo
                     # el contador, si no tiene límite por fecha)
                     info_contador = por_contador.get(aid)
                     if info_contador:
-                        if not es_completado:
+                        if estado != "OK":
                             estado = info_contador["estado"] if info_contador["solo_contador"] else contadores.peor(estado, info_contador["estado"])
                             color_code = {"ATRASADO": "red", "PENDIENTE": "orange"}.get(estado, "blue")
                         texto_c = contadores.texto_proximo(info_contador, idiomas.t("lbl_ahora"), idiomas.t("lbl_sin_lecturas"))
                         rango = texto_c if info_contador["solo_contador"] else f"{texto_c} · {rango}"
 
-                    # Las frecuencias de varios años no las conocen las apps antiguas (avanzar
-                    # les devuelve la misma fecha y el aviso saldría atrasado al día siguiente
-                    # de hacerlo). Se les manda ya calculada: como inicio, la próxima vez que
-                    # toca y, sin última completada (salvo si fue hoy, para verlo en verde).
-                    # Cualquier versión de la app calcula así la misma fecha.
-                    inicio_movil, ult_movil = finicio, ult or ""
-                    if freq in frecuencias.NUEVAS:
-                        inicio_movil = ocurrencia.strftime("%Y-%m-%d")
-                        ult_movil = ult if ult == hoy.strftime("%Y-%m-%d") else ""
-
                     lista_procesada.append({
                         "id": aid,
                         "titulo": tit,
-                        "frecuencia": freq,
+                        "frecuencia": ciclo["frecuencia"],
                         "rango": rango,
                         "estado": estado,
                         "color": color_code,
-                        "raw_inicio": ocurrencia.strftime("%Y-%m-%d"),
-                        "raw_fin": fin_ocurrencia.strftime("%Y-%m-%d"),
+                        "raw_inicio": ciclo["raw_inicio"],
+                        "raw_fin": ciclo["raw_fin"],
                         # Datos "crudos" del aviso (fecha de inicio original, duración y última
                         # completada) para que el móvil pueda recalcular el ciclo por su cuenta
                         # con la fecha del propio teléfono, aunque lleve meses sin sincronizar.
-                        "fecha_inicio_raw": inicio_movil,
+                        "fecha_inicio_raw": ciclo["fecha_inicio_raw"],
                         "sede_id": sedes.efectiva(sede_de_aviso.get(aid)),
                         # Máquina del aviso (campos nuevos: las apps antiguas los ignoran) y su ruta «Padre > Hija»
                         "maquina_id": maquina_de_aviso.get(aid),
@@ -2098,7 +2057,7 @@ class ServidorSincronizacion(QThread):
                         "contrata_id": habituales.get(aid, {}).get("id"),
                         "contrata_nombre": habituales.get(aid, {}).get("nombre", ""),
                         "duracion_dias": dur,
-                        "ultima_completada": ult_movil,
+                        "ultima_completada": ciclo["ultima_completada"],
                         "asignado_a": asignado_a,
                         "asignado": asignado_nombre or "",
                         "checklist_id": con_lista.get(aid),

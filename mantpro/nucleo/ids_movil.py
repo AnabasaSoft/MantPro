@@ -225,6 +225,7 @@ LISTAS = {
     "/api/stock/almacenes": ("alma", "almacenes"),
     "/api/stock/estructura": ("alma", "estanterias"),
     "/api/repuestos": None,
+    "/api/papelera": None,         # sus elementos no tienen id; se completan los campos de cada «elemento»
 }
 # Listas anidadas dentro de un elemento: su clave -> tabla de sus elementos
 NIDOS = {

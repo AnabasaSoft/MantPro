@@ -46,6 +46,7 @@ const List<String> clavesColas = [
   'avisos_cola_completados',   // avisos completados
   'avisos_cola_restaurar',     // avisos completados que se deshacen
   'cola_lecturas',             // lecturas de contadores
+  'cola_papelera_restaurar',   // restauraciones de la papelera (van antes que las demás)
 ];
 
 /// Datos que acompañan a las colas (mapas de identificadores): van y vuelven con ellas, pero no cuentan
@@ -55,6 +56,8 @@ const List<String> clavesColasAuxiliares = [
   'uuids_cola_borrados',
   'uuids_avisos_cola_restaurar',
   'checklist_borradores',      // listas de comprobación a medias del usuario
+  'papelera_local',            // copias de lo borrado en este móvil (con su borrado en cola_borrados*)
+  'papelera_mapa',             // id temporal -> id real de lo restaurado
 ];
 
 /// Todo lo que se aparta/recupera con las colas de un usuario.
@@ -72,6 +75,7 @@ const List<String> clavesVistaDeColas = [
   'fotos_despues_locales_map',
   'galeria_locales_map',
   'tags_locales_map',
+  'papelera_cache',
 ];
 
 /// Todo lo que se recupera al volver un usuario con cosas apartadas.
@@ -93,6 +97,7 @@ const List<String> clavesCachesUsuario = [
   'sede_elegida',
   'sede_elegida_uuid',
   'documentos_cache',
+  'papelera_cache',
   'historial_maquinas_marca',   // cuándo se bajaron por última vez los trabajos de todas las máquinas
   'stock_materiales_cache_busqueda',
   // Mapas ref -> fotos/etiquetas locales de los trabajos pendientes
@@ -124,9 +129,21 @@ bool _vacio(String? crudo) {
   }
 }
 
-/// true si alguna cola tiene cambios sin enviar.
+/// La copia de lo borrado: no es una cola, pero sus «recuperar» pendientes son cambios sin enviar.
+const String _claveBorrado = 'papelera_local';
+
+int _porRecuperar(SharedPreferences prefs) {
+  try {
+    final v = json.decode(prefs.getString(_claveBorrado) ?? '[]');
+    return v is List ? v.where((e) => e is Map && e['recuperar'] == true).length : 0;
+  } catch (_) {
+    return 0;
+  }
+}
+
+/// true si alguna cola tiene cambios sin enviar (o queda algo por recuperar de la papelera).
 bool hayCambiosSinEnviar(SharedPreferences prefs) =>
-    clavesColas.any((c) => !_vacio(prefs.getString(c)));
+    clavesColas.any((c) => !_vacio(prefs.getString(c))) || _porRecuperar(prefs) > 0;
 
 /// Borra las cachés del usuario y vacía sus colas. No toca las claves del dispositivo ni `aparte_*`.
 Future<void> borrarDatosDeUsuario(SharedPreferences prefs) async {
@@ -231,7 +248,7 @@ const String _claveBorradores = 'checklist_borradores';
 
 /// Cuántos cambios sin enviar hay en las colas.
 int contarCambiosSinEnviar(SharedPreferences prefs) {
-  var n = 0;
+  var n = _porRecuperar(prefs);
   for (final c in clavesColas) {
     final crudo = prefs.getString(c);
     if (_vacio(crudo)) continue;
@@ -246,6 +263,8 @@ int contarCambiosSinEnviar(SharedPreferences prefs) {
 }
 
 String _marca(String cola, Object? e) {
+  // Lo de la papelera cambia de estado al sincronizar: se reconoce por su id.
+  if (cola == _claveBorrado && e is Map) return '$cola|${e['id']}';
   final op = e is Map ? e['op'] : null;
   return op is String && op.isNotEmpty ? op : claveRechazo(cola, e);
 }
@@ -253,7 +272,7 @@ String _marca(String cola, Object? e) {
 /// Apunta como heredado todo lo que hay en las colas. El dueño que queda es el primero que se apuntó.
 Future<void> marcarHeredados(SharedPreferences prefs, int dueno) async {
   final marcas = <String>{...?prefs.getStringList(kClaveHeredados)};
-  for (final c in clavesColas) {
+  for (final c in [...clavesColas, _claveBorrado]) {
     try {
       final v = json.decode(prefs.getString(c) ?? '[]');
       if (v is List) marcas.addAll(v.map((e) => _marca(c, e)));
@@ -270,7 +289,7 @@ Future<void> devolverMios(SharedPreferences prefs) async {
     await prefs.setString(kClaveIdentidad, vieja);
     await prefs.remove(kClaveEnvioEnCurso);
   }
-  for (final c in [...clavesColas, _claveBorradores]) {
+  for (final c in [...clavesColas, _claveBorrado, _claveBorradores]) {
     final mio = prefs.getString('$_prefijoMios$c');
     if (mio == null) continue;
     final fusion = _fusionar(prefs.getString(c), mio);
@@ -296,7 +315,7 @@ Future<bool> enviarHeredados(SharedPreferences prefs, {required int actual, requ
     await prefs.remove(_claveBorradores);
   }
   if (dueno != actual) {
-    for (final c in clavesColas) {
+    for (final c in [...clavesColas, _claveBorrado]) {
       try {
         final v = json.decode(prefs.getString(c) ?? '[]');
         if (v is! List) continue;

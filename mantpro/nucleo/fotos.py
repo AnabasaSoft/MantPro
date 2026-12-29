@@ -35,6 +35,17 @@ import tempfile
 _RE_GALERIA = re.compile(r"\[FOTOS:\s*(.*?)\]")
 
 
+def partes_movil(desc):
+    """La descripción de un trabajo como la recibe el móvil: texto limpio, nombres de sus fotos y la original."""
+    antes = re.search(r"\[FOTO:\s*(.*?)\]", desc)
+    despues = re.search(r"\[FOTO_DESPUES:\s*(.*?)\]", desc)
+    limpia = re.sub(r"\[REF:.*?\]", "", re.sub(r"\[FOTO.*?:.*?\]", "", desc)).strip()
+    return {"descripcion": limpia,
+            "foto": antes.group(1).split("]")[0].strip() if antes else None,
+            "foto_d": despues.group(1).split("]")[0].strip() if despues else None,
+            "fotos": fotos_galeria(desc), "raw_desc": desc}
+
+
 def fotos_galeria(texto):
     """Lista de nombres de fichero de la colección de fotos de [texto]."""
     m = _RE_GALERIA.search(texto or "")

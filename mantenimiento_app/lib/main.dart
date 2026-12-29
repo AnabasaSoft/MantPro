@@ -57,6 +57,8 @@ import 'firma_trabajo.dart';
 import 'documentos_maquina.dart';
 import 'fotos_comprimidas.dart';
 import 'nfc.dart';
+import 'papelera_movil.dart';
+import 'pantalla_papelera.dart';
 import 'topes_envio.dart';
 import 'identidad_datos.dart';
 export 'topes_envio.dart';
@@ -775,6 +777,54 @@ Future<void> quitarDeColaGuardada(SharedPreferences prefs, String clave, Iterabl
   try { cola = json.decode(prefs.getString(clave) ?? '[]') as List<dynamic>; } catch (_) { return; }
   cola.removeWhere((e) => quitar.contains(json.encode(e)));
   await prefs.setString(clave, json.encode(cola));
+}
+
+/// Avisa de lo que no se ha podido restaurar.
+void avisarFallosPapelera(Iterable<FalloRestaurar> fallos) {
+  for (final f in fallos) {
+    avisarSinPermisoTrabajos('${t('papelera_titulo')}: ${f.titulo}', f.motivo ?? t('papelera_err_${f.resultado}'));
+  }
+}
+
+/// Antes de leer una cola para enviarla: traduce los ids temporales ya resueltos que se hayan vuelto a guardar.
+Future<void> traducirColasDePapelera(SharedPreferences prefs) async {
+  avisarFallosPapelera([for (final titulo in await aplicarMapa(prefs)) FalloRestaurar(titulo, 'descartados')]);
+}
+
+/// Envía las restauraciones de la papelera (van ANTES que cualquier otra cola) y pone los ids reales en lo que
+/// esperaba. Lo llaman todos los envíos, ya dentro del cerrojo de envío.
+/// Devuelve true si había algo restaurado (las pestañas releen entonces sus colas).
+Future<bool> enviarPapelera(String ip) async {
+  final prefs = await SharedPreferences.getInstance();
+  if (prefs.getString(kColaRestaurarPapelera) == null && prefs.getString(kPapeleraMapa) == null &&
+      prefs.getString(kPapeleraLocal) == null) {
+    return false;
+  }
+  var sinRed = false;
+  final fallos = await enviarRestauraciones(prefs, apartar: (r) => rechazoRescate(kColaRestaurarPapelera, r), enviar: (r) async {
+    try {
+      final url = Uri.parse("$esquemaPC://$ip/api/papelera/restaurar");
+      final alPc = urlEsDelPc(url);   // la ruta con la que sale la petición
+      final res = await httpPostAuth(url,
+          body: json.encode(cuerpoRestaurar(r)),
+          headers: {'Content-Type': 'application/json', ...cabeceraOperacion(r['op'])}).timeout(const Duration(seconds: 10));
+      marcarRespuesta(kColaRestaurarPapelera, r, res.statusCode);
+      // Un 404/405 solo significa «PC sin papelera» si ha contestado el PC: por la nube se reintenta como un 5xx.
+      final sinRuta = res.statusCode == 404 || res.statusCode == 405;
+      return (codigo: sinRuta && !alPc ? 503 : res.statusCode, cuerpo: res.body);
+    } catch (_) {
+      sinRed = true;
+      return null;
+    }
+  });
+  avisarFallosPapelera(fallos);
+  // Cambio de usuario: lo que espera a una restauración ya contestada no es un fallo de red (se aparta).
+  if (EstadoEnvio.modo != ModoEnvio.normal && !sinRed) {
+    for (final (cola, elemento) in entradasRetenidas(prefs)) {
+      marcarRespuesta(cola, elemento, 200);
+    }
+  }
+  return prefs.getString(kColaRestaurarPapelera) != null || prefs.getString(kPapeleraMapa) != null;
 }
 
 /// Lo que se guarda de un trabajo a medias («Dejar en borrador»): materiales (sin descontar del
@@ -2644,6 +2694,7 @@ class _MainScreenState extends State<MainScreen> with WidgetsBindingObserver {
               const BotonSede(),   // solo con más de una sede
               if (!operario) IconButton(icon: const Icon(Icons.qr_code_scanner), tooltip: tt('tooltip_escanear_maquina', 'Escanear el QR o la etiqueta NFC de una máquina'), onPressed: _escanearMaquina),
               if (!operario) IconButton(icon: const Icon(Icons.menu_book_outlined), tooltip: t('tooltip_documentacion'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PantallaDocumentacion()))),
+              if (AuthService.puedeHacerTrabajos) IconButton(icon: const Icon(Icons.delete_outline), tooltip: t('papelera_titulo'), onPressed: () => Navigator.push(context, MaterialPageRoute(builder: (_) => const PantallaPapelera()))),
               IconButton(icon: const Icon(Icons.language), onPressed: _mostrarSelectorIdioma),
               IconButton(icon: Icon(isDark ? Icons.light_mode : Icons.dark_mode), onPressed: _toggleTheme),
               PopupMenuButton<String>(
@@ -3174,7 +3225,12 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
   void _alSincronizar() { if (mounted) _cargarCache(); }
   @override void dispose() { if (manejadorNuevoBorrador == _anadirBorradorNuevo) manejadorNuevoBorrador = null; datosSincronizadosNotifier.removeListener(_alSincronizar); pcUrlNotifier.removeListener(_alCambiarUrlPC); sedeElegidaNotifier.removeListener(_alCambiarSede); super.dispose(); }
   Future<void> _cargarCache() async {
+    await _leerPrefs();
+    if (mounted && _urlPC != null) _sincronizarTodo(silencioso: true);
+  }
+  Future<void> _leerPrefs() async {
     final prefs = await SharedPreferences.getInstance();
+    if (!mounted) return;
     setState(() {
       _urlPC = prefs.getString('pc_ip_url');
       if (prefs.getString('trabajos_pc') != null) _listaPC = (json.decode(prefs.getString('trabajos_pc')!) as List).map((i) => PendientePC.fromJson(i)).toList();
@@ -3192,22 +3248,24 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
         _galeriaLocales = (json.decode(prefs.getString('galeria_locales_map')!) as Map).map((k, v) => MapEntry(k.toString(), listaTextos(v)));
       }
     });
-      _aplicarEdicionesVisuales();
-      if (_urlPC != null) _sincronizarTodo(silencioso: true);
+    _aplicarEdicionesVisuales();
   }
   Future<void> _guardarCache() async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setString('trabajos_pc', json.encode(_listaPC.map((p) => p.toJson()).toList()));
-    await prefs.setString('cola_salida', json.encode(_colaSalida));
-    await prefs.setString('cola_nuevos', json.encode(_colaNuevos));
-    await prefs.setString('cola_ediciones', json.encode(_colaEdiciones));
-    await prefs.setString('cola_borrados', json.encode(_colaBorrados));
-    await prefs.setString('cola_borrados_ref', json.encode(_colaBorradosRef));
-    await prefs.setString('fotos_despues_locales_map', json.encode(_fotosDespuesLocales));
-    await prefs.setString('cola_revertir', json.encode(_colaRevertir));
-    await prefs.setString('fotos_locales_map', json.encode(_fotosLocales));
-    await prefs.setString('tags_locales_map', json.encode(_tagsLocales));
-    await prefs.setString('galeria_locales_map', json.encode(_galeriaLocales));
+    // Todas las claves se escriben en el mismo turno: quien relea las colas nunca ve un guardado a medias
+    await Future.wait([
+      prefs.setString('trabajos_pc', json.encode(_listaPC.map((p) => p.toJson()).toList())),
+      prefs.setString('cola_salida', json.encode(_colaSalida)),
+      prefs.setString('cola_nuevos', json.encode(_colaNuevos)),
+      prefs.setString('cola_ediciones', json.encode(_colaEdiciones)),
+      prefs.setString('cola_borrados', json.encode(_colaBorrados)),
+      prefs.setString('cola_borrados_ref', json.encode(_colaBorradosRef)),
+      prefs.setString('fotos_despues_locales_map', json.encode(_fotosDespuesLocales)),
+      prefs.setString('cola_revertir', json.encode(_colaRevertir)),
+      prefs.setString('fotos_locales_map', json.encode(_fotosLocales)),
+      prefs.setString('tags_locales_map', json.encode(_tagsLocales)),
+      prefs.setString('galeria_locales_map', json.encode(_galeriaLocales)),
+    ]);
   }
   void _aplicarEdicionesVisuales() {
     for (var edicion in _colaEdiciones) {
@@ -3243,26 +3301,31 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
     if (_urlPC == null) return;
     if (!silencioso) setState(() => _cargando = true);
 
-    List<int> bo = []; for (var id in _colaBorrados) { if (await _apiPost('eliminar_pendiente', {'id': id.toString(), ...await uuidDeCola('cola_borrados', '$id')}, descripcion: tt('lbl_eliminar_trabajo', 'Eliminar trabajo'))) bo.add(id); }
+    if (await enviarPapelera(_urlPC!)) await _leerPrefs();     // con los ids reales de lo restaurado
+    if (!mounted) return;
+    final espera = idsBloqueados(prefs);
+
+    List<int> bo = []; for (var id in _colaBorrados) { if (esperaRestauracion(espera, 'cola_borrados', id)) continue; if (await _apiPost('eliminar_pendiente', {'id': id.toString(), ...await uuidDeCola('cola_borrados', '$id')}, descripcion: tt('lbl_eliminar_trabajo', 'Eliminar trabajo'))) bo.add(id); }
     if (bo.isNotEmpty) setState(() { for (var id in bo) _colaBorrados.remove(id); });
 
     List<Map<String, dynamic>> no = []; for (var t in _colaNuevos) { if (await _apiMultipart('agregar_pendiente', t)) no.add(t); }
     if (no.isNotEmpty) setState(() { for (var t in no) { _colaNuevos.remove(t); _olvidarGaleriaSubida(t); } });
 
     List<Map<String, dynamic>> eo = []; for (var t in _colaEdiciones) {
+      if (esperaRestauracion(espera, 'cola_ediciones', t)) continue;
       if (await _apiMultipart('editar_pendiente', t)) { eo.add(t); }
       else if (descartarPorNoEncontrado(_ultimoEstado, t['ref']?.toString(), _colaNuevos.map((n) => n['detalles']?.toString()))) { avisarEdicionPerdida(t); eo.add(t); }
     }
     if (eo.isNotEmpty) setState(() { for (var t in eo) { _colaEdiciones.remove(t); _olvidarGaleriaSubida(t); } });
 
-    List<Map<String, dynamic>> so = []; for (var t in _colaSalida) { if (await _apiMultipart('completar_pendiente', t)) so.add(t); }
+    List<Map<String, dynamic>> so = []; for (var t in _colaSalida) { if (!esperaRestauracion(espera, 'cola_salida', t) && await _apiMultipart('completar_pendiente', t)) so.add(t); }
     if (so.isNotEmpty) setState(() { for (var t in so) { _colaSalida.remove(t); borrarFirmaLocal(t['firmaPath']); } });
 
     // Borrados de pendientes creados sin conexión: por `ref`, ya con el alta, las ediciones y los completados enviados.
     List<Map<String, dynamic>> bro = []; for (var t in _colaBorradosRef) { if (await _apiPost('eliminar_pendiente', {'ref': '${t['ref']}', ...camposUuid(t)}, descripcion: tt('lbl_eliminar_trabajo', 'Eliminar trabajo')) || descartarPorNoEncontrado(_ultimoEstado, t['ref']?.toString(), _colaNuevos.map((n) => n['detalles']?.toString()))) bro.add(t); }
     if (bro.isNotEmpty) setState(() { for (var t in bro) _colaBorradosRef.remove(t); });
 
-    List<Map<String, dynamic>> rv = []; for (var t in _colaRevertir) { if (await _apiPost('revertir_pendiente', {'id': t['id'].toString(), ...camposUuid(t)}, descripcion: tt('lbl_revertir_trabajo', 'Revertir trabajo'), op: t['op'])) rv.add(t); }
+    List<Map<String, dynamic>> rv = []; for (var t in _colaRevertir) { if (esperaRestauracion(espera, 'cola_revertir', t)) continue; if (await _apiPost('revertir_pendiente', {'id': t['id'].toString(), ...camposUuid(t)}, descripcion: tt('lbl_revertir_trabajo', 'Revertir trabajo'), op: t['op'])) rv.add(t); }
     if (rv.isNotEmpty) setState(() { for (var t in rv) _colaRevertir.remove(t); });
 
     // Lista de documentos de las máquinas: al momento si es manual, con límite si es silenciosa
@@ -3270,6 +3333,7 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
     if (urlDocs != null) unawaited(DocumentosCache.sincronizar(urlDocs, forzar: !silencioso));
 
     if (mounted && envioVigente()) await _guardarCache();
+    if (bo.isNotEmpty || bro.isNotEmpty) await PapeleraCache.sincronizar(_urlPC!);
 
     // --- NUEVO: Descargar el nuevo historial en segundo plano al subir algo ---
     if (bo.isNotEmpty || bro.isNotEmpty || no.isNotEmpty || eo.isNotEmpty || so.isNotEmpty) {
@@ -3302,7 +3366,11 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
         setState(() => _listaPC = nuevos);
         unawaited(marcarPendientesComoVistos(nuevos));   // lo que ya ha visto no se avisa en segundo plano
         _aplicarEdicionesVisuales();
-        if (mounted && envioVigente()) await _guardarCache();
+        if (mounted && envioVigente()) {
+          await _guardarCache();
+          await superponerRestaurados(prefs);
+          await _leerPrefs();
+        }
       }
     } catch (e) { /* */ }
     if (!silencioso && mounted) setState(() => _cargando = false);
@@ -3928,8 +3996,18 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
     }
 
     final pendiente = _listaPC.where((p) => p.id == id).firstOrNull;
-    // Creado sin conexión (id < 0): el servidor aún no tiene ese id; se borra por `ref` tras el alta.
-    final porRef = entradaBorradoPorRef(id, pendiente?.detalles);
+    final prefs = await SharedPreferences.getInstance();
+    // Creado sin conexión (id < 0): el servidor aún no tiene ese id; se borra por `ref` tras el alta. Lo restaurado
+    // de la papelera con id temporal va por id: se le pondrá el real al restaurarse.
+    final porRef = esTemporalDePapelera(prefs, 'pendiente', id) ? null : entradaBorradoPorRef(id, pendiente?.detalles);
+    if (pendiente != null && AuthService.puedeHacerTrabajos) {
+      final claves = {refDeDetalles(pendiente.detalles), '$id'}.whereType<String>();
+      Map<String, dynamic> de(Map<String, dynamic> m) => {for (final k in claves) if (m.containsKey(k)) k: m[k]};
+      await guardarCopiaLocal(prefs, pendiente: pendiente.toJson(), usuario: AuthService.nombre ?? '', extras: {
+        'fotos_locales_map': de(_fotosLocales), 'fotos_despues_locales_map': de(_fotosDespuesLocales),
+        'tags_locales_map': de(_tagsLocales), 'galeria_locales_map': de(_galeriaLocales),
+      });
+    }
     if (porRef != null) {
       final ref = porRef['ref'] as String;
       setState(() {
@@ -3937,14 +4015,25 @@ class _TabPendientesPCState extends State<TabPendientesPC> {
         _colaBorradosRef.add(porRef);
         _fotosLocales.remove(ref); _fotosDespuesLocales.remove(ref); _tagsLocales.remove(ref); _galeriaLocales.remove(ref);
       });
-      _guardarCache();
-      _sincronizarTodo(silencioso: true);
-      return;
+    } else {
+      await anotarUuidCola('cola_borrados', '$id', pendiente?.uuid);
+      setState(() { _listaPC.removeWhere((p) => p.id == id); _colaBorrados.add(id); });
     }
-    await anotarUuidCola('cola_borrados', '$id', pendiente?.uuid);
-    setState(() { _listaPC.removeWhere((p) => p.id == id); _colaBorrados.add(id); });
-    _guardarCache();
-    _sincronizarTodo(silencioso: true);
+    await _guardarCache();
+    if (!mounted || !AuthService.puedeHacerTrabajos) { _sincronizarTodo(silencioso: true); return; }
+    // El envío espera a que se cierre el aviso, para que «Deshacer» llegue antes de que salga
+    ScaffoldMessenger.of(context).showSnackBar(SnackBar(
+      content: Text(t('papelera_msg_movido')),
+      duration: const Duration(seconds: 6),
+      persist: false,
+      action: SnackBarAction(label: t('btn_deshacer'), onPressed: () async {
+        final p = await SharedPreferences.getInstance();
+        final local = listaPapelera(p, kPapeleraLocal).where((l) => l['id'] == id).firstOrNull;
+        if (local == null) return;
+        await recuperarLocal(p, local);
+        datosSincronizadosNotifier.value++;
+      }),
+    )).closed.then((_) { if (mounted) _sincronizarTodo(silencioso: true); });
   }
   Future<void> _escanearQR() async {
     final leido = await Navigator.push<String>(context, MaterialPageRoute(builder: (_) => const QRScanScreen()));
@@ -3999,15 +4088,7 @@ class _TabAvisosState extends State<TabAvisos> {
     final prefs = await SharedPreferences.getInstance();
     setState(() => _urlPC = prefs.getString('pc_ip_url'));
 
-    // CORRECCIÓN CRÍTICA DE TIPOS
-    String? cc = prefs.getString('avisos_cola_completados');
-    if (cc != null) {
-      List<dynamic> dec = json.decode(cc);
-      _colaCompletados = dec.map((e) => Map<String, String>.from(e)).toList();
-    }
-
-    String? cr = prefs.getString('avisos_cola_restaurar');
-    if (cr != null) _colaRestaurar = List<String>.from(json.decode(cr));
+    await _leerColas();
 
     if (prefs.getString('avisos_cache') != null) {
       try {
@@ -4029,6 +4110,18 @@ class _TabAvisosState extends State<TabAvisos> {
     unawaited(_atenderAbrirAviso());
     if (_urlPC != null) _sincronizar();
   }
+  Future<void> _leerColas() async {
+    final prefs = await SharedPreferences.getInstance();
+    // CORRECCIÓN CRÍTICA DE TIPOS
+    String? cc = prefs.getString('avisos_cola_completados');
+    if (cc != null) {
+      List<dynamic> dec = json.decode(cc);
+      _colaCompletados = dec.map((e) => Map<String, String>.from(e)).toList();
+    }
+
+    String? cr = prefs.getString('avisos_cola_restaurar');
+    if (cr != null) _colaRestaurar = List<String>.from(json.decode(cr));
+  }
   Future<void> _guardarColas() async {
     final prefs = await SharedPreferences.getInstance();
     await prefs.setString('avisos_cola_completados', json.encode(_colaCompletados));
@@ -4044,9 +4137,11 @@ class _TabAvisosState extends State<TabAvisos> {
     empezarIntentoPC();
     setState(() => _cargando = true);
 
+    if (await enviarPapelera(_urlPC!)) await _leerColas();
+    final espera = idsBloqueados(prefs);
     await sincronizarLecturas(_urlPC!);
-    List<String> ro = []; for (var id in _colaRestaurar) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$_urlPC/api/descompletar_aviso"), body: {'id': id, ...await uuidDeCola('avisos_cola_restaurar', id)}, headers: cabeceraOperacion(await opRestaurar(id))).timeout(const Duration(seconds: 5)); if (r.statusCode == 403) { avisarSinPermisoTrabajos(tt('lbl_restaurar_aviso', 'Restaurar aviso'), motivoDeRespuesta(r.body)); ro.add(id); } else if (r.statusCode == 200) ro.add(id); } catch (e) { /* */ } }
-    List<Map<String, String>> co = []; for (var item in _colaCompletados) { try { final r = await postCompletarAviso(Uri.parse("$esquemaPC://$_urlPC/api/completar_aviso"), item, headers: cabeceraOperacion(item['op']), body: {'id': item['id'], ...camposUuid(item), 'titulo': item['titulo'], 'fecha_custom': item['fecha'], if (item['checklist'] != null) 'checklist': item['checklist']!, if (item['checklist_plantilla'] != null) 'checklist_plantilla': item['checklist_plantilla']!, if (item['materiales'] != null) 'materiales': item['materiales']!, if (item['minutos_trabajo'] != null) 'minutos_trabajo': item['minutos_trabajo']!, if (item['personas'] != null) 'personas': item['personas']!, if (item['lectura'] != null) 'lectura': item['lectura']!, if (item['lectura_uid'] != null) 'lectura_uid': item['lectura_uid']!, if (item['lectura_fecha'] != null) 'lectura_fecha': item['lectura_fecha']!, ...camposContrataEnvio(item)}).timeout(const Duration(seconds: 5)); if (r.statusCode == 403) { avisarSinPermisoTrabajos(item['titulo'] ?? tt('lbl_completar_aviso', 'Completar aviso'), motivoDeRespuesta(r.body)); co.add(item); } else if (r.statusCode == 200) co.add(item); } catch (e) { /* */ } }
+    List<String> ro = []; for (var id in _colaRestaurar) { if (esperaRestauracion(espera, 'avisos_cola_restaurar', id)) continue; try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$_urlPC/api/descompletar_aviso"), body: {'id': id, ...await uuidDeCola('avisos_cola_restaurar', id)}, headers: cabeceraOperacion(await opRestaurar(id))).timeout(const Duration(seconds: 5)); if (r.statusCode == 403) { avisarSinPermisoTrabajos(tt('lbl_restaurar_aviso', 'Restaurar aviso'), motivoDeRespuesta(r.body)); ro.add(id); } else if (r.statusCode == 200) ro.add(id); } catch (e) { /* */ } }
+    List<Map<String, String>> co = []; for (var item in _colaCompletados) { if (esperaRestauracion(espera, 'avisos_cola_completados', item)) continue; try { final r = await postCompletarAviso(Uri.parse("$esquemaPC://$_urlPC/api/completar_aviso"), item, headers: cabeceraOperacion(item['op']), body: {'id': item['id'], ...camposUuid(item), 'titulo': item['titulo'], 'fecha_custom': item['fecha'], if (item['checklist'] != null) 'checklist': item['checklist']!, if (item['checklist_plantilla'] != null) 'checklist_plantilla': item['checklist_plantilla']!, if (item['materiales'] != null) 'materiales': item['materiales']!, if (item['minutos_trabajo'] != null) 'minutos_trabajo': item['minutos_trabajo']!, if (item['personas'] != null) 'personas': item['personas']!, if (item['lectura'] != null) 'lectura': item['lectura']!, if (item['lectura_uid'] != null) 'lectura_uid': item['lectura_uid']!, if (item['lectura_fecha'] != null) 'lectura_fecha': item['lectura_fecha']!, ...camposContrataEnvio(item)}).timeout(const Duration(seconds: 5)); if (r.statusCode == 403) { avisarSinPermisoTrabajos(item['titulo'] ?? tt('lbl_completar_aviso', 'Completar aviso'), motivoDeRespuesta(r.body)); co.add(item); } else if (r.statusCode == 200) co.add(item); } catch (e) { /* */ } }
 
     if (ro.isNotEmpty || co.isNotEmpty) {
       setState(() { for (var id in ro) _colaRestaurar.remove(id); for (var item in co) { _colaCompletados.remove(item); borrarFirmaLocal(item['firmaPath']); } });
@@ -4081,6 +4176,13 @@ class _TabAvisosState extends State<TabAvisos> {
         if (!mounted) return;
         setState(() => _avisos = ordenarAvisosPendientesPrimero(lista));
         await prefs.setString('avisos_cache', res.body);
+        await superponerRestaurados(prefs);
+        final crudos = json.decode(prefs.getString('avisos_cache')!) as List;
+        if (crudos.length != lista.length && mounted) {
+          final todos = crudos.map((x) => AvisoPC.fromJson(x)).toList();
+          for (var a in todos) { recalcularAviso(a, DateTime.now(), locales); }
+          setState(() => _avisos = ordenarAvisosPendientesPrimero(todos));
+        }
         // Las contratas, para el desplegable al completar
         if (!AuthService.esOperario) unawaited(ContratasCache.sincronizar(_urlPC!));
       }
@@ -4278,9 +4380,15 @@ class _TabHistorialState extends State<TabHistorial> {
   }
   Future<void> _sincronizarEdiciones() => serializarEnvioSinError(_sincronizarEdicionesEnSerie);
   Future<void> _sincronizarEdicionesEnSerie() async {
-    if (!mounted || _urlPC == null || _colaEdiciones.isEmpty) return;
+    if (!mounted || _urlPC == null) return;
+    await enviarPapelera(_urlPC!);
+    final prefs = await SharedPreferences.getInstance();
+    if (prefs.getString('historial_cola_ediciones') != null) _colaEdiciones = List<Map<String, dynamic>>.from(json.decode(prefs.getString('historial_cola_ediciones')!));
+    if (_colaEdiciones.isEmpty) return;
+    final espera = idsBloqueados(prefs);
     List<Map<String, dynamic>> ok = [];
     for (var e in _colaEdiciones) {
+      if (esperaRestauracion(espera, 'historial_cola_ediciones', e)) continue;
       try {
         var req = http.MultipartRequest('POST', Uri.parse("$esquemaPC://$_urlPC/api/editar_historial"));
         req.headers.addAll(AuthService.cabeceras());
@@ -4374,6 +4482,7 @@ class _TabHistorialState extends State<TabHistorial> {
           // trabajo ya borrado en el PC) que un simple merge nunca purgaría.
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString('historial_cache', json.encode(nuevos.map((r) => r.toJson()).toList()));
+          await superponerRestaurados(prefs);
           _actualizarAnios();
         } else {
           await _fusionarEnCacheOffline(q, nuevos, alPrincipio: true);
@@ -4699,7 +4808,8 @@ Future<void> podarHistorialCache(String ip) async {
   if (raw == null) return;
   List<Map<String, dynamic>> cache;
   try { cache = List<Map<String, dynamic>>.from(json.decode(raw)); } catch (_) { return; }
-  final quitar = cache.where((c) => c['id'] is int && !existentes.contains(c['id'])).toList();
+  // Los ids negativos son restauraciones de la papelera aún sin enviar: no se tocan
+  final quitar = cache.where((c) => c['id'] is int && c['id'] > 0 && !existentes.contains(c['id'])).toList();
   if (quitar.isEmpty) return;
   final dir = await getApplicationDocumentsDirectory();
   for (final c in quitar) {
@@ -5717,6 +5827,9 @@ class SincronizadorGlobal {
   static Future<void> _sincronizarTodo(String ip, SharedPreferences prefs,
       void Function(String, [double?]) progreso, {bool soloEnviar = false, void Function()? liberar, Completer<void>? datosListos}) async {
     final rescate = EstadoEnvio.modo == ModoEnvio.rescate;   // trabajos nuevos y completados con autor genérico
+    // 0. PAPELERA: lo restaurado primero; las demás colas esperan a tener su id real
+    await enviarPapelera(ip);
+    final espera = idsBloqueados(prefs);
     // 1. MIS REGISTROS
     final String? datosJson = prefs.getString('registros_pendientes');
     if (datosJson != null) {
@@ -5772,6 +5885,7 @@ class SincronizadorGlobal {
     }
 
     // 2. PENDIENTES PC
+    await traducirColasDePapelera(prefs);
     List<int> colaBorrados = prefs.getString('cola_borrados') != null ? List<int>.from(json.decode(prefs.getString('cola_borrados')!)) : [];
     List<Map<String, dynamic>> colaNuevos = prefs.getString('cola_nuevos') != null ? List<Map<String, dynamic>>.from(json.decode(prefs.getString('cola_nuevos')!)) : [];
     List<Map<String, dynamic>> colaEdiciones = prefs.getString('cola_ediciones') != null ? List<Map<String, dynamic>>.from(json.decode(prefs.getString('cola_ediciones')!)) : [];
@@ -5779,10 +5893,10 @@ class SincronizadorGlobal {
     List<Map<String, dynamic>> colaBorradosRef = prefs.getString('cola_borrados_ref') != null ? List<Map<String, dynamic>>.from(json.decode(prefs.getString('cola_borrados_ref')!)) : [];
     List<Map<String, dynamic>> colaRevertir = prefs.getString('cola_revertir') != null ? List<Map<String, dynamic>>.from(json.decode(prefs.getString('cola_revertir')!)) : [];
 
-    List<int> bo = []; for (var id in colaBorrados) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/eliminar_pendiente"), body: {'id': id.toString(), ...await uuidDeCola('cola_borrados', '$id')}); marcarRespuesta('cola_borrados', id, r.statusCode); if (r.statusCode == 403) { if (!rechazoRescate('cola_borrados', id)) { avisarSinPermisoTrabajos(tt('lbl_eliminar_trabajo', 'Eliminar trabajo'), motivoDeRespuesta(r.body)); bo.add(id); } } else if (r.statusCode == 200) bo.add(id); } catch(e){} }
+    List<int> bo = []; for (var id in colaBorrados) { if (esperaRestauracion(espera, 'cola_borrados', id)) continue; try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/eliminar_pendiente"), body: {'id': id.toString(), ...await uuidDeCola('cola_borrados', '$id')}); marcarRespuesta('cola_borrados', id, r.statusCode); if (r.statusCode == 403) { if (!rechazoRescate('cola_borrados', id)) { avisarSinPermisoTrabajos(tt('lbl_eliminar_trabajo', 'Eliminar trabajo'), motivoDeRespuesta(r.body)); bo.add(id); } } else if (r.statusCode == 200) bo.add(id); } catch(e){} }
     for (var id in bo) { colaBorrados.remove(id); }
 
-    List<Map<String, dynamic>> rv = []; for (var t in colaRevertir) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/revertir_pendiente"), body: {'id': t['id'].toString(), ...camposUuid(t)}, headers: cabeceraOperacion(t['op'])); marcarRespuesta('cola_revertir', t, r.statusCode); if (r.statusCode == 403) { if (!rechazoRescate('cola_revertir', t)) { avisarSinPermisoTrabajos(tt('lbl_revertir_trabajo', 'Revertir trabajo'), motivoDeRespuesta(r.body)); rv.add(t); } } else if (r.statusCode == 200) rv.add(t); } catch (e) {} }
+    List<Map<String, dynamic>> rv = []; for (var t in colaRevertir) { if (esperaRestauracion(espera, 'cola_revertir', t)) continue; try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/revertir_pendiente"), body: {'id': t['id'].toString(), ...camposUuid(t)}, headers: cabeceraOperacion(t['op'])); marcarRespuesta('cola_revertir', t, r.statusCode); if (r.statusCode == 403) { if (!rechazoRescate('cola_revertir', t)) { avisarSinPermisoTrabajos(tt('lbl_revertir_trabajo', 'Revertir trabajo'), motivoDeRespuesta(r.body)); rv.add(t); } } else if (r.statusCode == 200) rv.add(t); } catch (e) {} }
     for (var t in rv) { colaRevertir.remove(t); }
 
     int ultimoEstado = 0;
@@ -5843,13 +5957,14 @@ class SincronizadorGlobal {
     await olvidarGaleriaSubida(prefs, no);
 
     List<Map<String, dynamic>> eo = []; for (var t in colaEdiciones) {
+      if (esperaRestauracion(espera, 'cola_ediciones', t)) continue;
       if (await apiMultipart('editar_pendiente', t)) { eo.add(t); }
       else if (descartarPorNoEncontrado(ultimoEstado, t['ref']?.toString(), colaNuevos.map((n) => n['detalles']?.toString()))) { avisarEdicionPerdida(t); eo.add(t); }
     }
     for (var t in eo) { colaEdiciones.remove(t); }
     await olvidarGaleriaSubida(prefs, eo);
 
-    List<Map<String, dynamic>> so = []; for (var t in colaSalida) { if (await apiMultipart('completar_pendiente', t)) so.add(t); }
+    List<Map<String, dynamic>> so = []; for (var t in colaSalida) { if (!esperaRestauracion(espera, 'cola_salida', t) && await apiMultipart('completar_pendiente', t)) so.add(t); }
     for (var t in so) { colaSalida.remove(t); }
 
     // Borrados de pendientes creados sin conexión: por `ref`, después de agregar/editar/completar.
@@ -5867,21 +5982,24 @@ class SincronizadorGlobal {
     // 3. AVISOS (y antes, las lecturas de contadores apuntadas en las máquinas)
     await sincronizarLecturas(ip);
     List<Map<String, String>> colaCompletados = [];
+    await traducirColasDePapelera(prefs);
     String? cc = prefs.getString('avisos_cola_completados');
     if (cc != null) { colaCompletados = (json.decode(cc) as List<dynamic>).map((e) => Map<String, String>.from(e)).toList(); }
     List<String> colaRestaurar = prefs.getString('avisos_cola_restaurar') != null ? List<String>.from(json.decode(prefs.getString('avisos_cola_restaurar')!)) : [];
 
-    List<String> ro = []; for (var id in colaRestaurar) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/descompletar_aviso"), body: {'id': id, ...await uuidDeCola('avisos_cola_restaurar', id)}, headers: cabeceraOperacion(await opRestaurar(id))).timeout(const Duration(seconds: 5)); marcarRespuesta('avisos_cola_restaurar', id, r.statusCode); if (r.statusCode == 403) { if (!rechazoRescate('avisos_cola_restaurar', id)) { avisarSinPermisoTrabajos(tt('lbl_restaurar_aviso', 'Restaurar aviso'), motivoDeRespuesta(r.body)); ro.add(id); } } else if (r.statusCode == 200) ro.add(id); } catch (e) {} }
-    List<Map<String, String>> co = []; for (var item in colaCompletados) { try { final r = await postCompletarAviso(Uri.parse("$esquemaPC://$ip/api/completar_aviso"), item, headers: cabeceraOperacion(item['op']), body: {'id': item['id'], ...camposUuid(item), 'titulo': item['titulo'], 'fecha_custom': item['fecha'], if (rescate) 'autor_generico': '1', if (item['checklist'] != null) 'checklist': item['checklist']!, if (item['checklist_plantilla'] != null) 'checklist_plantilla': item['checklist_plantilla']!, if (item['materiales'] != null) 'materiales': item['materiales']!, if (item['minutos_trabajo'] != null) 'minutos_trabajo': item['minutos_trabajo']!, if (item['personas'] != null) 'personas': item['personas']!, if (item['lectura'] != null) 'lectura': item['lectura']!, if (item['lectura_uid'] != null) 'lectura_uid': item['lectura_uid']!, if (item['lectura_fecha'] != null) 'lectura_fecha': item['lectura_fecha']!, ...camposContrataEnvio(item)}).timeout(const Duration(seconds: 5)); marcarRespuesta('avisos_cola_completados', item, r.statusCode); if (r.statusCode == 403) { if (!rechazoRescate('avisos_cola_completados', item)) { avisarSinPermisoTrabajos(item['titulo'] ?? tt('lbl_completar_aviso', 'Completar aviso'), motivoDeRespuesta(r.body)); co.add(item); } } else if (r.statusCode == 200) co.add(item); } catch (e) {} }
+    List<String> ro = []; for (var id in colaRestaurar) { if (esperaRestauracion(espera, 'avisos_cola_restaurar', id)) continue; try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/descompletar_aviso"), body: {'id': id, ...await uuidDeCola('avisos_cola_restaurar', id)}, headers: cabeceraOperacion(await opRestaurar(id))).timeout(const Duration(seconds: 5)); marcarRespuesta('avisos_cola_restaurar', id, r.statusCode); if (r.statusCode == 403) { if (!rechazoRescate('avisos_cola_restaurar', id)) { avisarSinPermisoTrabajos(tt('lbl_restaurar_aviso', 'Restaurar aviso'), motivoDeRespuesta(r.body)); ro.add(id); } } else if (r.statusCode == 200) ro.add(id); } catch (e) {} }
+    List<Map<String, String>> co = []; for (var item in colaCompletados) { if (esperaRestauracion(espera, 'avisos_cola_completados', item)) continue; try { final r = await postCompletarAviso(Uri.parse("$esquemaPC://$ip/api/completar_aviso"), item, headers: cabeceraOperacion(item['op']), body: {'id': item['id'], ...camposUuid(item), 'titulo': item['titulo'], 'fecha_custom': item['fecha'], if (rescate) 'autor_generico': '1', if (item['checklist'] != null) 'checklist': item['checklist']!, if (item['checklist_plantilla'] != null) 'checklist_plantilla': item['checklist_plantilla']!, if (item['materiales'] != null) 'materiales': item['materiales']!, if (item['minutos_trabajo'] != null) 'minutos_trabajo': item['minutos_trabajo']!, if (item['personas'] != null) 'personas': item['personas']!, if (item['lectura'] != null) 'lectura': item['lectura']!, if (item['lectura_uid'] != null) 'lectura_uid': item['lectura_uid']!, if (item['lectura_fecha'] != null) 'lectura_fecha': item['lectura_fecha']!, ...camposContrataEnvio(item)}).timeout(const Duration(seconds: 5)); marcarRespuesta('avisos_cola_completados', item, r.statusCode); if (r.statusCode == 403) { if (!rechazoRescate('avisos_cola_completados', item)) { avisarSinPermisoTrabajos(item['titulo'] ?? tt('lbl_completar_aviso', 'Completar aviso'), motivoDeRespuesta(r.body)); co.add(item); } } else if (r.statusCode == 200) co.add(item); } catch (e) {} }
 
     await quitarDeColaGuardada(prefs, 'avisos_cola_completados', co);
     for (final c in co) { borrarFirmaLocal(c['firmaPath']); }
     await quitarDeColaGuardada(prefs, 'avisos_cola_restaurar', ro);
 
     // 4. HISTORIAL
+    await traducirColasDePapelera(prefs);
     List<Map<String, dynamic>> histEdiciones = prefs.getString('historial_cola_ediciones') != null ? List<Map<String, dynamic>>.from(json.decode(prefs.getString('historial_cola_ediciones')!)) : [];
     List<Map<String, dynamic>> hok = [];
     for (var e in histEdiciones) {
+      if (esperaRestauracion(espera, 'historial_cola_ediciones', e)) continue;
       try {
         var req = http.MultipartRequest('POST', Uri.parse("$esquemaPC://$ip/api/editar_historial"));
         req.headers.addAll(AuthService.cabeceras());
@@ -5907,6 +6025,9 @@ class SincronizadorGlobal {
     }
     await quitarDeColaGuardada(prefs, 'historial_cola_ediciones', hok);
     if (soloEnviar) return;   // cambio de usuario: solo se vacían las colas, no se baja nada
+    // La papelera se cruza con las colas: se baja con el cerrojo todavía cogido (después de soltarlo, la misma zona
+    // seguiría entrando en `serializarEnvio` sin pedirlo).
+    if (EstadoEnvio.modo == ModoEnvio.normal) await PapeleraCache.sincronizar(ip);
     // Fin de la fase de envío: lo que sigue (descargas y fotos) no necesita el cerrojo.
     if (EstadoEnvio.modo == ModoEnvio.normal) liberar?.call();
 
@@ -5999,6 +6120,8 @@ class SincronizadorGlobal {
       descargar('checklists', claveCacheChecklists),
       descargarHistorial(),
     ]);
+    // Encima de lo descargado, lo restaurado aún sin enviar
+    await superponerRestaurados(prefs);
     _principalesOk = principalesOk;
     // Las pestañas ya pueden enseñar los datos sin esperar a las fotos.
     datosSincronizadosNotifier.value++;

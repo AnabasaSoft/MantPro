@@ -70,6 +70,7 @@ MAX_BYTES = 56 * 1024                  # la nube rechaza registros de más de 64
 ESPACIO_UUID = _uuid.UUID("3f6c1e5a-8b7d-4c2e-9a41-5d0e7b9a2c11")
 TIPOS = ("trabajo", "pendiente", "aviso")
 CATEGORIA = {"trabajo": "trabajos", "pendiente": "pendientes", "aviso": "avisos"}
+TABLA = {"trabajo": "tareas", "pendiente": "pendientes", "aviso": "avisos_recurrentes"}
 FORMATO_FECHA = "%Y-%m-%d %H:%M:%S"
 VERSION = 1
 PREFIJO_PREVENTIVO = "Mantenimiento Preventivo: "
@@ -325,7 +326,7 @@ def _titulo_de(tipo, fila):
 
 def _instantanea(cons, tipo, id_local, extra):
     """(datos, título, sede_id local) de lo que se va a borrar, o None si ya no existe."""
-    tabla = {"trabajo": "tareas", "pendiente": "pendientes", "aviso": "avisos_recurrentes"}[tipo]
+    tabla = TABLA[tipo]
     fila = cons["mant"].execute(f"SELECT * FROM {tabla} WHERE id = ?", (id_local,)).fetchone()
     if fila is None:
         return None
@@ -581,61 +582,160 @@ def _deshacer_almacen(creados):
         con.close()
 
 
+def _caducada(fecha_borrado):
+    """¿Lleva más de `dias()` días en la papelera? (el mismo corte que la purga)."""
+    return (fecha_borrado or "") < (datetime.now() - timedelta(days=dias())).strftime(FORMATO_FECHA)
+
+
+def _fila_entrada(pid):
+    con = _con_mant()
+    try:
+        columnas = {f[1] for f in con.execute("PRAGMA table_info(papelera)")}
+        return con.execute("SELECT id, tipo, titulo, borrado_por, sede_id, datos"
+                           + (", uuid" if "uuid" in columnas else ", NULL AS uuid")
+                           + ", fecha_borrado FROM papelera WHERE id = ?", (pid,)).fetchone()
+    finally:
+        con.close()
+
+
+def _restaurar_entrada(usuario, pid):
+    """Restaura UNA entrada. Devuelve (resultado, tipo, título, id nuevo, uuid nuevo); resultado: «restaurado»,
+    «no_existe», «caducada» (y se elimina), «sin_permiso» (sin tipo ni título) o «error»."""
+    fila = _fila_entrada(pid)
+    if fila is None:
+        return "no_existe", None, "", None, None
+    tipo, titulo = fila["tipo"], fila["titulo"] or ""
+    try:
+        datos = json.loads(fila["datos"])
+    except (TypeError, ValueError):
+        datos = None
+    # El permiso ANTES que la caducidad: quien no puede con la entrada ni sabe qué es ni la purga por esta vía.
+    try:
+        with _Conexiones() as cons:
+            puede = _puede_restaurar(cons, usuario, fila, datos or {})
+    except Exception as e:      # noqa: BLE001  (una entrada rota no frena las demás)
+        print(f"Error comprobando el permiso sobre la entrada {pid} de la papelera: {e}")
+        return "error", tipo, titulo, None, None
+    if not puede:
+        return "sin_permiso", None, "", None, None
+    if _caducada(fila["fecha_borrado"]):
+        for t, tit in _eliminar_filas([pid]):
+            _auditar(None, "vaciar", t, tit, f"Caducado tras {dias()} días en la papelera")
+        return "caducada", tipo, titulo, None, None
+    if datos is None:
+        return "error", tipo, titulo, None, None
+    creados, nuevo, uuid_nuevo, alma_confirmada = [], None, None, False
+    with _Conexiones() as cons:
+        try:
+            # Lo primero que se escribe: la entrada es de quien consigue borrarla (el servidor atiende varias a la vez).
+            if cons["mant"].execute("DELETE FROM papelera WHERE id = ?", (pid,)).rowcount != 1:
+                cons["mant"].rollback()
+                return "no_existe", tipo, titulo, None, None
+            nuevo = _reinsertar(cons, tipo, datos, fila["uuid"], creados)
+            if tipo == "trabajo":
+                _recompletar_aviso(cons, datos)
+            tabla = TABLA[tipo]
+            if _tiene_uuid(cons, "mant", tabla):
+                uuid_nuevo = _clave(cons, "mant", tabla, nuevo)
+            if cons.get("alma") is not None:
+                cons["alma"].commit()
+                alma_confirmada = True
+            cons["mant"].commit()
+        except Exception as e:      # noqa: BLE001  (una entrada rota no frena las demás)
+            print(f"Error restaurando de la papelera ({pid}): {e}")
+            for c in (cons.get("mant"), cons.get("alma")):
+                if c is not None:
+                    try:
+                        c.rollback()
+                    except Exception:      # noqa: BLE001
+                        pass
+            cons.cerrar()
+            if alma_confirmada:
+                try:
+                    _deshacer_almacen(creados)
+                except Exception as e2:      # noqa: BLE001
+                    print(f"Error deshaciendo almacen.db tras fallar la restauración ({pid}): {e2}")
+            return "error", tipo, titulo, None, None
+    return "restaurado", tipo, titulo, nuevo, uuid_nuevo
+
+
+def _id_de_referencia(referencia, huella=None):
+    """El id de la entrada a la que se refiere [referencia]: el uuid de la entrada o «id:N» (lo que un móvil dejó en
+    cola sin MantPro Cloud). El número N solo no identifica nada por la nube (cada base tiene los suyos): si la fila
+    no coincide con la [huella] del móvil ({tipo, fecha_borrado, titulo}), o la papelera ya tiene uuid y no hay huella
+    (app antigua), no es ninguna. None si no hay ninguna así."""
+    con = _con_mant()
+    try:
+        con_uuid = "uuid" in {f[1] for f in con.execute("PRAGMA table_info(papelera)")}
+        if not referencia.startswith("id:"):
+            if not con_uuid:
+                return None
+            fila = con.execute("SELECT id FROM papelera WHERE uuid = ?", (referencia,)).fetchone()
+            return fila[0] if fila else None
+        try:
+            pid = int(referencia[3:])
+        except ValueError:
+            return None
+        if huella is None:
+            return None if con_uuid else pid
+        fila = con.execute("SELECT tipo, fecha_borrado, titulo FROM papelera WHERE id = ?", (pid,)).fetchone()
+    finally:
+        con.close()
+    if fila is None or not isinstance(huella, dict):
+        return None
+    iguales = (huella.get("tipo") == fila[0] and huella.get("fecha_borrado") == fila[1]
+               and (huella.get("titulo") or "") == (fila[2] or ""))
+    return pid if iguales else None
+
+
+def _ya_restaurada(usuario, referencia):
+    """¿Está ya restaurada la entrada de uuid [referencia]? (un reintento del móvil sin registro de la operación).
+    Devuelve (tipo, id, uuid) de lo restaurado, o None. Solo para administradores: la entrada ya no existe y en lo
+    restaurado no consta quién lo borró, así que a los demás no se les puede comprobar el permiso."""
+    if referencia.startswith("id:") or not _usuarios.es_admin(usuario):
+        return None
+    with _Conexiones() as cons:
+        for tipo, tabla in TABLA.items():
+            if not _tiene_uuid(cons, "mant", tabla):
+                continue
+            nuevo_uuid = _uuid_restaurado(referencia, tabla, 0)
+            fila = cons["mant"].execute(f"SELECT id FROM {sincronizacion._nombre(tabla)} WHERE uuid = ?",
+                                        (nuevo_uuid,)).fetchone()
+            if fila:
+                return tipo, fila[0], nuevo_uuid
+    return None
+
+
+def restaurar_uno(db, usuario, referencia, huella=None):
+    """Restaura la entrada [referencia] (uuid o «id:N» con su [huella]) para un móvil. Devuelve {"resultado", "tipo",
+    "uuid_nuevo", "id_nuevo"} (ver `_restaurar_entrada`). Repetirlo da «no_existe», o «restaurado» con lo mismo si
+    hay uuid y es un administrador. «sin_permiso» (ValueError) si el rol no tiene papelera."""
+    _puede_ver(usuario)
+    pid = _id_de_referencia(referencia, huella)
+    resultado, tipo, titulo, nuevo, uuid_nuevo = (_restaurar_entrada(usuario, pid) if pid is not None
+                                                  else ("no_existe", None, "", None, None))
+    if resultado == "restaurado":
+        _auditar(usuario, "recuperar", tipo, titulo)
+    elif resultado == "no_existe":
+        hecha = _ya_restaurada(usuario, referencia)
+        if hecha:
+            resultado, (tipo, nuevo, uuid_nuevo) = "restaurado", hecha
+    return {"resultado": resultado, "tipo": tipo, "uuid_nuevo": uuid_nuevo, "id_nuevo": nuevo}
+
+
 def _restaurar_sin_registro(db, usuario, ids):
     """Restaura las entradas [ids] que [usuario] puede. Devuelve (restaurados, saltados, lista de (tipo, título, id nuevo)).
     Orden: se inserta todo sin confirmar; se confirma almacen.db, y por último mantenimiento.db, en cuya misma transacción
     se borra la entrada de la papelera. Si algo falla antes, nada queda a medias (y la entrada sigue en la papelera); si
     falla esa última confirmación, se deshace lo de almacen.db. Con uuid (nube) reintentar es idempotente."""
     _puede_ver(usuario)
-    ids = [int(i) for i in ids]
     hechos, saltados = [], 0
-    for pid in ids:
-        con = _con_mant()
-        try:
-            columnas = {f[1] for f in con.execute("PRAGMA table_info(papelera)")}
-            fila = con.execute("SELECT id, tipo, titulo, borrado_por, sede_id, datos"
-                               + (", uuid" if "uuid" in columnas else ", NULL") + " FROM papelera WHERE id = ?", (pid,)).fetchone()
-        finally:
-            con.close()
-        if fila is None:
+    for pid in [int(i) for i in ids]:
+        resultado, tipo, titulo, nuevo, _uuid_nuevo = _restaurar_entrada(usuario, pid)
+        if resultado == "restaurado":
+            hechos.append((tipo, titulo, nuevo))
+        else:
             saltados += 1
-            continue
-        try:
-            datos = json.loads(fila["datos"])
-        except (TypeError, ValueError):
-            saltados += 1
-            continue
-        creados, nuevo, alma_confirmada = [], None, False
-        with _Conexiones() as cons:
-            try:
-                if not _puede_restaurar(cons, usuario, fila, datos):
-                    saltados += 1
-                    continue
-                nuevo = _reinsertar(cons, fila["tipo"], datos, fila[6], creados)
-                if fila["tipo"] == "trabajo":
-                    _recompletar_aviso(cons, datos)
-                if cons.get("alma") is not None:
-                    cons["alma"].commit()
-                    alma_confirmada = True
-                cons["mant"].execute("DELETE FROM papelera WHERE id = ?", (pid,))
-                cons["mant"].commit()
-            except Exception as e:      # noqa: BLE001  (una entrada rota no frena las demás)
-                print(f"Error restaurando de la papelera ({pid}): {e}")
-                for c in (cons.get("mant"), cons.get("alma")):
-                    if c is not None:
-                        try:
-                            c.rollback()
-                        except Exception:      # noqa: BLE001
-                            pass
-                cons.cerrar()
-                if alma_confirmada:
-                    try:
-                        _deshacer_almacen(creados)
-                    except Exception as e2:      # noqa: BLE001
-                        print(f"Error deshaciendo almacen.db tras fallar la restauración ({pid}): {e2}")
-                saltados += 1
-                continue
-        hechos.append((fila["tipo"], fila["titulo"] or "", nuevo))
     return len(hechos), saltados, hechos
 
 
@@ -646,6 +746,113 @@ def restaurar(db, usuario, ids):
     for tipo, titulo, _nuevo in hechos:
         _auditar(usuario, "recuperar", tipo, titulo)
     return n, saltados
+
+
+# ---------------------------------------------------------------- lo que ve la app del móvil
+
+def _nombre_de(cons, tabla, id_):
+    if id_ is None:
+        return None
+    f = cons["mant"].execute(f"SELECT nombre FROM {sincronizacion._nombre(tabla)} WHERE id = ?", (id_,)).fetchone()
+    return f[0] if f else None
+
+
+def _elemento_pendiente(cons, fila):
+    from . import pendientes
+    ref = {c: _id_de(cons, d, fila.get(c)) for c, d in sincronizacion.TABLAS["mant"]["pendientes"]["refs"].items()}
+    return {"titulo": fila.get("titulo"), "detalles": fila.get("detalles") or "",
+            "asignado_a": ref["asignado_a"], "asignado": fila.get("asignado_nombre") or "",
+            "prioridad": fila.get("prioridad") or "Media", "especialidad_id": ref["especialidad_id"],
+            "especialidad": _nombre_de(cons, "especialidades", ref["especialidad_id"]),
+            "checklist_id": ref["checklist_id"], "maquina_id": ref["maquina_id"],
+            "borrador": pendientes.resolver_borrador(fila.get("borrador")) if fila.get("borrador") else None,
+            "sede_id": sedes.efectiva(ref["sede_id"])}
+
+
+def _elemento_trabajo(cons, datos):
+    """Como un elemento de /api/historial: de la contrata solo id y nombre (nunca importe ni factura)."""
+    from . import fotos, maquinas
+    fila = datos.get("fila") or {}
+    maquina_id = _id_de(cons, "mant.maquinas", fila.get("maquina_id"))
+    puntos = sorted(datos.get("checklist_resultados") or [], key=lambda h: h.get("orden") or 0)
+    lista = None
+    if puntos:
+        lista = {"plantilla": puntos[0].get("plantilla") or "",
+                 "items": [{"texto": h.get("texto"), "tipo": h.get("tipo"), "unidad": h.get("unidad") or "",
+                            "minimo": h.get("minimo"), "maximo": h.get("maximo"),
+                            "desequilibrio_max": h.get("desequilibrio_max"), "punto_uid": h.get("punto_uid"),
+                            "estado": h.get("estado"), "valor": h.get("valor") or "", "nota": h.get("nota") or ""}
+                           for h in puntos]}
+    minutos = fila.get("minutos_trabajo") or 0
+    return {"sede_id": sedes.efectiva(_id_de(cons, "mant.sedes", fila.get("sede_id"))), "fecha": fila.get("fecha"),
+            **fotos.partes_movil(fila.get("descripcion") or ""), "tags": fila.get("tags"),
+            "usuario": fila.get("usuario_nombre") or "", "maquina_id": maquina_id,
+            "maquina_nombre": next((m["nombre"] for m in maquinas.listar_maquinas() if m["id"] == maquina_id), "")
+            if maquina_id else "",
+            "contrata_id": _id_de(cons, "alma.proveedores", fila.get("contrata_id")),
+            "contrata_nombre": fila.get("contrata_nombre") or "", "checklist": lista,
+            "materiales": [{"material_id": _id_de(cons, "alma.materiales", m.get("material_id")), "codigo": m.get("codigo"),
+                            "nombre": m.get("nombre"), "unidad": m.get("unidad"), "cantidad": m.get("cantidad")}
+                           for m in datos.get("materiales") or []],
+            "minutos_trabajo": minutos if minutos > 0 else None,
+            "personas": (fila.get("personas") or 1) if minutos > 0 else 1,
+            "firma": fila.get("firma"), "firma_nombre": fila.get("firma_nombre") or "",
+            "firma_motivo": fila.get("firma_motivo") or ""}
+
+
+def _elemento_aviso(cons, fila):
+    """Como un elemento de /api/avisos, sin contador (se ve tras sincronizar). None si no tiene fecha de inicio."""
+    from . import avisos, maquinas
+    ciclo = avisos.ciclo_movil(fila.get("fecha_inicio"), fila.get("frecuencia"), fila.get("duracion_dias"),
+                               fila.get("ultima_completada"))
+    if ciclo is None:
+        return None
+    ref = {c: _id_de(cons, d, fila.get(c)) for c, d in sincronizacion.TABLAS["mant"]["avisos_recurrentes"]["refs"].items()}
+    habitual = avisos.contratas_por_id().get(ref["contrata_id"], {})
+    return {"titulo": fila.get("titulo"), **ciclo,
+            "sede_id": sedes.efectiva(ref["sede_id"]), "maquina_id": ref["maquina_id"],
+            "maquina": maquinas.mapa_rutas_completas().get(ref["maquina_id"], "") if ref["maquina_id"] else "",
+            "contrata_id": habitual.get("id"), "contrata_nombre": habitual.get("nombre", ""),
+            "duracion_dias": fila.get("duracion_dias"), "asignado_a": ref["asignado_a"],
+            "asignado": fila.get("asignado_nombre") or "", "checklist_id": ref["checklist_id"], "contador": None}
+
+
+def vista_movil(cons, entrada, datos, uuid_papelera):
+    """Lo que la app necesita para enseñar la entrada [entrada] (un elemento de `listar`) y, si la restaura sin
+    conexión, reinsertarla: en «elemento», la misma forma que en la lista de la API de su tipo, con «id» nulo y el
+    uuid que tendrá al restaurarla (nulo sin MantPro Cloud). «uuid» (de la entrada) es «id:N» sin MantPro Cloud."""
+    tipo, fila = entrada["tipo"], datos.get("fila") or {}
+    if tipo == "pendiente":
+        elemento = _elemento_pendiente(cons, fila)
+    elif tipo == "trabajo":
+        elemento = _elemento_trabajo(cons, datos)
+    else:
+        elemento = _elemento_aviso(cons, fila)
+    if elemento is not None:
+        elemento = {"id": None, "uuid": _uuid_restaurado(uuid_papelera, TABLA[tipo], 0), **elemento}
+    return {"uuid": uuid_papelera or f"id:{entrada['id']}", "uuid_original": datos.get("uuid_original"),
+            "tipo": tipo, "titulo": entrada["titulo"], "fecha_borrado": entrada["fecha_borrado"],
+            "borrado_por": entrada["borrado_por"], "borrado_por_nombre": entrada["borrado_por_nombre"],
+            "dias_restantes": entrada["dias_restantes"], "elemento": elemento}
+
+
+def listar_movil(db, usuario):
+    """La papelera para la app: solo lo que [usuario] puede restaurar (un técnico, ni avisos ni trabajos con datos de
+    contrata), cada entrada como `vista_movil`. «sin_permiso» si el rol no tiene papelera."""
+    entradas = listar(db, usuario)
+    resultado = []
+    with _Conexiones() as cons:
+        for entrada in entradas:
+            fila = _fila_entrada(entrada["id"])
+            if fila is None:
+                continue
+            try:
+                datos = json.loads(fila["datos"])
+                if _puede_restaurar(cons, usuario, fila, datos):
+                    resultado.append(vista_movil(cons, entrada, datos, fila["uuid"]))
+            except Exception as e:      # noqa: BLE001  (una entrada rota no deja al móvil sin papelera)
+                print(f"Error preparando la entrada {entrada['id']} de la papelera: {e}")
+    return resultado
 
 
 # ---------------------------------------------------------------- al activar la sincronización con la nube
