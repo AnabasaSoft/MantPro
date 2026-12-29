@@ -6,6 +6,8 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 
 ## Sin publicar
 
+## 3.10.18 — 2026-12-29
+
 ### Novedades
 - **Chino simplificado (简体中文)** como décimo idioma en el PC, MantPro Web, las tres apps, la ayuda, los correos, los textos legales, la web y el README. Los PDF en chino llevan la fuente Noto Sans SC incrustada y cortan bien las líneas sin espacios, y el PC usa esa misma fuente en la interfaz, así que el chino se ve aunque el ordenador no tenga fuentes chinas instaladas. Fechas AAAA/MM/DD. El importador de Excel/CSV entiende cabeceras, prioridades, roles y baldas en chino (también «第三层»), y lee los CSV del Excel chino (GB18030).
 - **Italiano** como undécimo idioma en el PC, MantPro Web, las tres apps, la ayuda, los correos, los textos legales, la web (con direcciones en italiano) y el README. El importador de Excel/CSV entiende cabeceras, frecuencias, prioridades, roles y huecos de suelo en italiano.
