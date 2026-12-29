@@ -38,7 +38,9 @@ from ..comun import abrir_fichero_local, tt
 from ...nucleo import consumos, contratas, documentos, ficha_proveedores, maquinas, proveedores, seguridad, usuarios
 from ...nucleo.documentos import titulo_de_fichero
 
-COLOR_CADUCADO, COLOR_POR_VENCER = "#c0392b", "#e67e22"
+COLOR_CADUCADO, COLOR_POR_VENCER = contratas.COLOR_CADUCADO, contratas.COLOR_POR_VENCER
+color_vencimiento = contratas.color_vencimiento      # el estado y su color salen del núcleo (iguales en la web)
+dias_hasta = contratas.dias_hasta
 
 
 def formato_qdate():
@@ -48,35 +50,9 @@ def formato_qdate():
 
 def texto_vencimiento(dias_restantes, dias_aviso=None):
     """El estado de un documento según los días que le faltan (negativo = ya caducado): «Caducado hace 3 días»,
-    «Vence en 12 días», «Vigente»…"""
-    n = dias_restantes
-    if n < 0:
-        return tt("contrata_estado_ayer", "Caducó ayer") if n == -1 else \
-            tt("contrata_estado_caducado_n", "Caducado hace {n} días").format(n=-n)
-    if n == 0:
-        return tt("contrata_estado_hoy", "Vence hoy")
-    aviso = contratas.dias_aviso() if dias_aviso is None else dias_aviso
-    if n > aviso:
-        return tt("contrata_estado_vigente", "Vigente")
-    return tt("contrata_estado_manana", "Vence mañana") if n == 1 else tt("contrata_estado_vence_n", "Vence en {n} días").format(n=n)
-
-
-def color_vencimiento(dias_restantes, dias_aviso=None):
-    """Rojo si ha caducado, naranja si vence dentro de los días de aviso, None si está vigente."""
-    if dias_restantes < 0:
-        return COLOR_CADUCADO
-    aviso = contratas.dias_aviso() if dias_aviso is None else dias_aviso
-    return COLOR_POR_VENCER if dias_restantes <= aviso else None
-
-
-def dias_hasta(vence_iso, hoy=None):
-    """Días de [hoy] a la fecha AAAA-MM-DD (negativo = pasada); None si no hay fecha."""
-    if not vence_iso:
-        return None
-    try:
-        return (date.fromisoformat(vence_iso) - (hoy or date.today())).days
-    except ValueError:
-        return None
+    «Vence en 12 días», «Vigente»… (la regla está en el núcleo, contratas.estado_vencimiento)."""
+    clave, valores, defecto = contratas.estado_vencimiento(dias_restantes, dias_aviso)
+    return tt(clave, defecto).format(**valores)
 
 
 def _padre(por_defecto):

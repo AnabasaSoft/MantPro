@@ -546,6 +546,49 @@ def ficheros_vivos_en(carpeta):
 
 # ---------------------------------------------------------------- vencimientos
 
+COLOR_CADUCADO, COLOR_POR_VENCER = "#c0392b", "#e67e22"      # rojo y naranja (PC; la web usa sus clases CSS)
+# Estado de un documento: (clave de texto, texto en español por defecto). Lo traduce cada frontal en su idioma.
+_ESTADOS = {"contrata_estado_ayer": "Caducó ayer", "contrata_estado_caducado_n": "Caducado hace {n} días",
+            "contrata_estado_hoy": "Vence hoy", "contrata_estado_vigente": "Vigente",
+            "contrata_estado_manana": "Vence mañana", "contrata_estado_vence_n": "Vence en {n} días"}
+
+
+def dias_hasta(vence_iso, hoy=None):
+    """Días de [hoy] a la fecha AAAA-MM-DD (negativo = pasada); None si no hay fecha o no vale."""
+    if not vence_iso:
+        return None
+    try:
+        return (date.fromisoformat(vence_iso) - (hoy or date.today())).days
+    except (TypeError, ValueError):
+        return None
+
+
+def estado_vencimiento(dias, aviso=None):
+    """(clave de texto, valores, texto por defecto) del estado de un documento según los días que le faltan (negativo =
+    ya caducado): «Caducado hace 3 días», «Vence en 12 días», «Vigente»… [aviso]: días de aviso (None = el ajuste)."""
+    if dias < 0:
+        clave, valores = ("contrata_estado_ayer", {}) if dias == -1 else ("contrata_estado_caducado_n", {"n": -dias})
+    elif dias == 0:
+        clave, valores = "contrata_estado_hoy", {}
+    elif dias > (dias_aviso() if aviso is None else aviso):
+        clave, valores = "contrata_estado_vigente", {}
+    else:
+        clave, valores = ("contrata_estado_manana", {}) if dias == 1 else ("contrata_estado_vence_n", {"n": dias})
+    return clave, valores, _ESTADOS[clave]
+
+
+def nivel_vencimiento(dias, aviso=None):
+    """«caducado» si ya ha caducado, «por_vencer» si vence dentro de los días de aviso, None si está vigente."""
+    if dias < 0:
+        return "caducado"
+    return "por_vencer" if dias <= (dias_aviso() if aviso is None else aviso) else None
+
+
+def color_vencimiento(dias, aviso=None):
+    """Rojo si ha caducado, naranja si vence dentro de los días de aviso, None si está vigente."""
+    return {"caducado": COLOR_CADUCADO, "por_vencer": COLOR_POR_VENCER}.get(nivel_vencimiento(dias, aviso))
+
+
 def dias_aviso():
     """Con cuántos días de antelación avisa un documento que vence (ajuste; por defecto 30)."""
     con = _con_mant()
