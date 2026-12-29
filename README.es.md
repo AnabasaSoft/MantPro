@@ -295,7 +295,7 @@ MantPro desde el navegador, sin instalar nada, en [app.mantpro-cloud.com](https:
 - **🌍 9 idiomas** y tema oscuro o claro
 - **🛡️ Segura**: solo por HTTPS, sesiones «🌐 Web» que caducan por inactividad y que se pueden cerrar desde «Sesiones de dispositivos»; con la licencia caducada se puede consultar y exportar, pero no modificar
 - **📲 Sincronizar App (QR)** también en MantPro Web: vincula las apps con MantPro Cloud sin necesidad de PC.
-- **🔧 Contratas externas**: igual que en el PC: contratas y su documentación con vencimiento, «Hecho por contrata» al registrar, completar y editar, la tarjeta del dashboard, costes por máquina y exportaciones
+- **🔧 Contratas externas**: igual que en el PC: contratas y su documentación con vencimiento, «Hecho por contrata» al registrar, completar y editar, la tarjeta del dashboard, costes por máquina y exportaciones. Los avisos preventivos también se pueden completar como hechos por una contrata, y cada aviso puede tener su contrata habitual.
 
 ---
 

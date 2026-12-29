@@ -297,7 +297,7 @@ MantPro nabigatzailetik, ezer instalatu gabe, [app.mantpro-cloud.com](https://ap
 - **🌍 9 hizkuntza** eta gai iluna edo argia
 - **🛡️ Segurua**: HTTPS bidez bakarrik, «🌐 Web» saioak jarduerarik gabe iraungitzen dira eta «Gailuen saioak» atalean itxi daitezke; lizentzia iraungita, kontsultatu eta esportatu daiteke, baina ez aldatu
 - **📲 Sinkronizatu Appa (QR)** MantPro Webean ere: aplikazioak MantPro Cloud-ekin lotzen ditu PCrik behar gabe.
-- **🔧 Kanpoko kontratistak**: PCan bezala: kontratistak eta haien dokumentazioa iraungitze-datarekin, «Kontratistak egina» erregistratzean, osatzean eta editatzean, aginte-mahaiko txartela, makina bakoitzeko kostuak eta esportazioak
+- **🔧 Kanpoko kontratistak**: PCan bezala: kontratistak eta haien dokumentazioa iraungitze-datarekin, «Kontratistak egina» erregistratzean, osatzean eta editatzean, aginte-mahaiko txartela, makina bakoitzeko kostuak eta esportazioak. Aurreko mantentze-abisuak ere kontratista batek egindakotzat markatu daitezke, eta abisu bakoitzak bere ohiko kontratista izan dezake.
 
 ---
 

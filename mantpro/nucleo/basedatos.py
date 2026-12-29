@@ -204,14 +204,17 @@ class GestorBaseDatos:
         except: return None
 
     def agregar_aviso(self, titulo, fecha_inicio, frecuencia, duracion, asignado_a=None, asignado_nombre=None, especialidad_id=None,
-                      contador=None, sede_id=None, maquina_id=None):
+                      contador=None, sede_id=None, maquina_id=None, contrata_id=None):
         """[contador]: preventivo por contador (ver contadores.fijar_aviso), o None si es solo por fecha.
-        [sede_id]: sede del aviso (None = la principal). [maquina_id]: su máquina (opcional; con contador, la de este)."""
+        [sede_id]: sede del aviso (None = la principal). [maquina_id]: su máquina (opcional; con contador, la de este).
+        [contrata_id]: su contrata habitual (opcional)."""
         try:
             conn = self.conectar(); c = conn.cursor()
             c.execute('INSERT INTO avisos_recurrentes (titulo, fecha_inicio, frecuencia, duracion_dias, ultima_completada, asignado_a, asignado_nombre, especialidad_id, sede_id, maquina_id) VALUES (?,?,?,?,?,?,?,?,?,?)',
                       (titulo, fecha_inicio, frecuencia, duracion, "", asignado_a, asignado_nombre, especialidad_id, _sedes.guardable(sede_id), maquina_id))
             nuevo_id = c.lastrowid
+            if contrata_id is not None:
+                c.execute('UPDATE avisos_recurrentes SET contrata_id=? WHERE id=?', (contrata_id, nuevo_id))
             conn.commit(); conn.close()
             if contador:
                 try:
@@ -224,16 +227,19 @@ class GestorBaseDatos:
         except Exception: return False
 
     def actualizar_aviso(self, id_aviso, titulo, fecha_inicio, frecuencia, duracion, asignado_a=None, asignado_nombre=None, especialidad_id=None,
-                         contador=False, maquina_id=False):
+                         contador=False, maquina_id=False, contrata_id=False):
         """[contador]: False = no tocar su contador; None/{} = pasa a ser solo
         por fecha; dict = preventivo por contador (ver contadores.fijar_aviso).
-        [maquina_id]: False = no tocar su máquina; None = sin máquina; id = esa máquina (con contador, la de este)."""
+        [maquina_id]: False = no tocar su máquina; None = sin máquina; id = esa máquina (con contador, la de este).
+        [contrata_id]: su contrata habitual, igual (False = no tocarla)."""
         try:
             conn = self.conectar(); c = conn.cursor()
             c.execute('UPDATE avisos_recurrentes SET titulo=?, fecha_inicio=?, frecuencia=?, duracion_dias=?, asignado_a=?, asignado_nombre=?, especialidad_id=? WHERE id=?',
                       (titulo, fecha_inicio, frecuencia, duracion, asignado_a, asignado_nombre, especialidad_id, id_aviso))
             if maquina_id is not False:
                 c.execute('UPDATE avisos_recurrentes SET maquina_id=? WHERE id=?', (maquina_id, id_aviso))
+            if contrata_id is not False:
+                c.execute('UPDATE avisos_recurrentes SET contrata_id=? WHERE id=?', (contrata_id, id_aviso))
             conn.commit(); conn.close()
             if contador is not False:
                 contadores.fijar_aviso(id_aviso, contador)
@@ -497,11 +503,15 @@ def _foto_aviso(db, i):
             "asignado": a[7] or "", "especialidad": _nombre_especialidad(a[8])}
     try:
         con = db.conectar()
-        fila = con.execute("SELECT maquina_id FROM avisos_recurrentes WHERE id=?", (i,)).fetchone()
+        fila = con.execute("SELECT maquina_id, contrata_id FROM avisos_recurrentes WHERE id=?", (i,)).fetchone()
         con.close()
     except Exception:
         fila = None
     foto["maquina"] = maquinas.mapa_rutas_completas().get(fila[0], "") if fila and fila[0] else ""
+    foto["contrata"] = ""
+    if fila and fila[1]:
+        from . import proveedores
+        foto["contrata"] = (proveedores.obtener_proveedor(fila[1]) or {}).get("nombre", "")
     cfg = contadores.estados_avisos().get(i)
     if cfg:
         u = cfg["unidad"]
@@ -515,7 +525,7 @@ def _foto_aviso(db, i):
 
 _ETIQ_AVISO = {"titulo": "Título", "inicio": "Fecha de inicio", "frecuencia": "Frecuencia", "margen": "Días de margen",
                "asignado": "Asignado a", "especialidad": "Especialidad", "maquina": "Máquina", "contador": "Contador",
-               "cada": "Cada", "antelacion": "Avisar antes", "primera": "Primera vez a"}
+               "cada": "Cada", "antelacion": "Avisar antes", "primera": "Primera vez a", "contrata": "Contrata habitual"}
 
 
 def _envolver_edicion(nombre_metodo, foto, etiquetas, categoria, accion="editar"):

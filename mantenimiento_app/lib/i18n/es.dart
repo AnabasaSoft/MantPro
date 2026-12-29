@@ -83,6 +83,7 @@ const Map<String, String> traduccionesEs = {
     "contrata_borrada": "{nombre} (ya no disponible)",
     "contrata_aviso_caducada": "⚠ Esta contrata tiene documentación caducada. Puedes asignarla igualmente.",
     "contrata_ver": "Contrata: {nombre}",
+    "aviso_a_cargo_de": "A cargo de: {x}",
     "prioridad_baja": "Baja",
     "prioridad_media": "Media",
     "prioridad_alta": "Alta",

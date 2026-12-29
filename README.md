@@ -292,7 +292,7 @@ MantPro from the browser, nothing to install, at [app.mantpro-cloud.com](https:/
 - **🌍 9 languages** and dark or light theme
 - **🛡️ Secure**: HTTPS only, «🌐 Web» sessions that expire after inactivity and can be closed from «Device sessions»; with an expired licence you can view and export, but not modify
 - **📲 Sync App (QR)** also in MantPro Web: links the apps with MantPro Cloud without needing a PC.
-- **🔧 External contractors**: the same as on the PC: contractors and their documentation with expiry dates, "Done by contractor" when logging, completing and editing, the dashboard card, costs per machine and exports
+- **🔧 External contractors**: the same as on the PC: contractors and their documentation with expiry dates, "Done by contractor" when logging, completing and editing, the dashboard card, costs per machine and exports. Preventive alerts can also be completed as done by a contractor, and each alert can have its usual contractor.
 
 ---
 

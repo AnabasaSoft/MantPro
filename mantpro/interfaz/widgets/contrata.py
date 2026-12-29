@@ -65,6 +65,20 @@ def texto_importe(valor):
     return "" if valor is None else f"{float(valor):.2f}".replace(".", ",")
 
 
+def llenar_combo_habitual(combo, actual=None):
+    """El desplegable «Contrata habitual» de un aviso: «Ninguna» y las contratas, con [actual] elegida (si ya no está
+    disponible se muestra así, para no quitarla sin querer)."""
+    combo.clear()
+    combo.addItem(tt("contrata_ninguna", "Ninguna"), None)
+    for c in proveedores.contratas_para_elegir():
+        texto = c["nombre"] + (f" — {c['especialidad']}" if c.get("especialidad") else "")
+        combo.addItem(("⚠ " if c["caducada"] else "") + texto, c["id"])
+    if actual is not None and combo.findData(actual) < 0:
+        nombre = (proveedores.obtener_proveedor(actual) or {}).get("nombre") or str(actual)
+        combo.addItem(tt("contrata_borrada", "{nombre} (ya no disponible)").format(nombre=nombre), actual)
+    combo.setCurrentIndex(max(0, combo.findData(actual)))
+
+
 class CampoContrata(QWidget):
     """[db]: la base de datos (para listar los adjuntos de un trabajo existente). [tarea_id]: el trabajo que se edita
     (None en uno nuevo). [contrata]: lo que ya tiene el trabajo (`contratas.de_tarea`)."""

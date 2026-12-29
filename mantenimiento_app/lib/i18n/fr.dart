@@ -104,6 +104,7 @@ const Map<String, String> traduccionesFr = {
   "contrata_borrada": "{nombre} (plus disponible)",
   "contrata_aviso_caducada": "⚠ Ce sous-traitant a des documents périmés. Vous pouvez quand même l'attribuer.",
   "contrata_ver": "Sous-traitant : {nombre}",
+  "aviso_a_cargo_de": "Confié à : {x}",
   "prioridad_baja": "Basse",
   "prioridad_media": "Moyenne",
   "prioridad_alta": "Haute",

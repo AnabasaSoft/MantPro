@@ -295,7 +295,7 @@ O MantPro pelo navegador, sem instalar nada, em [app.mantpro-cloud.com](https://
 - **🌍 9 idiomas** e tema escuro ou claro
 - **🛡️ Seguro**: só por HTTPS, sessões «🌐 Web» que expiram por inatividade e podem ser encerradas em «Sessões de dispositivos»; com a licença expirada é possível consultar e exportar, mas não modificar
 - **📲 Sincronizar App (QR)** também no MantPro Web: vincula os aplicativos ao MantPro Cloud sem precisar de PC.
-- **🔧 Terceirizadas**: igual ao PC: terceirizadas e sua documentação com validade, «Feito por terceirizada» ao registrar, concluir e editar, o cartão do painel, custos por máquina e exportações
+- **🔧 Terceirizadas**: igual ao PC: terceirizadas e sua documentação com validade, «Feito por terceirizada» ao registrar, concluir e editar, o cartão do painel, custos por máquina e exportações. Os avisos preventivos também podem ser concluídos como feitos por uma terceirizada, e cada aviso pode ter a sua terceirizada habitual.
 
 ---
 

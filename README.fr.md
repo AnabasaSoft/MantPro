@@ -296,7 +296,7 @@ MantPro depuis le navigateur, sans rien installer, sur [app.mantpro-cloud.com](h
 - **🌍 9 langues** et thème sombre ou clair
 - **🛡️ Sécurisé** : uniquement en HTTPS, sessions « 🌐 Web » qui expirent après une période d'inactivité et peuvent être fermées depuis « Sessions des appareils » ; avec une licence expirée, on peut consulter et exporter, mais pas modifier
 - **📲 Synchroniser l'app (QR)** aussi dans MantPro Web : relie les applications à MantPro Cloud sans PC.
-- **🔧 Sous-traitants**: comme sur le PC : sous-traitants et leur documentation avec date d'expiration, « Réalisé par un sous-traitant » en enregistrant, en terminant et en modifiant, la carte du tableau de bord, coûts par machine et exports
+- **🔧 Sous-traitants**: comme sur le PC : sous-traitants et leur documentation avec date d'expiration, « Réalisé par un sous-traitant » en enregistrant, en terminant et en modifiant, la carte du tableau de bord, coûts par machine et exports. Les rappels préventifs peuvent aussi être terminés comme réalisés par un sous-traitant, et chaque rappel peut avoir son sous-traitant habituel.
 
 ---
 

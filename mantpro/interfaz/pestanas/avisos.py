@@ -31,9 +31,10 @@ from ...idiomas import t
 from ..comun import tt, combo_frecuencias
 from ..dialogos.trabajos import AvisoEditDialog
 from ..widgets.selector_maquinas import SelectorMaquinas, texto_error_aviso
+from ..widgets.contrata import CampoContrata, llenar_combo_habitual
 from ..widgets.deshacer import avisar_error_borrado, mostrar_deshacer, texto_confirmar
 from ..dialogos.firma import firma_para_cierre
-from ...nucleo import usuarios, checklists, contadores, sedes
+from ...nucleo import usuarios, checklists, contadores, proveedores, sedes
 from ...nucleo import avisos as avisos_nucleo
 from ..dialogos.contadores import CamposContadorAviso, pedir_lectura
 from ..dialogos.checklists import llenar_combo_plantillas, rellenar_para
@@ -81,14 +82,16 @@ class PestanaAvisos:
         f.addWidget(QLabel(tt("usuarios_col_especialidad", "Especialidad") + ":"), 3, 0); f.addWidget(self.in_av_especialidad, 3, 1, 1, 3)
         self.in_av_checklist = QComboBox(); llenar_combo_plantillas(self.in_av_checklist)
         f.addWidget(QLabel(tt("lbl_checklist", "Lista de comprobación") + ":"), 4, 0); f.addWidget(self.in_av_checklist, 4, 1, 1, 3)
+        self.in_av_contrata = QComboBox(); llenar_combo_habitual(self.in_av_contrata)
+        f.addWidget(QLabel(tt("aviso_lbl_contrata_habitual", "Contrata habitual") + ":"), 5, 0); f.addWidget(self.in_av_contrata, 5, 1, 1, 3)
         # Máquinas: ninguna, una o varias (con varias se crea un aviso por máquina)
         self.in_av_maquinas = SelectorMaquinas(); self.in_av_maquinas.cargar(self.sede_filtro())
-        f.addWidget(QLabel(tt("lbl_aviso_maquinas", "🛠️ Máquinas:")), 5, 0); f.addWidget(self.in_av_maquinas, 5, 1, 1, 3)
+        f.addWidget(QLabel(tt("lbl_aviso_maquinas", "🛠️ Máquinas:")), 6, 0); f.addWidget(self.in_av_maquinas, 6, 1, 1, 3)
         self.in_av_contador = CamposContadorAviso(g)
-        f.addWidget(self.in_av_contador, 6, 0, 1, 4)
+        f.addWidget(self.in_av_contador, 7, 0, 1, 4)
         # Con contador, el aviso es de la máquina del contador: el selector se bloquea en ella
         self.in_av_contador.maquina_cambiada.connect(lambda: self.in_av_maquinas.bloquear(self.in_av_contador.maquina_id()))
-        b = QPushButton(t("btn_anadir_aviso")); b.clicked.connect(self.add_aviso); f.addWidget(b, 7, 0, 1, 4); g.setLayout(f); l.addWidget(g)
+        b = QPushButton(t("btn_anadir_aviso")); b.clicked.connect(self.add_aviso); f.addWidget(b, 8, 0, 1, 4); g.setLayout(f); l.addWidget(g)
         self.grupo_crear_aviso = g
         bl = QHBoxLayout()
         self.btn_editar_aviso = QPushButton(t("btn_editar_seleccionado"), clicked=self.edit_aviso); bl.addWidget(self.btn_editar_aviso)
@@ -109,7 +112,8 @@ class PestanaAvisos:
             # Lo mismo que hace MantPro Web (nucleo/avisos.py): con varias máquinas, un aviso por cada una
             nuevos = avisos_nucleo.crear_varios(self.db, usuarios.SESION_ACTUAL, ids_maquinas, tit, i, f, dur, uid,
                                                 especialidad_id, self.in_av_checklist.currentData(),
-                                                contador=self.in_av_contador.config(), sede=self.sede_filtro())
+                                                contador=self.in_av_contador.config(), sede=self.sede_filtro(),
+                                                contrata_id=self.in_av_contrata.currentData())
         except ValueError as e:
             nuevos = []
             texto = texto_error_aviso(str(e))
@@ -117,6 +121,7 @@ class PestanaAvisos:
                 QMessageBox.warning(self, t("lbl_crear_nuevo_aviso"), texto)
         if nuevos:
             self.in_av_t.clear(); self.in_av_contador.setChecked(False); self.in_av_maquinas.poner([])
+            self.in_av_contrata.setCurrentIndex(0)
             self.refresh_avisos(); self.update_calendar_list()
             if len(nuevos) > 1:
                 QMessageBox.information(self, t("lbl_crear_nuevo_aviso"),
@@ -131,7 +136,8 @@ class PestanaAvisos:
         tit, i, f, dur, uid, _nombre, especialidad = dlg.get_data()
         try:
             avisos_nucleo.crear(self.db, usuarios.SESION_ACTUAL, tit, i, f, dur, uid, especialidad, dlg.checklist_id(),
-                                contador=dlg.contador(), sede=dlg.sede_elegida(), maquina_id=dlg.maquina())
+                                contador=dlg.contador(), sede=dlg.sede_elegida(), maquina_id=dlg.maquina(),
+                                contrata_id=dlg.contrata_habitual())
         except ValueError as e:
             texto = texto_error_aviso(str(e))
             if texto:
@@ -154,13 +160,15 @@ class PestanaAvisos:
                                   checklist_id=checklists.checklist_de("aviso", id_aviso),
                                   contador=contadores.config_aviso(id_aviso),
                                   sede_id=sedes.sede_de("avisos_recurrentes", id_aviso),
-                                  maquina_id=avisos_nucleo.maquina_de(id_aviso))
+                                  maquina_id=avisos_nucleo.maquina_de(id_aviso),
+                                  contrata_id=avisos_nucleo.contrata_de(id_aviso))
             if dlg.exec():
                 new_t, new_i, new_f, new_d, new_uid, _nombre, new_especialidad = dlg.get_data()
                 try:
                     avisos_nucleo.editar(self.db, usuarios.SESION_ACTUAL, id_aviso, new_t, new_i, new_f, new_d, new_uid,
                                          new_especialidad, checklist_id=dlg.checklist_id(), contador=dlg.contador(),
-                                         sede_id=dlg.sede_elegida(), maquina_id=dlg.maquina())
+                                         sede_id=dlg.sede_elegida(), maquina_id=dlg.maquina(),
+                                         contrata_id=dlg.contrata_habitual())
                 except ValueError as e:
                     texto = texto_error_aviso(str(e))
                     if texto:
@@ -180,6 +188,9 @@ class PestanaAvisos:
             llenar_combo_plantillas(self.in_av_checklist, self.in_av_checklist.currentData())
         if hasattr(self, 'in_av_contador') and not self.in_av_contador.isChecked():
             self.in_av_contador._llenar(None)   # por si hay contadores nuevos
+        if hasattr(self, 'in_av_contrata'):      # por si hay contratas nuevas o borradas
+            elegida = self.in_av_contrata.currentData()
+            llenar_combo_habitual(self.in_av_contrata, elegida if elegida and proveedores.es_contrata(elegida) else None)
         if hasattr(self, 'in_av_maquinas'):
             self.in_av_maquinas.cargar(self.sede_filtro())   # las máquinas de la sede que se ve
         filas = avisos_nucleo.lista(self.db, usuarios.SESION_ACTUAL, sede=self.sede_filtro())
@@ -196,8 +207,9 @@ class PestanaAvisos:
             cl.addWidget(chk)
             self.table_avisos.setCellWidget(r, 0, cw)
 
-            linea_maquina = avisos_nucleo.texto_maquina(f)      # «🛠️ Padre > Hija» bajo el título
-            item_t = QTableWidgetItem(avisos_nucleo.titulo_en_tabla(f) + ("\n" + linea_maquina if linea_maquina else ""))
+            # Bajo el título: «🛠️ Padre > Hija» y «A cargo de: X»
+            lineas = [x for x in (avisos_nucleo.texto_maquina(f), avisos_nucleo.texto_contrata(f)) if x]
+            item_t = QTableWidgetItem("\n".join([avisos_nucleo.titulo_en_tabla(f)] + lineas))
             item_t.setData(Qt.ItemDataRole.UserRole, aid)
             if f["lista"]: item_t.setToolTip("☑️ " + f["lista"])
             self.table_avisos.setItem(r, 1, item_t)
@@ -211,14 +223,15 @@ class PestanaAvisos:
             item_estado.setForeground(QColor(color))
             self.table_avisos.setItem(r, 4, item_estado)
             self.table_avisos.setItem(r, 5, QTableWidgetItem(f["asignado_nombre"] or tt("lbl_sin_asignar", "Sin asignar")))
-            if linea_maquina: self.table_avisos.resizeRowToContents(r)
+            if lineas: self.table_avisos.resizeRowToContents(r)
         if hasattr(self, 'tabla_avisos_maquina'):
             self.refrescar_avisos_maquina()       # la pestaña Avisos de Máquinas enseña lo mismo
 
-    def tog_aviso(self, id_aviso, estado, titulo):
+    def tog_aviso(self, id_aviso, estado, titulo, por_contrata=False):
         """La casilla de la tabla: marcarla apunta el preventivo de hoy en el historial (antes, la lista de
         comprobación y la lectura del contador, si tiene); desmarcarla lo deshace. Lo hace el núcleo
-        (nucleo/avisos.py), igual que MantPro Web y la app MantPro."""
+        (nucleo/avisos.py), igual que MantPro Web y la app MantPro. Con contrata habitual (o desde «Completar por
+        contrata…», [por_contrata]) se pregunta antes quién lo ha hecho."""
         if estado:
             # Con lista de comprobación: se rellena antes de completarlo; si se cancela, el aviso queda como estaba.
             clave_borrador = checklists.clave_borrador("aviso", id_aviso)
@@ -238,6 +251,14 @@ class PestanaAvisos:
                 if not ok:
                     self.refresh_avisos()
                     return
+            habitual = avisos_nucleo.contratas_habituales().get(id_aviso)
+            campo, contrata_kw = None, {}
+            if por_contrata or habitual:
+                campo = self._pedir_contrata_aviso(titulo, habitual["id"] if habitual else None)
+                if campo is None:
+                    self.refresh_avisos()
+                    return
+                contrata_kw = campo.kw(mantener=avisos_nucleo.MANTENER)
             # Si la sede del aviso pide firma del cliente, se recoge antes de apuntarlo en el historial
             firma_kw = firma_para_cierre(self, sedes.sede_de("avisos_recurrentes", id_aviso), titulo, self.carpeta_fotos)
             if firma_kw is None:
@@ -245,11 +266,20 @@ class PestanaAvisos:
                 return
             # Con la fecha real de HOY (no la que tocaba): el siguiente ciclo se cuenta desde cuándo se ha hecho
             try:
-                avisos_nucleo.completar(self.db, usuarios.SESION_ACTUAL, id_aviso, lista=lista if lista[0] else None,
-                                        valor_lectura=lectura, **firma_kw)
+                tarea_id = avisos_nucleo.completar(self.db, usuarios.SESION_ACTUAL, id_aviso,
+                                                   lista=lista if lista[0] else None, valor_lectura=lectura,
+                                                   **firma_kw, **contrata_kw)
+                if campo is not None:
+                    campo.aplicar_adjuntos(tarea_id)
                 self.statusBar().showMessage(t("msg_guardado_historial").format(titulo=titulo), 3000)
             except ValueError as e:
-                print(f"No se ha podido completar el aviso: {e}")
+                from ...nucleo import contratas
+                if str(e) in contratas.TEXTOS:
+                    QMessageBox.warning(self, t("aviso"), contratas.texto_error(str(e)))
+                elif str(e) in ("solo_tus_trabajos", "pendiente_de_otro"):
+                    QMessageBox.information(self, t("aviso"), t("msg_solo_tus_registros"))
+                else:                                 # código sin texto propio: mensaje traducido + el código
+                    QMessageBox.critical(self, t("title_error"), t("msg_aviso_no_completado").format(codigo=str(e)))
         else:
             try:
                 avisos_nucleo.descompletar(self.db, usuarios.SESION_ACTUAL, id_aviso)
@@ -270,6 +300,24 @@ class PestanaAvisos:
         self.refresh_history()
         self.refresh_dashboard()
 
+    def _pedir_contrata_aviso(self, titulo, preseleccion):
+        """El diálogo «Hecho por contrata» al completar un aviso. Devuelve su CampoContrata (con lo elegido), o None
+        si se cancela."""
+        dlg = QDialog(self)
+        dlg.setWindowTitle(titulo)
+        lay = QVBoxLayout(dlg)
+        campo = CampoContrata(dlg, self.db)
+        campo.preseleccionar(preseleccion)
+        lay.addWidget(campo)
+        caja = QDialogButtonBox(QDialogButtonBox.StandardButton.Ok | QDialogButtonBox.StandardButton.Cancel)
+        caja.button(QDialogButtonBox.StandardButton.Ok).setText(t("btn_aceptar"))
+        caja.button(QDialogButtonBox.StandardButton.Cancel).setText(t("btn_cancelar"))
+        caja.accepted.connect(lambda: campo.validar(dlg) and dlg.accept())
+        caja.rejected.connect(dlg.reject)
+        lay.addWidget(caja)
+        dlg.resize(560, dlg.sizeHint().height())
+        return campo if dlg.exec() == QDialog.DialogCode.Accepted else None
+
     def del_aviso(self):
         if not usuarios.es_admin(): return
         seleccion = self.table_avisos.selectionModel().selectedRows()
@@ -279,8 +327,8 @@ class PestanaAvisos:
         self._borrar_avisos_masivo(ids)
 
     def _menu_contextual_avisos(self, pos):
-        """Menú con clic derecho sobre la tabla de avisos: eliminar o asignar a un trabajador."""
-        if not usuarios.es_admin(): return
+        """Menú con clic derecho sobre la tabla de avisos: completar por contrata (cualquiera que pueda completarlo) y,
+        solo el administrador, asignar a un trabajador o eliminar."""
         # Si se hace clic derecho directamente (sin haber seleccionado antes con
         # el izquierdo), seleccionamos la fila bajo el cursor para no dejar el
         # menú sin acciones sobre las que actuar.
@@ -295,6 +343,21 @@ class PestanaAvisos:
         n = len(ids)
 
         menu = QMenu(self)
+        menu.setToolTipsVisible(True)
+        # Solo con un aviso elegido que toque y sin hacer, y si hay alguna contrata
+        fila = next((x for x in avisos_nucleo.lista(self.db, usuarios.SESION_ACTUAL, sede=self.sede_filtro())
+                     if n == 1 and x["id"] == ids[0]), None)
+        por_contrata = bool(fila and fila["activo"] and not fila["completado"] and proveedores.contratas_para_elegir())
+        if por_contrata:
+            accion = menu.addAction(tt("aviso_ctx_completar_contrata", "🔧 Completar por contrata…"),
+                                    lambda: self.tog_aviso(fila["id"], True, fila["titulo"], por_contrata=True))
+            accion.setToolTip(tt("aviso_tt_completar_contrata", "Marca el aviso como hecho e indica qué empresa externa lo ha hecho."))
+        if not usuarios.es_admin():
+            if por_contrata:
+                menu.exec(self.table_avisos.viewport().mapToGlobal(pos))
+            return
+        if por_contrata:
+            menu.addSeparator()
         texto_asignar = tt("ctx_asignar_avisos", "👤 Asignar a...") if n == 1 else \
                          tt("ctx_asignar_avisos_n", "👤 Asignar a... ({n} avisos)").format(n=n)
         menu.addAction(texto_asignar, lambda: self._asignar_avisos_masivo(ids))

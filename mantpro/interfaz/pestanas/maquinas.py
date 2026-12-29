@@ -216,7 +216,8 @@ class PestanaMaquinas:
             clave, color, _ = avisos_nucleo.ESTADOS[f["estado"]]
             reloj = "⏰ " if f["estado"] in ("ATRASADO", "PENDIENTE") else ""
             item_e = QTableWidgetItem(reloj + t(clave)); item_e.setForeground(QColor(color))
-            item_t = QTableWidgetItem(avisos_nucleo.titulo_en_tabla(f)); item_t.setData(Qt.ItemDataRole.UserRole, f["id"])
+            linea_contrata = avisos_nucleo.texto_contrata(f)      # «A cargo de: X» bajo el título
+            item_t = QTableWidgetItem("\n".join(x for x in (avisos_nucleo.titulo_en_tabla(f), linea_contrata) if x)); item_t.setData(Qt.ItemDataRole.UserRole, f["id"])
             item_f = QTableWidgetItem(f["texto_frecuencia"])
             # solo por contador: la lectura a la que toca (o «sin lecturas»), como la tabla de Avisos; no una fecha inventada
             item_p = QTableWidgetItem(f["rango"] if (f["contador"] and f["contador"]["solo_contador"])
@@ -224,6 +225,7 @@ class PestanaMaquinas:
             item_a = QTableWidgetItem(f["asignado_nombre"] or tt("lbl_sin_asignar", "Sin asignar"))
             for col, it in enumerate((item_e, item_t, item_f, item_p, item_a)):
                 self.tabla_avisos_maquina.setItem(r, col, it)
+            if linea_contrata: self.tabla_avisos_maquina.resizeRowToContents(r)
 
     def _aviso_maquina_seleccionado(self):
         fila = self.tabla_avisos_maquina.currentRow()

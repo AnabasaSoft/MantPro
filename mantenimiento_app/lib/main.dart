@@ -2144,11 +2144,17 @@ class AvisoPC {
   /// id y ruta «Padre > Hija».
   int? maquinaId;
   String? maquina;
-  AvisoPC({this.maquinaId, this.maquina, this.uuid, required this.id, required this.titulo, required this.frecuencia, required this.rango, required this.estado, required this.color, this.rawInicio, this.rawFin, this.fechaInicioRaw, this.ultimaCompletada, this.duracionDias = 0, this.checklistId, this.contador, this.sedeId});
+  /// Contrata habitual («A cargo de»; null/"" = sin ella, o PC antiguo que no la manda).
+  int? contrataId;
+  String? contrataNombre, contrataUuid;
+  AvisoPC({this.contrataId, this.contrataNombre, this.contrataUuid, this.maquinaId, this.maquina, this.uuid, required this.id, required this.titulo, required this.frecuencia, required this.rango, required this.estado, required this.color, this.rawInicio, this.rawFin, this.fechaInicioRaw, this.ultimaCompletada, this.duracionDias = 0, this.checklistId, this.contador, this.sedeId});
   factory AvisoPC.fromJson(Map<String, dynamic> json) => AvisoPC(id: json['id'], titulo: json['titulo'], frecuencia: json['frecuencia'], rango: json['rango'], estado: json['estado'], color: json['color'], rawInicio: json['raw_inicio'], rawFin: json['raw_fin'], fechaInicioRaw: json['fecha_inicio_raw'], ultimaCompletada: json['ultima_completada'], duracionDias: json['duracion_dias'] ?? 0, checklistId: json['checklist_id'],
       contador: json['contador'] is Map ? Map<String, dynamic>.from(json['contador']) : null, sedeId: json['sede_id'], uuid: json['uuid'] as String?,
       maquinaId: json['maquina_id'] is int ? json['maquina_id'] as int : null,
-      maquina: json['maquina'] is String ? json['maquina'] as String : null);
+      maquina: json['maquina'] is String ? json['maquina'] as String : null,
+      contrataId: json['contrata_id'] is int ? json['contrata_id'] as int : null,
+      contrataNombre: json['contrata_nombre'] is String ? json['contrata_nombre'] as String : null,
+      contrataUuid: json['contrata_id_uuid'] is String ? json['contrata_id_uuid'] as String : null);
 }
 
 /// Estado y color con que se enseña un aviso: los de su ciclo, o, si está en la
@@ -2174,6 +2180,26 @@ Widget conMaquinaAviso(AvisoPC a, Widget subtitulo) {
       Icon(Icons.precision_manufacturing, size: 14, color: Colors.blueGrey, semanticLabel: t('lbl_maquina')),
       const SizedBox(width: 4),
       Flexible(child: Text(ruta, style: const TextStyle(fontSize: 12, color: Colors.blueGrey))),
+    ])),
+  ]);
+}
+
+/// «A cargo de: X» (la contrata habitual del aviso), o null si no tiene.
+String? textoContrataAviso(AvisoPC a) {
+  final nombre = (a.contrataNombre ?? '').trim();
+  return nombre.isEmpty ? null : t("aviso_a_cargo_de").replaceAll('{x}', nombre);
+}
+
+/// [subtitulo] con, debajo, la línea «A cargo de: X»; sin contrata habitual, tal cual.
+Widget conContrataAviso(AvisoPC a, Widget subtitulo) {
+  final texto = textoContrataAviso(a);
+  if (texto == null) return subtitulo;
+  return Column(crossAxisAlignment: CrossAxisAlignment.start, children: [
+    subtitulo,
+    Padding(padding: const EdgeInsets.only(top: 2), child: Row(children: [
+      const Icon(Icons.handyman, size: 14, color: Colors.blueGrey),
+      const SizedBox(width: 4),
+      Flexible(child: Text(texto, style: const TextStyle(fontSize: 12, color: Colors.blueGrey))),
     ])),
   ]);
 }
@@ -4020,7 +4046,7 @@ class _TabAvisosState extends State<TabAvisos> {
 
     await sincronizarLecturas(_urlPC!);
     List<String> ro = []; for (var id in _colaRestaurar) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$_urlPC/api/descompletar_aviso"), body: {'id': id, ...await uuidDeCola('avisos_cola_restaurar', id)}, headers: cabeceraOperacion(await opRestaurar(id))).timeout(const Duration(seconds: 5)); if (r.statusCode == 403) { avisarSinPermisoTrabajos(tt('lbl_restaurar_aviso', 'Restaurar aviso'), motivoDeRespuesta(r.body)); ro.add(id); } else if (r.statusCode == 200) ro.add(id); } catch (e) { /* */ } }
-    List<Map<String, String>> co = []; for (var item in _colaCompletados) { try { final r = await postCompletarAviso(Uri.parse("$esquemaPC://$_urlPC/api/completar_aviso"), item, headers: cabeceraOperacion(item['op']), body: {'id': item['id'], ...camposUuid(item), 'titulo': item['titulo'], 'fecha_custom': item['fecha'], if (item['checklist'] != null) 'checklist': item['checklist']!, if (item['checklist_plantilla'] != null) 'checklist_plantilla': item['checklist_plantilla']!, if (item['materiales'] != null) 'materiales': item['materiales']!, if (item['minutos_trabajo'] != null) 'minutos_trabajo': item['minutos_trabajo']!, if (item['personas'] != null) 'personas': item['personas']!, if (item['lectura'] != null) 'lectura': item['lectura']!, if (item['lectura_uid'] != null) 'lectura_uid': item['lectura_uid']!, if (item['lectura_fecha'] != null) 'lectura_fecha': item['lectura_fecha']!}).timeout(const Duration(seconds: 5)); if (r.statusCode == 403) { avisarSinPermisoTrabajos(item['titulo'] ?? tt('lbl_completar_aviso', 'Completar aviso'), motivoDeRespuesta(r.body)); co.add(item); } else if (r.statusCode == 200) co.add(item); } catch (e) { /* */ } }
+    List<Map<String, String>> co = []; for (var item in _colaCompletados) { try { final r = await postCompletarAviso(Uri.parse("$esquemaPC://$_urlPC/api/completar_aviso"), item, headers: cabeceraOperacion(item['op']), body: {'id': item['id'], ...camposUuid(item), 'titulo': item['titulo'], 'fecha_custom': item['fecha'], if (item['checklist'] != null) 'checklist': item['checklist']!, if (item['checklist_plantilla'] != null) 'checklist_plantilla': item['checklist_plantilla']!, if (item['materiales'] != null) 'materiales': item['materiales']!, if (item['minutos_trabajo'] != null) 'minutos_trabajo': item['minutos_trabajo']!, if (item['personas'] != null) 'personas': item['personas']!, if (item['lectura'] != null) 'lectura': item['lectura']!, if (item['lectura_uid'] != null) 'lectura_uid': item['lectura_uid']!, if (item['lectura_fecha'] != null) 'lectura_fecha': item['lectura_fecha']!, ...camposContrataEnvio(item)}).timeout(const Duration(seconds: 5)); if (r.statusCode == 403) { avisarSinPermisoTrabajos(item['titulo'] ?? tt('lbl_completar_aviso', 'Completar aviso'), motivoDeRespuesta(r.body)); co.add(item); } else if (r.statusCode == 200) co.add(item); } catch (e) { /* */ } }
 
     if (ro.isNotEmpty || co.isNotEmpty) {
       setState(() { for (var id in ro) _colaRestaurar.remove(id); for (var item in co) { _colaCompletados.remove(item); borrarFirmaLocal(item['firmaPath']); } });
@@ -4055,6 +4081,8 @@ class _TabAvisosState extends State<TabAvisos> {
         if (!mounted) return;
         setState(() => _avisos = ordenarAvisosPendientesPrimero(lista));
         await prefs.setString('avisos_cache', res.body);
+        // Las contratas, para el desplegable al completar
+        if (!AuthService.esOperario) unawaited(ContratasCache.sincronizar(_urlPC!));
       }
     } catch (e) { /* */ } finally {
       evaluarNotificacionesAvisos();
@@ -4081,13 +4109,34 @@ class _TabAvisosState extends State<TabAvisos> {
     final contador = a.contador;
     double? lecturaPrevia;
     if (contador != null) lecturaPrevia = (lecturaActual(contador, await lecturasLocales())?['valor'] as num?)?.toDouble();
+    // «Hecho por contrata», con la habitual del aviso ya elegida (con la lista guardada: funciona sin conexión)
+    final selector = AuthService.esOperario
+        ? (lista: <Map<String, dynamic>>[], habitual: null)
+        : contratasAlCompletarAviso(await ContratasCache.obtener(), a.contrataId, a.contrataNombre, a.contrataUuid);
+    final contratas = selector.lista;
+    final habitual = selector.habitual;
+    int? contrataSel = habitual;
     if (!mounted) return;
+    Widget campoContrata(StateSetter setSt) => Column(mainAxisSize: MainAxisSize.min, crossAxisAlignment: CrossAxisAlignment.start, children: [
+      DropdownButtonFormField<int?>(
+        value: contrataSel, isExpanded: true,
+        decoration: InputDecoration(labelText: t("contrata_lbl_hecho_por")),
+        items: [for (final o in opcionesContrata(lista: contratas, inicialId: habitual, inicialNombre: habitual == null ? null : a.contrataNombre,
+            ninguna: t("contrata_ninguna"), plantillaNoDisponible: t("contrata_borrada")))
+          DropdownMenuItem<int?>(value: o.valor, child: Text(o.texto, overflow: TextOverflow.ellipsis))],
+        onChanged: (v) => setSt(() => contrataSel = v),
+      ),
+      // Aviso no bloqueante: una contrata con documentos caducados se puede elegir igualmente.
+      if (contratas.any((c) => c['id'] == contrataSel && c['caducada'] == true))
+        Padding(padding: const EdgeInsets.only(top: 4), child: Text(t("contrata_aviso_caducada"), style: const TextStyle(fontSize: 12, color: Colors.orange))),
+    ]);
     Widget campoTiempo(StateSetter setSt) => Column(mainAxisSize: MainAxisSize.min, children: [
+      if (contratas.isNotEmpty) ...[campoContrata(setSt), const SizedBox(height: 10)],
       if (contador != null) ...[CampoLecturaContador(controlador: lecturaCtrl, contador: contador, actual: lecturaPrevia), const SizedBox(height: 10)],
       CampoTiempoTrabajo(controlador: tiempoCtrl, personas: personas, alCambiarPersonas: (v) => setSt(() => personas = v), ayudaVacio: t('msg_tiempo_aviso_opcional')),
     ]);
     if (lista.isEmpty) {
-      final r = await showDialog<String>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setSt) => AlertDialog(title: Text(t("lbl_confirmar")),
+      final r = await showDialog<String>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setSt) => AlertDialog(scrollable: true, title: Text(t("lbl_confirmar")),
           content: Column(mainAxisSize: MainAxisSize.min, children: [Text(t("msg_marcar_q").replaceAll('{titulo}', a.titulo)), const SizedBox(height: 10), campoTiempo(setSt)]), actions: [
         TextButton(onPressed: () => Navigator.pop(ctx, 'no'), child: Text(t("btn_no"))),
         if (_urlPC != null) TextButton.icon(icon: const Icon(Icons.build, size: 16), onPressed: () => Navigator.pop(ctx, 'repuestos'), label: Text(t("btn_con_repuestos"))),
@@ -4096,6 +4145,7 @@ class _TabAvisosState extends State<TabAvisos> {
       conRepuestos = r == 'repuestos';
     } else {
       conRepuestos = await showDialog<bool>(context: context, builder: (ctx) => StatefulBuilder(builder: (ctx, setSt) => AlertDialog(
+        scrollable: true,
         title: Text(_urlPC != null ? t("lbl_repuestos_usados_q") : t("lbl_tiempo_trabajado")),
         content: campoTiempo(setSt),
         actions: [
@@ -4119,6 +4169,9 @@ class _TabAvisosState extends State<TabAvisos> {
         if (minutos != null) 'minutos_trabajo': '$minutos', if (minutos != null) 'personas': '$personas',
         if (lectura != null) ...{'lectura': '$lectura', 'lectura_uid': nuevoUidLectura(), 'lectura_contador': '${contador!['contador_id']}',
           'lectura_fecha': DateTime.now().toIso8601String().substring(0, 19)},
+        // Contrata que lo hizo (solo su id, uuid y nombre; el importe y la factura, en el PC o la web)
+        ...camposContrataAviso(contrataDelFormulario(sel: contrataSel, inicialId: habitual,
+            inicialNombre: habitual == null ? null : a.contrataNombre, inicialUuid: a.contrataUuid, lista: contratas)),
         ...firma.camposCola()})); await _guardarColas(); _sincronizar();
   }
   Future<void> _descompletar(AvisoPC a) async {
@@ -4145,7 +4198,7 @@ class _TabAvisosState extends State<TabAvisos> {
             final ev = estadoAvisoConCola(a, completado: ec, restaurar: er); String st = ev.estado; String cl = ev.color;
             Color c = cl == 'red' ? Colors.redAccent : (cl == 'orange' ? Colors.orange : (cl == 'green' ? Colors.green : Colors.blue));
             Widget w; if (cl == 'green') { w = ActionChip(avatar: ec ? const Icon(Icons.undo,size:14,color:Colors.white):const Icon(Icons.close,size:14,color:Colors.white), label: Text(ec?t("btn_deshacer"):t("lbl_desmarcar"),style:const TextStyle(color:Colors.white,fontSize:10)), backgroundColor: c, onPressed: () => _descompletar(a)); } else if (cl == 'red' || cl == 'orange') { w = ElevatedButton.icon(style: ElevatedButton.styleFrom(backgroundColor: Colors.green, foregroundColor: Colors.white, padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5), visualDensity: VisualDensity.compact), icon: const Icon(Icons.check, size: 16), label: Text(t("btn_completar_min")), onPressed: () => _completar(a)); } else { w = Chip(label: Text(st, style: const TextStyle(color: Colors.white, fontSize: 10)), backgroundColor: c); }
-            return Card(elevation: 2, margin: const EdgeInsets.symmetric(vertical: 6), shape: RoundedRectangleBorder(side: BorderSide(color: c.withOpacity(0.3)), borderRadius: BorderRadius.circular(8)), child: ListTile(leading: Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: c.withOpacity(0.1), shape: BoxShape.circle), child: Icon((cl=='red'||cl=='orange')?Icons.warning_amber_rounded:(cl=='green'?Icons.check_circle_outline:(a.contador != null ? Icons.speed : Icons.calendar_month)), color: c, size: 24)), title: Row(children: [Flexible(child: Text("${a.checklistId != null ? '☑️ ' : ''}${a.titulo}", style: const TextStyle(fontWeight: FontWeight.bold))), if (a.checklistId != null) marcaBorradorChecklist(claveBorradorChecklist('aviso', a.uuid, a.id))]), subtitle: conMaquinaAviso(a, Text((cl=='red'||cl=='orange') ? "$st · ${t('lbl_proxima')}${a.rango}" : "${t('lbl_proxima')}${a.rango}", style: TextStyle(fontSize: 12, color: (cl=='red'||cl=='orange') ? c : null, fontWeight: (cl=='red'||cl=='orange') ? FontWeight.bold : null))), trailing: w));
+            return Card(elevation: 2, margin: const EdgeInsets.symmetric(vertical: 6), shape: RoundedRectangleBorder(side: BorderSide(color: c.withOpacity(0.3)), borderRadius: BorderRadius.circular(8)), child: ListTile(leading: Container(padding: const EdgeInsets.all(8), decoration: BoxDecoration(color: c.withOpacity(0.1), shape: BoxShape.circle), child: Icon((cl=='red'||cl=='orange')?Icons.warning_amber_rounded:(cl=='green'?Icons.check_circle_outline:(a.contador != null ? Icons.speed : Icons.calendar_month)), color: c, size: 24)), title: Row(children: [Flexible(child: Text("${a.checklistId != null ? '☑️ ' : ''}${a.titulo}", style: const TextStyle(fontWeight: FontWeight.bold))), if (a.checklistId != null) marcaBorradorChecklist(claveBorradorChecklist('aviso', a.uuid, a.id))]), subtitle: conContrataAviso(a, conMaquinaAviso(a, Text((cl=='red'||cl=='orange') ? "$st · ${t('lbl_proxima')}${a.rango}" : "${t('lbl_proxima')}${a.rango}", style: TextStyle(fontSize: 12, color: (cl=='red'||cl=='orange') ? c : null, fontWeight: (cl=='red'||cl=='orange') ? FontWeight.bold : null)))), trailing: w));
           }))),
       ]),
       floatingActionButton: FloatingActionButton(mini: true, backgroundColor: p>0?Colors.white:Colors.blue, child: _cargando ? const Padding(padding:EdgeInsets.all(10),child:CircularProgressIndicator(color:Colors.white,strokeWidth:2)) : Icon(Icons.sync, color: p>0?Colors.orange:Colors.white), onPressed: _sincronizar),
@@ -5819,7 +5872,7 @@ class SincronizadorGlobal {
     List<String> colaRestaurar = prefs.getString('avisos_cola_restaurar') != null ? List<String>.from(json.decode(prefs.getString('avisos_cola_restaurar')!)) : [];
 
     List<String> ro = []; for (var id in colaRestaurar) { try { final r = await httpPostAuth(Uri.parse("$esquemaPC://$ip/api/descompletar_aviso"), body: {'id': id, ...await uuidDeCola('avisos_cola_restaurar', id)}, headers: cabeceraOperacion(await opRestaurar(id))).timeout(const Duration(seconds: 5)); marcarRespuesta('avisos_cola_restaurar', id, r.statusCode); if (r.statusCode == 403) { if (!rechazoRescate('avisos_cola_restaurar', id)) { avisarSinPermisoTrabajos(tt('lbl_restaurar_aviso', 'Restaurar aviso'), motivoDeRespuesta(r.body)); ro.add(id); } } else if (r.statusCode == 200) ro.add(id); } catch (e) {} }
-    List<Map<String, String>> co = []; for (var item in colaCompletados) { try { final r = await postCompletarAviso(Uri.parse("$esquemaPC://$ip/api/completar_aviso"), item, headers: cabeceraOperacion(item['op']), body: {'id': item['id'], ...camposUuid(item), 'titulo': item['titulo'], 'fecha_custom': item['fecha'], if (rescate) 'autor_generico': '1', if (item['checklist'] != null) 'checklist': item['checklist']!, if (item['checklist_plantilla'] != null) 'checklist_plantilla': item['checklist_plantilla']!, if (item['materiales'] != null) 'materiales': item['materiales']!, if (item['minutos_trabajo'] != null) 'minutos_trabajo': item['minutos_trabajo']!, if (item['personas'] != null) 'personas': item['personas']!, if (item['lectura'] != null) 'lectura': item['lectura']!, if (item['lectura_uid'] != null) 'lectura_uid': item['lectura_uid']!, if (item['lectura_fecha'] != null) 'lectura_fecha': item['lectura_fecha']!}).timeout(const Duration(seconds: 5)); marcarRespuesta('avisos_cola_completados', item, r.statusCode); if (r.statusCode == 403) { if (!rechazoRescate('avisos_cola_completados', item)) { avisarSinPermisoTrabajos(item['titulo'] ?? tt('lbl_completar_aviso', 'Completar aviso'), motivoDeRespuesta(r.body)); co.add(item); } } else if (r.statusCode == 200) co.add(item); } catch (e) {} }
+    List<Map<String, String>> co = []; for (var item in colaCompletados) { try { final r = await postCompletarAviso(Uri.parse("$esquemaPC://$ip/api/completar_aviso"), item, headers: cabeceraOperacion(item['op']), body: {'id': item['id'], ...camposUuid(item), 'titulo': item['titulo'], 'fecha_custom': item['fecha'], if (rescate) 'autor_generico': '1', if (item['checklist'] != null) 'checklist': item['checklist']!, if (item['checklist_plantilla'] != null) 'checklist_plantilla': item['checklist_plantilla']!, if (item['materiales'] != null) 'materiales': item['materiales']!, if (item['minutos_trabajo'] != null) 'minutos_trabajo': item['minutos_trabajo']!, if (item['personas'] != null) 'personas': item['personas']!, if (item['lectura'] != null) 'lectura': item['lectura']!, if (item['lectura_uid'] != null) 'lectura_uid': item['lectura_uid']!, if (item['lectura_fecha'] != null) 'lectura_fecha': item['lectura_fecha']!, ...camposContrataEnvio(item)}).timeout(const Duration(seconds: 5)); marcarRespuesta('avisos_cola_completados', item, r.statusCode); if (r.statusCode == 403) { if (!rechazoRescate('avisos_cola_completados', item)) { avisarSinPermisoTrabajos(item['titulo'] ?? tt('lbl_completar_aviso', 'Completar aviso'), motivoDeRespuesta(r.body)); co.add(item); } } else if (r.statusCode == 200) co.add(item); } catch (e) {} }
 
     await quitarDeColaGuardada(prefs, 'avisos_cola_completados', co);
     for (final c in co) { borrarFirmaLocal(c['firmaPath']); }
@@ -6395,7 +6448,7 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
       dense: true,
       leading: Icon(cl == 'red' || cl == 'orange' ? Icons.warning_amber_rounded : (a.contador != null ? Icons.speed : Icons.calendar_month), color: c),
       title: Text(a.titulo),
-      subtitle: Text('${ev.estado} · ${a.rango}', style: TextStyle(color: c)),
+      subtitle: conContrataAviso(a, Text('${ev.estado} · ${a.rango}', style: TextStyle(color: c))),
       // Completar el aviso lo hace la pestaña Avisos (dueña de la cola); un
       // operario no tiene esa pestaña y aquí no hace nada.
       trailing: AuthService.esOperario ? null : const Icon(Icons.chevron_right),

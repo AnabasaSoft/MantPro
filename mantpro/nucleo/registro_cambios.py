@@ -119,7 +119,7 @@ _CAMPOS = {
     "Documento de contrata": "aud_f_documento_contrata", "Vencimiento del documento": "aud_f_vence_documento",
     "Adjunto de contrata": "aud_f_adjunto_contrata", "Adjunto añadido": "aud_f_adjunto_anadido",
     "Adjunto quitado": "aud_f_adjunto_quitado", "Adjunto renombrado": "aud_f_adjunto_renombrado", "Es contrata externa": "aud_f_es_contrata",
-    "Contrata": "aud_f_contrata", "Importe de la contrata (sin IVA)": "aud_f_importe_contrata",
+    "Contrata": "aud_f_contrata", "Contrata habitual": "aud_f_contrata_habitual", "Importe de la contrata (sin IVA)": "aud_f_importe_contrata",
     "Factura de la contrata": "aud_f_factura_contrata", "Días de aviso": "aud_f_dias_aviso", "Días en la papelera": "aud_f_dias_papelera",
 }
 

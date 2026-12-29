@@ -33,9 +33,11 @@ from ...nucleo.nombres import normalizar
 
 
 def texto_error_aviso(codigo):
-    """El texto de un error de máquina de los avisos, o None si el código es otro."""
+    """El texto de un error de máquina o de contrata habitual de los avisos, o None si el código es otro."""
     if codigo == "maquina_no_existe":
         return tt("msg_aviso_maquina_no_existe", "La máquina elegida ya no existe o no está en una sede a la que tengas acceso.")
+    if codigo == "contrata_habitual_no_valida":
+        return tt("aviso_err_contrata_habitual", "La contrata habitual elegida ya no existe o no es una contrata.")
     if codigo == "maquina_distinta_contador":
         return tt("msg_aviso_maquina_distinta_contador",
                   "Un aviso por contador es siempre de la máquina de su contador: no se puede elegir otra.")

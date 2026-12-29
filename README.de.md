@@ -295,7 +295,7 @@ MantPro im Browser, ohne Installation, unter [app.mantpro-cloud.com](https://app
 - **🌍 9 Sprachen** und dunkles oder helles Design
 - **🛡️ Sicher**: nur über HTTPS, „🌐 Web“-Sitzungen laufen bei Inaktivität ab und lassen sich unter „Gerätesitzungen“ beenden; mit abgelaufener Lizenz kann man ansehen und exportieren, aber nichts ändern
 - **📲 App synchronisieren (QR)** auch in MantPro Web: verknüpft die Apps ohne PC direkt mit MantPro Cloud.
-- **🔧 Fremdfirmen**: wie am PC: Fremdfirmen und ihre Unterlagen mit Ablaufdatum, „Von Fremdfirma ausgeführt“ beim Erfassen, Abschließen und Bearbeiten, die Dashboard-Karte, Kosten je Maschine und Exporte
+- **🔧 Fremdfirmen**: wie am PC: Fremdfirmen und ihre Unterlagen mit Ablaufdatum, „Von Fremdfirma ausgeführt“ beim Erfassen, Abschließen und Bearbeiten, die Dashboard-Karte, Kosten je Maschine und Exporte. Vorbeugende Wartungen können auch als von einer Fremdfirma erledigt abgeschlossen werden, und jede Wartung kann ihre übliche Fremdfirma haben.
 
 ---
 

@@ -82,6 +82,7 @@ const Map<String, String> traduccionesGl = {
     "contrata_borrada": "{nombre} (xa non dispoñible)",
     "contrata_aviso_caducada": "⚠ Esta contrata ten documentación caducada. Podes asignala igualmente.",
     "contrata_ver": "Contrata: {nombre}",
+    "aviso_a_cargo_de": "A cargo de: {x}",
     "prioridad_baja": "Baixa",
     "prioridad_media": "Media",
     "prioridad_alta": "Alta",

@@ -31,8 +31,8 @@ import math
 from datetime import date, timedelta
 
 from .. import idiomas
-from . import (checklists, consumos, contadores, firmas as _firmas, fotos as _fotos, frecuencias, mano_obra, maquinas, papelera, pendientes,
-               sedes, usuarios)
+from . import (checklists, consumos, contadores, contratas, firmas as _firmas, fotos as _fotos, frecuencias, mano_obra, maquinas,
+               papelera, pendientes, proveedores, sedes, usuarios)
 
 
 def visibles(avisos, usuario):
@@ -78,7 +78,9 @@ def pendientes_hoy(avisos, por_contador, hoy=None):
 
 # ---------------------------------------------------------------- la tabla de la pestaña
 
-MANTENER = object()        # al editar o reasignar: deja el valor que tenía
+# Al editar o reasignar, «deja el valor que tenía»; al completar, «sin tocar la contrata». Es el de los pendientes: la API
+# y los frontales pasan la contrata igual a los dos.
+MANTENER = pendientes.MANTENER
 # Estado -> (clave del texto, color, orden: lo más urgente primero)
 ESTADOS = {"ATRASADO": ("estado_atrasado", "#cb4335", 0), "PENDIENTE": ("estado_pendiente", "#e67e22", 1),
            "FUTURO": ("estado_futuro", "#2e86c1", 2), "OK": ("estado_ok", "#27ae60", 3)}
@@ -156,15 +158,19 @@ def filas(avisos, por_contador, hoy=None):
 
 def lista(db, usuario, sede=None, hoy=None):
     """Los avisos que ve [usuario] en [sede] (id, lista o None = todas), como filas() más la lista de comprobación:
-    lista_id, lista (nombre de la plantilla), a_medias ((hechos, total) si está empezada, o None), maquina_id (o None)
-    y maquina (su ruta, «Padre > Hija», o "")."""
+    lista_id, lista (nombre de la plantilla), a_medias ((hechos, total) si está empezada, o None), maquina_id (o None),
+    maquina (su ruta, «Padre > Hija», o ""), contrata_id (su contrata habitual, o None) y contrata (su nombre, o "")."""
     con_lista = checklists.checklists_de("aviso")
     a_medias = checklists.resumen_borradores("aviso")
     plantillas = {pl["id"]: pl["nombre"] for pl in checklists.listar_plantillas()}
     res = filas(visibles(db.obtener_avisos(sede=sede), usuario), contadores.estados_avisos(), hoy)
     de_maquina_ = _maquinas_de_avisos()
     rutas = maquinas.mapa_rutas_completas() if de_maquina_ else {}
+    habituales = contratas_habituales()
     for f in res:
+        habitual = habituales.get(f["id"]) or {}
+        f["contrata_id"] = habitual.get("id")
+        f["contrata"] = habitual.get("nombre", "")
         f["maquina_id"] = de_maquina_.get(f["id"])
         f["maquina"] = rutas.get(f["maquina_id"], "")
         f["lista_id"] = con_lista.get(f["id"])
@@ -180,6 +186,30 @@ def _maquinas_de_avisos():
         return dict(con.execute("SELECT id, maquina_id FROM avisos_recurrentes WHERE maquina_id IS NOT NULL").fetchall())
     finally:
         con.close()
+
+
+def contratas_habituales():
+    """{id del aviso: {id, uuid, nombre}} de los avisos con contrata habitual (solo si sigue siendo una contrata). Sin
+    importes ni nada más: es lo que puede ver un técnico."""
+    con = sedes._conn()
+    try:
+        filas_ = con.execute("SELECT id, contrata_id FROM avisos_recurrentes WHERE contrata_id IS NOT NULL").fetchall()
+    finally:
+        con.close()
+    if not filas_:
+        return {}
+    por_id = {c["id"]: {"id": c["id"], "uuid": c["uuid"], "nombre": c["nombre"]} for c in proveedores.contratas_para_elegir()}
+    return {aviso: por_id[contrata] for aviso, contrata in filas_ if contrata in por_id}
+
+
+def contrata_de(aviso_id):
+    """El id de la contrata habitual de un aviso, o None (sin ella, o el aviso no existe)."""
+    con = sedes._conn()
+    try:
+        fila = con.execute("SELECT contrata_id FROM avisos_recurrentes WHERE id=?", (aviso_id,)).fetchone()
+    finally:
+        con.close()
+    return fila[0] if fila else None
 
 
 def maquina_de(aviso_id):
@@ -222,11 +252,25 @@ def texto_maquina(fila):
     return f"🛠️ {fila['maquina']}" if fila.get("maquina") else ""
 
 
+def texto_contrata(fila):
+    """«A cargo de: X» (la contrata habitual del aviso, para una línea aparte de la tabla), o "" si no tiene."""
+    return idiomas.t("aviso_a_cargo_de").format(x=fila["contrata"]) if fila.get("contrata") else ""
+
+
 # ---------------------------------------------------------------- comprobaciones
 
 def _solo_admin(usuario):
     if not usuarios.es_admin(usuario):
         raise ValueError("solo_admin")
+
+
+def _contrata_habitual(valor):
+    """La contrata habitual elegida: None (ninguna) o el id de una contrata, si no ValueError("contrata_habitual_no_valida")."""
+    if valor is None:
+        return None
+    if isinstance(valor, bool) or not isinstance(valor, int) or not proveedores.es_contrata(valor):
+        raise ValueError("contrata_habitual_no_valida")
+    return valor
 
 
 def _fecha(valor):
@@ -322,7 +366,7 @@ def _accesibles(db, usuario, ids):
 # ---------------------------------------------------------------- escribir (solo administradores)
 
 def _preparar_alta(db, usuario, titulo, inicio, frecuencia, margen, asignado_id, especialidad_id, checklist_id, contador,
-                   sede, maquinas_):
+                   sede, maquinas_, contrata_id=None):
     """Comprueba todo lo de un alta y devuelve (datos comunes, [(maquina_id, sede_id)] uno por aviso). Nada se
     escribe: así crear_varios puede fallar entero antes de tocar la base de datos."""
     _solo_admin(usuario)
@@ -333,6 +377,7 @@ def _preparar_alta(db, usuario, titulo, inicio, frecuencia, margen, asignado_id,
     asignado_id, asignado_nombre = pendientes._usuario_asignable(asignado_id)
     especialidad_id = pendientes._especialidad(especialidad_id)
     checklist_id = pendientes._lista(checklist_id)
+    contrata_id = _contrata_habitual(contrata_id)
     contador = _contador(contador)
     permitidas = sedes.permitidas(usuario)
     if isinstance(sede, int) and permitidas is not None and sede not in permitidas:
@@ -350,14 +395,14 @@ def _preparar_alta(db, usuario, titulo, inicio, frecuencia, margen, asignado_id,
                          else sedes.para_nuevo(sede if sede is not None else permitidas, usuario)))
     datos = {"titulo": titulo, "inicio": inicio, "frecuencia": frecuencia, "margen": margen,
              "asignado": (asignado_id, asignado_nombre), "especialidad_id": especialidad_id,
-             "checklist_id": checklist_id, "contador": contador}
+             "checklist_id": checklist_id, "contador": contador, "contrata_id": contrata_id}
     return datos, destinos
 
 
 def _alta(db, datos, maquina_id, sede_id):
     nuevo = db.agregar_aviso(datos["titulo"], datos["inicio"], datos["frecuencia"], datos["margen"], *datos["asignado"],
                              datos["especialidad_id"], contador=datos["contador"], sede_id=sede_id,
-                             maquina_id=maquina_id)
+                             maquina_id=maquina_id, contrata_id=datos["contrata_id"])
     if not nuevo:
         raise ValueError("no_guardado")
     if datos["checklist_id"]:
@@ -366,26 +411,27 @@ def _alta(db, datos, maquina_id, sede_id):
 
 
 def crear(db, usuario, titulo, inicio, frecuencia, margen, asignado_id=None, especialidad_id=None, checklist_id=None,
-          contador=None, sede=None, maquina_id=None):
+          contador=None, sede=None, maquina_id=None, contrata_id=None):
     """Da de alta un aviso recurrente y devuelve su id. [contador]: configuración del preventivo por contador (ver
     contador_config) o None. [sede]: la elegida en el selector (id, lista o None); con varias, la principal si se
     ve (como en el PC). [maquina_id]: su máquina (opcional; tiene que existir y ser de una sede que el usuario ve,
     si no «maquina_no_existe»); el aviso pasa a la sede de la máquina. Con contador la máquina es la de este: si se
-    pasa otra, «maquina_distinta_contador»."""
+    pasa otra, «maquina_distinta_contador». [contrata_id]: su contrata habitual (opcional; si no es una contrata,
+    «contrata_habitual_no_valida»)."""
     datos, destinos = _preparar_alta(db, usuario, titulo, inicio, frecuencia, margen, asignado_id, especialidad_id,
-                                     checklist_id, contador, sede, [maquina_id])
+                                     checklist_id, contador, sede, [maquina_id], contrata_id)
     return _alta(db, datos, *destinos[0])
 
 
 def crear_varios(db, usuario, maquinas_, titulo, inicio, frecuencia, margen, asignado_id=None, especialidad_id=None,
-                 checklist_id=None, contador=None, sede=None):
+                 checklist_id=None, contador=None, sede=None, contrata_id=None):
     """Da de alta un aviso INDEPENDIENTE por cada máquina de [maquinas_] (los mismos datos; cada uno se edita y se
     completa por su cuenta) y devuelve la lista de ids, en el orden de las máquinas (sin repetidas). Con la lista
     vacía o [None], un solo aviso sin máquina. Todos o ninguno: se comprueba todo antes de escribir y, si aun así
     falla un alta, se deshacen las ya hechas (ValueError con el código; el mismo que crear). Cada alta se apunta en
     el registro de cambios como una normal. Con contador, las máquinas solo pueden ser la del contador (o None)."""
     datos, destinos = _preparar_alta(db, usuario, titulo, inicio, frecuencia, margen, asignado_id, especialidad_id,
-                                     checklist_id, contador, sede, maquinas_ or [])
+                                     checklist_id, contador, sede, maquinas_ or [], contrata_id)
     hechos = []
     try:
         for maquina_id, sede_id in destinos:
@@ -405,13 +451,14 @@ def _deshacer_altas(db, ids):
 
 
 def editar(db, usuario, aviso_id, titulo, inicio, frecuencia, margen, asignado_id=None, especialidad_id=None,
-           checklist_id=MANTENER, contador=MANTENER, sede_id=None, maquina_id=MANTENER):
+           checklist_id=MANTENER, contador=MANTENER, sede_id=None, maquina_id=MANTENER, contrata_id=MANTENER):
     """Guarda los cambios de un aviso (el diálogo «Editar» del PC). [contador]: MANTENER, None (solo por fecha) o
     la configuración nueva. [sede_id]: la sede nueva (None = no cambia). [maquina_id]: MANTENER, None (sin máquina)
     o la nueva (existente y de una sede que el usuario ve, si no «maquina_no_existe»); el aviso pasa a la sede de
     la máquina. Si el aviso queda con contador, su máquina es la del contador: None o la misma valen, otra distinta
     es «maquina_distinta_contador» (quitar el contador no quita la máquina). Si se cambia a una sede que no es la
-    de su máquina y no se cambia la máquina, el aviso pierde la máquina (como los pendientes), salvo con contador."""
+    de su máquina y no se cambia la máquina, el aviso pierde la máquina (como los pendientes), salvo con contador.
+    [contrata_id]: su contrata habitual: MANTENER, None (ninguna) o la nueva."""
     _solo_admin(usuario)
     _accesibles(db, usuario, [aviso_id])
     titulo = _fotos.limpiar_marcas(db, usuario, titulo).strip()
@@ -423,6 +470,10 @@ def editar(db, usuario, aviso_id, titulo, inicio, frecuencia, margen, asignado_i
     if checklist_id is not MANTENER:
         checklist_id = pendientes._lista(checklist_id)
     contador = False if contador is MANTENER else _contador(contador)
+    if contrata_id is not MANTENER and contrata_id != contrata_de(aviso_id):
+        contrata_id = _contrata_habitual(contrata_id)
+    else:
+        contrata_id = MANTENER
     if sede_id is not None and sede_id not in {s["id"] for s in sedes.visibles(usuario)}:
         raise ValueError("sede_no_permitida")
     actual = maquina_de(aviso_id)
@@ -450,6 +501,8 @@ def editar(db, usuario, aviso_id, titulo, inicio, frecuencia, margen, asignado_i
             maquina_id = None
             cambia = True
     extra = {"maquina_id": maquina_id} if cambia else {}
+    if contrata_id is not MANTENER:
+        extra["contrata_id"] = contrata_id
     if not db.actualizar_aviso(aviso_id, titulo, inicio, frecuencia, margen, asignado_id, asignado_nombre,
                                especialidad_id, contador=contador, **extra):
         raise ValueError("no_guardado")
@@ -579,7 +632,8 @@ def _ultima_vez(con, aviso_id, desc, maquina_id):
 
 def completar(db, usuario, aviso_id, fecha=None, lista=None, valor_lectura=None, repuestos=(), minutos=None, personas=1,
               titulo=None, lectura_fecha=None, lectura_uid=None, origen="pc", estricto=True,
-              firma=None, firma_nombre="", firma_motivo="", sin_autor=False):
+              firma=None, firma_nombre="", firma_motivo="", sin_autor=False, contrata_id=MANTENER,
+              contrata_importe=MANTENER, contrata_factura=MANTENER):
     """Marca un aviso como hecho (la casilla de la tabla en el PC y en MantPro Web, y «completar» en la app MantPro)
     y devuelve el id del trabajo que lo apunta en el historial («Mantenimiento Preventivo: <título>»).
 
@@ -591,7 +645,10 @@ def completar(db, usuario, aviso_id, fecha=None, lista=None, valor_lectura=None,
     móvil): tolerante; si el aviso ya no existe se apunta igual con [titulo]. [firma], [firma_nombre], [firma_motivo]:
     la firma del cliente o el motivo de no haberla (obligatorio uno si la sede del aviso la pide y es estricto).
     [sin_autor]: el trabajo (y su consumo) queda sin autor (usuario_id NULL) con el nombre genérico «usuario anterior del
-    móvil»; los permisos se comprueban igual con [usuario]."""
+    móvil»; los permisos se comprueban igual con [usuario].
+    [contrata_id], [contrata_importe], [contrata_factura]: como en pendientes.completar (la contrata habitual del aviso
+    no se aplica sola: quien llama la ofrece elegida y manda lo que quede). En un reintento no se toca la contrata del
+    trabajo ya creado."""
     fila = _del_usuario(db, usuario, aviso_id, estricto)
     if fila and fuera_de_su_bolsa(db, usuario, aviso_id, fecha, sin_autor):    # tampoco desde la cola del móvil
         raise ValueError("pendiente_de_otro")
@@ -618,6 +675,20 @@ def completar(db, usuario, aviso_id, fecha=None, lista=None, valor_lectura=None,
             valor_lectura = lectura(valor_lectura)
         except ValueError:
             valor_lectura = None
+    try:
+        de_contrata = contratas.preparar(usuario, {}, None if contrata_id is MANTENER else contrata_id,
+                                         None if contrata_importe is MANTENER else contrata_importe,
+                                         None if contrata_factura is MANTENER else contrata_factura, MANTENER)
+    except ValueError:
+        if estricto:
+            raise
+        # Desde la cola del móvil no se rechaza: si la contrata vale pero el importe o la factura no, se conserva la
+        # contrata y se ignoran esos dos
+        try:
+            de_contrata = contratas.preparar(usuario, {}, None if contrata_id is MANTENER else contrata_id,
+                                             MANTENER, MANTENER, MANTENER)
+        except ValueError:
+            de_contrata = None
     titulo_aviso = fila[1] if fila else _fotos.limpiar_marcas(db, usuario, titulo)
     desc = _fotos.guardar_descripcion_segura(db, usuario, descripcion(titulo_aviso))      # el que se guarda (y se compara)
     detalle = ""
@@ -663,6 +734,7 @@ def completar(db, usuario, aviso_id, fecha=None, lista=None, valor_lectura=None,
                                    usuario_nombre if usuario else usuarios.nombre_actual(), desc, fecha)
         if minutos is not None:
             mano_obra.fijar_tiempo(tarea_id, minutos or None, personas, registrar=False)
+        contratas.aplicar(tarea_id, de_contrata, registrar=False)
         if fila:
             contadores.registrar_completado(aviso_id, valor_lectura, fecha=lectura_fecha or fecha, usuario=usuario,
                                             origen=origen, tarea_id=tarea_id, uid=lectura_uid)
@@ -686,7 +758,7 @@ def descompletar(db, usuario, aviso_id, estricto=True):
     try:
         if ultima:
             ids = _ids_trabajos(con, aviso_id, ultima, desc, maquina_id)
-            from . import adjuntos, contratas, trabajos
+            from . import adjuntos, trabajos
             for tarea_id in ids:       # un técnico solo borra del historial lo que hizo él (no lo de otro ni lo «Histórico»)
                 if not trabajos.puede_modificar(usuario, db.obtener_tarea_por_id(tarea_id)):
                     raise ValueError("solo_tus_trabajos")
@@ -702,7 +774,6 @@ def descompletar(db, usuario, aviso_id, estricto=True):
     finally:
         con.close()
     if ultima and ids:
-        from . import contratas
         contratas.borrar_de_trabajos(ids)      # sus adjuntos de contrata (filas y ficheros)
         from . import adjuntos
         adjuntos.borrar_de("trabajo", ids)     # y los demás adjuntos

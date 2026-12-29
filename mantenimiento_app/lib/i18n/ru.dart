@@ -83,6 +83,7 @@ const Map<String, String> traduccionesRu = {
     "contrata_borrada": "{nombre} (больше недоступен)",
     "contrata_aviso_caducada": "⚠ У этого подрядчика просрочены документы. Вы всё равно можете назначить его.",
     "contrata_ver": "Подрядчик: {nombre}",
+    "aviso_a_cargo_de": "Подрядчик: {x}",
     "prioridad_baja": "Низкий",
     "prioridad_media": "Средний",
     "prioridad_alta": "Высокий",

@@ -219,6 +219,34 @@ Map<String, String> camposContrataEnvio(Map<String, dynamic> d) {
   return {'contrata_id': '$id', if (uuid != null && '$uuid'.isNotEmpty) 'contrata_id_uuid': '$uuid'};
 }
 
+/// Contrata habitual de un aviso ([id] y [uuid] como llegan en la lista de avisos) buscada en la [lista] guardada
+/// en el móvil. Si trae uuid (el mismo en el PC y en la nube) solo vale el uuid: el id puede ser de otra contrata
+/// en la otra ruta, así que si no está se devuelve [kContrataBorrada] (se enseña como «ya no disponible» y no se
+/// envía). Sin uuid, su id; null si el aviso no tiene.
+int? contrataHabitualEnLista(List<Map<String, dynamic>> lista, int? id, String? uuid) {
+  if (id == null) return null;
+  if (uuid != null && uuid.isNotEmpty) {
+    final c = lista.where((x) => x['uuid'] == uuid).firstOrNull;
+    return c == null ? kContrataBorrada : c['id'] as int?;
+  }
+  return id;
+}
+
+/// Lista y contrata preelegida del selector al completar un aviso. Sin contratas guardadas en el móvil pero con
+/// habitual en el aviso, la lista es solo esa: se ve, sale elegida y no se pierde en silencio.
+({List<Map<String, dynamic>> lista, int? habitual}) contratasAlCompletarAviso(
+    List<Map<String, dynamic>> guardadas, int? id, String? nombre, String? uuid) {
+  if (guardadas.isEmpty && id != null) {
+    return (lista: [<String, dynamic>{'id': id, 'uuid': uuid, 'nombre': nombre, 'especialidad': '', 'caducada': false}], habitual: id);
+  }
+  return (lista: guardadas, habitual: contrataHabitualEnLista(guardadas, id, uuid));
+}
+
+/// Contrata con la que se completa un aviso, como campos de su cola (que es toda de texto); sin contrata, nada.
+Map<String, String> camposContrataAviso(({int? id, String? nombre, String? uuid}) c) => {
+      for (final e in camposContrataCola(c.id, c.uuid, c.nombre).entries) e.key: '${e.value}',
+    };
+
 /// Máquina de un pendiente tras aplicarle una edición de la cola: la de la edición si trae la
 /// clave `maquina_id` (null = quitada); si no la trae (colas antiguas), la que ya tenía.
 int? maquinaTrasEdicion(Map<String, dynamic> edicion, int? actual) =>

@@ -1998,6 +1998,7 @@ class ServidorSincronizacion(QThread):
                 lista_procesada = []
                 con_lista = checklists.checklists_de("aviso")
                 por_contador = contadores.estados_avisos()
+                habituales = avisos_nucleo.contratas_habituales()      # solo id y nombre: nunca importes
                 hoy = datetime.now().date()
 
                 for aid, tit, finicio, freq, dur, ult, asignado_a, asignado_nombre, especialidad_id in raw_avisos:
@@ -2093,6 +2094,9 @@ class ServidorSincronizacion(QThread):
                         # Máquina del aviso (campos nuevos: las apps antiguas los ignoran) y su ruta «Padre > Hija»
                         "maquina_id": maquina_de_aviso.get(aid),
                         "maquina": rutas_maquinas.get(maquina_de_aviso.get(aid), ""),
+                        # Contrata habitual («A cargo de»): sale elegida al completarlo en el móvil
+                        "contrata_id": habituales.get(aid, {}).get("id"),
+                        "contrata_nombre": habituales.get(aid, {}).get("nombre", ""),
                         "duracion_dias": dur,
                         "ultima_completada": ult_movil,
                         "asignado_a": asignado_a,
@@ -2161,6 +2165,8 @@ class ServidorSincronizacion(QThread):
                     minutos=self._leer_minutos(minutos_txt), personas=personas,
                     titulo=titulo, lectura_fecha=request.form.get('lectura_fecha') or None,
                     lectura_uid=request.form.get('lectura_uid') or None, origen="movil", estricto=False,
+                    # Contrata externa que lo hizo (solo su id: importe, factura y adjuntos no vienen del móvil)
+                    contrata_id=_contrata_pedida(),
                     firma=firma_f or None, firma_nombre=firma_n, firma_motivo=firma_m, sin_autor=sin_autor)
                 if sin_autor and tarea_nueva > ultima_antes:      # un reintento reutiliza el trabajo ya creado: no se vuelve a apuntar
                     _auditar_autor_generico(titulo, tarea_nueva)

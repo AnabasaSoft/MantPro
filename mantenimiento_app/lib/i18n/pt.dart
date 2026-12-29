@@ -104,6 +104,7 @@ const Map<String, String> traduccionesPt = {
   "contrata_borrada": "{nombre} (não está mais disponível)",
   "contrata_aviso_caducada": "⚠ Esta terceirizada tem documentação vencida. Você pode atribuí-la mesmo assim.",
   "contrata_ver": "Terceirizada: {nombre}",
+  "aviso_a_cargo_de": "A cargo de: {x}",
   "prioridad_baja": "Baixa",
   "prioridad_media": "Média",
   "prioridad_alta": "Alta",

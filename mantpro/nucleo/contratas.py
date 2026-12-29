@@ -70,7 +70,7 @@ TEXTOS = {"solo_admin": "contrata_err_solo_admin", "tipo_no_permitido": "doc_err
           "no_existe": "doc_err_no_existe", "nombre_invalido": "doc_err_no_valido", "titulo_vacio": "doc_err_titulo",
           "no_guardado": "doc_err_no_guardado", "vence_no_valido": "contrata_err_vence",
           "proveedor_no_existe": "contrata_err_proveedor", "tarea_no_existe": "contrata_err_trabajo",
-          "contrata_no_valida": "contrata_err_no_valida", "contrata_solo_admin": "contrata_err_solo_admin_datos", "importe_no_valido": "contrata_err_importe",
+          "contrata_no_valida": "contrata_err_no_valida", "contrata_habitual_no_valida": "aviso_err_contrata_habitual", "contrata_solo_admin": "contrata_err_solo_admin_datos", "importe_no_valido": "contrata_err_importe",
           "dias_aviso_no_valido": "contrata_err_dias"}
 
 
@@ -90,7 +90,7 @@ def _con_mant():
 
 
 def inicializar():
-    """Crea las tablas y las columnas de `tareas` si faltan (idempotente)."""
+    """Crea las tablas y las columnas de `tareas` y de `avisos_recurrentes` si faltan (idempotente)."""
     con = _almacen._conn()
     try:
         con.execute("""
@@ -130,6 +130,10 @@ def inicializar():
                               ("contrata_importe", "REAL"), ("contrata_factura", "TEXT")):
             if columna not in columnas:
                 con.execute(f"ALTER TABLE tareas ADD COLUMN {columna} {tipo}")
+        # La contrata habitual de cada aviso preventivo (opcional): sale elegida al completarlo
+        columnas = {f[1] for f in con.execute("PRAGMA table_info(avisos_recurrentes)")}
+        if columnas and "contrata_id" not in columnas:
+            con.execute("ALTER TABLE avisos_recurrentes ADD COLUMN contrata_id INTEGER")
         con.commit()
     finally:
         con.close()
@@ -470,8 +474,8 @@ def borrar_de_trabajos(tarea_ids, ficheros=None, conservar_ficheros=False):
 
 def al_borrar_proveedor(proveedor_id, ficheros=None):
     """Lo que hay que limpiar al borrar un proveedor (lo llama proveedores.borrar_proveedor): sus documentos (filas
-    y ficheros) y la referencia `contrata_id` de los trabajos, que quedan con `contrata_nombre` (el historial no
-    pierde el nombre). Sin [ficheros] usa el del proceso; si no hay ninguno solo se borran las filas."""
+    y ficheros), la referencia `contrata_id` de los trabajos, que quedan con `contrata_nombre` (el historial no
+    pierde el nombre), y la de los avisos que la tenían como contrata habitual, que se quedan sin ella. Sin [ficheros] usa el del proceso; si no hay ninguno solo se borran las filas."""
     con = _almacen._conn()
     try:
         nombres = [f[0] for f in con.execute("SELECT fichero FROM contrata_documentos WHERE proveedor_id = ?", (proveedor_id,))]
@@ -482,6 +486,8 @@ def al_borrar_proveedor(proveedor_id, ficheros=None):
     con = _con_mant()
     try:
         con.execute("UPDATE tareas SET contrata_id = NULL WHERE contrata_id = ?", (proveedor_id,))
+        if "contrata_id" in {f[1] for f in con.execute("PRAGMA table_info(avisos_recurrentes)")}:
+            con.execute("UPDATE avisos_recurrentes SET contrata_id = NULL WHERE contrata_id = ?", (proveedor_id,))
         con.commit()
     finally:
         con.close()

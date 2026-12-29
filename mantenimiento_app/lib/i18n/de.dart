@@ -104,6 +104,7 @@ const Map<String, String> traduccionesDe = {
   "contrata_borrada": "{nombre} (nicht mehr verfügbar)",
   "contrata_aviso_caducada": "⚠ Diese Fremdfirma hat abgelaufene Dokumente. Sie können sie trotzdem zuweisen.",
   "contrata_ver": "Fremdfirma: {nombre}",
+  "aviso_a_cargo_de": "Zuständige Fremdfirma: {x}",
   "prioridad_baja": "Niedrig",
   "prioridad_media": "Mittel",
   "prioridad_alta": "Hoch",

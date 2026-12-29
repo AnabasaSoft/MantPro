@@ -520,11 +520,12 @@ class CompleteDialog(QDialog):
 
 class AvisoEditDialog(QDialog):
     def __init__(self, parent=None, titulo="", inicio="", freq="", duracion=1, asignado_a=None, especialidad_id=None, checklist_id=None,
-                 contador=None, sede_id=None, maquina_id=None, nuevo=False):
+                 contador=None, sede_id=None, maquina_id=None, nuevo=False, contrata_id=None):
         """[maquina_id]: la máquina del aviso. [nuevo]: es un alta (título vacío, la máquina ya puesta y maquina()
-        devuelve siempre la elegida) y no una edición."""
+        devuelve siempre la elegida) y no una edición. [contrata_id]: su contrata habitual."""
         super().__init__(parent)
         self._nuevo = nuevo
+        self._contrata_original = contrata_id
         self._maquina_original = None if nuevo else maquina_id      # para pasar solo lo que cambia (MANTENER si no)
         self._sede_original = sedes.efectiva(sede_id)               # idem con la sede (None = no tocar)
         self._previa = maquina_id                                   # la máquina de antes de fijarla el contador
@@ -558,6 +559,12 @@ class AvisoEditDialog(QDialog):
         self.combo_checklist = QComboBox(); self.combo_checklist.setMinimumHeight(35)
         llenar_combo_plantillas(self.combo_checklist, checklist_id)
         l.addWidget(self.combo_checklist)
+        # Contrata habitual (opcional): sale elegida al completar el aviso
+        from ..widgets.contrata import llenar_combo_habitual
+        l.addWidget(QLabel(tt("aviso_lbl_contrata_habitual", "Contrata habitual") + ":", styleSheet=lbl_style))
+        self.combo_contrata = QComboBox(); self.combo_contrata.setMinimumHeight(35)
+        llenar_combo_habitual(self.combo_contrata, contrata_id)
+        l.addWidget(self.combo_contrata)
         combo = _combo_sede(self, sede_id)
         if combo is not None:
             self._asegurar_sede(self._sede_original)          # una sede desactivada no sale en la lista: se añade
@@ -593,6 +600,12 @@ class AvisoEditDialog(QDialog):
         nombre = self.combo_asignar.currentText() if uid is not None else None
         especialidad_id = self.combo_especialidad.currentData()
         return (self.titulo.text(), self.inicio.date().toString("yyyy-MM-dd"), self.freq.currentData(), self.dur.value(), uid, nombre, especialidad_id)
+
+    def contrata_habitual(self):
+        """La contrata habitual elegida; en una edición, MANTENER si no se ha cambiado."""
+        from ...nucleo.avisos import MANTENER
+        elegida = self.combo_contrata.currentData()
+        return MANTENER if not self._nuevo and elegida == self._contrata_original else elegida
 
     def _poblar_maquinas(self, maquina_id):
         """Las máquinas de las sedes permitidas (rutas «Padre > Hija»), «— Sin máquina —» y, si la del aviso ya no

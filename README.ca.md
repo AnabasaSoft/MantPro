@@ -296,7 +296,7 @@ MantPro des del navegador, sense instal·lar res, a [app.mantpro-cloud.com](http
 - **🌍 9 idiomes** i tema fosc o clar
 - **🛡️ Segura**: només per HTTPS, sessions «🌐 Web» que caduquen per inactivitat i que es poden tancar des de «Sessions de dispositius»; amb la llicència caducada es pot consultar i exportar, però no modificar
 - **📲 Sincronitzar App (QR)** també a MantPro Web: vincula les apps amb MantPro Cloud sense necessitat de PC.
-- **🔧 Contractes externes**: igual que al PC: contractes i la seva documentació amb venciment, «Fet per contracta» en registrar, completar i editar, la targeta del tauler, costos per màquina i exportacions
+- **🔧 Contractes externes**: igual que al PC: contractes i la seva documentació amb venciment, «Fet per contracta» en registrar, completar i editar, la targeta del tauler, costos per màquina i exportacions. Els avisos preventius també es poden completar com a fets per una contracta, i cada avís pot tenir la seva contracta habitual.
 
 ---
 

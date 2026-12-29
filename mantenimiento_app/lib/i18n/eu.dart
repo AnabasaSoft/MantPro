@@ -162,6 +162,7 @@ const Map<String, String> traduccionesEu = {
     "contrata_borrada": "{nombre} (jada ez dago erabilgarri)",
     "contrata_aviso_caducada": "⚠ Kontratista honek iraungitako dokumentazioa du. Hala ere esleitu dezakezu.",
     "contrata_ver": "Kontratista: {nombre}",
+    "aviso_a_cargo_de": "Kontrata arduraduna: {x}",
     "prioridad_baja": "Baxua",
     "prioridad_media": "Ertaina",
     "prioridad_alta": "Altua",

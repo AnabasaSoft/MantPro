@@ -249,6 +249,7 @@ const Map<String, String> traduccionesEn = {
   "contrata_borrada": "{nombre} (no longer available)",
   "contrata_aviso_caducada": "⚠ This contractor has expired documents. You can still assign it.",
   "contrata_ver": "Contractor: {nombre}",
+  "aviso_a_cargo_de": "Contractor: {x}",
     "lbl_coleccion_fotos": "Photo collection",
     "btn_foto_coleccion_camara": "Take photo",
     "btn_fotos_coleccion_galeria": "Choose from gallery",
