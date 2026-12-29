@@ -156,7 +156,7 @@ const Map<String, String> traduccionesDe = {
   "msg_marcar_q": "„{titulo}“ abhaken?",
   "lbl_desmarcar": "Haken entfernen",
   "msg_volver_pendiente": "Wieder als offen markieren?",
-  "datos_distintos_msg": "Die Daten auf dem Server haben sich geändert (eine andere Firma oder eine andere Kopie wurde importiert). Sie haben {n} nicht gesendete Änderungen, die mit den vorherigen Daten erstellt wurden.",
+  "datos_distintos_msg": "Die Daten auf dem Server haben sich geändert (ein anderes Unternehmen oder eine andere Kopie wurde importiert). Sie haben {n} nicht gesendete Änderungen, die mit den vorherigen Daten erstellt wurden.",
   "datos_enviar_igualmente": "Trotzdem senden",
   "datos_descartar": "Verwerfen",
   "datos_descartar_confirmar": "Die {n} nicht gesendeten Änderungen verwerfen? Sie können nicht wiederhergestellt werden.",

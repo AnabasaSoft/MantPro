@@ -13,7 +13,7 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 - **«Exportar todo» e «Importar todo» también en MantPro Web** (menú Archivo, solo administradores; ficheros de hasta 1 GB; con la licencia caducada también se puede exportar). Al importar en la web, antes se guarda en el servidor una copia de los datos, fotos, documentos y logo.
 
 ### Mejoras
-- Alemán revisado en las tres apps y en MantPro Web, y unificado en el PC, la ayuda y el README: tratamiento de «Sie» en todo y vocabulario de mantenimiento coherente (por ejemplo, «Wartung» en vez de «Erinnerung» para los avisos, «offene Arbeit» para los pendientes y «Mindestbestand» para el stock mínimo).
+- Alemán revisado entero en el PC, la ayuda, las tres apps, MantPro Web y el README: tratamiento de «Sie» en todo y vocabulario de mantenimiento coherente (por ejemplo, «Wartung» en vez de «Erinnerung» para los avisos, «offene Arbeit» para los pendientes y «Mindestbestand» para el stock mínimo).
 - MantPro Cloud: con la cuenta suspendida ya no se puede iniciar sesión (MantPro Web, PC ni móviles por la nube). Tras 60 días de impago, al intentarlo se lleva directamente a pagar; hasta entonces se puede consultar y exportar todo. La suspensión solo afecta a MantPro Cloud: el PC y los móviles por WiFi siguen funcionando.
 - La copia de seguridad manual incluye ahora el logo y todos los documentos; «Restaurar…» abre directamente la carpeta de copias.
 - Al importar todo, los cambios que los móviles tengan sin enviar se envían solos al volver a vincularlos si los datos son de la misma empresa; si son de otra, el móvil pregunta «Enviar igualmente» o «Descartar» (nunca se borran solos).
