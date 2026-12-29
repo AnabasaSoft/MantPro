@@ -30,7 +30,7 @@ from PyQt6.QtCore import Qt, QItemSelection, QItemSelectionModel, QSettings
 from PyQt6.QtGui import QColor, QBrush
 
 from ...idiomas import t, formato_fecha_localizada
-from ..comun import tt
+from ..comun import solo_admin, tt
 from ..dialogos.almacen import (DialogoHistorialAlmacen, DialogoConfigurarAlmacen, DialogoEditarMaterial,
                                 DialogoExportarStock, DialogoMovimientoStock,
                                 DialogoSeleccionarUbicacion)
@@ -76,6 +76,7 @@ class PestanaStock:
         btn_entrada = QPushButton(tt("btn_entrada_stock", "📥 Entrada")); btn_entrada.setStyleSheet("background-color:#27ae60; color:white;"); btn_entrada.clicked.connect(lambda: self.stock_registrar_movimiento("entrada"))
         btn_salida = QPushButton(tt("btn_salida_stock", "📤 Salida")); btn_salida.setStyleSheet("background-color:#d35400; color:white;"); btn_salida.clicked.connect(lambda: self.stock_registrar_movimiento("salida"))
         btn_exportar = QPushButton(tt("btn_exportar_stock", "📄 Exportar")); btn_exportar.clicked.connect(lambda: self.stock_exportar())
+        self.btn_exportar_stock = btn_exportar          # solo administradores (se actualiza al refrescar)
         btn_historial = QPushButton(tt("btn_historial_almacen", "📜 Historial")); btn_historial.clicked.connect(self.stock_ver_historial)
         self.btn_traspasar = QPushButton(tt("btn_traspasar", "🔁 Traspasar"))
         self.btn_traspasar.clicked.connect(lambda: self.stock_traspasar())
@@ -242,6 +243,7 @@ class PestanaStock:
         btn_entrada.clicked.connect(self.stock_alerta_entrada)
         btn_exportar = QPushButton(tt("btn_exportar_stock", "📄 Exportar"))
         btn_exportar.clicked.connect(lambda: self.stock_exportar(solo_bajo_minimo=True))
+        self.btn_exportar_alertas = btn_exportar
         barra.addWidget(btn_ir); barra.addWidget(btn_entrada); barra.addWidget(btn_exportar)
         self.btn_entrada_alertas = btn_entrada
         self.btn_pedido_sugerido = QPushButton(tt("cmp_btn_sugerido", "🛒 Pedido sugerido…"))
@@ -273,6 +275,8 @@ class PestanaStock:
         if not hasattr(self, "tabla_stock_alertas"): return
         if hasattr(self, "btn_pedido_sugerido"):
             self.btn_pedido_sugerido.setVisible(usuarios.es_admin())   # pedidos: solo administradores
+        if hasattr(self, "btn_exportar_alertas"):
+            self.btn_exportar_alertas.setVisible(usuarios.es_admin())    # exportar: solo administradores
         if hasattr(self, "btn_entrada_alertas"):
             self.btn_entrada_alertas.setVisible(usuarios.puede_gestionar_almacen())   # un técnico solo consulta
         # También los que están justo en el mínimo (sin color: ni rojo ni verde)
@@ -421,6 +425,8 @@ class PestanaStock:
         gestiona = usuarios.puede_gestionar_almacen()
         for b in getattr(self, "_botones_escritura_stock", ()):
             b.setVisible(gestiona and (b is not self.btn_traspasar or almacenes.hay_varios()))
+        if hasattr(self, "btn_exportar_stock"):
+            self.btn_exportar_stock.setVisible(usuarios.es_admin())      # exportar: solo administradores
         if hasattr(self, "btn_configurar_almacen"):
             self.btn_configurar_almacen.setVisible(usuarios.es_admin())
         if hasattr(self, "btn_proveedores"):
@@ -513,6 +519,7 @@ class PestanaStock:
         return almacen.esta_bajo_minimo(m)
 
     def stock_exportar(self, solo_bajo_minimo=False):
+        if not solo_admin(self): return
         zona_actual = self.combo_zona_stock.currentData() if hasattr(self, "combo_zona_stock") else None
         dlg = DialogoExportarStock(self, zona_actual, opcion_en_minimo=solo_bajo_minimo, almacen_id=self.almacen_stock())
         if solo_bajo_minimo:

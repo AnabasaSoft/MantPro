@@ -391,6 +391,7 @@
   "msg_reasignando_n": "Reatribuindo {i} de {n}…",
   "msg_guardando_auditoria": "Salvando o registro de alterações…",
   "msg_solo_admin_autor": "Somente um administrador pode alterar o autor",
+  "msg_solo_admin_accion": "Somente um administrador pode fazer isso.",
   "msg_solo_tus_registros": "Você só pode modificar seus próprios serviços.",
   "menu_auditoria": "📋 Registro de alterações",
   "menu_cambiar_usuario": "🔁 Trocar de usuário",

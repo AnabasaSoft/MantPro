@@ -728,6 +728,14 @@ def es_admin(usuario=None):
     return bool(u) and "admin" in (u.get("roles") or [u.get("rol")])
 
 
+def exigir_admin(usuario=None):
+    """ValueError «solo_admin» si [usuario] (o el de la sesión) no es administrador. Importar, restaurar y cualquier
+    exportación son solo de administradores (salvo las etiquetas QR de las máquinas). Quien no tenga sesión de PC
+    (MantPro Web, API) tiene que pasar siempre su usuario. Un usuario vacío no es «el de la sesión»: se niega."""
+    if (usuario is not None and not usuario) or not es_admin(usuario):
+        raise ValueError("solo_admin")
+
+
 def puede_gestionar_almacen(usuario=None):
     """True para admin y para el rol almacén: son quienes pueden dar de alta o
     editar artículos y registrar entradas/salidas de stock desde la app móvil."""

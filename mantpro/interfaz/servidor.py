@@ -2629,13 +2629,14 @@ class ServidorSincronizacion(QThread):
                                     "cabeceras": cabeceras, "fila_cabecera": fila_cab, "mapeo": mapeo}), 400
                 descuento = request.form.get('descuento')
                 tarifas.guardar_ajustes(proveedor_id, ajustes["descuento"] if descuento is None else descuento,
-                                        tarifas.mapeo_a_guardar(cabeceras, mapeo, fila_cab))
+                                        tarifas.mapeo_a_guardar(cabeceras, mapeo, fila_cab), usuario=g.usuario_mantpro)
                 enlaces = json_form('enlaces', {})
                 if request.form.get('aplicar') == '1':
                     resultado = tarifas.aplicar(proveedor_id, filas, mapeo, cambiar_precio=json_form('cambiar_precio', []),
                                                 enlaces=enlaces, crear=json_form('crear', []), fichero=fichero.filename,
                                                 usuario_id=g.usuario_mantpro.get('id'),
-                                                usuario_nombre=g.usuario_mantpro.get('nombre', ''))
+                                                usuario_nombre=g.usuario_mantpro.get('nombre', ''),
+                                                usuario=g.usuario_mantpro)
                     self.stock_actualizado.emit()
                     return jsonify({"status": "ok", "resultado": resultado})
                 return jsonify({"status": "ok", "cabeceras": cabeceras, "fila_cabecera": fila_cab, "mapeo": mapeo,

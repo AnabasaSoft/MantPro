@@ -221,9 +221,10 @@ def nombre_fichero(formato):
     return f"{idiomas.t('rev_fichero')}_{date.today().strftime('%Y%m%d')}.{formato}"
 
 
-def exportar(destino, formato, filtro):
+def exportar(destino, formato, filtro, usuario=None):
     """Escribe las revisiones de [filtro] en [destino] (ruta o fichero binario abierto) como «xlsx» o «csv».
     Devuelve cuántas filas ha escrito. Los números van como números y los textos siempre como texto."""
+    usuarios.exigir_admin(usuario)
     cab = cabecera_exportar()
     filas_ = list(filas_exportar(filtro))
     if formato == "csv":

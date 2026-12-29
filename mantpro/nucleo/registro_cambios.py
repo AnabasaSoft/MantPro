@@ -304,9 +304,10 @@ def nombre_fichero(formato):
     return f"{_tt('aud_fichero', 'Registro_de_cambios')}_{date.today().strftime('%Y%m%d')}.{formato}"
 
 
-def exportar(destino, formato, filtro):
+def exportar(destino, formato, filtro, usuario=None):
     """Escribe el registro con [filtro] en [destino] (ruta o fichero binario abierto) como «xlsx» o «csv».
     Devuelve cuántas filas ha escrito."""
+    usuarios.exigir_admin(usuario)
     cab = cabecera_exportar()
     filas = list(filas_exportar(filtro))
     if formato == "csv":

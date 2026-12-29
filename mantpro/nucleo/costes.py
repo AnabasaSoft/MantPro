@@ -26,7 +26,7 @@ funciones, y la API de MantPro Cloud podrá ofrecerlas tal cual."""
 
 from datetime import date
 
-from . import consumos, contratas, mano_obra, maquinas
+from . import consumos, contratas, mano_obra, maquinas, usuarios
 
 
 def _trabajos_con_coste(fecha_inicio=None, fecha_fin=None, sede=None):
@@ -198,8 +198,9 @@ def nombre_fichero_maquinas(anio):
     return f"{idiomas.t('fichero_coste_repuestos')}_{anio or idiomas.t('filtro_todos')}.xlsx"
 
 
-def excel_por_maquina(destino, datos, anio):
+def excel_por_maquina(destino, datos, anio, usuario=None):
     """El Excel de «Costes por máquina»: hoja «Por máquina» y hoja «Por artículo». [datos]: los de por_maquina."""
+    usuarios.exigir_admin(usuario)
     import xlsxwriter
     from datetime import datetime
 

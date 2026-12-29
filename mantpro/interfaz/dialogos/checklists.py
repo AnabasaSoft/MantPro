@@ -35,7 +35,7 @@ from PyQt6.QtGui import QDesktopServices, QColor
 
 from ... import idiomas
 from ...idiomas import t
-from ..comun import tt
+from ..comun import solo_admin, tt
 from ...nucleo import checklists, ficha_checklists, usuarios
 # Los textos de las listas en exportaciones e informes están en el núcleo (también los usa MantPro Web)
 from ...nucleo.informe_historial import (resumen_texto, estado_plano, linea_export, texto_desequilibrio,  # noqa: F401
@@ -189,9 +189,11 @@ class DialogoRellenarChecklist(QDialog):
 
         botones = QHBoxLayout()
         if tarea_id is not None:
-            for texto, clave, accion in (("🖨️ Imprimir", "btn_chk_imprimir", self._imprimir),
-                                         ("📄 Exportar PDF", "btn_exportar_pdf_corto", lambda: self._exportar("pdf")),
-                                         ("📊 Exportar Excel", "btn_exportar_excel_corto", lambda: self._exportar("xlsx"))):
+            acciones = [("🖨️ Imprimir", "btn_chk_imprimir", self._imprimir)]
+            if usuarios.es_admin():                            # exportar: solo administradores
+                acciones += [("📄 Exportar PDF", "btn_exportar_pdf_corto", lambda: self._exportar("pdf")),
+                             ("📊 Exportar Excel", "btn_exportar_excel_corto", lambda: self._exportar("xlsx"))]
+            for texto, clave, accion in acciones:
                 b = QPushButton(tt(clave, texto))
                 b.clicked.connect(accion)
                 botones.addWidget(b)
@@ -225,8 +227,11 @@ class DialogoRellenarChecklist(QDialog):
         carpeta = tempfile.mkdtemp(prefix="mantpro_lista_")
         ruta = os.path.join(carpeta, self._nombre_fichero() + ".pdf")
         try:
-            informe_checklist.generar_pdf(self.tarea_id, ruta, self._logo(), self.items(),
-                                          carpeta_fotos=getattr(self.parent(), "carpeta_fotos", None))
+            informe_checklist.imprimir_pdf(getattr(self.parent(), "db", None), self.tarea_id, ruta, self._logo(), self.items(),
+                                           carpeta_fotos=getattr(self.parent(), "carpeta_fotos", None))
+        except ValueError as e:
+            QMessageBox.critical(self, t("title_error"), t("msg_solo_tus_registros") if str(e) == "no_visible" else str(e))
+            return
         except Exception as e:
             QMessageBox.critical(self, t("title_error"), str(e))
             return
@@ -237,6 +242,7 @@ class DialogoRellenarChecklist(QDialog):
         return re.sub(r"[^\w-]+", "_", f"{titulo}_{self._titulo}").strip("_")[:120] or "lista"
 
     def _exportar(self, formato):
+        if not solo_admin(self): return
         from ...nucleo import informe_checklist
         if formato == "xlsx":
             try: import xlsxwriter  # noqa: F401

@@ -20,6 +20,7 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 - La ayuda compara claramente la copia de seguridad y restaurar con exportar e importar todo.
 - **Tras actualizar, conviene actualizar todos los PCs antes de importar en la web**: el arreglo del stock está en el PC.
 - MantPro Web, más igual que el PC: «✏️ Dibujar» sobre las fotos de antes y después en Registrar, Editar trabajo, Editar pendiente y Completar (con el ratón o con el dedo; se guarda como una foto nueva y la original no cambia); la ubicación del material se elige en tres desplegables (estantería, balda y sección), también en «Mover a…»; y en «Editar aviso» los rótulos van en negrita encima de cada campo.
+- **Importar y exportar, solo administradores** (PC, MantPro Web y API, comprobado también en el motor del programa): importar hojas Excel/CSV y tarifas, restaurar copias, «Exportar/Importar todo» y cualquier exportación a Excel, CSV o PDF (historial, stock, repuestos, estadísticas, lecturas, listas de comprobación, costes) quedan solo para administradores; para el resto se ocultan los menús y botones. El técnico sigue pudiendo imprimir la lista de comprobación de sus trabajos, sacar las etiquetas QR de las máquinas de sus sedes y guardar copia de los documentos de una máquina. Cambiar o quitar el logo de la empresa también pasa a ser solo de administradores.
 
 ### Correcciones
 - Al cerrar el programa salía un «segmentation fault» (fallo de PyQt al liberar sus objetos al salir); ya no ocurre.

@@ -28,7 +28,7 @@ import re
 from datetime import date, datetime
 
 from .. import idiomas
-from . import checklists, fuentes_pdf, graficos_pdf, maquinas
+from . import checklists, fuentes_pdf, graficos_pdf, maquinas, usuarios
 from .rutas import DATA_DIR
 
 ROJO = "#e74c3c"
@@ -125,7 +125,8 @@ def cabecera(p, texto_maquina):
             t("txt_fecha_informe").format(fecha=idiomas.formato_fecha_localizada(datetime.now().strftime("%Y-%m-%d")))]
 
 
-def excel(destino, p, texto_maquina):
+def excel(destino, p, texto_maquina, usuario=None):
+    usuarios.exigir_admin(usuario)
     import xlsxwriter
     wb = xlsxwriter.Workbook(destino, {"in_memory": True})
     ws = wb.add_worksheet(re.sub(r"[\[\]:*?/\\]", "", t("title_lect_informe"))[:31])
@@ -196,7 +197,8 @@ def excel(destino, p, texto_maquina):
     wb.close()
 
 
-def pdf(destino, p, texto_maquina):
+def pdf(destino, p, texto_maquina, usuario=None):
+    usuarios.exigir_admin(usuario)
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
@@ -251,7 +253,7 @@ def pdf(destino, p, texto_maquina):
     doc.build(elementos)
 
 
-def generar(destino, p, texto_maquina, formato):
+def generar(destino, p, texto_maquina, formato, usuario=None):
     if formato not in ("pdf", "xlsx"):
         raise ValueError("formato_no_valido")
-    (pdf if formato == "pdf" else excel)(destino, p, texto_maquina)
+    (pdf if formato == "pdf" else excel)(destino, p, texto_maquina, usuario=usuario)

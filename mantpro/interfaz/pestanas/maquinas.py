@@ -32,7 +32,7 @@ from PyQt6.QtGui import QColor, QPixmap, QBrush, QDesktopServices
 
 from ... import idiomas
 from ...idiomas import t
-from ..comun import _estilo_zona_arrastre, abrir_fichero_local, abrir_url_externa, pixmap_de, tt
+from ..comun import _estilo_zona_arrastre, abrir_fichero_local, abrir_url_externa, pixmap_de, solo_admin, tt
 from ..dialogos.maquinas import DialogoEditarMaquina, DialogoRepuestoMaquina
 from ..widgets.documentos import ZonaSoltarFicheros
 from ..widgets.ficha_tecnica import BloqueFicha
@@ -293,7 +293,7 @@ class PestanaMaquinas:
             else tt("lbl_repuestos_sin_maquina", "🔩 Repuestos (selecciona una máquina)"))
         for b in (self.btn_repuesto_anadir, self.btn_repuesto_editar, self.btn_repuesto_quitar, self.btn_repuesto_exportar):
             b.setEnabled(id_maquina is not None)
-        for b in self._botones_edicion_repuestos:
+        for b in (*self._botones_edicion_repuestos, self.btn_repuesto_exportar):
             b.setVisible(usuarios.es_admin())
         self._repuestos_actuales = ficha_maquinas.repuestos(id_maquina) if id_maquina else []   # lo mismo que la web
         self.tabla_repuestos.setSortingEnabled(False)
@@ -372,6 +372,7 @@ class PestanaMaquinas:
         self._ir_a_material_stock(r["material_id"])
 
     def _repuestos_exportar(self):
+        if not solo_admin(self): return
         id_maquina, nombre = self._maquina_seleccionada()
         if id_maquina is None: return
         if not self._repuestos_actuales:

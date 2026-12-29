@@ -88,8 +88,9 @@ def texto_fecha():
         fecha=idiomas.formato_fecha_localizada(datetime.now().strftime("%Y-%m-%d")))
 
 
-def generar_excel(tab, salida):
+def generar_excel(tab, salida, usuario=None):
     """[salida]: ruta o fichero abierto en binario."""
+    usuarios.exigir_admin(usuario)
     import xlsxwriter
     cabeceras, filas = tab["cabeceras"], tab["filas"]
     wb = xlsxwriter.Workbook(salida, {"in_memory": True})
@@ -121,9 +122,10 @@ def generar_excel(tab, salida):
     wb.close()
 
 
-def generar_pdf(tab, salida, ruta_logo=None, grafico_png=None):
+def generar_pdf(tab, salida, ruta_logo=None, grafico_png=None, usuario=None):
     """[salida]: ruta o fichero abierto en binario. [grafico_png]: (ruta, ancho_px, alto_px) del gráfico ya dibujado
     (el PC usa el mismo de la ventana); sin él se dibuja con reportlab."""
+    usuarios.exigir_admin(usuario)
     import os
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4, landscape

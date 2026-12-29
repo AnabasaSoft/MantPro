@@ -391,6 +391,7 @@
   "msg_reasignando_n": "{i} von {n} wird neu zugewiesen…",
   "msg_guardando_auditoria": "Änderungsprotokoll wird gespeichert…",
   "msg_solo_admin_autor": "Nur ein Administrator kann den Autor ändern",
+  "msg_solo_admin_accion": "Das kann nur ein Administrator.",
   "msg_solo_tus_registros": "Sie können nur Ihre eigenen Arbeiten ändern.",
   "menu_auditoria": "📋 Änderungsprotokoll",
   "menu_cambiar_usuario": "🔁 Benutzer wechseln",

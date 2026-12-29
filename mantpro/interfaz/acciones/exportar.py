@@ -29,7 +29,7 @@ from PyQt6.QtWidgets import QVBoxLayout, QLabel, QMessageBox, QDialog, QFileDial
 from PyQt6.QtCore import QDate, Qt
 
 from ...idiomas import t
-from ..comun import tt
+from ..comun import solo_admin, tt
 from ..dialogos.trabajos import DialogoExportarPDF, DialogoFiltroTecnico
 from ..hilos import GeneradorPDFThread
 from ..widgets.graficos import GraficoBarrasMensual, GraficoBarrasRanking, GraficoCircularTrabajos
@@ -67,6 +67,7 @@ class AccionesExportar:
         return "_" + re.sub(r'[<>:\"/\\|?*\s]+', '_', lineas[0]) if lineas else ""
 
     def exportar_csv(self):
+        if not solo_admin(self): return
         dlg = DialogoFiltroTecnico(self, t("title_exportar_csv"))
         if not dlg.exec(): return
         filtro_usuario = dlg.get_filtro()
@@ -83,6 +84,7 @@ class AccionesExportar:
         except Exception as e: QMessageBox.critical(self, t("title_error"), str(e))
 
     def exportar_excel(self):
+        if not solo_admin(self): return
         try: import xlsxwriter
         except ImportError: QMessageBox.warning(self, t("title_falta_libreria"), t("msg_instalar_xlsxwriter")); return
         dlg = DialogoFiltroTecnico(self, t("title_exportar_excel"))
@@ -104,6 +106,7 @@ class AccionesExportar:
     #  NUEVAS FUNCIONES PARA GESTIÓN DE LOGO PDF
     # ========================================================
     def cambiar_logo(self):
+        if not solo_admin(self): return
         # Use DontUseNativeDialog to ensure stylesheets apply
         archivo, _ = QFileDialog.getOpenFileName(self, t("title_seleccionar_logo"), "", "Imágenes (*.jpg *.png *.jpeg)", options=QFileDialog.Option.DontUseNativeDialog)
         if archivo:
@@ -117,6 +120,7 @@ class AccionesExportar:
                 QMessageBox.critical(self, t("title_error"), str(e))
 
     def quitar_logo(self):
+        if not solo_admin(self): return
         # Use DATA_DIR path
         destino = os.path.join(DATA_DIR, "Logo.jpg")
         if os.path.exists(destino):
@@ -129,6 +133,7 @@ class AccionesExportar:
             QMessageBox.information(self, t("title_informacion"), t("msg_sin_logo"))
 
     def exportar_pdf(self):
+        if not solo_admin(self): return
         dlg = DialogoExportarPDF(self)
         if not dlg.exec(): return
         modo, inicio, fin, filtro_usuario, incluir_graficos = dlg.get_data()

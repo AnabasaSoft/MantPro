@@ -653,17 +653,17 @@ def texto_resumen(titulos, resultados):
 ORDEN_IMPORTACION = ("usuarios", "maquinas", "articulos", "avisos", "pendientes", "historial")
 
 
-def procesar(tipo, filas, mapeo, modo="saltar", aplicar=False, usuario_id=None, usuario_nombre=None):
+def procesar(tipo, filas, mapeo, modo="saltar", aplicar=False, usuario_id=None, usuario_nombre=None, usuario=None):
     """Importa (aplicar=True) o simula la importación (aplicar=False) de
     `filas` según `mapeo` ({campo: índice de columna}). `modo` decide qué
     hacer con lo que ya existe: 'saltar' o 'actualizar'.
     Devuelve (resultados, extra), con extra["passwords"] = [(login, nombre,
     contraseña temporal)] de los usuarios creados."""
-    resultados, extra = procesar_varias([(tipo, filas, mapeo)], modo, aplicar, usuario_id, usuario_nombre)
+    resultados, extra = procesar_varias([(tipo, filas, mapeo)], modo, aplicar, usuario_id, usuario_nombre, usuario)
     return resultados[0], extra
 
 
-def procesar_varias(hojas, modo="saltar", aplicar=False, usuario_id=None, usuario_nombre=None):
+def procesar_varias(hojas, modo="saltar", aplicar=False, usuario_id=None, usuario_nombre=None, usuario=None):
     """Como procesar(), pero para varias hojas [(tipo, filas, mapeo), ...] a la
     vez. Se procesan en ORDEN_IMPORTACION, todas dentro de la misma
     transacción, de forma que cada hoja ve lo creado por las anteriores
@@ -679,6 +679,7 @@ def procesar_varias(hojas, modo="saltar", aplicar=False, usuario_id=None, usuari
     garantiza que cada fichero queda entero, pero no que los dos a la vez; para
     ese caso (casi imposible: un fallo de disco justo entre los dos) está la
     copia previa que hace la interfaz antes de importar."""
+    usuarios.exigir_admin(usuario)
     con = conectar(usuarios.RUTA_DB, timeout=20, isolation_level=None)
     con.row_factory = sqlite3.Row
     adjuntar(con, almacen.RUTA_DB, "alm")
@@ -1444,11 +1445,12 @@ def generar_plantilla(ruta):
     libro.close()
 
 
-def exportar_errores(ruta, hojas):
+def exportar_errores(ruta, hojas, usuario=None):
     """Excel con las filas que no se han podido importar, sus columnas
     originales y el motivo, para corregirlas y volver a importarlas. `hojas` es
     [(nombre de hoja, cabeceras, resultados), ...]: una hoja de salida por cada
     hoja original que tenga errores, con su mismo nombre."""
+    usuarios.exigir_admin(usuario)
     import xlsxwriter
     libro = xlsxwriter.Workbook(ruta)
     cab = libro.add_format({"bold": True, "bg_color": "#3daee9", "font_color": "white"})
@@ -1472,9 +1474,10 @@ def exportar_errores(ruta, hojas):
     libro.close()
 
 
-def exportar_passwords(ruta, passwords):
+def exportar_passwords(ruta, passwords, usuario=None):
     """Excel con el usuario, el nombre y la contraseña temporal de cada
     usuario creado (tendrá que cambiarla al entrar por primera vez)."""
+    usuarios.exigir_admin(usuario)
     import xlsxwriter
     libro = xlsxwriter.Workbook(ruta)
     h = libro.add_worksheet()

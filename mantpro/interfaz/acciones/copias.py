@@ -29,7 +29,7 @@ from PyQt6.QtCore import Qt, QTimer
 
 from ... import idiomas
 from ...idiomas import t
-from ..comun import tt
+from ..comun import solo_admin, tt
 from ..dialogos.trabajos import DialogoTiempoGuardado
 from ..dialogos.sistema import DialogoContrasenaCopias, DialogoCifradoBD, DialogoClaveRecuperacion
 from ..hilos import BackupThread, BackupManualThread, RestoreManualThread, RecifrarCopiasThread
@@ -49,6 +49,7 @@ class AccionesCopias:
     # =========================================================================
 
     def realizar_backup(self):
+        if not solo_admin(self): return
         self.limpiar_fotos_huerfanas(silencioso=True)
         timestamp = datetime.now().strftime('%Y%m%d_%H%M%S')
         nombre_zip = f"backup_completo_{timestamp}.zip"
@@ -201,6 +202,7 @@ class AccionesCopias:
         return msg.clickedButton() == btn_si
 
     def restaurar_backup(self):
+        if not solo_admin(self): return
         if not self._confirmar_restaurar(): return
         # Use a dialog instance to allow setting DontUseNativeDialog if needed, though getOpenFileName static usually works.
         # But to be safe with styles, we could instantiate QFileDialog.
@@ -210,6 +212,7 @@ class AccionesCopias:
         self._ejecutar_restauracion(archivo_zip)
 
     def restaurar_backup_auto(self):
+        if not solo_admin(self): return
         if not self._confirmar_restaurar(): return
         carpeta_inicial = self.carpeta_backups_auto if os.path.isdir(self.carpeta_backups_auto) else "backups"
         archivo_zip, _ = QFileDialog.getOpenFileName(

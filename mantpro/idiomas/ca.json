@@ -391,6 +391,7 @@
   "msg_reasignando_n": "Reassignant {i} de {n}…",
   "msg_guardando_auditoria": "Desant registre de canvis…",
   "msg_solo_admin_autor": "Només un administrador pot canviar l'autor",
+  "msg_solo_admin_accion": "Només un administrador pot fer això.",
   "msg_solo_tus_registros": "Només pots modificar els teus propis treballs.",
   "menu_auditoria": "📋 Registre de canvis",
   "menu_cambiar_usuario": "🔁 Canviar d'usuari",

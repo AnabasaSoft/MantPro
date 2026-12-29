@@ -391,6 +391,7 @@
   "msg_reasignando_n": "Переназначение {i} из {n}…",
   "msg_guardando_auditoria": "Сохранение журнала изменений…",
   "msg_solo_admin_autor": "Изменить автора может только администратор",
+  "msg_solo_admin_accion": "Это может сделать только администратор.",
   "msg_solo_tus_registros": "Вы можете изменять только свои работы.",
   "menu_auditoria": "📋 Журнал изменений",
   "menu_cambiar_usuario": "🔁 Сменить пользователя",

@@ -440,8 +440,8 @@ class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistra
             self._menus_comunes(mb, tm)
             return
 
-        fm = mb.addMenu(t("menu_archivo"))
-        if usuarios.es_admin():
+        if usuarios.es_admin():       # importar, restaurar y exportar: solo administradores
+            fm = mb.addMenu(t("menu_archivo"))
             fm.addAction(QAction(t("menu_backup"), self, triggered=self.realizar_backup))
             menu_restaurar = fm.addMenu(t("menu_restaurar"))
             menu_restaurar.addAction(QAction(tt("menu_restaurar_manual", "Restaurar..."), self, triggered=self.restaurar_backup))
@@ -455,27 +455,27 @@ class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistra
             fm.addAction(QAction(t("menu_importar"), self, triggered=self.importar_datos))
             fm.addSeparator()
 
-        # --- SUBMENÚ EXPORTAR (PDF, CSV y Excel) ---
-        menu_exportar = fm.addMenu(t("menu_exportar"))
-        menu_pdf = menu_exportar.addMenu(t("menu_opciones_pdf"))
+            # --- SUBMENÚ EXPORTAR (PDF, CSV y Excel) ---
+            menu_exportar = fm.addMenu(t("menu_exportar"))
+            menu_pdf = menu_exportar.addMenu(t("menu_opciones_pdf"))
 
-        act_exportar = QAction(t("menu_generar_pdf"), self)
-        act_exportar.triggered.connect(self.exportar_pdf)
-        menu_pdf.addAction(act_exportar)
+            act_exportar = QAction(t("menu_generar_pdf"), self)
+            act_exportar.triggered.connect(self.exportar_pdf)
+            menu_pdf.addAction(act_exportar)
 
-        menu_pdf.addSeparator()
+            menu_pdf.addSeparator()
 
-        act_cambiar_logo = QAction(t("menu_add_logo"), self)
-        act_cambiar_logo.triggered.connect(self.cambiar_logo)
-        menu_pdf.addAction(act_cambiar_logo)
+            act_cambiar_logo = QAction(t("menu_add_logo"), self)
+            act_cambiar_logo.triggered.connect(self.cambiar_logo)
+            menu_pdf.addAction(act_cambiar_logo)
 
-        act_quitar_logo = QAction(t("menu_quitar_logo"), self)
-        act_quitar_logo.triggered.connect(self.quitar_logo)
-        menu_pdf.addAction(act_quitar_logo)
-        # --------------------
+            act_quitar_logo = QAction(t("menu_quitar_logo"), self)
+            act_quitar_logo.triggered.connect(self.quitar_logo)
+            menu_pdf.addAction(act_quitar_logo)
+            # --------------------
 
-        menu_exportar.addAction(QAction(t("menu_csv"), self, triggered=self.exportar_csv))
-        menu_exportar.addAction(QAction(t("menu_excel"), self, triggered=self.exportar_excel))
+            menu_exportar.addAction(QAction(t("menu_csv"), self, triggered=self.exportar_csv))
+            menu_exportar.addAction(QAction(t("menu_excel"), self, triggered=self.exportar_excel))
         # Herramientas, agrupadas por tema (los grupos vacíos para quien no es
         # administrador no dejan separadores sueltos).
         tm = mb.addMenu(t("menu_herramientas"))

@@ -29,9 +29,9 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QComboBo
 from PyQt6.QtCore import Qt
 
 from ...idiomas import t
-from ..comun import tt
+from ..comun import solo_admin, tt
 from ..widgets.graficos import GraficoBarrasRanking
-from ...nucleo import estadisticas, informe_estadisticas
+from ...nucleo import estadisticas, informe_estadisticas, usuarios
 from ...nucleo.rutas import DATA_DIR
 
 
@@ -93,6 +93,8 @@ class DialogoEstadisticasTecnicos(QDialog):
         btn_pdf = QPushButton(tt("btn_exportar_pdf_corto", "📄 Exportar PDF")); btn_pdf.clicked.connect(lambda: self._exportar("pdf"))
         btn_excel = QPushButton(tt("btn_exportar_excel_corto", "📊 Exportar Excel")); btn_excel.clicked.connect(lambda: self._exportar("xlsx"))
         pie.addWidget(btn_pdf); pie.addWidget(btn_excel); pie.addStretch()
+        if not usuarios.es_admin():               # exportar: solo administradores
+            btn_pdf.hide(); btn_excel.hide()
         btn_cerrar = QPushButton(t("btn_cerrar")); btn_cerrar.clicked.connect(self.accept); pie.addWidget(btn_cerrar)
         l.addLayout(pie)
         self._cargar()
@@ -129,6 +131,7 @@ class DialogoEstadisticasTecnicos(QDialog):
         return self._tabla["cabeceras"], self._tabla["filas"]
 
     def _exportar(self, formato):
+        if not solo_admin(self): return
         tab = self._tabla
         if not tab["filas"]:
             QMessageBox.information(self, tt("aviso", "Aviso"), tt("msg_sin_datos_estadisticas", "No hay trabajos que exportar en ese periodo."))

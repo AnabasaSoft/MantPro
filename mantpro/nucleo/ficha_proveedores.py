@@ -230,7 +230,8 @@ def preparar_tarifa(usuario, proveedor_id, cabeceras, mapeo, fila_cabecera, desc
     except (TypeError, ValueError):
         raise ValueError("descuento_no_valido") from None
     _resultado(tarifas.guardar_ajustes(proveedor_id, descuento,
-                                       tarifas.mapeo_a_guardar(cabeceras, mapeo, fila_cabecera)))
+                                       tarifas.mapeo_a_guardar(cabeceras, mapeo, fila_cabecera),
+                                       usuario=usuario))
 
 
 def aplicar_tarifa(usuario, proveedor_id, filas, mapeo, cambiar=None, enlaces=None, crear=(), fichero=""):
@@ -244,4 +245,4 @@ def aplicar_tarifa(usuario, proveedor_id, filas, mapeo, cambiar=None, enlaces=No
         raise ValueError("nada")
     return tarifas.aplicar(proveedor_id, filas, mapeo, cambiar_precio=tarifas.a_cambiar(analisis, cambiar or {}),
                            enlaces=enlaces, crear=lista_crear, fichero=fichero, usuario_id=usuario.get("id"),
-                           usuario_nombre=usuario.get("nombre") or "")
+                           usuario_nombre=usuario.get("nombre") or "", usuario=usuario)

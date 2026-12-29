@@ -354,10 +354,11 @@ def _exportar_fichero(zf, nombre, ruta, clave, dir_temporal):
 
 
 def exportar(destino, contrasena, carpeta=None, progreso=None, carpeta_fotos=None, carpeta_documentos=None,
-             ruta_logo=None):
+             ruta_logo=None, usuario=None):
     """Exporta todos los datos de [carpeta] al fichero [destino] cifrado con [contrasena]. Devuelve el resumen
     {"recuentos": {"base.tabla": n}, "ficheros": n, "omitidos": [rutas que no se han podido leer o guardar],
     "bytes": tamaño del fichero}."""
+    usuarios.exigir_admin(usuario)
     if not contrasena:
         raise ErrorExportacion("contrasena", "vacía")
     parcial = destino + ".parcial"
@@ -975,7 +976,7 @@ def _volcar_en_las_bases(cons, ruta_mant, datos, parejas, temporales, ruta, ruta
 
 
 def importar(ruta, contrasena, carpeta=None, copia_previa=None, progreso=None, carpeta_fotos=None,
-             carpeta_documentos=None, ruta_logo=None, carpeta_temporales=None):
+             carpeta_documentos=None, ruta_logo=None, carpeta_temporales=None, usuario=None):
     """SUSTITUYE todos los datos de [carpeta] por los de [ruta]. [copia_previa] es obligatorio: si falla no se
     toca nada. Vale como «hecha» que no devuelva nada (None), True, la ruta de la copia o un dict con "ok" (sin
     "error" ni "hecha" a False); ver _hacer_copia_previa. Devuelve el resumen {"recuentos", "ficheros",
@@ -984,6 +985,7 @@ def importar(ruta, contrasena, carpeta=None, copia_previa=None, progreso=None, c
     "copia_previa": ruta o ""}. No hace falta llamar antes a comprobar(), aunque la interfaz lo hará para
     preguntar. Si quedan temporales en disco tras un error, sus rutas van en el detalle. [carpeta_temporales]:
     ver la cabecera del módulo."""
+    usuarios.exigir_admin(usuario)
     manifiesto = leer_manifiesto(ruta)
     temporales, abiertos = _Temporales(carpeta_temporales and os.path.abspath(carpeta_temporales)), []
     try:

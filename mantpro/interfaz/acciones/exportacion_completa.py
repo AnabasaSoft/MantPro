@@ -229,9 +229,10 @@ class AccionesExportacionCompleta:
         destino = selector.selectedFiles()[0]
 
         rutas = self._rutas_exportacion()
+        usuario = usuarios.SESION_ACTUAL          # el de quien lo lanza (el hilo no debe mirar la sesión)
         resumen, error = self._tarea_con_progreso(
             titulo, tt("exp_lbl_exportando", "Exportando todos los datos…"),
-            lambda hilo: exportacion_completa.exportar(destino, contrasena, progreso=hilo.progreso.emit, **rutas))
+            lambda hilo: exportacion_completa.exportar(destino, contrasena, progreso=hilo.progreso.emit, usuario=usuario, **rutas))
         if error:
             self._mostrar_error_exportacion(titulo, error)
             return
@@ -292,10 +293,10 @@ class AccionesExportacionCompleta:
                 return
             if vinculado and not self._sincronizar_antes_de_importar(titulo):
                 return
-            copia = {"empezada": False, "ruta": ""}
+            copia, usuario = {"empezada": False, "ruta": ""}, usuarios.SESION_ACTUAL
             resultado, error = self._tarea_con_progreso(
                 titulo, tt("exp_lbl_preparando", "Preparando los datos…"),
-                lambda hilo: self._trabajo_importar(hilo, ruta, contrasena, rutas, copia))
+                lambda hilo: self._trabajo_importar(hilo, ruta, contrasena, rutas, copia, usuario))
             if isinstance(error, _Ocupado):
                 self._avisar_ocupado(titulo)
                 return
@@ -425,7 +426,7 @@ class AccionesExportacionCompleta:
         escribir_copia_completa(ruta, self.carpeta_fotos, self.db.db_name, self.db.db_almacen_name, progreso)
         return ruta
 
-    def _trabajo_importar(self, hilo, ruta, contrasena, rutas, estado_copia):
+    def _trabajo_importar(self, hilo, ruta, contrasena, rutas, estado_copia, usuario):
         """En el hilo de trabajo."""
         def copia_previa():
             estado_copia["empezada"] = True
@@ -442,7 +443,7 @@ class AccionesExportacionCompleta:
                     raise _Ocupado()
                 cogidos.append(cerrojo)
             return exportacion_completa.importar(ruta, contrasena, copia_previa=copia_previa,
-                                                 progreso=hilo.progreso.emit, **rutas)
+                                                 progreso=hilo.progreso.emit, usuario=usuario, **rutas)
         finally:
             for cerrojo in cogidos:
                 cerrojo.release()

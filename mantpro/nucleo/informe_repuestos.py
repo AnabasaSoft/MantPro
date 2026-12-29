@@ -26,7 +26,7 @@ import re
 from datetime import datetime
 
 from .. import idiomas
-from . import ficha_maquinas, fuentes_pdf, maquinas
+from . import ficha_maquinas, fuentes_pdf, maquinas, usuarios
 from .rutas import DATA_DIR
 
 FORMATOS = ("pdf", "xlsx")
@@ -51,7 +51,8 @@ def _fecha():
     return idiomas.t("txt_fecha_informe").format(fecha=idiomas.formato_fecha_localizada(datetime.now().strftime("%Y-%m-%d")))
 
 
-def excel(destino, maquina_id):
+def excel(destino, maquina_id, usuario=None):
+    usuarios.exigir_admin(usuario)
     import xlsxwriter
     t = idiomas.t
     lista = ficha_maquinas.repuestos(maquina_id)
@@ -84,7 +85,8 @@ def excel(destino, maquina_id):
     wb.close()
 
 
-def pdf(destino, maquina_id):
+def pdf(destino, maquina_id, usuario=None):
+    usuarios.exigir_admin(usuario)
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
@@ -132,8 +134,8 @@ def pdf(destino, maquina_id):
     doc.build(elementos)
 
 
-def generar(destino, maquina_id, formato):
+def generar(destino, maquina_id, formato, usuario=None):
     """[formato]: «pdf» o «xlsx»."""
     if formato not in FORMATOS:
         raise ValueError("formato_no_valido")
-    (pdf if formato == "pdf" else excel)(destino, maquina_id)
+    (pdf if formato == "pdf" else excel)(destino, maquina_id, usuario=usuario)

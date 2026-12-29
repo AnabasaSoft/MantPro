@@ -391,6 +391,7 @@
   "msg_reasignando_n": "{n}-(e)tik {i} esleitzen…",
   "msg_guardando_auditoria": "Aldaketen erregistroa gordetzen…",
   "msg_solo_admin_autor": "Administratzaile batek soilik alda dezake egilea",
+  "msg_solo_admin_accion": "Administratzaile batek bakarrik egin dezake hau.",
   "msg_solo_tus_registros": "Zure erregistroak soilik alda ditzakezu.",
   "menu_auditoria": "📋 Aldaketen erregistroa",
   "menu_cambiar_usuario": "🔁 Aldatu erabiltzailea",

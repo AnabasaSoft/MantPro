@@ -29,9 +29,9 @@ from PyQt6.QtGui import QColor
 
 from ... import idiomas
 from ...idiomas import t
-from ..comun import tt
+from ..comun import solo_admin, tt
 from ..widgets.graficos import GraficoEvolucion
-from ...nucleo import informe_lecturas, maquinas
+from ...nucleo import informe_lecturas, maquinas, usuarios
 
 # Los textos y el informe los hace el núcleo (nucleo/informe_lecturas.py), igual que MantPro Web
 from ...nucleo.informe_lecturas import (ROJO, nombre_punto, series_de, texto_rango, texto_rango_punto,  # noqa: E402
@@ -95,6 +95,8 @@ class DialogoLecturasChecklist(QDialog):
         self.btn_pdf = QPushButton(tt("btn_exportar_pdf_corto", "📄 Exportar PDF")); self.btn_pdf.clicked.connect(lambda: self._exportar("pdf"))
         self.btn_excel = QPushButton(tt("btn_exportar_excel_corto", "📊 Exportar Excel")); self.btn_excel.clicked.connect(lambda: self._exportar("xlsx"))
         pie.addWidget(self.btn_pdf); pie.addWidget(self.btn_excel); pie.addStretch()
+        if not usuarios.es_admin():               # exportar: solo administradores
+            self.btn_pdf.hide(); self.btn_excel.hide()
         b = QPushButton(t("btn_cerrar")); b.clicked.connect(self.accept); pie.addWidget(b)
         v.addLayout(pie)
 
@@ -152,6 +154,7 @@ class DialogoLecturasChecklist(QDialog):
 
     # ------------------------------------------------------------------ exportar
     def _exportar(self, formato):
+        if not solo_admin(self): return
         p = self.punto()
         if p is None:
             return

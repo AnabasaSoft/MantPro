@@ -27,7 +27,7 @@ from PyQt6.QtWidgets import (QDialog, QVBoxLayout, QHBoxLayout, QLabel, QComboBo
 from PyQt6.QtCore import Qt
 
 from ...idiomas import t
-from ..comun import tt
+from ..comun import solo_admin, tt
 from ...nucleo import consumos, costes, maquinas, mano_obra, usuarios
 
 
@@ -100,6 +100,8 @@ class DialogoCosteRepuestos(QDialog):
         exportar = QPushButton(tt("btn_exportar_excel_coste", "📊 Exportar a Excel")); exportar.clicked.connect(self._exportar)
         cerrar = QPushButton(t("cerrar")); cerrar.clicked.connect(self.accept)
         b.addWidget(exportar); b.addWidget(cerrar)
+        if not usuarios.es_admin():               # exportar: solo administradores
+            exportar.hide()
         l.addLayout(b)
         self._maquina_inicial = maquina_inicial
         self.recargar()
@@ -157,6 +159,7 @@ class DialogoCosteRepuestos(QDialog):
         self.tabla_art.sortItems(2, Qt.SortOrder.DescendingOrder)
 
     def _exportar(self):
+        if not solo_admin(self): return
         try:
             import xlsxwriter  # noqa: F401
         except ImportError:

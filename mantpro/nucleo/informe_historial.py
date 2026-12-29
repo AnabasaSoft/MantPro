@@ -156,9 +156,10 @@ def cabeceras_csv():
             _tt("lbl_tiempo_trabajado", "⏱️ Tiempo trabajado").replace("⏱️", "").strip(), _tt("hdr_contrata", "Contrata")]
 
 
-def generar_csv(datos, salida, mapa_maquinas, admin=None):
+def generar_csv(datos, salida, mapa_maquinas, admin=None, usuario=None):
     """El historial en CSV («;»). [datos]: filas de obtener_todas_cronologico; [salida]: un fichero de texto abierto
     (con newline=""); [mapa_maquinas]: maquinas.mapa_rutas_completas()."""
+    usuarios.exigir_admin(usuario)
     ids = [tarea[0] for tarea in datos]
     listas, usados, tiempos = _checklists.resultados_de(ids), consumos.materiales_de_trabajos(ids), mano_obra.tiempos_de(ids)
     de_contratas = _contratas.de_tareas(ids)
@@ -225,9 +226,10 @@ def _miniatura_excel(ruta_img):
     return {"image_data": buffer, "x_scale": escala, "y_scale": escala, "x_offset": 5, "y_offset": 5, "object_position": 1}
 
 
-def generar_excel(datos, ruta, carpeta_fotos, mapa_maquinas, lineas_sede=None, admin=None):
+def generar_excel(datos, ruta, carpeta_fotos, mapa_maquinas, lineas_sede=None, admin=None, usuario=None):
     """El historial en Excel, con las fotos de antes y de después incrustadas y la colección en miniatura.
     [lineas_sede]: datos de la sede para el encabezado de cada página impresa."""
+    usuarios.exigir_admin(usuario)
     import xlsxwriter
     from io import BytesIO
     workbook = xlsxwriter.Workbook(ruta)
@@ -378,12 +380,13 @@ def datos_graficos(db, fecha_inicio=None, fecha_fin=None, sede=None, solo_de=Non
             "mensual": maquinas.averias_por_mes(fecha_inicio=fecha_inicio, fecha_fin=fecha_fin, sede=sede, solo_de=solo_de)}
 
 
-def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=None, admin=None):
+def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=None, admin=None, usuario=None):
     """El informe del historial en PDF (uno por elemento de [lista_trabajos]: {"archivo": ruta o fichero abierto en
     binario, "titulo", "datos": filas (fecha, descripcion, tags, autor, maquina_id, id), "sede": líneas bajo el
     título, "graficos": datos_graficos() o None; el PC añade png_ranking, png_mensual y png_pie, sus gráficos de Qt,
     y sin ellos se dibujan con reportlab}). Con fotos en miniatura, lista de
     comprobación, tiempo, repuestos y colección de cada trabajo. Lo usan el PC (en un hilo) y MantPro Web."""
+    usuarios.exigir_admin(usuario)
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle

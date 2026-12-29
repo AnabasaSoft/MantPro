@@ -28,7 +28,7 @@ en el idioma activo (idiomas.t) y la fecha con su formato localizado.
 
 import os
 
-from . import checklists, firmas as _firmas, fuentes_pdf
+from . import checklists, firmas as _firmas, fuentes_pdf, trabajos, usuarios
 from .conexion_bd import sqlite3, conectar
 
 
@@ -115,10 +115,25 @@ def _cabecera(d):
     return lineas
 
 
-def generar_pdf(tarea_id, ruta, ruta_logo=None, items=None, carpeta_fotos=None):
-    """Escribe la lista rellenada del trabajo en un PDF (A4) en [ruta]. Si el trabajo lleva firma del cliente (o el
-    motivo de no haberla), va al final; [carpeta_fotos]: donde está el PNG de la firma.
+def generar_pdf(tarea_id, ruta, ruta_logo=None, items=None, carpeta_fotos=None, usuario=None):
+    """«Exportar PDF» (solo administradores): la lista rellenada del trabajo en un PDF (A4) en [ruta]. Si el trabajo
+    lleva firma del cliente (o el motivo de no haberla), va al final; [carpeta_fotos]: donde está el PNG de la firma.
     Devuelve True, o False si el trabajo no tiene lista."""
+    usuarios.exigir_admin(usuario)
+    return _escribir_pdf(tarea_id, ruta, ruta_logo, items, carpeta_fotos)
+
+
+def imprimir_pdf(db, tarea_id, ruta, ruta_logo=None, items=None, carpeta_fotos=None, usuario=None):
+    """«Imprimir»: el mismo PDF que generar_pdf, para quien ve el trabajo en su Historial (administrador, cualquiera de
+    sus sedes; técnico, los suyos). Si no lo ve, ValueError «no_visible». [db]: GestorBaseDatos."""
+    u = usuarios.SESION_ACTUAL if usuario is None else usuario
+    fila = trabajos.visible_lectura(db, u, tarea_id) if u and db is not None else None
+    if not fila or not trabajos.puede_ver(u, fila):
+        raise ValueError("no_visible")
+    return _escribir_pdf(tarea_id, ruta, ruta_logo, items, carpeta_fotos)
+
+
+def _escribir_pdf(tarea_id, ruta, ruta_logo, items, carpeta_fotos):
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
@@ -199,10 +214,11 @@ def generar_pdf(tarea_id, ruta, ruta_logo=None, items=None, carpeta_fotos=None):
     return True
 
 
-def generar_excel(tarea_id, ruta, items=None):
+def generar_excel(tarea_id, ruta, items=None, usuario=None):
     """Escribe la lista rellenada del trabajo en un Excel en [ruta]. En los motores
     trifásicos, una columna por fase y otra con el desequilibrio, para poder operar
     con los números. Devuelve True, o False si el trabajo no tiene lista."""
+    usuarios.exigir_admin(usuario)
     import re
     import xlsxwriter
 

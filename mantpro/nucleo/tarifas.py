@@ -256,8 +256,9 @@ def ajustes(proveedor_id):
     return {"descuento": f["descuento"], "mapeo": mapeo if isinstance(mapeo, dict) else {}}
 
 
-def guardar_ajustes(proveedor_id, descuento, mapeo_guardado):
-    """Guarda el descuento general y las columnas de la tarifa del proveedor."""
+def guardar_ajustes(proveedor_id, descuento, mapeo_guardado, usuario=None):
+    """Guarda el descuento general y las columnas de la tarifa del proveedor. Solo administradores."""
+    _usuarios.exigir_admin(usuario)
     descuento = descuento_general(descuento)
     con = almacen._conn()
     try:
@@ -556,13 +557,14 @@ def analizar(proveedor_id, filas, mapeo, enlaces=None):
 # ------------------------------------------------------------------ aplicar
 
 def aplicar(proveedor_id, filas, mapeo, cambiar_precio=(), enlaces=None, crear=(), fichero="",
-            usuario_id=None, usuario_nombre="", fecha=None):
+            usuario_id=None, usuario_nombre="", fecha=None, usuario=None):
     """Aplica la tarifa en una sola transacción:
       * historial de precios del proveedor (solo si el precio cambia frente al último suyo),
       * relación artículo–proveedor (referencia, precio y datos de la tarifa),
       * precio del artículo en todas sus filas por almacén, solo en [cambiar_precio] (material_id),
       * artículos nuevos para las referencias de [crear] que no estén enlazadas.
     Devuelve {"historial", "relaciones", "precios_cambiados", "creados", "avisos"}."""
+    _usuarios.exigir_admin(usuario)
     fecha = fecha or date.today().strftime("%Y-%m-%d")
     analisis = analizar(proveedor_id, filas, mapeo, enlaces)
     cambiar_precio = {int(i) for i in cambiar_precio}

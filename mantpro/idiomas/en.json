@@ -390,6 +390,7 @@
   "msg_reasignando_n": "Reassigning {i} of {n}…",
   "msg_guardando_auditoria": "Saving change log…",
   "msg_solo_admin_autor": "Only an administrator can change the author",
+  "msg_solo_admin_accion": "Only an administrator can do this.",
   "msg_solo_tus_registros": "You can only modify your own records.",
   "menu_auditoria": "📋 Change log",
   "menu_cambiar_usuario": "🔁 Switch user",

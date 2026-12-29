@@ -391,6 +391,7 @@
   "msg_reasignando_n": "Reasignando {i} de {n}…",
   "msg_guardando_auditoria": "Guardando registro de cambios…",
   "msg_solo_admin_autor": "Solo un administrador puede cambiar el autor",
+  "msg_solo_admin_accion": "Solo un administrador puede hacer esto.",
   "msg_solo_tus_registros": "Solo puedes modificar tus propios trabajos.",
   "menu_auditoria": "📋 Registro de cambios",
   "menu_cambiar_usuario": "🔁 Cambiar de usuario",

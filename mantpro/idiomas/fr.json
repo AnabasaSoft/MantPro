@@ -391,6 +391,7 @@
   "msg_reasignando_n": "Réassignation {i} sur {n}…",
   "msg_guardando_auditoria": "Enregistrement du journal des modifications…",
   "msg_solo_admin_autor": "Seul un administrateur peut changer l'auteur",
+  "msg_solo_admin_accion": "Seul un administrateur peut faire cela.",
   "msg_solo_tus_registros": "Vous ne pouvez modifier que vos propres interventions.",
   "menu_auditoria": "📋 Journal des modifications",
   "menu_cambiar_usuario": "🔁 Changer d'utilisateur",

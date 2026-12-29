@@ -28,7 +28,7 @@ import re
 from datetime import datetime
 
 from .. import idiomas
-from . import almacen, ficha_stock, fuentes_pdf
+from . import almacen, ficha_stock, fuentes_pdf, usuarios
 from .rutas import DATA_DIR
 
 FORMATOS = ("pdf", "xlsx", "csv")
@@ -84,8 +84,9 @@ def _textos(lista):
     return fecha, resumen
 
 
-def a_csv(destino, lista):
+def a_csv(destino, lista, usuario=None):
     """CSV con «;» y BOM (para que Excel lo abra bien en español)."""
+    usuarios.exigir_admin(usuario)
     texto = io.StringIO()
     w = csv.writer(texto, delimiter=";")
     w.writerow(_cabeceras())
@@ -100,7 +101,8 @@ def a_csv(destino, lista):
         destino.write(datos)
 
 
-def a_excel(destino, titulo_txt, lista):
+def a_excel(destino, titulo_txt, lista, usuario=None):
+    usuarios.exigir_admin(usuario)
     import xlsxwriter
     fecha, resumen = _textos(lista)
     cabeceras = _cabeceras()
@@ -131,7 +133,8 @@ def a_excel(destino, titulo_txt, lista):
     wb.close()
 
 
-def a_pdf(destino, titulo_txt, lista):
+def a_pdf(destino, titulo_txt, lista, usuario=None):
+    usuarios.exigir_admin(usuario)
     from reportlab.lib import colors
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
@@ -179,12 +182,12 @@ def a_pdf(destino, titulo_txt, lista):
     doc.build(elementos)
 
 
-def generar(destino, formato, titulo_txt, lista):
+def generar(destino, formato, titulo_txt, lista, usuario=None):
     if formato not in FORMATOS:
         raise ValueError("formato_no_valido")
     if formato == "csv":
-        a_csv(destino, lista)
+        a_csv(destino, lista, usuario=usuario)
     elif formato == "xlsx":
-        a_excel(destino, titulo_txt, lista)
+        a_excel(destino, titulo_txt, lista, usuario=usuario)
     else:
-        a_pdf(destino, titulo_txt, lista)
+        a_pdf(destino, titulo_txt, lista, usuario=usuario)

@@ -136,7 +136,7 @@ def puede_ver(usuario, fila, lectura_maquina=False):
     """¿Ve [usuario] el trabajo [fila] (obtener_tarea_por_id) en el Historial? Administrador, todos; técnico, solo los
     suyos; el resto, ninguno. Con [lectura_maquina] (solo lectura, la ficha de una máquina y el detalle de sus
     trabajos), el técnico ve también los ajenos que tienen máquina. Para editar o borrar se usa puede_modificar."""
-    u = usuario or usuarios.SESION_ACTUAL
+    u = usuarios.SESION_ACTUAL if usuario is None else usuario
     if usuarios.es_admin(u):
         return True
     if not u or fila is None or not usuarios.puede_hacer_trabajos(u):

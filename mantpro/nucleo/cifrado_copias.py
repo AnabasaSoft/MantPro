@@ -267,10 +267,13 @@ def ruta_segura(carpeta, nombre):
     return ruta
 
 
-def extraer_entrada(zipf, nombre, carpeta, claves):
+def extraer_entrada(zipf, nombre, carpeta, claves, usuario=None):
     """Extrae la entrada [nombre] en [carpeta] con su nombre original,
     descifrándola si hace falta. Escribe en un temporal y solo lo pone en su
-    sitio si está intacto. Devuelve la ruta creada (None si se ha saltado)."""
+    sitio si está intacto. Devuelve la ruta creada (None si se ha saltado). Solo administradores (es parte de
+    restaurar una copia)."""
+    from . import usuarios
+    usuarios.exigir_admin(usuario)
     ruta = ruta_segura(carpeta, nombre_real(nombre))
     if ruta is None or nombre.endswith("/"):
         return None
@@ -287,11 +290,13 @@ def extraer_entrada(zipf, nombre, carpeta, claves):
     return ruta
 
 
-def restaurar_bd(zipf, nombre, ruta_bd, claves):
+def restaurar_bd(zipf, nombre, ruta_bd, claves, usuario=None):
     """Restaura la base de datos [nombre] del ZIP sobre [ruta_bd] con la API
     de copia de SQLite: así se respetan las conexiones abiertas y el fichero
     -wal que haya (sobrescribir el .db a mano podía mezclarlo con un -wal
-    antiguo). Antes comprueba que la copia está intacta."""
+    antiguo). Antes comprueba que la copia está intacta. Solo administradores."""
+    from . import usuarios
+    usuarios.exigir_admin(usuario)
     fd, temporal = tempfile.mkstemp(suffix=".db"); os.close(fd)
     try:
         with open(temporal, "wb") as destino:

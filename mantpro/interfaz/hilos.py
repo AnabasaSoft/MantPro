@@ -29,7 +29,8 @@ import zipfile
 from PyQt6.QtCore import pyqtSignal, QThread
 
 from .comun import tt
-from ..nucleo import conexion_bd, copias, documentos
+from ..idiomas import t
+from ..nucleo import conexion_bd, copias, documentos, usuarios
 from ..nucleo.rutas import DATA_DIR
 from ..nucleo.seguridad import anadir_bd_a_zip
 from ..nucleo import cifrado_copias, cifrado_ficheros, identidad_datos, informe_historial
@@ -109,12 +110,13 @@ class GeneradorPDFThread(QThread):
         self.lista_trabajos = lista_trabajos
         self.carpeta_fotos = carpeta_fotos
         self.mapa_maquinas = mapa_maquinas or {}
+        self.usuario = usuarios.SESION_ACTUAL          # el de quien lo lanza, no el que haya al acabar
 
     def run(self):
         try:
             # Lo genera el núcleo (también lo usa MantPro Web); aquí solo va en segundo plano
             informe_historial.generar_pdf(self.lista_trabajos, self.carpeta_fotos, self.mapa_maquinas,
-                                          ruta_logo=os.path.join(DATA_DIR, "Logo.jpg"))
+                                          ruta_logo=os.path.join(DATA_DIR, "Logo.jpg"), usuario=self.usuario)
             self.resultado.emit(True, tt("msg_pdfs_generados", "PDF(s) generado(s) correctamente."))
         except Exception as e:
             self.resultado.emit(False, str(e))
@@ -300,8 +302,14 @@ class RestoreManualThread(QThread):
         # de los "fotos_backup_<año>.zip" según lo que diga la BD ya restaurada
         self.es_auto_backup = es_auto_backup
         self.obtener_fotos_necesarias = obtener_fotos_necesarias
+        self.usuario = usuarios.SESION_ACTUAL          # el de quien lo lanza, no el que haya al acabar
 
     def run(self):
+        try:
+            usuarios.exigir_admin(self.usuario)        # antes de tocar nada: o se restaura todo o nada
+        except ValueError:
+            self.resultado.emit(False, t("msg_solo_admin_accion"))
+            return
         try:
             with zipfile.ZipFile(self.archivo_zip, 'r') as zipf:
                 entradas = zipf.namelist()
@@ -316,13 +324,14 @@ class RestoreManualThread(QThread):
                 identidad = identidad_datos.leer_de(ruta_mant) if os.path.exists(ruta_mant) else None
                 for nombre in bases:
                     cifrado_copias.restaurar_bd(
-                        zipf, nombre, os.path.join(self.restore_path, cifrado_copias.nombre_real(nombre)), self.claves)
+                        zipf, nombre, os.path.join(self.restore_path, cifrado_copias.nombre_real(nombre)), self.claves,
+                        usuario=self.usuario)
                     hechos += 1; self.progreso.emit(hechos, total)
                 identidad_datos.conservar_al_restaurar(ruta_mant, identidad)
                 for nombre in entradas:
                     if nombre in bases:
                         continue
-                    cifrado_copias.extraer_entrada(zipf, nombre, self.restore_path, self.claves)
+                    cifrado_copias.extraer_entrada(zipf, nombre, self.restore_path, self.claves, usuario=self.usuario)
                     hechos += 1; self.progreso.emit(hechos, total)
 
             if self.es_auto_backup and self.obtener_fotos_necesarias:
@@ -341,7 +350,7 @@ class RestoreManualThread(QThread):
                             for nombre in zf.namelist():
                                 if cifrado_copias.nombre_real(nombre) in fotos_necesarias:
                                     try:
-                                        cifrado_copias.extraer_entrada(zf, nombre, destino_fotos, self.claves)
+                                        cifrado_copias.extraer_entrada(zf, nombre, destino_fotos, self.claves, usuario=self.usuario)
                                     except (cifrado_copias.ErrorCifrado, cifrado_copias.ContrasenaNecesaria):
                                         fallidas.append(cifrado_copias.nombre_real(nombre))
                     except Exception:
@@ -381,7 +390,7 @@ class RestoreManualThread(QThread):
                         if necesarios is not None and real not in necesarios:
                             continue
                         try:
-                            cifrado_copias.extraer_entrada(zf, nombre, destino, self.claves)
+                            cifrado_copias.extraer_entrada(zf, nombre, destino, self.claves, usuario=self.usuario)
                         except (cifrado_copias.ErrorCifrado, cifrado_copias.ContrasenaNecesaria):
                             fallidas.append(real)
             except Exception:
