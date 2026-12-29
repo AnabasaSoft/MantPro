@@ -122,6 +122,21 @@ for _campo, _palabras in {
     _SINONIMOS[_campo] = _SINONIMOS[_campo] + _palabras
 
 
+# Polaco
+for _campo, _palabras in {
+    "referencia": ["kod", "indeks", "symbol", "kod produktu", "kod towaru", "kod artykułu", "numer katalogowy",
+                   "nr katalogowy", "numer artykułu", "nr artykułu", "kod dostawcy"],
+    "precio": ["cena", "cena netto", "cena jednostkowa", "cena katalogowa", "cennik", "zł", "pln"],
+    "descripcion": ["nazwa", "opis", "nazwa produktu", "nazwa towaru", "nazwa artykułu"],
+    "descuento": ["rabat", "upust"],
+    "multiplo": ["opakowanie", "ilość w opakowaniu", "wielokrotność", "minimalna ilość", "ilość minimalna", "minimalne zamówienie"],
+    "ean": ["kod kreskowy", "kod ean", "kod kreskowy ean", "ean kod kreskowy"],
+    "plazo": ["termin dostawy", "czas dostawy", "czas realizacji", "dni dostawy"],
+    "validez": ["ważność", "ważne do", "ważny do", "data ważności"],
+}.items():
+    _SINONIMOS[_campo] = _SINONIMOS[_campo] + _palabras
+
+
 def _sinonimos(campo):
     return {importar.normalizar(x) for x in _SINONIMOS.get(campo, [])}
 
@@ -417,7 +432,7 @@ def _ref(texto):
 
 def _limpiar_numero(v):
     if isinstance(v, str):
-        v = re.sub(r"(?i)(€|eur|euros?|\$|%|\s| )", "", v)
+        v = re.sub(r"(?i)(€|euros?|eur\.?|zł\.?|pln\.?|\$|%|\s| )", "", v)
     return importar._numero(v)
 
 

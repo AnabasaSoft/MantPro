@@ -38,7 +38,7 @@ UMBRAL_PARECIDO = 0.82
 def normalizar(texto):
     """Minúsculas, sin tildes y con los espacios juntados."""
     sin_tildes = "".join(c for c in unicodedata.normalize("NFD", (texto or "").lower())
-                         if unicodedata.category(c) != "Mn")
+                         if unicodedata.category(c) != "Mn").replace("ł", "l")      # NFD no separa la «ł» polaca
     return " ".join(sin_tildes.split())
 
 

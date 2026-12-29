@@ -344,6 +344,62 @@ _SINONIMOS_ROLES["operario"] = _SINONIMOS_ROLES["operario"] + ["operatore", "ope
 _PALABRAS_SUELO = _PALABRAS_SUELO + ["pavimento", "a terra", "posto a terra", "spazio a terra"]
 
 
+# Polaco: lo que suele llamarse así en un Excel en polaco (además de las traducciones de pl.json)
+for _clave, _palabras in {
+    ("maquinas", "nombre"): ["maszyna", "urządzenie", "nazwa maszyny", "nazwa urządzenia", "nazwa"],
+    ("maquinas", "padre"): ["maszyna nadrzędna", "urządzenie nadrzędne", "linia", "linia produkcyjna", "część maszyny"],
+    ("articulos", "nombre"): ["nazwa", "artykuł", "część", "część zamienna", "materiał", "towar", "nazwa artykułu",
+                              "nazwa towaru"],
+    ("articulos", "codigo"): ["kod", "indeks", "symbol", "kod artykułu", "kod towaru", "numer katalogowy",
+                              "nr katalogowy"],
+    ("articulos", "stock"): ["ilość", "stan", "stan magazynowy", "zapas"],
+    ("articulos", "minimo"): ["minimum", "stan minimalny", "minimalny stan", "zapas minimalny"],
+    ("articulos", "unidad"): ["jednostka", "jednostka miary", "jm", "j m", "jedn"],
+    ("articulos", "estanteria"): ["regał"],
+    ("articulos", "balda"): ["półka", "poziom"],
+    ("avisos", "titulo"): ["przypomnienie", "przegląd", "konserwacja", "zadanie", "czynność"],
+    ("avisos", "fecha_inicio"): ["początek", "data początkowa", "data rozpoczęcia", "data"],
+    ("avisos", "frecuencia"): ["częstotliwość", "okres", "cykl", "interwał"],
+    ("avisos", "margen"): ["dni", "dni zapasu", "zapas", "tolerancja"],
+    ("avisos", "tecnico"): ["technik", "odpowiedzialny", "osoba odpowiedzialna", "wykonawca", "przypisano do"],
+    ("avisos", "ultima"): ["ostatni raz", "ostatnie wykonanie", "ostatnio wykonano", "ostatni przegląd"],
+    ("usuarios", "login"): ["użytkownik", "nazwa użytkownika"],
+    ("usuarios", "nombre"): ["imię i nazwisko", "imię", "pełna nazwa"],
+    ("usuarios", "roles"): ["rola", "role", "uprawnienia", "profil"],
+    ("pendientes", "titulo"): ["zadanie", "praca", "tytuł"],
+    ("pendientes", "detalles"): ["opis", "szczegóły", "uwagi", "komentarze"],
+    ("pendientes", "prioridad"): ["priorytet", "pilność"],
+    ("pendientes", "tecnico"): ["technik", "odpowiedzialny", "osoba odpowiedzialna", "wykonawca", "przypisano do"],
+    ("historial", "fecha"): ["data", "dzień"],
+    ("historial", "titulo"): ["praca", "wykonana praca", "zadanie", "tytuł", "czynność"],
+    ("historial", "detalles"): ["opis", "szczegóły", "uwagi", "komentarze"],
+    ("historial", "etiquetas"): ["tagi", "etykiety", "typ", "rodzaj", "kategoria"],
+    ("historial", "maquina"): ["maszyna", "urządzenie"],
+    ("historial", "tecnico"): ["technik", "wykonawca", "wykonał"],
+    ("historial", "horas_paro"): ["przestój", "godziny przestoju", "czas przestoju"],
+    ("historial", "minutos_trabajo"): ["minuty", "czas pracy", "czas trwania"],
+}.items():
+    _SINONIMOS[_clave] = _SINONIMOS[_clave] + _palabras
+for _clave, _palabras in {"freq_diario": ["codziennie", "dziennie", "dzienny", "dzienna", "co dzień"],
+                          "freq_semanal": ["co tydzień", "raz w tygodniu", "tygodniowo", "cotygodniowo", "tygodniowy", "tygodniowa"],
+                          "freq_mensual": ["co miesiąc", "raz w miesiącu", "miesięcznie", "comiesięcznie", "miesięczny", "miesięczna"],
+                          "freq_trimestral": ["co kwartał", "raz na kwartał", "kwartalnie", "kwartalny", "kwartalna", "co 3 miesiące",
+                                              "co trzy miesiące"],
+                          "freq_semestral": ["co pół roku", "raz na pół roku", "półrocznie", "półroczny", "półroczna", "co 6 miesięcy",
+                                             "co sześć miesięcy"],
+                          "freq_anual": ["co rok", "co roku", "rocznie", "corocznie", "roczny", "roczna",
+                                         "raz w roku", "raz na rok"]}.items():
+    _SINONIMOS_FRECUENCIA[_clave] = _SINONIMOS_FRECUENCIA[_clave] + _palabras
+for _n in _NOMBRES_ANIOS:
+    _SINONIMOS_FRECUENCIA[f"freq_cada_{_n}_anios"] += [p.format(n=_n) for p in (
+        "co {n} lata", "co {n} lat", "raz na {n} lata", "raz na {n} lat", "{n} lata", "{n} lat")]
+_SINONIMOS_ROLES["admin"] = _SINONIMOS_ROLES["admin"] + ["administrator"]
+_SINONIMOS_ROLES["tecnico"] = _SINONIMOS_ROLES["tecnico"] + ["technik", "konserwator", "mechanik"]
+_SINONIMOS_ROLES["almacen"] = _SINONIMOS_ROLES["almacen"] + ["magazyn", "magazynier"]
+_SINONIMOS_ROLES["operario"] = _SINONIMOS_ROLES["operario"] + ["operator"]
+_PALABRAS_SUELO = _PALABRAS_SUELO + ["podłoga", "na podłodze", "miejsce na podłodze", "posadzka"]
+
+
 class ErrorLectura(Exception):
     """El fichero no se puede leer (formato no soportado, dañado...). El
     mensaje ya va traducido y listo para enseñarlo."""
@@ -356,7 +412,7 @@ def normalizar(texto):
     'Código (opcional)' -> 'codigo'. Para comparar cabeceras y palabras clave."""
     texto = re.sub(r"[(（].*?[)）]", " ", str(texto or ""))       # también los paréntesis anchos del chino
     texto = unicodedata.normalize("NFKD", texto)
-    texto = "".join(c for c in texto if not unicodedata.combining(c)).lower()
+    texto = "".join(c for c in texto if not unicodedata.combining(c)).lower().replace("ł", "l")   # NFKD no separa la «ł»
     texto = re.sub(r"[\W_]+", " ", texto)          # letras y números de cualquier alfabeto (cirílico, chino)
     return " ".join(texto.split())
 
@@ -412,7 +468,7 @@ def _numero(v):
 def _fecha(v):
     """Fecha en formato AAAA-MM-DD o None si la celda está vacía. Acepta
     celdas de fecha del Excel, AAAA-MM-DD, AAAA/MM/DD (euskera) y DD/MM/AAAA
-    (resto de idiomas de la app; el chino, como el euskera), también con puntos (DD.MM.AAAA, alemán y ruso). Lanza
+    (resto de idiomas de la app; el chino, como el euskera), también con puntos (DD.MM.AAAA, alemán, ruso y polaco). Lanza
     ValueError si no se entiende."""
     if v is None or (isinstance(v, str) and not v.strip()):
         return None
@@ -473,6 +529,10 @@ _SINONIMOS_PRIORIDAD["Baja"] += ["basso"]          # italiano («bassa» y «cri
 _SINONIMOS_PRIORIDAD["Media"] += ["medio", "normale"]
 _SINONIMOS_PRIORIDAD["Alta"] += ["alto", "elevata"]
 _SINONIMOS_PRIORIDAD["Crítica"] += ["critico", "urgentissima"]
+_SINONIMOS_PRIORIDAD["Baja"] += ["niski", "niska", "niskie"]          # polaco
+_SINONIMOS_PRIORIDAD["Media"] += ["średni", "średnia", "średnie", "normalny", "normalna", "zwykły"]
+_SINONIMOS_PRIORIDAD["Alta"] += ["wysoki", "wysoka", "wysokie"]
+_SINONIMOS_PRIORIDAD["Crítica"] += ["krytyczny", "krytyczna", "krytyczne", "pilny", "pilna", "pilne"]
 
 
 def _prioridad(v):
@@ -631,7 +691,9 @@ def _leer_csv(ruta):
     # en UTF-8 (a veces con BOM) y con ",". El Excel chino de Windows, en GB18030 (GBK):
     # solo se prueba con la interfaz en chino, porque GB18030 «lee» casi cualquier
     # fichero y estropearía un CSV en Windows-1252.
-    codificaciones = ("utf-8-sig", "gb18030", "cp1252") if idiomas.get_idioma() == "zh" else ("utf-8-sig", "cp1252")
+    # El Excel polaco, en Windows-1250: también solo con su idioma, porque «lee» igual de bien los de Windows-1252.
+    propia = {"zh": ("gb18030",), "pl": ("cp1250",)}.get(idiomas.get_idioma(), ())
+    codificaciones = ("utf-8-sig",) + propia + ("cp1252",)
     for codificacion in codificaciones:
         try:
             texto = bruto.decode(codificacion)

@@ -418,8 +418,8 @@ List<GrupoDocumentos> agruparDocumentosPorMaquina(
 }
 
 String _plano(String s) {
-  const de = 'áàäâéèëêíìïîóòöôúùüûñç';
-  const a = 'aaaaeeeeiiiioooouuuunc';
+  const de = 'áàäâéèëêíìïîóòöôúùüûñçąćęłńśźż';
+  const a = 'aaaaeeeeiiiioooouuuuncacelnszz';
   final b = StringBuffer();
   for (final c in s.toLowerCase().split('')) {
     final i = de.indexOf(c);

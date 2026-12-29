@@ -109,7 +109,8 @@ MantPro Stock Android apps, which work fully offline and synchronise when
 they are back on the same network as the PC.
 
 Available in Spanish, English, Basque, Catalan, Galician, Portuguese,
-French, German, Russian, Simplified Chinese and Italian.
+French, German, Russian, Simplified Chinese, Italian and
+Polish.
 
 %prep
 %autosetup -n MantPro-%{version} -a1

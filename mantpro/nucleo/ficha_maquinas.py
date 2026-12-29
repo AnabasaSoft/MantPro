@@ -92,7 +92,7 @@ def _cifra_del_idioma(valor):
     from . import contadores
     entero, _, decimales = contadores.cifra(valor).partition(".")
     idioma = idiomas.get_idioma()
-    miles = "," if idioma in ("en", "zh") else "\u00a0" if idioma in ("fr", "ru") else "."
+    miles = "," if idioma in ("en", "zh") else "\u00a0" if idioma in ("fr", "ru", "pl") else "."
     entero = f"{int(entero):,}".replace(",", miles) if entero.lstrip("-").isdigit() else entero
     return entero + (("." if idioma in ("en", "zh") else ",") + decimales if decimales else "")
 

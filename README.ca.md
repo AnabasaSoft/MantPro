@@ -10,6 +10,7 @@
   <a href="README.ru.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-6e7781?style=for-the-badge" alt="Русский"></a>
   <a href="README.zh.md"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-6e7781?style=for-the-badge" alt="简体中文"></a>
   <a href="README.it.md"><img src="https://img.shields.io/badge/Italiano-6e7781?style=for-the-badge" alt="Italiano"></a>
+  <a href="README.pl.md"><img src="https://img.shields.io/badge/Polski-6e7781?style=for-the-badge" alt="Polski"></a>
 </p>
 
 # MantPro
@@ -216,7 +217,7 @@ estables. Els canvis de cada versió són a [CHANGELOG.md](CHANGELOG.md).
 - **📥 Importar des d'Excel/CSV**: `Arxiu > Importar des d'Excel/CSV…` (només administradors) porta màquines, articles del magatzem, avisos recurrents, usuaris, pendents i historial de treballs antic des d'una plantilla descarregable o des del teu propi Excel (un full o tot el llibre d'una vegada), aparellant soles les columnes, amb previsualització fila a fila i còpia de seguretat prèvia. Les ubicacions (zones, prestatgeries, prestatges) i màquines superiors que no existeixin es creen soles, i els usuaris reben una contrasenya temporal que hauran de canviar en entrar
 - **🏭 Control de maquinària**: arbre de màquines i submàquines amb foto adjunta, comptador de treballs per any i mes, i vincle directe des de cada treball registrat o editat (vegeu [Maquinària](#-maquinària))
 - **📊 Exportació**: a PDF, CSV i Excel, amb filtre opcional per tècnic i indicant la màquina/submàquina de cada treball, si en té (només administradors)
-- **📖 Ajuda integrada**: `Ajuda > 📖 Instruccions` obre un manual complet per apartats (primers passos, usuaris, cada pestanya, menús, apps del mòbil i problemes freqüents), amb índex i cercador, en els 11 idiomes. Amb **F1** s'obre directament a l'apartat de la pestanya on ets
+- **📖 Ajuda integrada**: `Ajuda > 📖 Instruccions` obre un manual complet per apartats (primers passos, usuaris, cada pestanya, menús, apps del mòbil i problemes freqüents), amb índex i cercador, en els 12 idiomes. Amb **F1** s'obre directament a l'apartat de la pestanya on ets
 - **👥 Estadístiques per tècnic**: botó al Dashboard amb els treballs de cada tècnic per any i mes, avaries, preventius, hores d'aturada i pendents assignats ara mateix, amb gràfic de barres; filtrable per tipus (tots, treballs i avaries o manteniment preventiu) i exportable a PDF (amb logotip) i Excel (només administradors)
 - **🔩 Recanvis per màquina**: quins articles del magatzem porta cada màquina i quants, amb el seu estoc i ubicació, i a quines màquines s'utilitza cada article (vegeu [Maquinària](#-maquinària))
 - **💶 Recanvis utilitzats i el seu cost**: en registrar, completar o editar un treball s'hi apunten els recanvis utilitzats (es proposen primer els de la màquina); surten de l'estoc i queden desats amb el treball i el preu d'aquell moment, així que el cost no canvia encara que després canviï el preu. En corregir-los s'ajusta l'estoc. Cada article pot tenir preu unitari (moneda configurable). `Màquines > 💶 Cost de recanvis` mostra el cost per màquina, amb les submàquines, per any i exportable a Excel; l'historial, el PDF, l'Excel i el CSV els inclouen Els costos només els veuen els administradors.
@@ -297,7 +298,7 @@ MantPro des del navegador, sense instal·lar res, a [app.mantpro-cloud.com](http
 - **🛠️ Administració**: usuaris, sessions de dispositius, registre de canvis, seus, magatzems, llistes de comprovació, proveïdors, comandes i importació des d'Excel/CSV (només administradors)
 - **🔄 S'actualitza sola** quan algú canvia alguna cosa des d'un altre PC, mòbil o navegador
 - **📱 Funciona en tauleta**: pensada també per a pantalles tàctils (pulsació llarga en lloc del botó dret)
-- **🌍 11 idiomes** i tema fosc o clar
+- **🌍 12 idiomes** i tema fosc o clar
 - **🛡️ Segura**: només per HTTPS, sessions «🌐 Web» que es tanquen després de 8 hores sense ús i, com a màxim, 7 dies després d'obrir-se, i que es poden tancar des de «Sessions de dispositius»; amb la llicència caducada es pot consultar i exportar, però no modificar
 - **📲 Sincronitzar App (QR)** també a MantPro Web: vincula les apps amb MantPro Cloud sense necessitat de PC.
 - **🔧 Contractes externes**: igual que al PC: contractes i la seva documentació amb venciment, «Fet per contracta» en registrar, completar i editar, la targeta del tauler, costos per màquina i exportacions. Els avisos preventius també es poden completar com a fets per una contracta, i cada avís pot tenir la seva contracta habitual.

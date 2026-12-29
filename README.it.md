@@ -10,6 +10,7 @@
   <a href="README.ru.md"><img src="https://img.shields.io/badge/%D0%A0%D1%83%D1%81%D1%81%D0%BA%D0%B8%D0%B9-6e7781?style=for-the-badge" alt="Русский"></a>
   <a href="README.zh.md"><img src="https://img.shields.io/badge/%E7%AE%80%E4%BD%93%E4%B8%AD%E6%96%87-6e7781?style=for-the-badge" alt="简体中文"></a>
   <a href="README.it.md"><img src="https://img.shields.io/badge/Italiano-0969da?style=for-the-badge" alt="Italiano"></a>
+  <a href="README.pl.md"><img src="https://img.shields.io/badge/Polski-6e7781?style=for-the-badge" alt="Polski"></a>
 </p>
 
 # MantPro
@@ -216,7 +217,7 @@ versioni stabili. Le modifiche di ogni versione sono nel
 - **📥 Importare da Excel/CSV**: `File > Importa da Excel/CSV…` (solo amministratori) importa macchine, articoli di magazzino, promemoria ricorrenti, utenti, attività in sospeso e lo storico dei vecchi interventi da un modello scaricabile o dal tuo file Excel (un foglio o l'intera cartella di lavoro in una volta), abbinando da solo le colonne, con anteprima riga per riga e backup preventivo. Le ubicazioni (zone, scaffali, ripiani) e le macchine principali che non esistono vengono create automaticamente, e gli utenti ricevono una password temporanea che dovranno cambiare al primo accesso
 - **🏭 Gestione delle macchine**: albero di macchine e sottomacchine con foto allegata, contatore degli interventi per anno e mese e collegamento diretto da ogni intervento registrato o modificato (vedi [Macchine](#-macchine))
 - **📊 Esportazione**: in PDF, CSV ed Excel, con filtro facoltativo per tecnico e indicando la macchina/sottomacchina di ogni intervento, se presente (solo amministratori)
-- **📖 Guida integrata**: `Aiuto > 📖 Istruzioni` apre un manuale completo diviso per sezioni (primi passi, utenti, ogni scheda, menu, app per smartphone e problemi frequenti), con indice e ricerca, in tutte le 11 lingue. Con **F1** si apre direttamente la sezione della scheda in cui ti trovi
+- **📖 Guida integrata**: `Aiuto > 📖 Istruzioni` apre un manuale completo diviso per sezioni (primi passi, utenti, ogni scheda, menu, app per smartphone e problemi frequenti), con indice e ricerca, in tutte le 12 lingue. Con **F1** si apre direttamente la sezione della scheda in cui ti trovi
 - **👥 Statistiche per tecnico**: un pulsante nella Dashboard mostra gli interventi di ogni tecnico per anno e mese, guasti, manutenzioni preventive, ore di fermo macchina e attività attualmente assegnate, con grafico a barre; si può filtrare per tipo (tutti, interventi e guasti oppure manutenzione preventiva) ed esportare in PDF (con logo) ed Excel (solo amministratori)
 - **🔩 Ricambi per macchina**: quali articoli del magazzino monta ogni macchina e in che quantità, con giacenza e ubicazione, e su quali macchine si usa ciascun articolo (vedi [Macchine](#-macchine))
 - **💶 Ricambi utilizzati e relativo costo**: quando si registra, completa o modifica un intervento si annotano i ricambi usati (vengono proposti per primi quelli della macchina); vengono scaricati dal magazzino e restano salvati con l'intervento e con il prezzo di quel momento, quindi il costo non cambia anche se in seguito cambia il prezzo. Correggendoli si rettifica la giacenza. Ogni articolo può avere un prezzo unitario (valuta configurabile). `Macchine > 💶 Costo dei ricambi` mostra il costo per macchina, con le sue sottomacchine, per anno ed esportabile in Excel; lo storico, il PDF, l'Excel e il CSV li includono. I costi sono visibili solo agli amministratori.
@@ -296,7 +297,7 @@ MantPro dal browser, senza installare nulla, su [app.mantpro-cloud.com](https://
 - **🛠️ Amministrazione**: utenti, sessioni dei dispositivi, registro modifiche, sedi, magazzini, checklist, fornitori, ordini e importazione da Excel/CSV (solo amministratori)
 - **🔄 Si aggiorna da sola** quando qualcuno modifica qualcosa da un altro PC, smartphone o browser
 - **📱 Funziona su tablet**: pensata anche per i touchscreen (pressione prolungata al posto del tasto destro)
-- **🌍 11 lingue** e tema scuro o chiaro
+- **🌍 12 lingue** e tema scuro o chiaro
 - **🛡️ Sicura**: solo tramite HTTPS, sessioni «🌐 Web» che si chiudono dopo 8 ore di inattività e al massimo 7 giorni dopo l'apertura, e che si possono chiudere da «Sessioni dei dispositivi»; con la licenza scaduta si può consultare ed esportare, ma non modificare
 - **📲 Sincronizza app (QR)** anche in MantPro Web: collega le app a MantPro Cloud senza bisogno di un PC.
 - **🔧 Ditte esterne**: come sul PC: ditte esterne e relativi documenti con scadenza, «Eseguito da ditta esterna» registrando, completando e modificando, il riquadro nella dashboard, i costi per macchina e le esportazioni. Anche i promemoria di manutenzione si possono completare come eseguiti da una ditta esterna, e ogni promemoria può avere la sua ditta abituale.

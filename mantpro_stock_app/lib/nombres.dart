@@ -29,8 +29,8 @@ library;
 /// dos patas» (0,80) no.
 const double kUmbralParecido = 0.82;
 
-const _conTilde = 'áàäâãåéèëêíìïîóòöôõúùüûñç';
-const _sinTilde = 'aaaaaaeeeeiiiiooooouuuunc';
+const _conTilde = 'áàäâãåéèëêíìïîóòöôõúùüûñçąćęłńśźż';
+const _sinTilde = 'aaaaaaeeeeiiiiooooouuuuncacelnszz';
 
 /// Minúsculas, sin tildes y con los espacios juntados.
 String normalizarNombre(String? texto) {
