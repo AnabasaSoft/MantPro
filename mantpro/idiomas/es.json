@@ -2371,5 +2371,9 @@
   "inf_mov_traspaso": "Traspaso entre almacenes",
   "inf_mov_traslado": "Cambio de ubicación",
   "inf_nota_sin_precio_alm": "Hay artículos sin precio: el valor real es mayor.",
-  "inf_precio_actual": "Valorado al precio actual"
+  "inf_precio_actual": "Valorado al precio actual",
+  "btn_manual_pdf": "📄 Guardar en PDF…",
+  "manual_pdf_indice": "Índice",
+  "manual_pdf_version": "Versión {v}",
+  "manual_pdf_descargar": "Descargar el manual en PDF"
 }

@@ -2371,5 +2371,9 @@
   "inf_mov_traspaso": "Trasferimento tra magazzini",
   "inf_mov_traslado": "Cambio di ubicazione",
   "inf_nota_sin_precio_alm": "Ci sono articoli senza prezzo: il valore reale è maggiore.",
-  "inf_precio_actual": "Valorizzato al prezzo attuale"
+  "inf_precio_actual": "Valorizzato al prezzo attuale",
+  "btn_manual_pdf": "📄 Salva in PDF…",
+  "manual_pdf_indice": "Indice",
+  "manual_pdf_version": "Versione {v}",
+  "manual_pdf_descargar": "Scarica il manuale in PDF"
 }

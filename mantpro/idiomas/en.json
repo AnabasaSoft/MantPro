@@ -2371,5 +2371,9 @@
   "inf_mov_traspaso": "Transfer between warehouses",
   "inf_mov_traslado": "Change of location",
   "inf_nota_sin_precio_alm": "Some items have no price: the real value is higher.",
-  "inf_precio_actual": "Valued at current price"
+  "inf_precio_actual": "Valued at current price",
+  "btn_manual_pdf": "📄 Save as PDF…",
+  "manual_pdf_indice": "Contents",
+  "manual_pdf_version": "Version {v}",
+  "manual_pdf_descargar": "Download the manual as a PDF"
 }

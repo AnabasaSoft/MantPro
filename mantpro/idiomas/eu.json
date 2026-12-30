@@ -2371,5 +2371,9 @@
   "inf_mov_traspaso": "Biltegien arteko eskualdaketa",
   "inf_mov_traslado": "Kokaleku-aldaketa",
   "inf_nota_sin_precio_alm": "Prezio gabeko artikuluak daude: benetako balioa handiagoa da.",
-  "inf_precio_actual": "Uneko prezioan baloratuta"
+  "inf_precio_actual": "Uneko prezioan baloratuta",
+  "btn_manual_pdf": "📄 Gorde PDFn…",
+  "manual_pdf_indice": "Aurkibidea",
+  "manual_pdf_version": "{v} bertsioa",
+  "manual_pdf_descargar": "Deskargatu eskuliburua PDFn"
 }

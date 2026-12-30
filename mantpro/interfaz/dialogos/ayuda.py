@@ -28,12 +28,14 @@ falta alguna). Cada sección empieza con <h2><a name="id"></a>Título</h2>."""
 import os
 import re
 
-from PyQt6.QtWidgets import (QDialog, QHBoxLayout, QVBoxLayout, QListWidget, QListWidgetItem,
+from PyQt6.QtWidgets import (QApplication, QDialog, QFileDialog, QHBoxLayout, QMessageBox, QVBoxLayout, QListWidget, QListWidgetItem,
                              QTextBrowser, QLineEdit, QPushButton, QSplitter, QLabel)
 from PyQt6.QtCore import Qt
 
 from ... import idiomas
 from ...idiomas import t
+from ...nucleo import manual_pdf
+from ...version import APP_VERSION
 from ..comun import tt
 
 CARPETA_AYUDA = os.path.join(os.path.dirname(os.path.abspath(idiomas.__file__)), "ayuda")
@@ -82,7 +84,10 @@ class DialogoAyuda(QDialog):
         split.setSizes([300, 750])
         l.addWidget(split, 1)
 
-        pie = QHBoxLayout(); pie.addStretch()
+        pie = QHBoxLayout()
+        btn_pdf = QPushButton(t("btn_manual_pdf")); btn_pdf.clicked.connect(self._guardar_pdf)
+        btn_pdf.setAutoDefault(False)
+        pie.addWidget(btn_pdf); pie.addStretch()
         btn_cerrar = QPushButton(t("btn_cerrar")); btn_cerrar.clicked.connect(self.accept)
         pie.addWidget(btn_cerrar); l.addLayout(pie)
 
@@ -94,6 +99,26 @@ class DialogoAyuda(QDialog):
     def _ir_a_seccion(self, item, _anterior=None):
         if item is not None:
             self.texto.scrollToAnchor(item.data(Qt.ItemDataRole.UserRole))
+
+    def _guardar_pdf(self):
+        """El manual entero en PDF, en el idioma del programa."""
+        ruta, _ = QFileDialog.getSaveFileName(self, t("btn_manual_pdf"), manual_pdf.nombre_fichero(), "PDF (*.pdf)")
+        if not ruta:
+            return
+        if not ruta.lower().endswith(".pdf"):
+            ruta += ".pdf"
+        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+        try:
+            manual_pdf.generar(ruta, APP_VERSION)
+            error = None
+        except (OSError, ImportError) as e:
+            error = str(e)
+        finally:
+            QApplication.restoreOverrideCursor()
+        if error:
+            QMessageBox.warning(self, t("title_error"), error)
+        else:
+            QMessageBox.information(self, t("title_exportado"), t("msg_coste_exportado").format(ruta=ruta))
 
     def _buscar_siguiente(self):
         texto = self.buscar.text().strip()

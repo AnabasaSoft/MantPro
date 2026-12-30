@@ -42,7 +42,10 @@ _registradas = set()
 def _familia(texto=""):
     """(normal, negrita) del idioma activo, o las chinas si [texto] lleva caracteres chinos; registradas en reportlab
     (cada familia, solo la primera vez que se pide: las chinas pesan unos 10 MB cada una)."""
-    familia = _CHINA if idiomas.get_idioma() == "zh" or _CJK.search(str(texto)) else _DEJAVU
+    return _registrar(_CHINA if idiomas.get_idioma() == "zh" or _CJK.search(str(texto)) else _DEJAVU)
+
+
+def _registrar(familia):
     with _cerrojo:
         if familia not in _registradas:
             from reportlab.pdfbase import pdfmetrics
@@ -64,6 +67,11 @@ def fuente(texto=""):
 def fuente_negrita(texto=""):
     """Nombre de la fuente en negrita de los PDF en el idioma activo (la china si [texto] lleva caracteres chinos)."""
     return _familia(texto)[1]
+
+
+def fuente_latina():
+    """DejaVu, sea cual sea el idioma: tiene símbolos que faltan en la china."""
+    return _registrar(_DEJAVU)[0]
 
 
 def parrafo(texto, estilo):

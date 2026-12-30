@@ -2371,5 +2371,9 @@
   "inf_mov_traspaso": "Traspàs entre magatzems",
   "inf_mov_traslado": "Canvi d'ubicació",
   "inf_nota_sin_precio_alm": "Hi ha articles sense preu: el valor real és més gran.",
-  "inf_precio_actual": "Valorat al preu actual"
+  "inf_precio_actual": "Valorat al preu actual",
+  "btn_manual_pdf": "📄 Desa en PDF…",
+  "manual_pdf_indice": "Índex",
+  "manual_pdf_version": "Versió {v}",
+  "manual_pdf_descargar": "Descarrega el manual en PDF"
 }
