@@ -96,12 +96,14 @@ class DialogoCosteRepuestos(QDialog):
                                             "*: falta algún precio (de un artículo o de la hora) al apuntarlo."))
         nota.setWordWrap(True); nota.setStyleSheet("color: gray;")
         l.addWidget(nota)
-        b = QHBoxLayout(); b.addStretch()
+        b = QHBoxLayout()
+        presup = QPushButton(t("btn_presupuestos")); presup.clicked.connect(self._presupuestos)
+        b.addWidget(presup); b.addStretch()
         exportar = QPushButton(tt("btn_exportar_excel_coste", "📊 Exportar a Excel")); exportar.clicked.connect(self._exportar)
         cerrar = QPushButton(t("cerrar")); cerrar.clicked.connect(self.accept)
         b.addWidget(exportar); b.addWidget(cerrar)
         if not usuarios.es_admin():               # exportar: solo administradores
-            exportar.hide()
+            exportar.hide(); presup.hide()
         l.addLayout(b)
         self._maquina_inicial = maquina_inicial
         self.recargar()
@@ -157,6 +159,11 @@ class DialogoCosteRepuestos(QDialog):
             self.tabla_art.setItem(fila, 3, QTableWidgetItem(a["codigo"] or ""))
         self.tabla_art.setSortingEnabled(True)
         self.tabla_art.sortItems(2, Qt.SortOrder.DescendingOrder)
+
+    def _presupuestos(self):
+        if not solo_admin(self): return
+        from .presupuestos import DialogoPresupuestos
+        DialogoPresupuestos(self, self.sede).exec()
 
     def _exportar(self):
         if not solo_admin(self): return

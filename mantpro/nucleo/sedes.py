@@ -443,6 +443,10 @@ def borrar(sede_id):
         return "con_almacenes"
     con = _conn()
     con.execute("DELETE FROM usuario_sedes WHERE sede_id = ?", (sede_id,))
+    try:        # sus presupuestos se van con ella
+        con.execute("DELETE FROM presupuestos WHERE sede_id = ?", (sede_id,))
+    except sqlite3.OperationalError:
+        pass         # base antigua sin la tabla (aún sin inicializar)
     con.execute("DELETE FROM sedes WHERE id = ?", (sede_id,))
     con.commit()
     con.close()

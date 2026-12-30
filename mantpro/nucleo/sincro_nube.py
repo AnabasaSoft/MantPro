@@ -78,7 +78,7 @@ _TABLAS_CONOCIDAS = {f"{b}.{t}" for b in sincronizacion.TABLAS for t in sincroni
 # de móvil, los móviles, la ficha técnica y los adjuntos se añadieron después): un estado antiguo se da por
 # encolado con estas.
 _TABLAS_ANTERIORES = _TABLAS_CONOCIDAS - {"mant.sesiones", "mant.moviles", "mant.maquina_ficha",
-                                          "mant.trabajo_adjuntos", "alma.pedido_adjuntos"}
+                                          "mant.trabajo_adjuntos", "alma.pedido_adjuntos", "mant.presupuestos"}
 
 # Códigos del servidor que significan «esto no cabe»: si un lote da uno de ellos se parte
 # por la mitad hasta dar con el registro que sobra.
@@ -270,12 +270,13 @@ def _componer(cons, base, pendientes):
     """Convierte los cambios pendientes en el lote que se envía. Devuelve (lote, hasta):
     [hasta] es el último número de cambio que se da por atendido.
       * Varios cambios del mismo registro se funden en uno, con su estado actual.
-      * Si el registro ya no existe: borrado ('d'), salvo que se creara en este mismo
-        grupo (la nube nunca lo vio: no hay nada que borrar).
+      * Si el registro ya no existe: borrado ('d'), salvo que lo primero del grupo sea su
+        alta (la nube nunca lo vio: no hay nada que borrar). Los de identidad fija (un presupuesto) se
+        pueden borrar, volver a crear y borrar en el mismo grupo: ese borrado sí se manda.
       * Si existe: alta ('i') si el grupo trae un alta, y si no modificación ('u')."""
     grupos = {}
     for c in pendientes:
-        g = grupos.setdefault((c["tabla"], c["uuid"]), {"n": 0, "ops": set()})
+        g = grupos.setdefault((c["tabla"], c["uuid"]), {"n": 0, "ops": set(), "primera": c["op"]})
         g["n"] = max(g["n"], c["n"])
         g["ops"].add(c["op"])
     lote = []
@@ -285,7 +286,7 @@ def _componer(cons, base, pendientes):
             continue
         datos = _fila(cons, base, tabla, espec, uuid)
         if datos is None:
-            if "i" in g["ops"]:
+            if g["primera"] == "i":
                 continue
             lote.append({"n": g["n"], "tabla": f"{base}.{tabla}", "uuid": uuid, "op": "d"})
         else:

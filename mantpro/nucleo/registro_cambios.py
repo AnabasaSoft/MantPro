@@ -121,6 +121,7 @@ _CAMPOS = {
     "Adjunto quitado": "aud_f_adjunto_quitado", "Adjunto renombrado": "aud_f_adjunto_renombrado", "Es contrata externa": "aud_f_es_contrata",
     "Contrata": "aud_f_contrata", "Contrata habitual": "aud_f_contrata_habitual", "Importe de la contrata (sin IVA)": "aud_f_importe_contrata",
     "Factura de la contrata": "aud_f_factura_contrata", "Días de aviso": "aud_f_dias_aviso", "Días en la papelera": "aud_f_dias_papelera",
+    "Presupuesto": "pres_presupuesto",
 }
 
 # Textos fijos que el código guarda en español en «Afecta a», «Detalle» y los
@@ -158,6 +159,7 @@ _PATRONES = [(re.compile(rf"^{p}$"), clave) for p, clave in (
     (r"Pedido (?P<n>\d+) a (?P<proveedor>.+)", "aud_t_pedido"),
     (r"Proveedor «(?P<nombre>.+)»", "aud_t_proveedor"),
     (r"Contrata «(?P<nombre>.+)»", "aud_t_contrata"),
+    (r"Presupuesto de (?P<anio>\d+)", "aud_t_presupuesto"),
     (r"Especialidad «(?P<nombre>.+)»", "aud_t_especialidad"),
     (r"Día especial (?P<fecha>.+)", "aud_t_dia_especial"),
     (r"Alta de móvil para (?P<nombre>.+)", "aud_t_alta_movil_para"),

@@ -82,6 +82,14 @@ class PestanaDashboard:
         l_contratas.addWidget(self.lbl_contratas); self.card_contratas.setLayout(l_contratas)
         self.card_contratas.setVisible(False)
         l.addWidget(self.card_contratas)
+        # Presupuesto del año frente a lo gastado (solo administradores; oculta si no hay ninguno)
+        self.card_presupuestos = QGroupBox()
+        self.card_presupuestos.setStyleSheet(self.card_contratas.styleSheet())
+        l_presup = QVBoxLayout(); self.lbl_presupuestos = QLabel(); self.lbl_presupuestos.setWordWrap(True)
+        self.lbl_presupuestos.setTextFormat(Qt.TextFormat.RichText)
+        l_presup.addWidget(self.lbl_presupuestos); self.card_presupuestos.setLayout(l_presup)
+        self.card_presupuestos.setVisible(False)
+        l.addWidget(self.card_presupuestos)
         h_split = QHBoxLayout()
         v_list = QVBoxLayout()
         fila_ranking = QHBoxLayout()
@@ -159,6 +167,25 @@ class PestanaDashboard:
             lineas.append(html.escape(tt("contrata_card_mas", "…y {n} más").format(n=len(vencimientos) - maximo)))
         self.lbl_contratas.setText("<br>".join(lineas))
 
+    def _refrescar_presupuestos(self, datos):
+        """La tarjeta del presupuesto: el de las sedes y el de las máquinas que ya van por el 80 % o se han pasado."""
+        self.card_presupuestos.setVisible(datos is not None)
+        if datos is None:                    # sin presupuestos, o no es administrador
+            self.lbl_presupuestos.setText("")
+            return
+        from ..dialogos.presupuestos import COLORES
+        self.card_presupuestos.setTitle(t("pres_card_title").format(anio=datos["anio"]))
+        lineas = []
+        for p in datos["lineas"]:
+            texto = html.escape(t("pres_card_linea").format(
+                nombre=p["nombre"], gastado=("≥ " if p["sin_precio"] else "") + self._importe_largo(p["gastado"]),
+                importe=self._importe_largo(p["importe"]), pct=p["porcentaje"]))
+            color = COLORES.get(p["nivel"])
+            lineas.append(f'<span style="color:{color}">{texto}</span>' if color else texto)
+        if datos["mas"]:
+            lineas.append(html.escape(t("contrata_card_mas").format(n=datos["mas"])))
+        self.lbl_presupuestos.setText("<br>".join(lineas))
+
     def refresh_dashboard(self):
         # Los cálculos son los del núcleo (los mismos que usa MantPro Web); aquí solo se pintan
         d = dashboard.datos(self.db, usuarios.SESION_ACTUAL, sede=self.sede_filtro())
@@ -172,6 +199,7 @@ class PestanaDashboard:
         self.grafico_averias_mes.establecer_datos(d["averias_por_mes"])
         self._refrescar_costes(d["costes"])
         self._refrescar_contratas()
+        self._refrescar_presupuestos(d["presupuestos"])
         mtbf = d["mtbf_dias"]
         self.lbl_mtbf_global.setText(f"{mtbf:.0f} {tt('lbl_dias_abrev', 'días')}" if mtbf is not None else "--")
         mttr = d["mttr_horas"]

@@ -332,6 +332,8 @@ TABLAS = {
         # borrador del mismo aviso hecho en dos PCs es el mismo registro al combinar)
         "checklist_borradores": {"tipo": "entidad", "refs": {"aviso_id": "mant.avisos_recurrentes",
                                                              "pendiente_id": "mant.pendientes"}},
+        # Presupuestos de mantenimiento: la clave (año + sede o máquina) es su identidad en todos los equipos
+        "presupuestos": {"tipo": "entidad", "uuid_desde": "clave", "refs": {"sede_id": "mant.sedes", "maquina_id": "mant.maquinas"}},
         "contadores": {"tipo": "entidad", "refs": {"maquina_id": "mant.maquinas"}},
         # Ficha técnica de cada máquina: una fila por cada «nombre: valor»
         "maquina_ficha": {"tipo": "entidad", "refs": {"maquina_id": "mant.maquinas"}},

@@ -140,6 +140,9 @@ class GestorBaseDatos:
         from . import sedes
         sedes.configurar_db(self.db_name)
         sedes.inicializar()
+        # Presupuesto anual de mantenimiento por sede o por máquina
+        from . import presupuestos
+        presupuestos.inicializar()
         # Papelera de reciclaje: lo borrado (trabajos, pendientes, avisos) se guarda unos días
         from . import papelera
         papelera.inicializar()

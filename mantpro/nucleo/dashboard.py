@@ -25,7 +25,7 @@ datos() junta todo lo que enseña el Dashboard para un usuario y una sede; la in
 from datetime import date
 
 from . import avisos as _avisos
-from . import contadores, costes, maquinas, pendientes as _pendientes, trabajos as _trabajos, usuarios
+from . import contadores, costes, maquinas, pendientes as _pendientes, presupuestos, trabajos as _trabajos, usuarios
 
 # Tipos de la distribución, en el orden del PC, con lo que se busca en las etiquetas del trabajo (en minúsculas).
 # «urgente» cuenta también las averías.
@@ -68,4 +68,5 @@ def datos(db, usuario, sede=None, hoy=None):
         "averias_por_mes": maquinas.averias_por_mes(sede=sede, solo_de=quien),
         "distribucion": distribucion(registros),
         "costes": costes.resumen(sede=sede) if usuarios.es_admin(usuario) else None,
+        "presupuestos": presupuestos.para_dashboard(sede=sede) if usuarios.es_admin(usuario) else None,
     }

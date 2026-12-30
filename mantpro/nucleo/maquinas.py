@@ -313,6 +313,10 @@ def _borrar_maquina_sin_registro(id_maquina):
         con.execute(f"DELETE FROM maquina_ficha WHERE maquina_id IN ({marcas})", ids)
     except sqlite3.OperationalError:
         pass         # base antigua sin la tabla (aún sin inicializar)
+    try:        # y sus presupuestos
+        con.execute(f"DELETE FROM presupuestos WHERE maquina_id IN ({marcas})", ids)
+    except sqlite3.OperationalError:
+        pass         # base antigua sin la tabla (aún sin inicializar)
     con.execute(f"DELETE FROM maquinas WHERE id IN ({marcas})", ids)
     con.commit()
     con.close()
