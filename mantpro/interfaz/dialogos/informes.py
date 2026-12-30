@@ -30,7 +30,7 @@ from PyQt6.QtWidgets import (QAbstractItemView, QCheckBox, QComboBox, QDateEdit,
                              QTableWidget, QTableWidgetItem, QVBoxLayout, QWidget)
 
 from ...idiomas import t
-from ...nucleo import consumos, historial, informes, maquinas
+from ...nucleo import consumos, informes, maquinas
 from ...nucleo.rutas import DATA_DIR
 from ..comun import solo_admin
 from .contratas import formato_qdate
@@ -63,11 +63,9 @@ class DialogoInforme(QDialog):
             campo.setDate(QDate.fromString(valor, "yyyy-MM-dd") if valor else partida)
         rutas = sorted(maquinas.mapa_rutas_completas().items(), key=lambda x: x[1].casefold())
         self.maquina = self._combo([(None, t("filtro_todas"))] + rutas, informe["maquina_id"] if informe else None)
-        nombres = historial.tecnicos(db)
-        if d["tecnico"] and d["tecnico"] not in nombres:
-            nombres.append(d["tecnico"])
+        nombres = informes.personas(db, d["tecnico"])
         self.tecnico = self._combo([("", t("filtro_todos"))] + [(n, n) for n in nombres], d["tecnico"])
-        self.tipo = self._combo([(k, t(v)) for k, v in informes.TIPOS.items()], d["tipo"])
+        self.tipo = QComboBox()
         self.texto = QLineEdit(d["texto"])
         self.texto.setMaxLength(informes.TEXTO_MAX)
         self.agrupar, self.orden = QComboBox(), QComboBox()
@@ -78,12 +76,14 @@ class DialogoInforme(QDialog):
             hf.addWidget(QLabel(rotulo + ":"))
             hf.addWidget(campo)
         hf.addStretch()
+        self.rotulos = {}
         for i, (rotulo, w) in enumerate(((t("aud_f_nombre"), self.nombre), (t("inf_datos"), self.datos), (t("aud_periodo"), self.periodo),
                                          ("", self.fechas), (t("hdr_maquina"), self.maquina), (t("hdr_tecnico"), self.tecnico),
                                          (t("inf_tipo"), self.tipo), (t("inf_texto"), self.texto), (t("inf_agrupar"), self.agrupar),
                                          (t("inf_orden"), self.orden))):
             if rotulo:
-                g.addWidget(QLabel(rotulo + ":"), i, 0)
+                self.rotulos[w] = QLabel(rotulo + ":")
+                g.addWidget(self.rotulos[w], i, 0)
             g.addWidget(w, i, 1)
         l.addLayout(g)
         self.solo_totales = QCheckBox(t("inf_solo_totales"))
@@ -121,7 +121,7 @@ class DialogoInforme(QDialog):
         return c
 
     def _poner_datos(self, d):
-        """Las columnas, los grupos y el orden dependen de si es de trabajos o de máquinas."""
+        """Las columnas, los tipos, los grupos y el orden dependen de los datos."""
         datos = d["datos"]
         for c in self.checks.values():
             self.rejilla.removeWidget(c)
@@ -133,6 +133,7 @@ class DialogoInforme(QDialog):
             self.rejilla.addWidget(c, i // 3, i % 3)
             self.checks[clave] = c
         for combo, opciones, elegido in (
+                (self.tipo, [(k, t(v)) for k, v in informes.TIPOS[datos].items()], d["tipo"]),
                 (self.agrupar, [(k, t(v)) for k, v in informes.AGRUPAR[datos].items()], d["agrupar"]),
                 (self.orden, [(k, t(v[0])) for k, v in informes.COLUMNAS[datos].items()], d["orden"])):
             combo.blockSignals(True)
@@ -147,7 +148,11 @@ class DialogoInforme(QDialog):
     def _ver(self):
         self.fechas.setVisible(self.periodo.currentData() == "fechas")
         self.solo_totales.setVisible(bool(self.agrupar.currentData()))
-        self.principales.setVisible(self.datos.currentData() == informes.MAQUINAS)
+        datos = self.datos.currentData()
+        self.principales.setVisible(datos == informes.MAQUINAS)
+        for campo, vale in ((self.maquina, informes.CON_MAQUINA), (self.tecnico, informes.CON_PERSONA)):
+            campo.setVisible(datos in vale)
+            self.rotulos[campo].setVisible(datos in vale)
 
     def definicion(self):
         return {"datos": self.datos.currentData(), "columnas": [k for k, c in self.checks.items() if c.isChecked()],
@@ -249,7 +254,7 @@ class DialogoInformes(QDialog):
         elif not r["n"]:
             notas.append(t("inf_sin_filas"))
         if r["sin_precio"]:
-            notas.append(t("inf_nota_sin_precio"))
+            notas.append(t(r["sin_precio"]))
         cols, moneda = r["columnas"], consumos.moneda()
         # (valores, clase de fila): «grupo», «total» o None
         lineas, vistas = [], 0

@@ -35,19 +35,27 @@ import json
 import re
 from datetime import date, datetime
 
-from . import consumos, contratas, criticidad, estadisticas, historial, mano_obra, maquinas, sedes, usuarios
+from . import almacen, almacenes, consumos, contratas, criticidad, estadisticas, historial, mano_obra, maquinas, sedes, usuarios
 from .conexion_bd import sqlite3
 
-TRABAJOS, MAQUINAS = "trabajos", "maquinas"
-DATOS = {TRABAJOS: "hdr_trabajos", MAQUINAS: "inf_maquinas"}
+TRABAJOS, MAQUINAS, ARTICULOS, MOVIMIENTOS = "trabajos", "maquinas", "articulos", "movimientos"
+DATOS = {TRABAJOS: "hdr_trabajos", MAQUINAS: "inf_maquinas", ARTICULOS: "inf_articulos", MOVIMIENTOS: "inf_movimientos"}
+ALMACEN = (ARTICULOS, MOVIMIENTOS)                     # los del almacén
+CON_MAQUINA = (TRABAJOS, MAQUINAS, ARTICULOS)          # se pueden limitar a una máquina (artículos: sus repuestos)
+CON_PERSONA = (TRABAJOS, MAQUINAS, MOVIMIENTOS)        # y a un técnico (movimientos: quién lo hizo)
 NOMBRE_MAX, TEXTO_MAX = 100, 100
 
-# columna: (clave del rótulo, clase). Clases: texto, fecha, entero, decimal (horas, días) y dinero
+# columna: (clave del rótulo, clase). Clases: texto, fecha, entero, decimal (horas, días), cantidad (en la unidad del
+# artículo: solo se suma si todos llevan la misma) y dinero
 _NUMEROS = {"averias": ("hdr_averias", "entero"), "preventivos": ("hdr_preventivos", "entero"),
             "horas_paro": ("hdr_horas_paro", "decimal"), "mtbf": ("inf_mtbf", "decimal"), "mttr": ("inf_mttr", "decimal"),
             "horas": ("inf_horas", "decimal"), "mano_obra": ("lbl_mano_obra", "dinero"),
             "coste_repuestos": ("inf_coste_repuestos", "dinero"), "coste_contrata": ("inf_coste_contrata", "dinero"),
             "total": ("inf_coste_total", "dinero")}
+_E_S = {"entradas": ("txt_entradas", "cantidad"), "salidas": ("txt_salidas", "cantidad"),
+        "valor_entradas": ("inf_valor_entradas", "dinero"), "valor_salidas": ("inf_valor_salidas", "dinero")}
+_ARTICULO = {"codigo": ("aud_f_codigo", "texto"), "articulo": ("rev_col_articulo", "texto")}
+_SITIO = {"almacen": ("lbl_almacen", "texto"), "ubicacion": ("lbl_ubicacion", "texto"), "proveedor": ("prov_lbl_habitual", "texto")}
 COLUMNAS = {
     TRABAJOS: {"fecha": ("aud_f_fecha", "fecha"), "maquina": ("hdr_maquina", "texto"), "clase": ("clase_hdr", "texto"),
                "zona": ("lbl_zona", "texto"), "sede": ("alm_lbl_sede", "texto"), "tecnico": ("hdr_tecnico", "texto"), "descripcion": ("aud_f_descripcion", "texto"),
@@ -56,15 +64,31 @@ COLUMNAS = {
                **{c: _NUMEROS[c] for c in ("horas_paro", "horas", "mano_obra", "coste_repuestos", "coste_contrata", "total")}},
     MAQUINAS: {"maquina": ("hdr_maquina", "texto"), "clase": ("clase_hdr", "texto"), "zona": ("lbl_zona", "texto"),
                "sede": ("alm_lbl_sede", "texto"), "ultimo": ("inf_ultimo", "fecha"), "trabajos": ("hdr_trabajos", "entero"), **_NUMEROS},
+    ARTICULOS: {**_ARTICULO, "descripcion": ("aud_f_descripcion", "texto"), **_SITIO, "estado": ("hdr_estado", "texto"),
+                "stock": ("lbl_stock_actual", "cantidad"), "minimo": ("lbl_stock_minimo", "cantidad"),
+                "unidad": ("lbl_unidad", "texto"), "precio": ("tar_campo_precio", "dinero"),
+                "valor": ("inf_valor_stock", "dinero"), **_E_S, "ultimo": ("inf_ult_mov", "fecha")},
+    MOVIMIENTOS: {"fecha": ("aud_f_fecha", "fecha"), **_ARTICULO, **_SITIO, "movimiento": ("inf_movimiento", "texto"),
+                  "motivo": ("inf_motivo", "texto"), "usuario": ("aud_usuario", "texto"), "unidad": ("lbl_unidad", "texto"), **_E_S},
 }
 POR_DEFECTO = {TRABAJOS: ["fecha", "maquina", "tecnico", "descripcion", "horas_paro", "horas", "total"],
-               MAQUINAS: ["maquina", "trabajos", "averias", "horas_paro", "mtbf", "mttr", "total"]}
+               MAQUINAS: ["maquina", "trabajos", "averias", "horas_paro", "mtbf", "mttr", "total"],
+               ARTICULOS: ["codigo", "articulo", "almacen", "stock", "minimo", "unidad", "precio", "valor", "salidas"],
+               MOVIMIENTOS: ["fecha", "codigo", "articulo", "movimiento", "motivo", "usuario", "unidad", "entradas", "salidas"]}
+ORDEN = {TRABAJOS: "fecha", MAQUINAS: "total", ARTICULOS: "valor", MOVIMIENTOS: "fecha"}        # el de partida
 PERIODOS = {"mes": "inf_per_mes", "mes_anterior": "inf_per_mes_anterior", "anio": "inf_per_anio",
             "anio_anterior": "inf_per_anio_anterior", "12_meses": "inf_per_12", "todo": "inf_per_todo", "fechas": "inf_per_fechas"}
 AGRUPAR = {TRABAJOS: {"": "inf_sin_agrupar", "maquina": "hdr_maquina", "clase": "clase_hdr", "zona": "lbl_zona",
                       "sede": "alm_lbl_sede", "tecnico": "hdr_tecnico", "tipo": "inf_tipo", "contrata": "hdr_contrata", "mes": "pres_mes"},
-           MAQUINAS: {"": "inf_sin_agrupar", "clase": "clase_hdr", "zona": "lbl_zona", "sede": "alm_lbl_sede"}}
-TIPOS = {"": "filtro_todos", "averias": "hdr_averias", "preventivos": "hdr_preventivos", "otros": "inf_otros"}
+           MAQUINAS: {"": "inf_sin_agrupar", "clase": "clase_hdr", "zona": "lbl_zona", "sede": "alm_lbl_sede"},
+           ARTICULOS: {"": "inf_sin_agrupar", "almacen": "lbl_almacen", "proveedor": "prov_lbl_habitual", "estado": "hdr_estado"},
+           MOVIMIENTOS: {"": "inf_sin_agrupar", "articulo": "rev_col_articulo", "almacen": "lbl_almacen",
+                         "proveedor": "prov_lbl_habitual", "movimiento": "inf_movimiento", "usuario": "aud_usuario", "mes": "pres_mes"}}
+_TIPOS_TRABAJO = {"": "filtro_todos", "averias": "hdr_averias", "preventivos": "hdr_preventivos", "otros": "inf_otros"}
+MOVIMIENTO = {"entrada": "inf_mov_entrada", "salida": "inf_mov_salida", "traspaso": "inf_mov_traspaso", "traslado": "inf_mov_traslado"}
+TIPOS = {TRABAJOS: _TIPOS_TRABAJO, MAQUINAS: _TIPOS_TRABAJO,
+         ARTICULOS: {"": "filtro_todos", "bajo": "titulo_informe_bajo_minimo", "sin_mov": "inf_sin_mov"},
+         MOVIMIENTOS: {"": "filtro_todos", **MOVIMIENTO}}
 
 
 def _t(clave, **valores):
@@ -92,7 +116,7 @@ def inicializar():
 def nueva(datos=TRABAJOS):
     """La definición de partida de un informe."""
     return {"datos": datos, "columnas": list(POR_DEFECTO[datos]), "periodo": "mes", "desde": "", "hasta": "", "agrupar": "",
-            "solo_totales": False, "orden": "fecha" if datos == TRABAJOS else "total", "descendente": datos == MAQUINAS,
+            "solo_totales": False, "orden": ORDEN[datos], "descendente": datos != TRABAJOS,
             "tipo": "", "tecnico": "", "texto": "", "principales": False, "con_maquina": False}
 
 
@@ -107,11 +131,11 @@ def limpiar(d):
     """[d] con solo lo que se conoce y valores válidos (lo puede haber escrito otra versión o la web). Lo que no vale
     vuelve a su valor de partida."""
     d = d if isinstance(d, dict) else {}
-    datos = d.get("datos") if d.get("datos") in (TRABAJOS, MAQUINAS) else TRABAJOS
+    datos = d.get("datos") if isinstance(d.get("datos"), str) and d["datos"] in DATOS else TRABAJOS
     r = nueva(datos)
     pedidas = d.get("columnas") if isinstance(d.get("columnas"), (list, tuple)) else r["columnas"]
     r["columnas"] = [c for c in COLUMNAS[datos] if c in pedidas]          # siempre en el mismo orden
-    for campo, validos in (("periodo", PERIODOS), ("agrupar", AGRUPAR[datos]), ("orden", COLUMNAS[datos]), ("tipo", TIPOS)):
+    for campo, validos in (("periodo", PERIODOS), ("agrupar", AGRUPAR[datos]), ("orden", COLUMNAS[datos]), ("tipo", TIPOS[datos])):
         if isinstance(d.get(campo), str) and d[campo] in validos:
             r[campo] = d[campo]
     for campo in ("solo_totales", "descendente", "principales", "con_maquina"):
@@ -120,8 +144,12 @@ def limpiar(d):
         r[campo] = str(d.get(campo) or "").strip()[:TEXTO_MAX]
     if r["periodo"] == "fechas":
         r["desde"], r["hasta"] = _fecha(d.get("desde")), _fecha(d.get("hasta"))
-    if datos == TRABAJOS:
+    if datos != MAQUINAS:
         r["principales"] = False
+    if datos not in CON_PERSONA:
+        r["tecnico"] = ""
+    if datos not in CON_MAQUINA:
+        r["con_maquina"] = False
     if not r["agrupar"]:
         r["solo_totales"] = False
     return r
@@ -138,7 +166,7 @@ def _validar(nombre, definicion, maquina_id):
         raise ValueError("fechas")
     if maquina_id is not None and maquina_id not in maquinas.mapa_rutas_completas():
         raise ValueError("maquina")
-    d["con_maquina"] = maquina_id is not None
+    d["con_maquina"] = maquina_id is not None and d["datos"] in CON_MAQUINA
     return nombre, d
 
 
@@ -164,6 +192,8 @@ def guardar(nombre, definicion, maquina_id=None, informe_id=None, usuario=None):
     «columnas» (ninguna), «fechas», «maquina» (no existe) o «no_existe»."""
     usuarios.exigir_admin(usuario)
     nombre, d = _validar(nombre, definicion, maquina_id)
+    if not d["con_maquina"]:
+        maquina_id = None
     todos = listar()
     if informe_id is not None and not any(f["id"] == informe_id for f in todos):
         raise ValueError("no_existe")
@@ -315,6 +345,99 @@ def leer_trabajos(periodo, hoy=None):
     return _leer_trabajos(limpiar({"periodo": periodo}), None, None, hoy)
 
 
+def personas(db, elegida=""):
+    """Los nombres para el filtro «Técnico»: los de los trabajos y los de los movimientos del almacén (y el [elegida])."""
+    con = almacen._conn()
+    otros = {(f[0] or "").strip() for f in con.execute("SELECT DISTINCT usuario_nombre FROM movimientos").fetchall()}
+    con.close()
+    nombres = historial.tecnicos(db)
+    return nombres + sorted((otros | {elegida}) - set(nombres) - {""}, key=str.casefold)
+
+
+def _leer_almacen(d, maquina_id, sede, hoy):
+    """Los artículos o los movimientos que entran en el informe, de los almacenes que se ven desde [sede]. El programa no
+    guarda a qué precio se movió cada cosa: todo se valora al precio actual del artículo."""
+    from . import ficha_stock, proveedores
+    ids = almacenes.ids_de_sede(sede)
+    nombres_alm = almacenes.nombres()
+    de_proveedor = {p["id"]: p["nombre"] for p in proveedores.listar_proveedores(incluir_contratas=True)}
+    sitios, articulos = {}, {}
+    for m in almacen.listar_materiales(almacen_ids=ids):
+        sec = m["seccion_id"]
+        if sec not in sitios:
+            sitios[sec] = ficha_stock.ubicacion(sec) if sec else ""
+        estado = "inf_est_sin" if m["stock_actual"] <= 0 else "inf_est_bajo" if almacen.esta_bajo_minimo(m) else "inf_est_ok"
+        articulos[m["id"]] = {
+            "id": m["id"], "codigo": m.get("codigo") or "", "articulo": m["nombre"], "descripcion": m.get("descripcion") or "",
+            "almacen": nombres_alm.get(almacenes.efectivo(m.get("almacen_id")), ""), "ubicacion": sitios[sec] or "",
+            "proveedor": de_proveedor.get(m.get("proveedor_id"), ""), "estado": _t(estado), "bajo": estado != "inf_est_ok",
+            "unidad": m.get("unidad") or "", "stock": m["stock_actual"], "minimo": m["stock_minimo"], "precio": m.get("precio")}
+    desde, hasta = rango(d, hoy)
+    donde, valores = "", []
+    if desde:
+        donde, valores = " WHERE substr(fecha, 1, 10) BETWEEN ? AND ?", [desde, hasta]
+    buscado, con = d["texto"].casefold(), almacen._conn()
+    try:
+        if d["datos"] == ARTICULOS:
+            sumas = {(f[0], f[1]): f[2] for f in con.execute(
+                "SELECT material_id, tipo, SUM(cantidad) FROM movimientos" + donde + " GROUP BY material_id, tipo", valores)}
+            ultimos = {f[0]: (f[1] or "")[:10] for f in con.execute(
+                "SELECT material_id, MAX(fecha) FROM movimientos WHERE tipo != 'traslado' GROUP BY material_id")}
+            filas = None
+        else:
+            # Los del mismo día, en su orden (o del último al primero si el informe va en descendente)
+            sentido = " DESC" if d["descendente"] else ""
+            filas = [dict(f) for f in con.execute("SELECT id, material_id, fecha, tipo, cantidad, usuario_nombre, motivo FROM movimientos"
+                                                  + donde + f" ORDER BY fecha{sentido}, id{sentido}", valores).fetchall()]
+    finally:
+        con.close()
+
+    def valorar(f):
+        precio = f["precio"]
+        for c in ("entradas", "salidas"):
+            f["valor_" + c] = (f[c] or 0) * (precio or 0)
+        f["sin_precio"] = precio is None and bool(f["entradas"] or f["salidas"] or (f.get("stock") or 0) > 0)
+        return f
+    lista = []
+    if d["datos"] == ARTICULOS:
+        repuestos = None
+        if maquina_id is not None:
+            suyas = set(maquinas.descendientes_ids(maquina_id))
+            repuestos = {r["material_id"] for r in almacen.listar_repuestos() if r["maquina_id"] in suyas}
+        for i, a in articulos.items():
+            f = dict(a, entradas=sumas.get((i, "entrada"), 0), salidas=sumas.get((i, "salida"), 0), ultimo=ultimos.get(i, ""),
+                     valor=max(a["stock"], 0) * (a["precio"] or 0))
+            if (repuestos is not None and i not in repuestos) or (d["tipo"] == "bajo" and not f["bajo"]) \
+                    or (d["tipo"] == "sin_mov" and (f["entradas"] or f["salidas"])) \
+                    or (buscado and buscado not in f"{f['codigo']} {f['articulo']} {f['descripcion']}".casefold()):
+                continue
+            lista.append(valorar(f))
+        return lista
+    traspasos = (almacenes.PREFIJO_TRASPASO_A, almacenes.PREFIJO_TRASPASO_DESDE)
+    for mv in filas:
+        a = articulos.get(mv["material_id"])
+        if a is None:
+            continue
+        motivo, tipo = mv["motivo"] or "", mv["tipo"]
+        clase = "traspaso" if tipo in ("entrada", "salida") and motivo.startswith(traspasos) else tipo
+        f = dict(a, id=mv["id"], fecha=(mv["fecha"] or "")[:10], mes=(mv["fecha"] or "")[:7], usuario=(mv["usuario_nombre"] or "").strip(),
+                 motivo=ficha_stock.motivo_visible(motivo), movimiento=_t(MOVIMIENTO[clase]) if clase in MOVIMIENTO else clase, stock=0,
+                 entradas=mv["cantidad"] if tipo == "entrada" else None, salidas=mv["cantidad"] if tipo == "salida" else None)
+        if (d["tipo"] and clase != d["tipo"]) or (d["tecnico"] and f["usuario"] != d["tecnico"]) \
+                or (buscado and buscado not in f"{f['codigo']} {f['articulo']} {f['motivo']}".casefold()):
+            continue
+        lista.append(valorar(f))
+    return lista
+
+
+def _medidas_almacen(piezas):
+    """Los totales de unos artículos o movimientos. Las cantidades, solo si todas van en la misma unidad."""
+    r = {c: sum(f.get(c) or 0 for f in piezas) for c in ("valor", "valor_entradas", "valor_salidas")}
+    if len({f["unidad"].strip().casefold() for f in piezas}) == 1:
+        r.update({c: sum(f.get(c) or 0 for f in piezas) for c in ("stock", "minimo", "entradas", "salidas")})
+    return r
+
+
 def _contexto():
     """Nombres de máquina, zona y sede."""
     zonas = {z["id"]: z["nombre"] for z in maquinas.listar_zonas()}
@@ -341,35 +464,42 @@ def _fila_trabajo(t, x):
 
 def _titulo_grupo(agrupar, valor):
     if agrupar == "tipo":
-        return _t(TIPOS[valor])
+        return _t(_TIPOS_TRABAJO[valor])
     if agrupar == "clase" and valor:
         return _t(criticidad.CLASES[valor])
     if agrupar == "mes":
         return f"{_t('mes_' + valor[5:7])} {valor[:4]}" if re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", valor) else valor
-    return valor or _t({"maquina": "lbl_sin_maquina", "zona": "txt_sin_zona", "clase": "clase_sin",
+    return valor or _t({"maquina": "lbl_sin_maquina", "zona": "txt_sin_zona", "clase": "clase_sin", "proveedor": "inf_sin_proveedor",
                         "contrata": "inf_sin_contrata"}.get(agrupar, "inf_otros"))
 
 
 def calcular(definicion, maquina_id=None, sede=None, hoy=None):
     """El resultado, listo para pintar:
     {"columnas": [{clave, texto, clase}], "bloques": [{"titulo" (None sin agrupar), "filas": [[valor…]], "total": [valor…]}],
-     "total": [valor…], "n" (filas), "periodo", "filtros" (texto), "sin_precio" (el coste real es mayor),
+     "total": [valor…], "n" (filas), "periodo", "filtros" (texto), "sin_precio" (la clave del texto que lo
+     avisa, o ""),
      "aviso" (clave de texto o None)}. Un valor None va vacío. Con «solo totales» hay un bloque sin título, con una fila
     por grupo. Los totales de las columnas que no se suman son None."""
     d = limpiar(definicion)
     datos, agrupar = d["datos"], d["agrupar"]
     columnas = [{"clave": c, "texto": _t(COLUMNAS[datos][c][0]), "clase": COLUMNAS[datos][c][1]} for c in d["columnas"]]
     r = {"columnas": columnas, "bloques": [], "total": [], "n": 0, "periodo": texto_periodo(d, hoy), "filtros": "",
-         "sin_precio": False, "aviso": None}
+         "sin_precio": "", "aviso": None}
     if d["con_maquina"] and maquina_id is None:
         r["aviso"] = "inf_aviso_maquina"     # se borró, o no ha bajado todavía: no se cuentan todas por error
         return r
+    if datos not in CON_MAQUINA:
+        maquina_id = None
     x = _contexto()
-    trabajos = _leer_trabajos(d, maquina_id, sede, hoy)
+    dinero = any(c["clase"] == "dinero" for c in columnas)
+    # [trabajos]: lo que se cuenta y se suma; en los del almacén, los artículos o los movimientos
+    trabajos = _leer_almacen(d, maquina_id, sede, hoy) if datos in ALMACEN else _leer_trabajos(d, maquina_id, sede, hoy)
     r["filtros"] = " · ".join(p for p in (
-        x["rutas"].get(maquina_id, "") if maquina_id is not None else "", d["tecnico"], _t(TIPOS[d["tipo"]]) if d["tipo"] else "",
-        f"«{d['texto']}»" if d["texto"] else "") if p)
-    if datos == TRABAJOS:
+        x["rutas"].get(maquina_id, "") if maquina_id is not None else "", d["tecnico"], _t(TIPOS[datos][d["tipo"]]) if d["tipo"] else "",
+        f"«{d['texto']}»" if d["texto"] else "", _t("inf_precio_actual") if datos in ALMACEN and dinero else "") if p)
+    if datos in ALMACEN:
+        filas = [(f, [f]) for f in trabajos]
+    elif datos == TRABAJOS:
         filas = [(_fila_trabajo(t, x), [t]) for t in trabajos]
     else:
         de = {}
@@ -399,12 +529,13 @@ def calcular(definicion, maquina_id=None, sede=None, hoy=None):
 
     def total(lista):
         unicos = {t["id"]: t for _, suyos in lista for t in suyos}
-        m = medidas(list(unicos.values()))
-        return [None if COLUMNAS[datos][c][1] in ("texto", "fecha") else m[c] for c in d["columnas"]]
+        m = (_medidas_almacen if datos in ALMACEN else medidas)(list(unicos.values()))
+        return [None if COLUMNAS[datos][c][1] in ("texto", "fecha") else m.get(c) for c in d["columnas"]]
 
     r["n"] = len(filas)
     r["total"] = total(filas) if filas else []
-    r["sin_precio"] = any(t["sin_precio"] for t in trabajos) and any(COLUMNAS[datos][c][1] == "dinero" for c in d["columnas"])
+    if dinero and any(t["sin_precio"] for t in trabajos):
+        r["sin_precio"] = "inf_nota_sin_precio_alm" if datos in ALMACEN else "inf_nota_sin_precio"
     if not agrupar:
         r["bloques"] = [{"titulo": None, "filas": [valores(f) for f, _ in ordenar(filas)], "total": None}] if filas else []
         return r
@@ -418,14 +549,14 @@ def calcular(definicion, maquina_id=None, sede=None, hoy=None):
                          "total": total(grupos[g])} for g in orden_grupos]
         return r
     # Solo totales: una fila por grupo, con su nombre, cuántos y las columnas que se suman
-    suman = [i for i, c in enumerate(columnas) if c["clase"] not in ("texto", "fecha") and c["clave"] != "trabajos"]
+    suman = [i for i, c in enumerate(columnas) if c["clase"] not in ("texto", "fecha") and c["clave"] not in ("trabajos", "precio")]
     lineas = []
     for g in orden_grupos:
         parcial = total(grupos[g])
         cuantos = len({t["id"] for _, suyos in grupos[g] for t in suyos})
         lineas.append([_titulo_grupo(agrupar, g), cuantos] + [parcial[i] for i in suman])
     r["columnas"] = [{"clave": agrupar, "texto": _t(AGRUPAR[datos][agrupar]), "clase": "texto"},
-                     {"clave": "trabajos", "texto": _t("hdr_trabajos"), "clase": "entero"}] + [columnas[i] for i in suman]
+                     {"clave": "trabajos", "texto": _t(DATOS[datos] if datos in ALMACEN else "hdr_trabajos"), "clase": "entero"}] + [columnas[i] for i in suman]
     if d["orden"] in [c["clave"] for c in r["columnas"][1:]]:
         i = [c["clave"] for c in r["columnas"]].index(d["orden"])
         lineas = sorted([f for f in lineas if f[i] is not None], key=lambda f: f[i], reverse=d["descendente"]) \
@@ -433,7 +564,7 @@ def calcular(definicion, maquina_id=None, sede=None, hoy=None):
     r["n"] = len(lineas)
     if filas:
         r["bloques"] = [{"titulo": None, "filas": lineas, "total": None}]
-        r["total"] = [None, len(trabajos) if datos == TRABAJOS else len({t["id"] for _, s in filas for t in s})] \
+        r["total"] = [None, len(trabajos) if datos != MAQUINAS else len({t["id"] for _, s in filas for t in s})] \
             + [r["total"][i] for i in suman]
     return r
 
@@ -449,6 +580,10 @@ def texto(valor, clase, moneda=None):
         return consumos.formato_importe(valor, moneda or consumos.moneda()) if valor else ""
     if clase == "decimal":
         return _decimal(valor)
+    if clase == "cantidad":                  # hasta tres decimales, sin ceros de más: «2», «2,5»
+        entero, _, resto = f"{valor:.3f}".partition(".")
+        separador, resto = consumos.formato_importe(0.5, "")[1], resto.rstrip("0")
+        return (entero if entero != "-0" or resto else "0") + (separador + resto if resto else "")
     return str(valor)
 
 
@@ -476,7 +611,7 @@ def excel(destino, nombre, r, usuario=None):
     libro = xlsxwriter.Workbook(destino, {"in_memory": True, "strings_to_formulas": False, "strings_to_urls": False})
     titulo = libro.add_format({"bold": True, "font_size": 14})
     cab = libro.add_format({"bold": True, "bg_color": "#2c3e50", "font_color": "white", "text_wrap": True})
-    formatos = {"texto": {}, "entero": {"num_format": "#,##0"}, "decimal": {"num_format": "#,##0.0"},
+    formatos = {"texto": {}, "entero": {"num_format": "#,##0"}, "decimal": {"num_format": "#,##0.0"}, "cantidad": {"num_format": "#,##0.###"},
                 "dinero": {"num_format": "#,##0.00"}, "fecha": {"num_format": "yyyy-mm-dd", "align": "left"}}
     normal = {k: libro.add_format(dict(v, valign="top")) for k, v in formatos.items()}
     suma = {k: libro.add_format(dict(v, bold=True, bg_color="#ecf0f1")) for k, v in formatos.items()}
@@ -495,7 +630,7 @@ def excel(destino, nombre, r, usuario=None):
             elif clase in ("texto", "fecha"):
                 hoja.write_string(fila, i, str(v), estilos[clase])
             else:
-                hoja.write_number(fila, i, round(v, 2), estilos[clase])
+                hoja.write_number(fila, i, round(v, 3 if clase == "cantidad" else 2), estilos[clase])
         if rotulo and valores and valores[0] is None:
             hoja.write_string(fila, 0, rotulo, estilos["texto"])
     for i, c in enumerate(r["columnas"]):
@@ -517,7 +652,7 @@ def excel(destino, nombre, r, usuario=None):
         escribir(n, r["total"], suma, _t("inf_total_general"))
         n += 1
     if r["sin_precio"]:
-        hoja.write_string(n + 1, 0, _t("inf_nota_sin_precio"))
+        hoja.write_string(n + 1, 0, _t(r["sin_precio"]))
     libro.close()
 
 
@@ -553,7 +688,7 @@ def pdf(destino, nombre, r, ruta_logo=None, usuario=None):
         salida = []
         for i, (v, c) in enumerate(zip(valores, cols)):
             txt = rotulo if rotulo and i == 0 and v is None else texto(v, c["clase"], mon)
-            if c["clave"] == "descripcion" and len(txt) > 600:
+            if c["clave"] in ("descripcion", "motivo") and len(txt) > 600:
                 txt = txt[:600] + "…"        # una celda más alta que la página no cabría
             salida.append(fuentes_pdf.parrafo(esc(txt), estilo if c["clase"] in ("texto", "fecha") or (rotulo and i == 0 and v is None) else estilo_num))
         return salida
@@ -586,7 +721,7 @@ def pdf(destino, nombre, r, ruta_logo=None, usuario=None):
     tabla.setStyle(TableStyle(estilo))
     elementos.append(tabla)
     if r["sin_precio"]:
-        elementos += [Spacer(1, 6), fuentes_pdf.parrafo(esc(_t("inf_nota_sin_precio")), celda)]
+        elementos += [Spacer(1, 6), fuentes_pdf.parrafo(esc(_t(r["sin_precio"])), celda)]
     doc.build(elementos)
 
 
