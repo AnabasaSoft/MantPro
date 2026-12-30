@@ -391,7 +391,7 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import cm
-    from reportlab.platypus import (Image as PDFImage, PageBreak, Paragraph, SimpleDocTemplate, Spacer, Table,
+    from reportlab.platypus import (Image as PDFImage, PageBreak, SimpleDocTemplate, Spacer, Table,
                                     TableStyle)
     mapa_maquinas = mapa_maquinas or {}
     styles = fuentes_pdf.estilos()
@@ -411,16 +411,16 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
             except Exception:
                 pass
 
-        elements.append(Paragraph(trabajo["titulo"], styles['Title']))
+        elements.append(fuentes_pdf.parrafo(trabajo["titulo"], styles['Title']))
         for linea in trabajo.get("sede") or []:   # datos de la sede (CIF, dirección, contacto)
-            elements.append(Paragraph(html.escape(linea), styles['Normal']))
+            elements.append(fuentes_pdf.parrafo(html.escape(linea), styles['Normal']))
         elements.append(Spacer(1, 12))
 
         style_cell = styles["BodyText"]; style_cell.fontSize = 9
         style_header = ParagraphStyle("CabeceraTabla", parent=style_cell, textColor=colors.whitesmoke, fontName=fuentes_pdf.fuente_negrita(), fontSize=9)
 
         def cab(texto):
-            return Paragraph(texto, style_header)
+            return fuentes_pdf.parrafo(texto, style_header)
 
         filas_coleccion = []
         listas = _checklists.resultados_de([f[5] for f in trabajo["datos"] if len(f) > 5])
@@ -458,8 +458,8 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
             desc_visual = _RE_GALERIA.sub("", desc_visual)
             desc_visual = re.sub(r"\[REF:.*?\]", "", desc_visual).strip()
 
-            p_desc = Paragraph(desc_visual.replace("\n", "<br/>"), style_cell)
-            data_tabla.append([Paragraph(fecha_formateada, style_cell), p_desc, Paragraph(maquina_nombre, style_cell), Paragraph(autor, style_cell), img_obj, img_obj_d])
+            p_desc = fuentes_pdf.parrafo(desc_visual.replace("\n", "<br/>"), style_cell)
+            data_tabla.append([fuentes_pdf.parrafo(fecha_formateada, style_cell), p_desc, fuentes_pdf.parrafo(maquina_nombre, style_cell), fuentes_pdf.parrafo(autor, style_cell), img_obj, img_obj_d])
 
             # Colección de fotos: una fila debajo del trabajo, a todo el
             # ancho, con las fotos en miniatura (6 por línea).
@@ -474,7 +474,7 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
                         linea = f'<font color="#c0392b"><b>{linea}</b></font>'
                     lineas_chk.append("• " + linea)
                 filas_coleccion.append(len(data_tabla))
-                data_tabla.append([Paragraph(f"<b>{escape(_tt('lbl_checklist', 'Lista de comprobación'))}: {escape(lista['plantilla'])}</b><br/>"
+                data_tabla.append([fuentes_pdf.parrafo(f"<b>{escape(_tt('lbl_checklist', 'Lista de comprobación'))}: {escape(lista['plantilla'])}</b><br/>"
                                              + "<br/>".join(lineas_chk), style_cell), "", "", "", "", ""])
 
             # Repuestos usados: otra fila a todo el ancho, con su coste
@@ -493,13 +493,13 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
                     partes.append(f"<b>{escape(_tt('lbl_repuestos_usados', '🔩 Materiales usados').replace('🔩', '').strip())}</b><br/>"
                                   + escape(texto_repuestos_export(mats, moneda, admin)).replace("\n", "<br/>"))
                 filas_coleccion.append(len(data_tabla))
-                data_tabla.append([Paragraph("<br/>".join(partes), style_cell), "", "", "", "", ""])
+                data_tabla.append([fuentes_pdf.parrafo("<br/>".join(partes), style_cell), "", "", "", "", ""])
 
             # Firma del cliente (o el motivo de no haberla): miniatura + «Firmado por …» / «Sin firma: …»
             datos_firma = de_firmas.get(fila_pdf[5]) if len(fila_pdf) > 5 else None
             if datos_firma:
                 miniatura_firma = _miniatura_pdf(carpeta_fotos, os.path.basename(datos_firma["firma"]), 5 * cm, 2 * cm) if datos_firma["firma"] else None
-                texto_firma = Paragraph(f"<b>{escape(_firmas.texto(datos_firma))}</b>", style_cell)
+                texto_firma = fuentes_pdf.parrafo(f"<b>{escape(_firmas.texto(datos_firma))}</b>", style_cell)
                 filas_coleccion.append(len(data_tabla))
                 data_tabla.append([[miniatura_firma, texto_firma] if miniatura_firma else texto_firma, "", "", "", "", ""])
 
@@ -512,12 +512,12 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
                                              ('ALIGN', (0, 0), (-1, -1), 'CENTER'), ('VALIGN', (0, 0), (-1, -1), 'MIDDLE'),
                                              ('LEFTPADDING', (0, 0), (-1, -1), 1), ('RIGHTPADDING', (0, 0), (-1, -1), 1)]))
                 filas_coleccion.append(len(data_tabla))
-                data_tabla.append([[Paragraph(f"<b>{_tt('lbl_coleccion_fotos', 'Colección de fotos')}</b> ({len(miniaturas)})", style_cell), rejilla], "", "", "", "", ""])
+                data_tabla.append([[fuentes_pdf.parrafo(f"<b>{_tt('lbl_coleccion_fotos', 'Colección de fotos')}</b> ({len(miniaturas)})", style_cell), rejilla], "", "", "", "", ""])
             # Los vídeos no caben en un PDF: se nombran, para que se sepa que existen.
             videos = [n for n in fotos_galeria(desc) if es_video(n)]
             if videos:
                 filas_coleccion.append(len(data_tabla))
-                data_tabla.append([Paragraph(f"<b>{escape(_tt('lbl_videos_coleccion', 'Vídeos de la colección'))}</b> ({len(videos)}): "
+                data_tabla.append([fuentes_pdf.parrafo(f"<b>{escape(_tt('lbl_videos_coleccion', 'Vídeos de la colección'))}</b> ({len(videos)}): "
                                              + escape(", ".join(videos)), style_cell), "", "", "", "", ""])
 
         ancho_foto = 3.0 * cm
@@ -545,7 +545,7 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
         graficos = trabajo.get("graficos")
         if graficos:
             elements.append(PageBreak())
-            elements.append(Paragraph(_tt("titulo_estadisticas_pdf", "Estadísticas del periodo"), styles["Title"]))
+            elements.append(fuentes_pdf.parrafo(_tt("titulo_estadisticas_pdf", "Estadísticas del periodo"), styles["Title"]))
             elements.append(Spacer(1, 6))
 
             ind = graficos["indicadores"]
@@ -566,22 +566,22 @@ def generar_pdf(lista_trabajos, carpeta_fotos, mapa_maquinas=None, ruta_logo=Non
                     mttr_txt = _tt("fmt_horas", "{n:.1f} horas").format(n=ind["mttr_horas"])
                     partes_ind.append(f"{_tt('lbl_mttr', 'MTTR (tiempo medio de reparación)')}: {mttr_txt}")
                 texto_ind = "<br/>".join(partes_ind)
-            elements.append(Paragraph(texto_ind, styles["Normal"]))
+            elements.append(fuentes_pdf.parrafo(texto_ind, styles["Normal"]))
             elements.append(Spacer(1, 14))
 
             ancho_grafico = 17 * cm
             alto_grafico = ancho_grafico * 260 / 760
-            elements.append(Paragraph(_tt("titulo_ranking_averias_pdf", "Máquinas con más averías"), styles["Heading2"]))
+            elements.append(fuentes_pdf.parrafo(_tt("titulo_ranking_averias_pdf", "Máquinas con más averías"), styles["Heading2"]))
             elements.append(PDFImage(graficos["png_ranking"], width=ancho_grafico, height=alto_grafico) if graficos.get("png_ranking")
                             else graficos_pdf.ranking(graficos["ranking"], ancho_grafico, alto_grafico, "#c0392b"))
             elements.append(Spacer(1, 14))
 
-            elements.append(Paragraph(_tt("titulo_averias_mes_pdf", "Averías por mes"), styles["Heading2"]))
+            elements.append(fuentes_pdf.parrafo(_tt("titulo_averias_mes_pdf", "Averías por mes"), styles["Heading2"]))
             elements.append(PDFImage(graficos["png_mensual"], width=ancho_grafico, height=alto_grafico) if graficos.get("png_mensual")
                             else graficos_pdf.mensual(graficos["mensual"], ancho_grafico, alto_grafico, "#e67e22"))
             elements.append(Spacer(1, 14))
 
-            elements.append(Paragraph(_tt("titulo_distribucion_pdf", "Distribución de trabajos por tipo"), styles["Heading2"]))
+            elements.append(fuentes_pdf.parrafo(_tt("titulo_distribucion_pdf", "Distribución de trabajos por tipo"), styles["Heading2"]))
             elements.append(PDFImage(graficos["png_pie"], width=ancho_grafico, height=alto_grafico) if graficos.get("png_pie")
                             else graficos_pdf.circular(graficos["pie"], ancho_grafico, alto_grafico))
 

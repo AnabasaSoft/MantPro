@@ -93,16 +93,18 @@ def generar_pdf(ruta, ids_maquinas, marco=True):
         ancho_txt = x + ANCHO - 2.5 * mm - tx
         cy = y + ALTO - 6.5 * mm
         c.setFillGray(0)
-        c.setFont(fuentes_pdf.fuente_negrita(), 10)
-        for linea in fuentes_pdf.partir(m["nombre"], fuentes_pdf.fuente_negrita(), 10, ancho_txt)[:3]:
+        letra = fuentes_pdf.fuente_negrita(m["nombre"])
+        c.setFont(letra, 10)
+        for linea in fuentes_pdf.partir(m["nombre"], letra, 10, ancho_txt)[:3]:
             c.drawString(tx, cy, linea)
             cy -= 11.5
-        c.setFont(fuentes_pdf.fuente(), 7)
         c.setFillGray(0.3)
         ruta_txt = rutas.get(m["id"], "")
         superior = ruta_txt.rsplit(" > ", 1)[0] if " > " in ruta_txt else ""
         for extra in (superior, m.get("zona_nombre") or ""):
-            for linea in fuentes_pdf.partir(extra, fuentes_pdf.fuente(), 7, ancho_txt)[:2]:
+            letra = fuentes_pdf.fuente(extra)
+            c.setFont(letra, 7)
+            for linea in fuentes_pdf.partir(extra, letra, 7, ancho_txt)[:2]:
                 if cy < y + 7 * mm:
                     break
                 c.drawString(tx, cy, linea)

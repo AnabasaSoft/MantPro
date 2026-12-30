@@ -6,6 +6,9 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 
 ## Sin publicar
 
+### Correcciones
+- Los datos escritos en chino (nombres de máquinas, artículos, trabajos…) ya salen bien en los PDF generados en cualquier otro idioma; antes salían como cuadraditos
+
 ## 3.10.18 — 2026-12-29
 
 ### Novedades

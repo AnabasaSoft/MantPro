@@ -38,7 +38,7 @@ def _lienzo(ancho, alto):
 def _texto(x, y, texto, **atributos):
     """String de reportlab con la fuente de los PDF."""
     from reportlab.graphics.shapes import String
-    return String(x, y, texto, fontName=fuentes_pdf.fuente(), **atributos)
+    return String(x, y, texto, fontName=fuentes_pdf.fuente(texto), **atributos)
 
 
 def _vacio(d, ancho, alto, texto):
@@ -51,9 +51,10 @@ def _recortar(texto, ancho_pt, tam):
     """Corta [texto] con «…» para que quepa en [ancho_pt] (como elidedText del PC)."""
     from reportlab.pdfbase.pdfmetrics import stringWidth
     texto = str(texto)
-    if stringWidth(texto, fuentes_pdf.fuente(), tam) <= ancho_pt:
+    letra = fuentes_pdf.fuente(texto)
+    if stringWidth(texto, letra, tam) <= ancho_pt:
         return texto
-    while texto and stringWidth(texto + "…", fuentes_pdf.fuente(), tam) > ancho_pt:
+    while texto and stringWidth(texto + "…", letra, tam) > ancho_pt:
         texto = texto[:-1]
     return texto + "…"
 

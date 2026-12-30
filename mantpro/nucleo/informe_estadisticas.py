@@ -131,7 +131,7 @@ def generar_pdf(tab, salida, ruta_logo=None, grafico_png=None, usuario=None):
     from reportlab.lib.pagesizes import A4, landscape
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import cm
-    from reportlab.platypus import Image as PDFImage, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import Image as PDFImage, SimpleDocTemplate, Spacer, Table, TableStyle
     cabeceras, filas = tab["cabeceras"], tab["filas"]
     # Con los meses la tabla tiene 18 columnas: en apaisado caben bien.
     pagina = landscape(A4) if tab["anio"] else A4
@@ -152,7 +152,7 @@ def generar_pdf(tab, salida, ruta_logo=None, grafico_png=None, usuario=None):
             elementos += [logo, Spacer(1, 8)]
         except Exception:
             pass
-    elementos += [Paragraph(esc(titulo(tab)), styles["Title"]), Paragraph(esc(texto_fecha()), styles["Normal"]), Spacer(1, 8)]
+    elementos += [fuentes_pdf.parrafo(esc(titulo(tab)), styles["Title"]), fuentes_pdf.parrafo(esc(texto_fecha()), styles["Normal"]), Spacer(1, 8)]
 
     ancho_util = pagina[0] - 60
     pares = grafico(tab)
@@ -168,9 +168,9 @@ def generar_pdf(tab, salida, ruta_logo=None, grafico_png=None, usuario=None):
 
     def num(v):
         return f"{v:g}" if v else "·"
-    datos = [[Paragraph(esc(c), celda_cab) for c in cabeceras]]
+    datos = [[fuentes_pdf.parrafo(esc(c), celda_cab) for c in cabeceras]]
     for f in filas:
-        datos.append([Paragraph(esc(f[0]), celda), f"{f[1]:g}"] + [num(v) if i >= fijas else f"{v:g}" for i, v in enumerate(f[2:], start=2)])
+        datos.append([fuentes_pdf.parrafo(esc(f[0]), celda), f"{f[1]:g}"] + [num(v) if i >= fijas else f"{v:g}" for i, v in enumerate(f[2:], start=2)])
     ancho_nombre = 4.8*cm if tab["anio"] else 6*cm
     resto = ancho_util - ancho_nombre
     if tab["anio"]:
@@ -195,5 +195,5 @@ def generar_pdf(tab, salida, ruta_logo=None, grafico_png=None, usuario=None):
     ]))
     elementos.append(t)
     if tab["con_nota"]:
-        elementos += [Spacer(1, 8), Paragraph(esc(texto_nota()), nota)]
+        elementos += [Spacer(1, 8), fuentes_pdf.parrafo(esc(texto_nota()), nota)]
     doc.build(elementos)

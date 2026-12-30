@@ -138,7 +138,7 @@ def _escribir_pdf(tarea_id, ruta, ruta_logo, items, carpeta_fotos):
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import cm
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle, Image
+    from reportlab.platypus import SimpleDocTemplate, Spacer, Table, TableStyle, Image
     from xml.sax.saxutils import escape
 
     d = datos_trabajo(tarea_id, items)
@@ -160,28 +160,28 @@ def _escribir_pdf(tarea_id, ruta, ruta_logo, items, carpeta_fotos):
             elementos += [logo, Spacer(1, 6)]
         except Exception:
             pass
-    elementos.append(Paragraph(esc(f"{_t('title_checklist')}: {d['plantilla']}"), estilos["Title"]))
-    elementos.append(Paragraph(f"<b>{esc(d['titulo'])}</b>", estilos["Heading3"]))
-    elementos += [Paragraph(esc(linea), estilos["Normal"]) for linea in _cabecera(d)]
+    elementos.append(fuentes_pdf.parrafo(esc(f"{_t('title_checklist')}: {d['plantilla']}"), estilos["Title"]))
+    elementos.append(fuentes_pdf.parrafo(f"<b>{esc(d['titulo'])}</b>", estilos["Heading3"]))
+    elementos += [fuentes_pdf.parrafo(esc(linea), estilos["Normal"]) for linea in _cabecera(d)]
     elementos.append(Spacer(1, 10))
 
-    filas = [[Paragraph(esc(c), celda_cab) for c in
+    filas = [[fuentes_pdf.parrafo(esc(c), celda_cab) for c in
               ("#", _t("chk_col_punto"), _t("chk_col_resultado"), _t("chk_col_lectura"), _t("chk_col_nota"))]]
     secciones = []                      # filas de los separadores, para darles su estilo
     n = 0
     for it in d["items"]:
         if it.get("tipo") == checklists.SECCION:
             secciones.append(len(filas))
-            filas.append([Paragraph(f"<b>{esc(it['texto'])}</b>", celda_sec), "", "", "", ""])
+            filas.append([fuentes_pdf.parrafo(f"<b>{esc(it['texto'])}</b>", celda_sec), "", "", "", ""])
             continue
         n += 1
         i = n
         punto = it["texto"] + (f"\n({_t('chk_rango')}: {_rango(it)})" if _rango(it) else "")
         mal = it.get("estado") == "mal"
-        filas.append([Paragraph(str(i), celda), Paragraph(esc(punto), celda),
-                      Paragraph(esc(_estado(it.get("estado"))), celda_mal if mal else celda),
-                      Paragraph(esc(_lectura(it)), celda_mal if checklists.fuera_de_rango(it, it.get("valor")) else celda),
-                      Paragraph(esc(it.get("nota")), celda)])
+        filas.append([fuentes_pdf.parrafo(str(i), celda), fuentes_pdf.parrafo(esc(punto), celda),
+                      fuentes_pdf.parrafo(esc(_estado(it.get("estado"))), celda_mal if mal else celda),
+                      fuentes_pdf.parrafo(esc(_lectura(it)), celda_mal if checklists.fuera_de_rango(it, it.get("valor")) else celda),
+                      fuentes_pdf.parrafo(esc(it.get("nota")), celda)])
     ancho = A4[0] - 3 * cm
     anchos = [0.8 * cm, 6.2 * cm, 2.2 * cm, 4.2 * cm]
     anchos.append(ancho - sum(anchos))
@@ -207,7 +207,7 @@ def _escribir_pdf(tarea_id, ruta, ruta_logo, items, carpeta_fotos):
             if miniatura:
                 miniatura.hAlign = "LEFT"
                 elementos.append(miniatura)
-        elementos.append(Paragraph(f"<b>{esc(_firmas.texto(datos_firma))}</b>", estilos["Normal"]))
+        elementos.append(fuentes_pdf.parrafo(f"<b>{esc(_firmas.texto(datos_firma))}</b>", estilos["Normal"]))
     SimpleDocTemplate(ruta, pagesize=A4, rightMargin=1.5 * cm, leftMargin=1.5 * cm, topMargin=1.5 * cm,
                       bottomMargin=1.5 * cm, initialFontName=fuentes_pdf.fuente(),
                       title=f"{_t('title_checklist')} - {d['titulo']}").build(elementos)

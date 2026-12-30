@@ -91,7 +91,7 @@ def pdf(destino, maquina_id, usuario=None):
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import cm
-    from reportlab.platypus import Image as PDFImage, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import Image as PDFImage, SimpleDocTemplate, Spacer, Table, TableStyle
     lista = ficha_maquinas.repuestos(maquina_id)
     styles = fuentes_pdf.estilos()
     doc = SimpleDocTemplate(destino, pagesize=A4, rightMargin=30, leftMargin=30, topMargin=30, bottomMargin=30,
@@ -114,14 +114,14 @@ def pdf(destino, maquina_id, usuario=None):
             elementos += [logo, Spacer(1, 8)]
         except Exception:                # noqa: BLE001  (un logo que no se puede leer no impide el informe)
             pass
-    elementos += [Paragraph(esc(titulo(maquina_id)), styles["Title"]), Paragraph(esc(_fecha()), styles["Normal"]), Spacer(1, 10)]
-    datos = [[Paragraph(esc(c), celda_cab) for c in cabeceras()]]
+    elementos += [fuentes_pdf.parrafo(esc(titulo(maquina_id)), styles["Title"]), fuentes_pdf.parrafo(esc(_fecha()), styles["Normal"]), Spacer(1, 10)]
+    datos = [[fuentes_pdf.parrafo(esc(c), celda_cab) for c in cabeceras()]]
     for r in lista:
         unidad = f" {r['unidad']}" if r.get("unidad") else ""
-        datos.append([Paragraph(esc(r.get("codigo") or ""), celda), Paragraph(esc(r["nombre"]), celda),
-                      Paragraph(f"{r['cantidad']:g}{esc(unidad)}", celda_num),
-                      Paragraph(f"{r['stock_actual']:g}{esc(unidad)}", celda_rojo if r["bajo_minimo"] else celda_num),
-                      Paragraph(esc(r["ubicacion"]), celda), Paragraph(esc(r.get("notas") or ""), celda)])
+        datos.append([fuentes_pdf.parrafo(esc(r.get("codigo") or ""), celda), fuentes_pdf.parrafo(esc(r["nombre"]), celda),
+                      fuentes_pdf.parrafo(f"{r['cantidad']:g}{esc(unidad)}", celda_num),
+                      fuentes_pdf.parrafo(f"{r['stock_actual']:g}{esc(unidad)}", celda_rojo if r["bajo_minimo"] else celda_num),
+                      fuentes_pdf.parrafo(esc(r["ubicacion"]), celda), fuentes_pdf.parrafo(esc(r.get("notas") or ""), celda)])
     tabla = Table(datos, colWidths=[1.9 * cm, 4.2 * cm, 2.6 * cm, 2.0 * cm, 4.4 * cm, 3.0 * cm], repeatRows=1)
     tabla.setStyle(TableStyle([
         ("FONTNAME", (0, 0), (-1, -1), fuentes_pdf.fuente()),

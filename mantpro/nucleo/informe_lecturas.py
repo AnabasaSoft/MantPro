@@ -203,7 +203,7 @@ def pdf(destino, p, texto_maquina, usuario=None):
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import cm
-    from reportlab.platypus import Image as PDFImage, Paragraph, SimpleDocTemplate, Spacer, Table, TableStyle
+    from reportlab.platypus import Image as PDFImage, SimpleDocTemplate, Spacer, Table, TableStyle
 
     doc = SimpleDocTemplate(destino, pagesize=A4, rightMargin=30, leftMargin=30, topMargin=30, bottomMargin=30,
                             title=t("title_lect_informe"), initialFontName=fuentes_pdf.fuente())
@@ -226,18 +226,18 @@ def pdf(destino, p, texto_maquina, usuario=None):
         except Exception:                # noqa: BLE001  (un logo que no se puede leer no impide el informe)
             pass
     cab = cabecera(p, texto_maquina)
-    elementos.append(Paragraph(esc(cab[0]), styles["Title"]))
-    elementos += [Paragraph(esc(linea), styles["Normal"]) for linea in cab[1:]]
+    elementos.append(fuentes_pdf.parrafo(esc(cab[0]), styles["Title"]))
+    elementos += [fuentes_pdf.parrafo(esc(linea), styles["Normal"]) for linea in cab[1:]]
     elementos.append(Spacer(1, 10))
     ancho_util = A4[0] - 60
     elementos += [graficos_pdf.evolucion(p["lecturas"], p["minimo"], p["maximo"], series_de(p), ancho_util, ancho_util * 340 / 900,
                                          idiomas.formato_fecha_localizada), Spacer(1, 10)]
-    datos = [[Paragraph(esc(c), celda_cab) for c in (t("hdr_fecha"), t("hdr_maquina").upper(), t("hdr_lect_valor"),
+    datos = [[fuentes_pdf.parrafo(esc(c), celda_cab) for c in (t("hdr_fecha"), t("hdr_maquina").upper(), t("hdr_lect_valor"),
                                                      t("hdr_lect_rango"), t("hdr_tecnico").upper(), t("hdr_lect_nota"))]]
     for f in reversed(filas(p)):
-        datos.append([Paragraph(esc(f["fecha"]), celda), Paragraph(esc(f["maquina"]), celda),
-                      Paragraph(esc(f["valor"]), celda_mal if f["fuera"] else celda), Paragraph(esc(f["rango"]), celda),
-                      Paragraph(esc(f["tecnico"]), celda), Paragraph(esc(f["nota"]), celda)])
+        datos.append([fuentes_pdf.parrafo(esc(f["fecha"]), celda), fuentes_pdf.parrafo(esc(f["maquina"]), celda),
+                      fuentes_pdf.parrafo(esc(f["valor"]), celda_mal if f["fuera"] else celda), fuentes_pdf.parrafo(esc(f["rango"]), celda),
+                      fuentes_pdf.parrafo(esc(f["tecnico"]), celda), fuentes_pdf.parrafo(esc(f["nota"]), celda)])
     anchos = [2.2 * cm, 3.6 * cm, 4.6 * cm, 2.4 * cm, 2.6 * cm] if p.get("tipo") == "trifasica" \
         else [2.2 * cm, 4.5 * cm, 2.4 * cm, 2.8 * cm, 3 * cm]
     anchos.append(ancho_util - sum(anchos))

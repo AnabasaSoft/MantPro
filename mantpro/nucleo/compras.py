@@ -610,7 +610,7 @@ def generar_pdf(pedido_id, ruta, firma=""):
     from reportlab.lib.pagesizes import A4
     from reportlab.lib.styles import ParagraphStyle
     from reportlab.lib.units import cm
-    from reportlab.platypus import SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle
+    from reportlab.platypus import SimpleDocTemplate, Spacer, Table, TableStyle
     from xml.sax.saxutils import escape
 
     pedido = obtener_pedido(pedido_id)
@@ -620,7 +620,7 @@ def generar_pdf(pedido_id, ruta, firma=""):
     estilos = fuentes_pdf.estilos()
     normal = ParagraphStyle("n", parent=estilos["Normal"], fontSize=10, leading=13)
     celda = ParagraphStyle("c", parent=normal, fontSize=9.5, leading=12)
-    historia = [Paragraph(f"<b>{escape(_t('cmp_pdf_titulo', n=pedido['id']))}</b>", estilos["Title"]), Spacer(1, 0.3 * cm)]
+    historia = [fuentes_pdf.parrafo(f"<b>{escape(_t('cmp_pdf_titulo', n=pedido['id']))}</b>", estilos["Title"]), Spacer(1, 0.3 * cm)]
     datos = [f"<b>{escape(_t('cmp_pdf_proveedor'))}:</b> {escape(pedido['proveedor_nombre'])}",
              f"<b>{escape(_t('cmp_pdf_fecha'))}:</b> {escape(idiomas.formato_fecha_localizada(pedido['fecha']))}"]
     if prov and prov.get("contacto"):
@@ -629,14 +629,14 @@ def generar_pdf(pedido_id, ruta, firma=""):
     if len(lugares) == 1:
         datos.append(f"<b>{escape(_t('cmp_pdf_entrega'))}:</b> {escape(lugar_entrega(lugares[0][0]))}")
     for d in datos:
-        historia.append(Paragraph(d, normal))
+        historia.append(fuentes_pdf.parrafo(d, normal))
 
     def tabla_de(lineas):
-        filas = [[Paragraph(f"<b>{escape(_t('cmp_hdr_ref'))}</b>", celda), Paragraph(f"<b>{escape(_t('cmp_hdr_articulo'))}</b>", celda),
-                  Paragraph(f"<b>{escape(_t('prov_hdr_cantidad'))}</b>", celda)]]
+        filas = [[fuentes_pdf.parrafo(f"<b>{escape(_t('cmp_hdr_ref'))}</b>", celda), fuentes_pdf.parrafo(f"<b>{escape(_t('cmp_hdr_articulo'))}</b>", celda),
+                  fuentes_pdf.parrafo(f"<b>{escape(_t('prov_hdr_cantidad'))}</b>", celda)]]
         for l in lineas:
-            filas.append([Paragraph(escape(l["referencia"] or l["codigo"]), celda), Paragraph(escape(l["nombre"]), celda),
-                          Paragraph(escape(f"{_cantidad_texto(l['cantidad'])} {l['unidad']}".strip()), celda)])
+            filas.append([fuentes_pdf.parrafo(escape(l["referencia"] or l["codigo"]), celda), fuentes_pdf.parrafo(escape(l["nombre"]), celda),
+                          fuentes_pdf.parrafo(escape(f"{_cantidad_texto(l['cantidad'])} {l['unidad']}".strip()), celda)])
         tabla = Table(filas, colWidths=[3.5 * cm, 10 * cm, 3.5 * cm], repeatRows=1)
         tabla.setStyle(TableStyle([("FONTNAME", (0, 0), (-1, -1), fuentes_pdf.fuente()),
                                    ("BACKGROUND", (0, 0), (-1, 0), colors.HexColor("#e8e8e8")),
@@ -648,15 +648,15 @@ def generar_pdf(pedido_id, ruta, firma=""):
         # Pedido agrupado: una tabla por lugar de entrega
         for entrega, ls in lugares:
             historia += [Spacer(1, 0.5 * cm),
-                         Paragraph(f"<b>{escape(_t('cmp_pdf_entrega'))}:</b> {escape(lugar_entrega(entrega))}", normal),
+                         fuentes_pdf.parrafo(f"<b>{escape(_t('cmp_pdf_entrega'))}:</b> {escape(lugar_entrega(entrega))}", normal),
                          Spacer(1, 0.15 * cm), tabla_de(ls)]
     else:
         historia += [Spacer(1, 0.5 * cm), tabla_de(pedido["lineas"])]
     if pedido["nota"]:
-        historia += [Spacer(1, 0.4 * cm), Paragraph(escape(pedido["nota"]), normal)]
-    historia += [Spacer(1, 0.8 * cm), Paragraph(escape(_t("cmp_txt_cierre")), normal)]
+        historia += [Spacer(1, 0.4 * cm), fuentes_pdf.parrafo(escape(pedido["nota"]), normal)]
+    historia += [Spacer(1, 0.8 * cm), fuentes_pdf.parrafo(escape(_t("cmp_txt_cierre")), normal)]
     if firma:
-        historia.append(Paragraph(escape(firma), normal))
+        historia.append(fuentes_pdf.parrafo(escape(firma), normal))
     SimpleDocTemplate(ruta, pagesize=A4, rightMargin=2 * cm, leftMargin=2 * cm, topMargin=2 * cm, bottomMargin=2 * cm,
                       title=_t("cmp_pdf_titulo", n=pedido["id"]),
                       initialFontName=fuentes_pdf.fuente()).build(historia)
