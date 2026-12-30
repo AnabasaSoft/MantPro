@@ -95,6 +95,12 @@ class PestanaPendientes:
         _poblar_combo_maquinas(self.combo_maquina_todo, None, self.sede_filtro())
         fila_maquina_todo.addWidget(self.combo_maquina_todo, 1)
         f.addLayout(fila_maquina_todo)
+        # Una máquina crítica (clase A) propone prioridad Alta, mientras no se haya elegido otra a mano
+        self._prioridad_todo_a_mano = False
+        self.lbl_nota_clase = QLabel(t("clase_nota_alta")); self.lbl_nota_clase.setWordWrap(True)
+        self.lbl_nota_clase.setStyleSheet("color: gray;"); self.lbl_nota_clase.hide(); f.addWidget(self.lbl_nota_clase)
+        self.combo_prioridad_todo.currentIndexChanged.connect(self._prioridad_todo_elegida)
+        self.combo_maquina_todo.currentIndexChanged.connect(self._proponer_prioridad_todo)
         self.galeria_todo = GaleriaFotosWidget(self.carpeta_fotos, self)
         f.addWidget(self.galeria_todo)
         from ..widgets.adjuntos import CampoAdjuntos
@@ -126,6 +132,20 @@ class PestanaPendientes:
             self.todo_list.setContextMenuPolicy(Qt.ContextMenuPolicy.NoContextMenu)
             self.todo_list.setSelectionMode(QAbstractItemView.SelectionMode.NoSelection)
 
+    def _prioridad_todo_elegida(self, _):
+        self._prioridad_todo_a_mano = True
+        self.lbl_nota_clase.hide()
+
+    def _proponer_prioridad_todo(self, *_):
+        if self._prioridad_todo_a_mano:
+            return
+        from ...nucleo import criticidad
+        prioridad = criticidad.prioridad_propuesta(self.combo_maquina_todo.currentData())
+        self.combo_prioridad_todo.blockSignals(True)          # lo propone el programa: no cuenta como elegida a mano
+        self.combo_prioridad_todo.setCurrentIndex(self.combo_prioridad_todo.findData(prioridad))
+        self.combo_prioridad_todo.blockSignals(False)
+        self.lbl_nota_clase.setVisible(prioridad == "Alta")
+
     def add_todo(self):
         tit, d = self.in_todo_t.text().strip(), self.in_todo_d.toPlainText().strip()
         try:
@@ -139,7 +159,8 @@ class PestanaPendientes:
         if nuevo_id:
             self.adjuntos_todo.aplicar("pendiente", nuevo_id); self.adjuntos_todo.vaciar()
             self.combo_checklist_todo.setCurrentIndex(0); self.combo_maquina_todo.setCurrentIndex(0)
-            self.in_todo_t.clear(); self.in_todo_d.clear(); self.galeria_todo.set_nombres([]); self.combo_prioridad_todo.setCurrentIndex(1); self.refresh_todos()
+            self.in_todo_t.clear(); self.in_todo_d.clear(); self.galeria_todo.set_nombres([]); self.combo_prioridad_todo.setCurrentIndex(1)
+            self._prioridad_todo_a_mano = False; self.refresh_todos()
 
     def reasignar_todo(self):
         """Cambia el técnico asignado y/o la especialidad del pendiente seleccionado.

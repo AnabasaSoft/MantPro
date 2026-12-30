@@ -415,4 +415,9 @@ const Map<String, String> traduccionesPt = {
     "papelera_err_pc_antiguo": "O PC tem uma versão anterior sem lixeira: não foi possível recuperar.",
     "papelera_err_sin_confirmar": "Não foi possível confirmar a recuperação: não aparece na lixeira.",
     "papelera_err_descartados": "Não foi recuperado: as alterações que você fez nele foram descartadas.",
+    "clase_hdr": "Classe",
+    "clase_a": "A — Crítica",
+    "clase_b": "B — Importante",
+    "clase_c": "C — Secundária",
+    "clase_nota_alta": "Máquina crítica (classe A): prioridade Alta proposta.",
 };

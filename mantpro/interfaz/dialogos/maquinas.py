@@ -31,6 +31,7 @@ from ...idiomas import t
 from ..comun import _estilo_zona_arrastre, pixmap_de, tt
 from ..widgets.ficha_tecnica import EditorFicha
 from ..widgets.fotos import DialogoSelectorFoto, VisorFoto
+from ...nucleo import criticidad
 from ...nucleo import almacen, maquinas, sedes
 
 class DialogoEditarMaquina(QDialog):
@@ -43,7 +44,7 @@ class DialogoEditarMaquina(QDialog):
         self.ruta_foto_seleccionada = ""
         self.foto_nombre_existente = maquina.get("foto") if maquina else None
         self.setWindowTitle(tt("title_nueva_maquina", "Nueva máquina") if self.es_nueva else tt("title_editar_maquina", "Editar máquina"))
-        self.resize(900, 520)
+        self.resize(900, 680)
         l = QVBoxLayout()           # a la izquierda los datos de siempre; a la derecha, la ficha técnica
 
         l.addWidget(QLabel(tt("lbl_nombre_maquina", "Nombre de la máquina")))
@@ -106,9 +107,26 @@ class DialogoEditarMaquina(QDialog):
         h_zona.addWidget(btn_nueva_zona)
         l.addLayout(h_zona)
 
+        # Clase ABC: la pone el administrador; debajo, la que sugiere el histórico (solo en una máquina que ya existe)
+        l.addWidget(QLabel(t("clase_hdr")))
+        self.combo_clase = QComboBox()
+        self.combo_clase.addItem("", None)
+        for letra, clave in criticidad.CLASES.items():
+            self.combo_clase.addItem(t(clave), letra)
+        self.combo_clase.setCurrentIndex(max(0, self.combo_clase.findData(maquina.get("clase") if maquina else None)))
+        self.combo_clase.setToolTip(t("clase_tt"))
+        l.addWidget(self.combo_clase)
+        self.lbl_sugerencia_clase = QLabel(criticidad.texto_sugerencia(maquina["id"]) if maquina else "")
+        self.lbl_sugerencia_clase.setWordWrap(True)
+        self.lbl_sugerencia_clase.setStyleSheet("color: gray;")
+        self.lbl_sugerencia_clase.setVisible(bool(self.lbl_sugerencia_clase.text()))
+        l.addWidget(self.lbl_sugerencia_clase)
+        self.combo_padre.currentIndexChanged.connect(self._actualizar_sin_clase)
+        self._actualizar_sin_clase()
+
         l.addWidget(QLabel(tt("lbl_notas", "Notas")))
         self.campo_notas = QTextEdit(maquina.get("notas") or "" if maquina else "")
-        self.campo_notas.setMaximumHeight(100)
+        self.campo_notas.setMaximumHeight(80)
         l.addWidget(self.campo_notas)
 
         l.addWidget(QLabel(tt("lbl_foto_adjunta", "Foto adjunta")))
@@ -224,6 +242,10 @@ class DialogoEditarMaquina(QDialog):
                 return
         self.accept()
 
+    def _actualizar_sin_clase(self, *_):
+        """Sin letra, una máquina raíz queda sin clasificar y una submáquina lleva la de su superior."""
+        self.combo_clase.setItemText(0, t("clase_sin" if self.combo_padre.currentData() is None else "clase_hereda"))
+
     def _actualizar_sede_activa(self, *_):
         padre = self.combo_padre.currentData()
         self.combo_sede.setEnabled(padre is None)
@@ -238,6 +260,7 @@ class DialogoEditarMaquina(QDialog):
             "padre_id": self.combo_padre.currentData(),
             "sede_id": self.combo_sede.currentData(),
             "zona_id": self.combo_zona.currentData(),
+            "clase": self.combo_clase.currentData(),
             "notas": self.campo_notas.toPlainText().strip(),
             "ruta_foto_seleccionada": self.ruta_foto_seleccionada,
             "foto_nombre_existente": self.foto_nombre_existente,

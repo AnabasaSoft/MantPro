@@ -2337,5 +2337,20 @@
   "inf_err_fechas": "Vérifiez les dates : la première ne peut pas être postérieure à la seconde.",
   "inf_err_no_existe": "Ce rapport n'existe plus.",
   "inf_fichero": "rapport",
-  "aud_t_informe": "Rapport configurable"
+  "aud_t_informe": "Rapport configurable",
+  "clase_hdr": "Classe",
+  "clase_a": "A — Critique",
+  "clase_b": "B — Importante",
+  "clase_c": "C — Secondaire",
+  "clase_sin": "— Non classée —",
+  "clase_hereda": "Celle de sa machine parente",
+  "clase_tt": "A : si elle s'arrête, la production s'arrête. B : importante, mais on peut continuer. C : secondaire. Entre parenthèses, celle héritée de sa machine parente.",
+  "clase_btn": "🔠 Classification ABC",
+  "clase_titulo": "Classification ABC des machines",
+  "clase_info": "La classe indique où investir d'abord en maintenance, et un nouveau travail en attente sur une machine A est proposé avec la priorité Haute. Les sous-machines héritent de la classe de leur machine parente, sauf si vous en choisissez une autre en les modifiant. La suggestion compare les pannes, les heures d'arrêt et le coût des 12 derniers mois : A regroupe les machines qui cumulent les premiers 70 %, B jusqu'à 90 % et C le reste. Elle est seulement indicative : une machine vitale qui ne tombe jamais en panne sortira en C.",
+  "clase_sugerida": "Suggérée",
+  "clase_usar": "Utiliser la suggestion pour celles sans classe",
+  "clase_sin_datos": "Aucune intervention ces 12 derniers mois : pas de suggestion.",
+  "clase_sugerencia": "Suggérée : {clase} (12 derniers mois, pannes : {averias}, heures d'arrêt : {horas}, coût : {coste})",
+  "clase_nota_alta": "Machine critique (classe A) : priorité Haute proposée."
 }

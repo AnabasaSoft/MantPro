@@ -400,4 +400,9 @@ const Map<String, String> traduccionesZh = {
     "papelera_err_pc_antiguo": "电脑上的版本较旧，没有回收站功能：无法找回。",
     "papelera_err_sin_confirmar": "无法确认是否已恢复：回收站中找不到该项目。",
     "papelera_err_descartados": "未能找回：您对该项目所做的更改已被放弃。",
+    "clase_hdr": "等级",
+    "clase_a": "A — 关键",
+    "clase_b": "B — 重要",
+    "clase_c": "C — 次要",
+    "clase_nota_alta": "关键设备（A 级）：建议设为高优先级。",
 };

@@ -2337,5 +2337,20 @@
   "inf_err_fechas": "Check the dates: the first cannot be later than the second.",
   "inf_err_no_existe": "That report no longer exists.",
   "inf_fichero": "report",
-  "aud_t_informe": "Custom report"
+  "aud_t_informe": "Custom report",
+  "clase_hdr": "Class",
+  "clase_a": "A — Critical",
+  "clase_b": "B — Important",
+  "clase_c": "C — Secondary",
+  "clase_sin": "— Unclassified —",
+  "clase_hereda": "Same as its parent machine",
+  "clase_tt": "A: if it stops, production stops. B: important, but work can go on. C: secondary. In brackets, the class inherited from its parent machine.",
+  "clase_btn": "🔠 ABC classification",
+  "clase_titulo": "ABC classification of machines",
+  "clase_info": "The class shows where maintenance should be invested first, and a new pending job for an A machine is proposed with High priority. Sub-machines inherit the class of their parent machine unless you set another one when editing them. The suggestion compares breakdowns, downtime hours and cost over the last 12 months: A machines account for the first 70 %, B up to 90 % and C the rest. It is only a guide: a vital machine that never fails will come out as C.",
+  "clase_sugerida": "Suggested",
+  "clase_usar": "Use the suggestion for those without a class",
+  "clase_sin_datos": "No jobs in the last 12 months: no suggestion.",
+  "clase_sugerencia": "Suggested: {clase} (last 12 months: breakdowns: {averias}, downtime hours: {horas}, cost: {coste})",
+  "clase_nota_alta": "Critical machine (class A): High priority is proposed."
 }

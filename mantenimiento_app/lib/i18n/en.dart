@@ -400,4 +400,9 @@ const Map<String, String> traduccionesEn = {
     "papelera_err_pc_antiguo": "The PC has an older version without a recycle bin: it could not be recovered.",
     "papelera_err_sin_confirmar": "The recovery could not be confirmed: it does not appear in the recycle bin.",
     "papelera_err_descartados": "It was not recovered: the changes you made to it have been discarded.",
+    "clase_hdr": "Class",
+    "clase_a": "A — Critical",
+    "clase_b": "B — Important",
+    "clase_c": "C — Secondary",
+    "clase_nota_alta": "Critical machine (class A): High priority is proposed.",
 };

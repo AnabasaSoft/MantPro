@@ -2337,5 +2337,20 @@
   "inf_err_fechas": "Revisa las fechas: la primera no puede ser posterior a la segunda.",
   "inf_err_no_existe": "Ese informe ya no existe.",
   "inf_fichero": "informe",
-  "aud_t_informe": "Informe configurable"
+  "aud_t_informe": "Informe configurable",
+  "clase_hdr": "Clase",
+  "clase_a": "A — Crítica",
+  "clase_b": "B — Importante",
+  "clase_c": "C — Secundaria",
+  "clase_sin": "— Sin clasificar —",
+  "clase_hereda": "La de su máquina superior",
+  "clase_tt": "A: si se para, se para la producción. B: importante, pero se puede seguir. C: secundaria. Entre paréntesis, la que hereda de su máquina superior.",
+  "clase_btn": "🔠 Clasificación ABC",
+  "clase_titulo": "Clasificación ABC de máquinas",
+  "clase_info": "La clase dice dónde conviene invertir antes en mantenimiento, y un pendiente nuevo de una máquina A se propone con prioridad Alta. Las submáquinas heredan la de su máquina superior si no se les pone otra al editarlas. La sugerencia compara las averías, las horas de parada y el coste de los últimos 12 meses: A son las que acumulan el primer 70 %, B hasta el 90 % y C el resto. Es solo orientativa: una máquina vital que nunca falla saldrá como C.",
+  "clase_sugerida": "Sugerida",
+  "clase_usar": "Usar la sugerida en las que no tienen clase",
+  "clase_sin_datos": "Sin trabajos en los últimos 12 meses: no hay sugerencia.",
+  "clase_sugerencia": "Sugerida: {clase} (en los últimos 12 meses, averías: {averias}, horas de parada: {horas}, coste: {coste})",
+  "clase_nota_alta": "Máquina crítica (clase A): se propone prioridad Alta."
 }

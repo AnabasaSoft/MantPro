@@ -1812,6 +1812,13 @@ List<({String nombre, String valor})> fichaTecnica(Map<String, dynamic>? maquina
   ];
 }
 
+/// Clase ABC de una máquina («A», «B», «C» o vacío), también la que hereda de su superior: la calcula el PC y va en la
+/// caché. Un PC antiguo no la manda: vacío.
+String claseMaquina(Map<String, dynamic>? maquina) {
+  final clase = '${maquina?['clase_efectiva'] ?? ''}';
+  return const ['A', 'B', 'C'].contains(clase) ? clase : '';
+}
+
 class MaquinasCache {
   static const _clave = 'maquinas_cache';
   static const _claveNube = 'maquinas_cache_nube';   // la lista se bajó de MantPro Cloud (sus ids no son los del PC)
@@ -5075,6 +5082,10 @@ class _FormScreenState extends State<FormScreen> {
   final _t = TextEditingController(); final _d = TextEditingController(); final _tag = TextEditingController(); String? _img; String? _imgDespues;
   bool _u=false, _e=false, _m=false, _p=false;
   String _prioridad = 'Media';
+  /// Una máquina crítica (clase A) propone prioridad Alta al crear un pendiente, mientras no se elija otra a mano.
+  bool _prioridadAMano = false;
+  Set<int> _maquinasCriticas = {};
+  bool get _proponeAlta => widget.esCrearPendiente && !_prioridadAMano && _maquinasCriticas.contains(_maquinaId);
   List<Map<String, dynamic>> _materiales = [];
   final _tiempoCtrl = TextEditingController();   // tiempo trabajado («1:30»)
   int _personas = 1;
@@ -5232,7 +5243,10 @@ class _FormScreenState extends State<FormScreen> {
     if (widget.urlPC != null) await MaquinasCache.sincronizar(widget.urlPC!);
     final planas = await MaquinasCache.obtener();
     if (!mounted) return;
-    setState(() => _arbolMaquinas = MaquinasCache.arbol(planas));
+    setState(() {
+      _arbolMaquinas = MaquinasCache.arbol(planas);
+      _maquinasCriticas = {for (final m in planas) if (claseMaquina(m) == 'A' && m['id'] is int) m['id'] as int};
+    });
   }
   /// El selector «Hecho por contrata» solo sale al completar, registrar o editar un trabajo hecho (no al crear
   /// un pendiente) y no a los operarios, que solo avisan.
@@ -5398,12 +5412,13 @@ class _FormScreenState extends State<FormScreen> {
         if (!widget.esHistorial) ...[
           if (_muestraPrioridad) ...[
             DropdownButtonFormField<String>(
+              key: ValueKey('prioridad-$_prioridad'),   // para que se vea también la que se propone
               value: _prioridad,
               decoration: InputDecoration(labelText: t("lbl_prioridad")),
               items: const ['Baja', 'Media', 'Alta', 'Crítica']
                   .map((p) => DropdownMenuItem(value: p, child: Text(traducirPrioridad(p))))
                   .toList(),
-              onChanged: (v) => setState(() => _prioridad = v ?? 'Media'),
+              onChanged: (v) => setState(() { _prioridad = v ?? 'Media'; _prioridadAMano = true; }),
             ),
             const SizedBox(height: 15),
           ],
@@ -5427,8 +5442,13 @@ class _FormScreenState extends State<FormScreen> {
           decoration: InputDecoration(labelText: t("lbl_maquina")),
           isExpanded: true,
           items: _arbolMaquinas.map((e) => DropdownMenuItem<int?>(value: e.value, child: Text(e.key))).toList(),
-          onChanged: (v) => setState(() => _maquinaId = v),
+          onChanged: (v) => setState(() {
+            _maquinaId = v;
+            if (widget.esCrearPendiente && !_prioridadAMano) _prioridad = _proponeAlta ? 'Alta' : 'Media';
+          }),
         ),
+        if (_proponeAlta) Padding(padding: const EdgeInsets.only(top: 6),
+            child: Text(t('clase_nota_alta'), style: const TextStyle(color: Colors.grey))),
         if (_muestraContrata) ...[
           const SizedBox(height: 15),
           DropdownButtonFormField<int?>(
@@ -6635,6 +6655,8 @@ class _PantallaMaquinaState extends State<PantallaMaquina> {
                   child: Text(_superior, style: Theme.of(context).textTheme.bodyMedium)),
               if ((m['zona_nombre'] ?? '').toString().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2),
                   child: Row(children: [const Icon(Icons.place, size: 16), const SizedBox(width: 4), Text(m['zona_nombre'].toString())])),
+              if (claseMaquina(m).isNotEmpty) Padding(padding: const EdgeInsets.only(top: 2),
+                  child: Text('${t('clase_hdr')}: ${t('clase_${claseMaquina(m).toLowerCase()}')}')),
               if ((m['notas'] ?? '').toString().trim().isNotEmpty) Padding(padding: const EdgeInsets.only(top: 8),
                   child: Text(m['notas'].toString())),
               if (ficha.isNotEmpty) ...[

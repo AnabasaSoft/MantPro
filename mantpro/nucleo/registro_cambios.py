@@ -92,7 +92,7 @@ _CAMPOS = {
     "Frecuencia": "aud_f_frecuencia", "Días de margen": "aud_f_margen", "Nombre": "aud_f_nombre",
     "Roles": "aud_f_roles", "Activo": "aud_f_activo", "Especialidades": "aud_f_especialidades",
     "Máquina superior": "aud_f_superior", "Zona": "aud_f_zona", "Notas": "aud_f_notas", "Foto": "aud_f_foto",
-    "Ficha técnica": "aud_f_ficha_tecnica",
+    "Ficha técnica": "aud_f_ficha_tecnica", "Clase": "clase_hdr",
     "Código": "aud_f_codigo", "Unidad": "aud_f_unidad", "Stock mínimo": "aud_f_minimo",
     "Ubicación": "aud_f_ubicacion", "Puntos": "aud_f_puntos", "Lista de comprobación": "aud_f_checklist",
     "Última vez completado": "aud_f_ultima", "Puerto de sincronización": "aud_f_puerto",

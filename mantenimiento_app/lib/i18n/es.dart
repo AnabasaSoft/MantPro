@@ -400,4 +400,9 @@ const Map<String, String> traduccionesEs = {
     "papelera_err_pc_antiguo": "El PC tiene una versión anterior sin papelera: no se ha podido recuperar.",
     "papelera_err_sin_confirmar": "No se ha podido confirmar la recuperación: no aparece en la papelera.",
     "papelera_err_descartados": "No se ha recuperado: los cambios que habías hecho en él se han descartado.",
+    "clase_hdr": "Clase",
+    "clase_a": "A — Crítica",
+    "clase_b": "B — Importante",
+    "clase_c": "C — Secundaria",
+    "clase_nota_alta": "Máquina crítica (clase A): se propone prioridad Alta.",
 };

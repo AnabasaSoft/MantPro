@@ -399,4 +399,9 @@ const Map<String, String> traduccionesCa = {
     "papelera_err_pc_antiguo": "El PC té una versió anterior sense paperera: no s'ha pogut recuperar.",
     "papelera_err_sin_confirmar": "No s'ha pogut confirmar la recuperació: no apareix a la paperera.",
     "papelera_err_descartados": "No s'ha recuperat: els canvis que hi havies fet s'han descartat.",
+    "clase_hdr": "Classe",
+    "clase_a": "A — Crítica",
+    "clase_b": "B — Important",
+    "clase_c": "C — Secundària",
+    "clase_nota_alta": "Màquina crítica (classe A): es proposa prioritat Alta.",
 };

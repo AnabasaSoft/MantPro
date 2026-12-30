@@ -92,6 +92,8 @@ def inicializar():
     """)
     if "zona_id" not in cols_maquinas:
         cur.execute("ALTER TABLE maquinas ADD COLUMN zona_id INTEGER")
+    if "clase" not in cols_maquinas:                      # clasificación ABC (nucleo/criticidad.py): A, B, C o nada
+        cur.execute("ALTER TABLE maquinas ADD COLUMN clase TEXT")
 
     # Ficha técnica: filas «nombre: valor» libres por máquina, en el orden que les dio el usuario
     cur.execute("""
@@ -220,7 +222,7 @@ def listar_maquinas():
     con = _conn()
     con_uuid = "uuid" in {f[1] for f in con.execute("PRAGMA table_info(maquinas)")}
     filas = con.execute(
-        "SELECT m.id, m.nombre, m.padre_id, m.notas, m.foto, m.zona_id, z.nombre AS zona_nombre, m.sede_id, "
+        "SELECT m.id, m.nombre, m.padre_id, m.notas, m.foto, m.zona_id, z.nombre AS zona_nombre, m.sede_id, m.clase, "
         + ("m.uuid " if con_uuid else "NULL AS uuid ") +
         "FROM maquinas m LEFT JOIN zonas z ON z.id = m.zona_id "
         "ORDER BY m.nombre COLLATE NOCASE"
@@ -253,7 +255,7 @@ def asegurar_uuids(ids_maquinas):
 def obtener_maquina(id_maquina):
     con = _conn()
     fila = con.execute(
-        "SELECT id, nombre, padre_id, notas, foto, zona_id, sede_id FROM maquinas WHERE id=?", (id_maquina,)
+        "SELECT id, nombre, padre_id, notas, foto, zona_id, sede_id, clase FROM maquinas WHERE id=?", (id_maquina,)
     ).fetchone()
     con.close()
     return dict(fila) if fila else None
@@ -730,6 +732,18 @@ def actualizar_maquina(id_maquina, nombre, padre_id, notas, foto=None, zona_id=N
     _actualizar_maquina_sin_registro(id_maquina, nombre, padre_id, notas, foto, zona_id)
     _usuarios.auditar("maquinas", "editar", mapa_rutas_completas().get(id_maquina, nombre),
                       cambios=_usuarios.diferencias(antes, _foto_maquina(id_maquina), _ETIQ_MAQUINA))
+
+
+def fijar_clase(id_maquina, clase):
+    """Pone la clase ABC de una máquina (None: sin clase, o la de su superior)."""
+    con = _conn()
+    antes = con.execute("SELECT clase FROM maquinas WHERE id=?", (id_maquina,)).fetchone()
+    con.execute("UPDATE maquinas SET clase=? WHERE id=?", (clase, id_maquina))
+    con.commit()
+    con.close()
+    _usuarios.auditar("maquinas", "editar", mapa_rutas_completas().get(id_maquina, ""),
+                      cambios=_usuarios.diferencias({"clase": (antes[0] if antes else "") or ""}, {"clase": clase or ""},
+                                                    {"clase": "Clase"}))
 
 
 def _ficha_en_texto(filas):

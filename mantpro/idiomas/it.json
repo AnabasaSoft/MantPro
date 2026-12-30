@@ -2337,5 +2337,20 @@
   "inf_err_fechas": "Controlla le date: la prima non può essere successiva alla seconda.",
   "inf_err_no_existe": "Quel report non esiste più.",
   "inf_fichero": "report",
-  "aud_t_informe": "Report configurabile"
+  "aud_t_informe": "Report configurabile",
+  "clase_hdr": "Classe",
+  "clase_a": "A — Critica",
+  "clase_b": "B — Importante",
+  "clase_c": "C — Secondaria",
+  "clase_sin": "— Non classificata —",
+  "clase_hereda": "Quella della macchina superiore",
+  "clase_tt": "A: se si ferma, si ferma la produzione. B: importante, ma si può continuare. C: secondaria. Tra parentesi, quella ereditata dalla macchina superiore.",
+  "clase_btn": "🔠 Classificazione ABC",
+  "clase_titulo": "Classificazione ABC delle macchine",
+  "clase_info": "La classe indica dove conviene investire prima in manutenzione, e un nuovo lavoro da fare su una macchina A viene proposto con priorità Alta. Le sottomacchine ereditano la classe della macchina superiore, se non ne imposti un'altra quando le modifichi. Il suggerimento confronta guasti, ore di fermo e costo degli ultimi 12 mesi: A sono quelle che accumulano il primo 70 %, B fino al 90 % e C il resto. È solo indicativo: una macchina vitale che non si guasta mai risulterà C.",
+  "clase_sugerida": "Suggerita",
+  "clase_usar": "Usa quella suggerita per quelle senza classe",
+  "clase_sin_datos": "Nessun intervento negli ultimi 12 mesi: nessun suggerimento.",
+  "clase_sugerencia": "Suggerita: {clase} (ultimi 12 mesi, guasti: {averias}, ore di fermo: {horas}, costo: {coste})",
+  "clase_nota_alta": "Macchina critica (classe A): si propone priorità Alta."
 }

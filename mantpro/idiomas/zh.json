@@ -2337,5 +2337,20 @@
   "inf_err_fechas": "请检查日期：开始日期不能晚于结束日期。",
   "inf_err_no_existe": "该报告已不存在。",
   "inf_fichero": "报告",
-  "aud_t_informe": "自定义报告"
+  "aud_t_informe": "自定义报告",
+  "clase_hdr": "等级",
+  "clase_a": "A — 关键",
+  "clase_b": "B — 重要",
+  "clase_c": "C — 次要",
+  "clase_sin": "— 未分级 —",
+  "clase_hereda": "与上级设备相同",
+  "clase_tt": "A：停机即停产。B：重要，但可以继续生产。C：次要。括号内为从上级设备继承的等级。",
+  "clase_btn": "🔠 ABC 分级",
+  "clase_titulo": "设备 ABC 分级",
+  "clase_info": "等级表示应优先在哪些设备上投入维护；A 级设备的新待办工作会建议为高优先级。子设备继承上级设备的等级，除非在编辑时另行设置。建议等级比较最近 12 个月的故障、停机小时数和成本：累计占前 70% 的为 A，至 90% 的为 B，其余为 C。仅供参考：从不出故障的关键设备会显示为 C。",
+  "clase_sugerida": "建议",
+  "clase_usar": "对未分级设备采用建议等级",
+  "clase_sin_datos": "最近 12 个月没有工作记录：无建议。",
+  "clase_sugerencia": "建议：{clase}（最近 12 个月，故障：{averias}，停机小时数：{horas}，成本：{coste}）",
+  "clase_nota_alta": "关键设备（A 级）：建议设为高优先级。"
 }

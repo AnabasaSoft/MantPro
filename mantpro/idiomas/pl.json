@@ -2337,5 +2337,20 @@
   "inf_err_fechas": "Sprawdź daty: pierwsza nie może być późniejsza niż druga.",
   "inf_err_no_existe": "Ten raport już nie istnieje.",
   "inf_fichero": "raport",
-  "aud_t_informe": "Raport konfigurowalny"
+  "aud_t_informe": "Raport konfigurowalny",
+  "clase_hdr": "Klasa",
+  "clase_a": "A — Krytyczna",
+  "clase_b": "B — Ważna",
+  "clase_c": "C — Drugorzędna",
+  "clase_sin": "— Bez klasy —",
+  "clase_hereda": "Taka jak maszyny nadrzędnej",
+  "clase_tt": "A: jeśli stanie, staje produkcja. B: ważna, ale można pracować dalej. C: drugorzędna. W nawiasie klasa odziedziczona po maszynie nadrzędnej.",
+  "clase_btn": "🔠 Klasyfikacja ABC",
+  "clase_titulo": "Klasyfikacja ABC maszyn",
+  "clase_info": "Klasa pokazuje, gdzie najpierw warto inwestować w utrzymanie ruchu, a nowe zadanie dla maszyny A jest proponowane z wysokim priorytetem. Podzespoły dziedziczą klasę maszyny nadrzędnej, chyba że podczas edycji ustawisz inną. Sugestia porównuje awarie, godziny przestoju i koszt z ostatnich 12 miesięcy: A to maszyny, na które przypada pierwsze 70 %, B do 90 %, a C pozostałe. To tylko wskazówka: kluczowa maszyna, która nigdy się nie psuje, otrzyma C.",
+  "clase_sugerida": "Sugerowana",
+  "clase_usar": "Użyj sugestii dla maszyn bez klasy",
+  "clase_sin_datos": "Brak prac w ostatnich 12 miesiącach: brak sugestii.",
+  "clase_sugerencia": "Sugerowana: {clase} (ostatnie 12 miesięcy, awarie: {averias}, godziny przestoju: {horas}, koszt: {coste})",
+  "clase_nota_alta": "Maszyna krytyczna (klasa A): proponowany priorytet Wysoki."
 }

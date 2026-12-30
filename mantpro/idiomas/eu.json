@@ -2337,5 +2337,20 @@
   "inf_err_fechas": "Egiaztatu datak: lehena ezin da bigarrena baino geroagokoa izan.",
   "inf_err_no_existe": "Txosten hori ez da existitzen jada.",
   "inf_fichero": "txostena",
-  "aud_t_informe": "Txosten konfiguragarria"
+  "aud_t_informe": "Txosten konfiguragarria",
+  "clase_hdr": "Klasea",
+  "clase_a": "A — Kritikoa",
+  "clase_b": "B — Garrantzitsua",
+  "clase_c": "C — Bigarren mailakoa",
+  "clase_sin": "— Sailkatu gabe —",
+  "clase_hereda": "Bere goiko makinarena",
+  "clase_tt": "A: gelditzen bada, ekoizpena gelditzen da. B: garrantzitsua, baina jarrai daiteke. C: bigarren mailakoa. Parentesi artean, goiko makinatik jasotakoa.",
+  "clase_btn": "🔠 ABC sailkapena",
+  "clase_titulo": "Makinen ABC sailkapena",
+  "clase_info": "Klaseak adierazten du non komeni den lehenago inbertitzea mantentze-lanetan, eta A makina baten zeregin berria Lehentasun Altuarekin proposatzen da. Azpimakinek goiko makinaren klasea jasotzen dute, editatzean beste bat jartzen ez bazaie. Iradokizunak azken 12 hilabeteetako matxurak, geldialdi-orduak eta kostua alderatzen ditu: A dira lehen % 70 pilatzen dutenak, B % 90era artekoak eta C gainerakoak. Orientagarria baino ez da: inoiz huts egiten ez duen funtsezko makina bat C gisa aterako da.",
+  "clase_sugerida": "Iradokitakoa",
+  "clase_usar": "Erabili iradokitakoa klaserik ez dutenetan",
+  "clase_sin_datos": "Lanik ez azken 12 hilabeteetan: ez dago iradokizunik.",
+  "clase_sugerencia": "Iradokitakoa: {clase} (azken 12 hilabeteetan, matxurak: {averias}, geldialdi-orduak: {horas}, kostua: {coste})",
+  "clase_nota_alta": "Makina kritikoa (A klasea): lehentasun Altua proposatzen da."
 }

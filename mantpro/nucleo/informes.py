@@ -35,7 +35,7 @@ import json
 import re
 from datetime import date, datetime
 
-from . import consumos, contratas, estadisticas, historial, mano_obra, maquinas, sedes, usuarios
+from . import consumos, contratas, criticidad, estadisticas, historial, mano_obra, maquinas, sedes, usuarios
 from .conexion_bd import sqlite3
 
 TRABAJOS, MAQUINAS = "trabajos", "maquinas"
@@ -49,21 +49,21 @@ _NUMEROS = {"averias": ("hdr_averias", "entero"), "preventivos": ("hdr_preventiv
             "coste_repuestos": ("inf_coste_repuestos", "dinero"), "coste_contrata": ("inf_coste_contrata", "dinero"),
             "total": ("inf_coste_total", "dinero")}
 COLUMNAS = {
-    TRABAJOS: {"fecha": ("aud_f_fecha", "fecha"), "maquina": ("hdr_maquina", "texto"), "zona": ("lbl_zona", "texto"),
-               "sede": ("alm_lbl_sede", "texto"), "tecnico": ("hdr_tecnico", "texto"), "descripcion": ("aud_f_descripcion", "texto"),
+    TRABAJOS: {"fecha": ("aud_f_fecha", "fecha"), "maquina": ("hdr_maquina", "texto"), "clase": ("clase_hdr", "texto"),
+               "zona": ("lbl_zona", "texto"), "sede": ("alm_lbl_sede", "texto"), "tecnico": ("hdr_tecnico", "texto"), "descripcion": ("aud_f_descripcion", "texto"),
                "etiquetas": ("aud_f_etiquetas", "texto"), "contrata": ("hdr_contrata", "texto"),
                "repuestos": ("lbl_repuestos_corto", "texto"),
                **{c: _NUMEROS[c] for c in ("horas_paro", "horas", "mano_obra", "coste_repuestos", "coste_contrata", "total")}},
-    MAQUINAS: {"maquina": ("hdr_maquina", "texto"), "zona": ("lbl_zona", "texto"), "sede": ("alm_lbl_sede", "texto"),
-               "ultimo": ("inf_ultimo", "fecha"), "trabajos": ("hdr_trabajos", "entero"), **_NUMEROS},
+    MAQUINAS: {"maquina": ("hdr_maquina", "texto"), "clase": ("clase_hdr", "texto"), "zona": ("lbl_zona", "texto"),
+               "sede": ("alm_lbl_sede", "texto"), "ultimo": ("inf_ultimo", "fecha"), "trabajos": ("hdr_trabajos", "entero"), **_NUMEROS},
 }
 POR_DEFECTO = {TRABAJOS: ["fecha", "maquina", "tecnico", "descripcion", "horas_paro", "horas", "total"],
                MAQUINAS: ["maquina", "trabajos", "averias", "horas_paro", "mtbf", "mttr", "total"]}
 PERIODOS = {"mes": "inf_per_mes", "mes_anterior": "inf_per_mes_anterior", "anio": "inf_per_anio",
             "anio_anterior": "inf_per_anio_anterior", "12_meses": "inf_per_12", "todo": "inf_per_todo", "fechas": "inf_per_fechas"}
-AGRUPAR = {TRABAJOS: {"": "inf_sin_agrupar", "maquina": "hdr_maquina", "zona": "lbl_zona", "sede": "alm_lbl_sede",
-                      "tecnico": "hdr_tecnico", "tipo": "inf_tipo", "contrata": "hdr_contrata", "mes": "pres_mes"},
-           MAQUINAS: {"": "inf_sin_agrupar", "zona": "lbl_zona", "sede": "alm_lbl_sede"}}
+AGRUPAR = {TRABAJOS: {"": "inf_sin_agrupar", "maquina": "hdr_maquina", "clase": "clase_hdr", "zona": "lbl_zona",
+                      "sede": "alm_lbl_sede", "tecnico": "hdr_tecnico", "tipo": "inf_tipo", "contrata": "hdr_contrata", "mes": "pres_mes"},
+           MAQUINAS: {"": "inf_sin_agrupar", "clase": "clase_hdr", "zona": "lbl_zona", "sede": "alm_lbl_sede"}}
 TIPOS = {"": "filtro_todos", "averias": "hdr_averias", "preventivos": "hdr_preventivos", "otros": "inf_otros"}
 
 
@@ -290,7 +290,7 @@ def _leer_trabajos(d, maquina_id, sede, hoy):
     return lista
 
 
-def _medidas(trabajos):
+def medidas(trabajos):
     """Los números de un conjunto de trabajos (una fila, un grupo o el total)."""
     averias = [t for t in trabajos if t["averia"]]
     paradas = [float(t["horas_paro"]) for t in averias if t["horas_paro"] is not None]
@@ -310,24 +310,29 @@ def _medidas(trabajos):
     return r
 
 
+def leer_trabajos(periodo, hoy=None):
+    """Todos los trabajos de un periodo de PERIODOS, con sus costes (para nucleo/criticidad.py)."""
+    return _leer_trabajos(limpiar({"periodo": periodo}), None, None, hoy)
+
+
 def _contexto():
     """Nombres de máquina, zona y sede."""
     zonas = {z["id"]: z["nombre"] for z in maquinas.listar_zonas()}
-    return {"rutas": maquinas.mapa_rutas_completas(), "maquinas": {m["id"]: m for m in maquinas.listar_maquinas()},
+    return {"rutas": maquinas.mapa_rutas_completas(), "clases": criticidad.efectivas(), "maquinas": {m["id"]: m for m in maquinas.listar_maquinas()},
             "zonas": zonas, "sedes": {s["id"]: s["nombre"] for s in sedes.listar(incluir_inactivas=True)},
             "principal": sedes.principal_id()}
 
 
 def _de_maquina(x, mid):
     m = x["maquinas"].get(mid)
-    return {"maquina": x["rutas"].get(mid, ""), "zona": x["zonas"].get(m.get("zona_id"), "") if m else "",
+    return {"maquina": x["rutas"].get(mid, ""), "clase": x["clases"].get(mid, ("",))[0], "zona": x["zonas"].get(m.get("zona_id"), "") if m else "",
             "sede": x["sedes"].get((m.get("sede_id") if m else None) or x["principal"], "")}
 
 
 def _fila_trabajo(t, x):
     f = _de_maquina(x, t["maquina_id"])
     f["sede"] = x["sedes"].get(t["sede_id"] or x["principal"], "")
-    f.update(_medidas([t]), fecha=t["fecha"], tecnico=t["tecnico"], descripcion=t["descripcion"],
+    f.update(medidas([t]), fecha=t["fecha"], tecnico=t["tecnico"], descripcion=t["descripcion"],
              etiquetas=historial.etiquetas_visibles(t["tags"], _t), contrata=t["contrata_nombre"] or "",
              tipo="averias" if t["averia"] else "preventivos" if t["preventivo"] else "otros", mes=t["fecha"][:7],
              repuestos=", ".join(f"{m['cantidad']:g} {m.get('unidad') or ''} {m['nombre']}".replace("  ", " ") for m in t["mats"]))
@@ -337,9 +342,12 @@ def _fila_trabajo(t, x):
 def _titulo_grupo(agrupar, valor):
     if agrupar == "tipo":
         return _t(TIPOS[valor])
+    if agrupar == "clase" and valor:
+        return _t(criticidad.CLASES[valor])
     if agrupar == "mes":
         return f"{_t('mes_' + valor[5:7])} {valor[:4]}" if re.fullmatch(r"\d{4}-(0[1-9]|1[0-2])", valor) else valor
-    return valor or _t({"maquina": "lbl_sin_maquina", "zona": "txt_sin_zona", "contrata": "inf_sin_contrata"}.get(agrupar, "inf_otros"))
+    return valor or _t({"maquina": "lbl_sin_maquina", "zona": "txt_sin_zona", "clase": "clase_sin",
+                        "contrata": "inf_sin_contrata"}.get(agrupar, "inf_otros"))
 
 
 def calcular(definicion, maquina_id=None, sede=None, hoy=None):
@@ -374,7 +382,7 @@ def calcular(definicion, maquina_id=None, sede=None, hoy=None):
                     or (d["principales"] and m["padre_id"] is not None and mid != maquina_id):
                 continue
             suyos = [t for sub in maquinas.descendientes_ids(mid) for t in de.get(sub, [])]
-            filas.append((dict(_de_maquina(x, mid), **_medidas(suyos)), suyos))
+            filas.append((dict(_de_maquina(x, mid), **medidas(suyos)), suyos))
 
     clase_orden = COLUMNAS[datos][d["orden"]][1]
 
@@ -391,7 +399,7 @@ def calcular(definicion, maquina_id=None, sede=None, hoy=None):
 
     def total(lista):
         unicos = {t["id"]: t for _, suyos in lista for t in suyos}
-        m = _medidas(list(unicos.values()))
+        m = medidas(list(unicos.values()))
         return [None if COLUMNAS[datos][c][1] in ("texto", "fecha") else m[c] for c in d["columnas"]]
 
     r["n"] = len(filas)

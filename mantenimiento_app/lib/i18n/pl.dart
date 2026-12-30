@@ -400,4 +400,9 @@ const Map<String, String> traduccionesPl = {
     "papelera_err_pc_antiguo": "Na PC działa starsza wersja bez kosza: nie udało się odzyskać.",
     "papelera_err_sin_confirmar": "Nie udało się potwierdzić odzyskania: brak go w koszu.",
     "papelera_err_descartados": "Nie odzyskano: wprowadzone w nim zmiany zostały odrzucone.",
+    "clase_hdr": "Klasa",
+    "clase_a": "A — Krytyczna",
+    "clase_b": "B — Ważna",
+    "clase_c": "C — Drugorzędna",
+    "clase_nota_alta": "Maszyna krytyczna (klasa A): proponowany priorytet Wysoki.",
 };

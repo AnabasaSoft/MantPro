@@ -400,4 +400,9 @@ const Map<String, String> traduccionesIt = {
     "papelera_err_pc_antiguo": "Il PC ha una versione precedente senza cestino: non è stato possibile recuperare.",
     "papelera_err_sin_confirmar": "Impossibile confermare il recupero: non compare nel cestino.",
     "papelera_err_descartados": "Non recuperato: le modifiche che gli avevi apportato sono state scartate.",
+    "clase_hdr": "Classe",
+    "clase_a": "A — Critica",
+    "clase_b": "B — Importante",
+    "clase_c": "C — Secondaria",
+    "clase_nota_alta": "Macchina critica (classe A): si propone priorità Alta.",
 };

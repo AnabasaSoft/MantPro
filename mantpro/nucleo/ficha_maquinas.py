@@ -28,27 +28,34 @@ sí misma ni de sus submáquinas). Un nombre igual o muy parecido al de otra má
 («nombre_parecido») salvo que se confirme. Los errores son códigos (ValueError), nunca texto."""
 
 from .. import idiomas
-from . import almacen, maquinas, sedes
+from . import almacen, criticidad, maquinas, sedes
 
 MANTENER = object()        # al editar: deja la foto que tenía
 
 
 # ---------------------------------------------------------------- ver
 
-def _nodo(m):
-    return {"id": m["id"], "nombre": m["nombre"], "trabajos": maquinas.contar_trabajos(m["id"]),
+def _nodo(m, clases):
+    clase, heredada = clases.get(m["id"], ("", False))
+    return {"clase": clase, "clase_txt": criticidad.texto(clase, heredada), "id": m["id"], "nombre": m["nombre"], "trabajos": maquinas.contar_trabajos(m["id"]),
             "zona": m.get("zona_nombre") or "", "zona_id": m.get("zona_id"), "foto": m.get("foto") or None}
 
 
-def raiz(sede=None):
+def raiz(sede=None, clase=None):
     """Las máquinas raíz de [sede] (id, lista o None = todas), por nombre: [{id, nombre, trabajos (sin contar las
-    submáquinas), zona, zona_id, foto}]. Las submáquinas van con su raíz."""
-    return [_nodo(m) for m in maquinas.listar_maquinas() if m["padre_id"] is None and sedes.de_la_sede(m.get("sede_id"), sede)]
+    submáquinas), zona, zona_id, foto, clase (la suya o la heredada), clase_txt}]. Las submáquinas van con su raíz.
+    [clase]: solo las que son de esa clase ABC (criticidad.SIN: sin clase), ellas o alguna de sus submáquinas."""
+    todas = maquinas.listar_maquinas()
+    clases, dentro = criticidad.efectivas(todas), criticidad.con_clase(clase, todas) if clase else None
+    return [_nodo(m, clases) for m in todas if m["padre_id"] is None and sedes.de_la_sede(m.get("sede_id"), sede)
+            and (dentro is None or m["id"] in dentro)]
 
 
 def hijos(maquina_id):
     """Lo que cuelga de una máquina en el árbol: {submaquinas: [nodos], anios: [(año, trabajos)]}."""
-    subs = [_nodo(m) for m in maquinas.listar_maquinas() if m["padre_id"] == maquina_id]
+    todas = maquinas.listar_maquinas()
+    clases = criticidad.efectivas(todas)
+    subs = [_nodo(m, clases) for m in todas if m["padre_id"] == maquina_id]
     return {"submaquinas": subs, "anios": list(maquinas.anios_de_maquina(maquina_id))}
 
 

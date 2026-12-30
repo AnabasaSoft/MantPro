@@ -39,6 +39,7 @@ from ..widgets.ficha_tecnica import BloqueFicha
 from ..widgets.fotos import VisorFoto
 from ..widgets.graficos import GraficoCircularTrabajos
 from ..widgets.ordenables import _ItemArbolOrdenable, _ItemTablaOrdenable
+from ...nucleo import criticidad
 from ...nucleo import almacen, cifrado_ficheros, documentos, etiquetas, ficha_maquinas, historial, informe_repuestos, maquinas, seguridad, sedes, usuarios
 from ...nucleo.fotos import importar_elegida, FotoNoValida
 
@@ -68,7 +69,10 @@ class PestanaMaquinas:
         b_lecturas.setToolTip(tt("tt_lecturas_checklist", "Cómo evolucionan las medidas de las listas de comprobación (resistencia de tierra, aislamiento…) de la máquina seleccionada y sus submáquinas."))
         b_coste = QPushButton(tt("btn_costes_maquina", "💶 Costes")); b_coste.clicked.connect(self._maquinas_coste_repuestos)
         b_coste.setToolTip(tt("tt_costes_maquina", "Coste del mantenimiento de cada máquina por año: horas trabajadas, mano de obra y repuestos."))
-        for b in [b_nueva, b_nueva_sub, b_editar, b_eliminar, b_expandir, b_contraer, b_contadores, b_lecturas, b_qr, b_coste]: h_tools.addWidget(b)
+        b_clases = QPushButton(t("clase_btn")); b_clases.clicked.connect(self._maquinas_clases)
+        b_clases.setToolTip(t("clase_tt"))
+        for b in [b_nueva, b_nueva_sub, b_editar, b_eliminar, b_expandir, b_contraer, b_contadores, b_lecturas, b_qr, b_coste, b_clases]: h_tools.addWidget(b)
+        self.btn_clases_maquina = b_clases  # lleva costes: solo administradores
         self.btn_costes_maquina = b_coste   # solo lo ve un administrador (se actualiza al refrescar)
         self._botones_edicion_maquinas = (b_nueva, b_nueva_sub, b_editar, b_eliminar)   # un técnico solo consulta (al refrescar)
         h_tools.addStretch()
@@ -76,8 +80,11 @@ class PestanaMaquinas:
 
         h_cuerpo = QHBoxLayout()
         self.arbol_maquinas = QTreeWidget()
-        self.arbol_maquinas.setColumnCount(4)
-        self.arbol_maquinas.setHeaderLabels([tt("hdr_maquina", "Máquina"), tt("hdr_trabajos", "Trabajos"), tt("hdr_fecha_maquina", "Fecha"), tt("hdr_zona", "Zona")])
+        self.arbol_maquinas.setColumnCount(5)
+        self.arbol_maquinas.setHeaderLabels([tt("hdr_maquina", "Máquina"), tt("hdr_trabajos", "Trabajos"), tt("hdr_fecha_maquina", "Fecha"), tt("hdr_zona", "Zona"), t("clase_hdr")])
+        self.arbol_maquinas.headerItem().setToolTip(4, t("clase_tt"))
+        self.arbol_maquinas.header().setStretchLastSection(False)
+        self.arbol_maquinas.header().setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)
         self.arbol_maquinas.header().setSectionResizeMode(0, QHeaderView.ResizeMode.Stretch)
         self.arbol_maquinas.header().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
         self.arbol_maquinas.header().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
@@ -88,7 +95,17 @@ class PestanaMaquinas:
         self.arbol_maquinas.currentItemChanged.connect(self._maquina_mostrar_foto_seleccionada)
         # Árbol arriba y, debajo, los repuestos de la máquina seleccionada.
         split_izq = QSplitter(Qt.Orientation.Vertical)
-        split_izq.addWidget(self.arbol_maquinas)
+        arriba = QWidget(); v_arbol = QVBoxLayout(arriba); v_arbol.setContentsMargins(0, 0, 0, 0)
+        h_clase = QHBoxLayout()
+        h_clase.addWidget(QLabel(t("clase_hdr") + ":"))
+        self.combo_clase_maquinas = QComboBox()
+        self.combo_clase_maquinas.addItem(t("filtro_todas"), None)
+        for letra, clave in [*criticidad.CLASES.items(), (criticidad.SIN, "clase_sin")]:
+            self.combo_clase_maquinas.addItem(t(clave), letra)
+        self.combo_clase_maquinas.currentIndexChanged.connect(lambda _: self.refrescar_arbol_maquinas())
+        h_clase.addWidget(self.combo_clase_maquinas); h_clase.addStretch()
+        v_arbol.addLayout(h_clase); v_arbol.addWidget(self.arbol_maquinas)
+        split_izq.addWidget(arriba)
         split_izq.addWidget(self._crear_panel_inferior())
         split_izq.setStretchFactor(0, 3); split_izq.setStretchFactor(1, 1)
         h_cuerpo.addWidget(split_izq, 65)
@@ -646,6 +663,7 @@ class PestanaMaquinas:
     def refrescar_arbol_maquinas(self):
         if hasattr(self, "btn_costes_maquina"):
             self.btn_costes_maquina.setVisible(usuarios.es_admin())   # los costes: solo administradores
+            self.btn_clases_maquina.setVisible(usuarios.es_admin())
         for b in getattr(self, "_botones_edicion_maquinas", ()) + getattr(self, "_botones_edicion_repuestos", ()):   # un técnico solo consulta
             b.setVisible(usuarios.es_admin())
         item_actual = self.arbol_maquinas.currentItem()
@@ -653,7 +671,7 @@ class PestanaMaquinas:
         self.arbol_maquinas.setSortingEnabled(False)
         self.arbol_maquinas.clear()
         # Solo las máquinas de la sede elegida (las submáquinas van con su raíz); lo decide el núcleo, igual que la web
-        for m in ficha_maquinas.raiz(self.sede_filtro()):
+        for m in ficha_maquinas.raiz(self.sede_filtro(), self.combo_clase_maquinas.currentData()):
             item = self._crear_nodo_maquina(m)
             self.arbol_maquinas.addTopLevelItem(item)
             if id_seleccionado == m["id"]:
@@ -675,12 +693,14 @@ class PestanaMaquinas:
     def _crear_nodo_maquina(self, maquina):
         """[maquina]: un nodo de ficha_maquinas (id, nombre, trabajos, zona)."""
         total = maquina["trabajos"]
-        item = _ItemArbolOrdenable([maquina["nombre"], str(total), "", maquina["zona"]])
+        item = _ItemArbolOrdenable([maquina["nombre"], str(total), "", maquina["zona"], maquina["clase_txt"]])
         item.setData(1, Qt.ItemDataRole.UserRole + 1, total)
         item.setData(0, Qt.ItemDataRole.UserRole, {"tipo": "maquina", "id": maquina["id"], "cargado": False})
         col_maquina, _, col_zona = self._colores_arbol_maquinas()
         item.setForeground(0, col_maquina)
         item.setForeground(3, col_zona)
+        if maquina["clase"]:
+            item.setForeground(4, QColor(criticidad.COLORES[maquina["clase"]]))
         item.addChild(_ItemArbolOrdenable([""]))  # hijo ficticio para mostrar la flecha de expandir
         return item
 
@@ -811,6 +831,7 @@ class PestanaMaquinas:
         try:
             nueva = ficha_maquinas.crear(usuarios.SESION_ACTUAL, datos["nombre"], datos["padre_id"], datos["notas"], foto,
                                          datos["zona_id"], sede_id=datos["sede_id"], confirmar_parecido=True)
+            criticidad.fijar(usuarios.SESION_ACTUAL, {nueva: datos.get("clase")})
             if datos.get("ficha"):
                 self._guardar_ficha_maquina(nueva, datos["ficha"])
         except ValueError as e:
@@ -854,6 +875,8 @@ class PestanaMaquinas:
             try:
                 ficha_maquinas.editar(usuarios.SESION_ACTUAL, datos_item["id"], datos["nombre"], datos["padre_id"],
                                       datos["notas"], foto, datos["zona_id"], sede_id=datos["sede_id"], confirmar_parecido=True)
+                if "clase" in datos:
+                    criticidad.fijar(usuarios.SESION_ACTUAL, {datos_item["id"]: datos["clase"]})
                 if "ficha" in datos:
                     self._guardar_ficha_maquina(datos_item["id"], datos["ficha"])
             except ValueError as e:
@@ -883,6 +906,14 @@ class PestanaMaquinas:
             return
         from ..dialogos.lecturas import DialogoLecturasChecklist
         DialogoLecturasChecklist(self, id_maquina, nombre).exec()
+
+    def _maquinas_clases(self):
+        """«🔠 Clasificación ABC» (solo administradores)."""
+        if not usuarios.es_admin():
+            return
+        from ..dialogos.criticidad import DialogoClases
+        if DialogoClases(self, self.sede_filtro()).exec():
+            self.refrescar_arbol_maquinas()
 
     def _maquinas_coste_repuestos(self):
         if not usuarios.es_admin(): return

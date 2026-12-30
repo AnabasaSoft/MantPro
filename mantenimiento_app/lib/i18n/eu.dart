@@ -398,4 +398,9 @@ const Map<String, String> traduccionesEu = {
     "papelera_err_pc_antiguo": "Ordenagailuak paperontzirik gabeko bertsio zaharrago bat du: ezin izan da berreskuratu.",
     "papelera_err_sin_confirmar": "Ezin izan da berreskurapena baieztatu: ez da paperontzian ageri.",
     "papelera_err_descartados": "Ez da berreskuratu: hartan egindako aldaketak baztertu dira.",
+    "clase_hdr": "Klasea",
+    "clase_a": "A — Kritikoa",
+    "clase_b": "B — Garrantzitsua",
+    "clase_c": "C — Bigarren mailakoa",
+    "clase_nota_alta": "Makina kritikoa (A klasea): lehentasun Altua proposatzen da.",
 };

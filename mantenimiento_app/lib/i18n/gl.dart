@@ -399,4 +399,9 @@ const Map<String, String> traduccionesGl = {
     "papelera_err_pc_antiguo": "O PC ten unha versión anterior sen papeleira: non se puido recuperar.",
     "papelera_err_sin_confirmar": "Non se puido confirmar a recuperación: non aparece na papeleira.",
     "papelera_err_descartados": "Non se recuperou: os cambios que fixeches nel descartáronse.",
+    "clase_hdr": "Clase",
+    "clase_a": "A — Crítica",
+    "clase_b": "B — Importante",
+    "clase_c": "C — Secundaria",
+    "clase_nota_alta": "Máquina crítica (clase A): propónse prioridade Alta.",
 };

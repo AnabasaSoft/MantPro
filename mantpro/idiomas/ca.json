@@ -2337,5 +2337,20 @@
   "inf_err_fechas": "Revisa les dates: la primera no pot ser posterior a la segona.",
   "inf_err_no_existe": "Aquest informe ja no existeix.",
   "inf_fichero": "informe",
-  "aud_t_informe": "Informe configurable"
+  "aud_t_informe": "Informe configurable",
+  "clase_hdr": "Classe",
+  "clase_a": "A — Crítica",
+  "clase_b": "B — Important",
+  "clase_c": "C — Secundària",
+  "clase_sin": "— Sense classificar —",
+  "clase_hereda": "La de la seva màquina superior",
+  "clase_tt": "A: si s'atura, s'atura la producció. B: important, però es pot continuar. C: secundària. Entre parèntesis, la que hereta de la seva màquina superior.",
+  "clase_btn": "🔠 Classificació ABC",
+  "clase_titulo": "Classificació ABC de màquines",
+  "clase_info": "La classe diu on convé invertir abans en manteniment, i un pendent nou d'una màquina A es proposa amb prioritat Alta. Les submàquines hereten la de la seva màquina superior si no se'ls en posa una altra en editar-les. El suggeriment compara les avaries, les hores d'aturada i el cost dels últims 12 mesos: A són les que acumulen el primer 70 %, B fins al 90 % i C la resta. És només orientatiu: una màquina vital que no falla mai sortirà com a C.",
+  "clase_sugerida": "Suggerida",
+  "clase_usar": "Fer servir la suggerida en les que no tenen classe",
+  "clase_sin_datos": "Sense treballs en els últims 12 mesos: no hi ha suggeriment.",
+  "clase_sugerencia": "Suggerida: {clase} (en els últims 12 mesos, avaries: {averias}, hores d'aturada: {horas}, cost: {coste})",
+  "clase_nota_alta": "Màquina crítica (classe A): es proposa prioritat Alta."
 }

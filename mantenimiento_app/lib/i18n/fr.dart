@@ -415,4 +415,9 @@ const Map<String, String> traduccionesFr = {
     "papelera_err_pc_antiguo": "Le PC a une version antérieure sans corbeille : la récupération a échoué.",
     "papelera_err_sin_confirmar": "La récupération n'a pas pu être confirmée : l'élément n'apparaît pas dans la corbeille.",
     "papelera_err_descartados": "Il n'a pas été récupéré : les modifications que vous y aviez apportées ont été abandonnées.",
+    "clase_hdr": "Classe",
+    "clase_a": "A — Critique",
+    "clase_b": "B — Importante",
+    "clase_c": "C — Secondaire",
+    "clase_nota_alta": "Machine critique (classe A) : priorité Haute proposée.",
 };

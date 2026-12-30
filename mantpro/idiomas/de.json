@@ -2337,5 +2337,20 @@
   "inf_err_fechas": "Prüfen Sie die Daten: Das erste darf nicht nach dem zweiten liegen.",
   "inf_err_no_existe": "Diesen Bericht gibt es nicht mehr.",
   "inf_fichero": "bericht",
-  "aud_t_informe": "Konfigurierbarer Bericht"
+  "aud_t_informe": "Konfigurierbarer Bericht",
+  "clase_hdr": "Klasse",
+  "clase_a": "A — Kritisch",
+  "clase_b": "B — Wichtig",
+  "clase_c": "C — Nachrangig",
+  "clase_sin": "— Nicht eingestuft —",
+  "clase_hereda": "Wie die übergeordnete Maschine",
+  "clase_tt": "A: Steht sie still, steht die Produktion still. B: wichtig, aber es kann weitergehen. C: nachrangig. In Klammern die von der übergeordneten Maschine geerbte Klasse.",
+  "clase_btn": "🔠 ABC-Klassifizierung",
+  "clase_titulo": "ABC-Klassifizierung der Maschinen",
+  "clase_info": "Die Klasse zeigt, wo sich Instandhaltung zuerst lohnt; eine neue offene Arbeit an einer A-Maschine wird mit hoher Priorität vorgeschlagen. Untermaschinen erben die Klasse ihrer übergeordneten Maschine, sofern Sie beim Bearbeiten keine andere festlegen. Der Vorschlag vergleicht Störungen, Stillstandsstunden und Kosten der letzten 12 Monate: A sind die Maschinen, auf die die ersten 70 % entfallen, B bis 90 % und C der Rest. Er dient nur zur Orientierung: Eine lebenswichtige Maschine, die nie ausfällt, wird als C vorgeschlagen.",
+  "clase_sugerida": "Vorschlag",
+  "clase_usar": "Vorschlag für Maschinen ohne Klasse übernehmen",
+  "clase_sin_datos": "Keine Arbeiten in den letzten 12 Monaten: kein Vorschlag.",
+  "clase_sugerencia": "Vorschlag: {clase} (letzte 12 Monate, Störungen: {averias}, Stillstandsstunden: {horas}, Kosten: {coste})",
+  "clase_nota_alta": "Kritische Maschine (Klasse A): Priorität „Hoch“ vorgeschlagen."
 }

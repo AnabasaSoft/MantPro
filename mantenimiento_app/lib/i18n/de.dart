@@ -412,4 +412,9 @@ const Map<String, String> traduccionesDe = {
     "papelera_err_pc_antiguo": "Auf dem PC läuft eine ältere Version ohne Papierkorb: Die Wiederherstellung war nicht möglich.",
     "papelera_err_sin_confirmar": "Die Wiederherstellung konnte nicht bestätigt werden: Der Eintrag erscheint nicht im Papierkorb.",
     "papelera_err_descartados": "Es wurde nicht wiederhergestellt: Die Änderungen, die Sie daran vorgenommen hatten, wurden verworfen.",
+    "clase_hdr": "Klasse",
+    "clase_a": "A — Kritisch",
+    "clase_b": "B — Wichtig",
+    "clase_c": "C — Nachrangig",
+    "clase_nota_alta": "Kritische Maschine (Klasse A): Priorität „Hoch“ vorgeschlagen.",
 };
