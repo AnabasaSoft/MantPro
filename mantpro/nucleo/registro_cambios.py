@@ -144,6 +144,7 @@ _FIJOS = {
     "QR de un solo uso, caduca en 24 h": "aud_t_qr_un_uso",
     "Móvil dado de alta por QR": "aud_t_movil_alta_qr",
     "Sesión del móvil revocada: tendrá que volver a iniciar sesión": "aud_t_sesion_revocada",
+    "Informe configurable": "aud_t_informe",
     "Copia automática": "aud_t_copia_automatica", "Copia completa": "aud_t_copia_completa",
     "Contraseña de las copias de seguridad quitada": "aud_t_pwd_copias_quitada",
     "Contraseña de las copias de seguridad puesta o cambiada": "aud_t_pwd_copias_puesta",

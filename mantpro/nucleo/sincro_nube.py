@@ -78,7 +78,7 @@ _TABLAS_CONOCIDAS = {f"{b}.{t}" for b in sincronizacion.TABLAS for t in sincroni
 # de móvil, los móviles, la ficha técnica y los adjuntos se añadieron después): un estado antiguo se da por
 # encolado con estas.
 _TABLAS_ANTERIORES = _TABLAS_CONOCIDAS - {"mant.sesiones", "mant.moviles", "mant.maquina_ficha",
-                                          "mant.trabajo_adjuntos", "alma.pedido_adjuntos", "mant.presupuestos"}
+                                          "mant.trabajo_adjuntos", "alma.pedido_adjuntos", "mant.presupuestos", "mant.informes"}
 
 # Códigos del servidor que significan «esto no cabe»: si un lote da uno de ellos se parte
 # por la mitad hasta dar con el registro que sobra.

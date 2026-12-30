@@ -7,6 +7,7 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 ## Sin publicar
 
 ### Novedades
+- **📋 Informes configurables** (PC y MantPro Web, solo administradores): desde el Dashboard se crean y guardan informes propios de trabajos o de máquinas, eligiendo columnas, periodo (también relativo, como «mes anterior»), filtros, agrupación con totales y orden. Se exportan a PDF y Excel y los comparten todos los administradores
 - **🎯 Presupuesto de mantenimiento** (PC y MantPro Web, solo administradores): en «💶 Costes → 🎯 Presupuestos» se pone el presupuesto anual de cada sede o máquina, repartido en 12 partes iguales o mes a mes, y se compara con lo gastado (repuestos, mano de obra y contratas). Avisa en naranja al 80 % y en rojo al pasarlo, también en una tarjeta nueva del Dashboard. Se exporta a Excel
 - **El pedido sugerido usa los datos de la tarifa del proveedor** (PC y MantPro Web): redondea al múltiplo de la tarifa si el artículo no tiene uno propio, enseña el plazo de entrega de cada artículo y marca con ⚠️ y la fecha los precios de una tarifa caducada. Al cambiar de proveedor se recalcula todo; una cantidad escrita a mano no se toca
 - **Artículos nunca revisados**: el historial de revisiones del almacén (PC y MantPro Web) lista los artículos que todavía no se han contado en ninguna revisión

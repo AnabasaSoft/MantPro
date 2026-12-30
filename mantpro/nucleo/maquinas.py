@@ -324,6 +324,8 @@ def _borrar_maquina_sin_registro(id_maquina):
     # pasan a ser solo por fecha.
     from . import contadores
     contadores.borrar_contadores_de_maquinas(ids)
+    from . import informes
+    informes.olvidar_maquinas(ids)
     # Y sus documentos (manuales, planos): las filas y los ficheros
     from . import documentos
     try:
