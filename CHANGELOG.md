@@ -6,6 +6,13 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 
 ## Sin publicar
 
+### Novedades
+- **El pedido sugerido usa los datos de la tarifa del proveedor** (PC y MantPro Web): redondea al múltiplo de la tarifa si el artículo no tiene uno propio, enseña el plazo de entrega de cada artículo y marca con ⚠️ y la fecha los precios de una tarifa caducada. Al cambiar de proveedor se recalcula todo; una cantidad escrita a mano no se toca
+- **Artículos nunca revisados**: el historial de revisiones del almacén (PC y MantPro Web) lista los artículos que todavía no se han contado en ninguna revisión
+
+### Mejoras
+- Un pedido se da por retrasado según el plazo más largo de sus artículos pendientes de llegar: el de la tarifa o, si no trae, el habitual del proveedor
+
 ### Correcciones
 - Los datos escritos en chino (nombres de máquinas, artículos, trabajos…) ya salen bien en los PDF generados en cualquier otro idioma; antes salían como cuadraditos
 

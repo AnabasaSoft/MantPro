@@ -27,7 +27,8 @@ Paso 3 de «Proveedores y punto de pedido». Cada artículo puede llevar:
   usa un múltiplo del stock mínimo (el factor se configura en el almacén; por
   defecto, el doble).
 - **Múltiplo de pedido**: hay artículos que solo se compran en cajas de 10; la
-  cantidad sugerida se redondea hacia arriba a ese múltiplo.
+  cantidad sugerida se redondea hacia arriba a ese múltiplo. Si está vacío, vale
+  el que traiga la tarifa del proveedor (nucleo/tarifas.py).
 
 `cantidad_sugerida()` calcula cuánto pedir de un artículo. En el paso siguiente
 (pedido sugerido) se le pasará además lo que ya está pedido y pendiente de
@@ -154,11 +155,12 @@ def objetivo_efectivo(material):
     return minimo * factor_objetivo() if minimo > 0 else None
 
 
-def cantidad_sugerida(material, pendiente_de_llegar=0.0, factor=None):
+def cantidad_sugerida(material, pendiente_de_llegar=0.0, factor=None, multiplo_tarifa=None):
     """Cantidad a pedir de un artículo: objetivo − stock actual − lo ya pedido y
     pendiente de llegar, redondeada hacia arriba al múltiplo de pedido. Es 0 si no
     hace falta pedir (o no se puede calcular). [factor] evita releer la
-    configuración al calcular muchos artículos seguidos."""
+    configuración al calcular muchos artículos seguidos. [multiplo_tarifa]: el de la
+    tarifa del proveedor; solo cuenta si el artículo no tiene uno propio."""
     propio = _numero(material.get("stock_objetivo"))
     if propio is not None:
         objetivo = propio
@@ -170,7 +172,7 @@ def cantidad_sugerida(material, pendiente_de_llegar=0.0, factor=None):
     falta = objetivo - (material.get("stock_actual") or 0) - (pendiente_de_llegar or 0)
     if falta <= 1e-9:
         return 0.0
-    multiplo = _numero(material.get("multiplo_pedido"))
+    multiplo = _numero(material.get("multiplo_pedido")) or _numero(multiplo_tarifa)
     if multiplo is not None:
         falta = math.ceil(falta / multiplo - 1e-9) * multiplo
     return round(falta, 6)

@@ -33,7 +33,7 @@ from PyQt6.QtGui import QColor, QPixmap
 from ...idiomas import t
 from ..comun import _estilo_zona_arrastre, _poblar_combo_maquinas, pixmap_de, tt
 from ..widgets.fotos import DialogoSelectorFoto, VisorFoto
-from ...nucleo import almacen, almacenes, maquinas, consumos, usuarios, proveedores, pedidos, config_almacen
+from ...nucleo import almacen, almacenes, maquinas, consumos, usuarios, proveedores, pedidos, compras, config_almacen
 
 # ==========================================
 # DIÁLOGOS DE STOCK DE ALMACÉN
@@ -628,6 +628,7 @@ class DialogoEditarMaterial(QDialog):
             idx = self.combo_proveedor.findData(material["proveedor_id"])
             if idx >= 0:
                 self.combo_proveedor.setCurrentIndex(idx)
+        self.combo_proveedor.currentIndexChanged.connect(self._actualizar_sugerida)     # el múltiplo de su tarifa
         if usuarios.es_admin():
             l.addWidget(etiqueta_habitual)
             l.addWidget(self.combo_proveedor)
@@ -724,7 +725,8 @@ class DialogoEditarMaterial(QDialog):
         if pedidos.objetivo_efectivo(m) is None:
             texto = tt("ped_lbl_sin_calculo", "Sin stock mínimo ni objetivo: no se puede calcular qué pedir.")
         else:
-            n = pedidos.cantidad_sugerida(m)
+            tarifa = compras.datos_tarifa(self.material["id"], self.combo_proveedor.currentData()) if self.material else {}
+            n = pedidos.cantidad_sugerida(m, multiplo_tarifa=tarifa.get("multiplo"))
             if n > 0:
                 texto = tt("ped_lbl_sugerida", "Con el stock actual se sugeriría pedir: {n} {unidad}").format(
                     n=self._texto_numero(n), unidad=self.campo_unidad.text().strip()).strip()

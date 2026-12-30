@@ -251,6 +251,21 @@ def lineas_de_revision(revision_id):
     return lineas
 
 
+def materiales_sin_revisar(almacen_ids=None):
+    """Artículos (dicts de almacen.listar_materiales) que nadie ha contado nunca en una revisión: ni han salido
+    propuestos o, si salieron, se quedaron sin revisar. Las líneas de artículos que aún no estaban en el PC (sin
+    material_id) se reconocen por código y nombre. [almacen_ids]: solo de esos almacenes (None = todos)."""
+    con = almacen._conn()
+    filas = con.execute("""SELECT DISTINCT material_id, CASE WHEN material_id IS NULL THEN codigo END AS codigo,
+                                  CASE WHEN material_id IS NULL THEN nombre END AS nombre
+                           FROM revisiones_stock_lineas WHERE revisado = 1""").fetchall()
+    con.close()
+    ids = {f["material_id"] for f in filas if f["material_id"] is not None}
+    sueltos = {(f["codigo"] or "", f["nombre"] or "") for f in filas if f["material_id"] is None}
+    return [m for m in almacen.listar_materiales(almacen_ids=almacen_ids)
+            if m["id"] not in ids and (m.get("codigo") or "", m["nombre"]) not in sueltos]
+
+
 def usuarios_con_revisiones():
     """[(usuario_id, nombre)] de quien ha hecho alguna revisión, para el filtro."""
     con = almacen._conn()

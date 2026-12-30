@@ -28,7 +28,7 @@ import io
 from datetime import date
 
 from .. import idiomas
-from . import almacenes, festivos, ficha_almacenes, sedes, usuarios
+from . import almacenes, festivos, ficha_almacenes, ficha_stock, sedes, usuarios
 from . import revisiones_almacen as rev
 
 VENTANA_AVISO_DIAS = 7       # días hacia atrás que mira el aviso de «sin revisión»
@@ -184,6 +184,19 @@ def lineas(revision_id, alm=None):
                           "revisado": bool(ln["revisado"]), "estado": estado,
                           "almacen": alm.nombre(ln["almacen_id"]), "sede": alm.sede(ln["almacen_id"])})
     return resultado
+
+
+def nunca_revisados(sede=None, almacen_id=None):
+    """«Artículos nunca revisados» de los almacenes que se ven desde [sede] (o solo [almacen_id]), por almacén y
+    ubicación, con sus columnas ya en texto: [{id, codigo, nombre, ubicacion, stock, almacen, sede}]."""
+    ids = [almacen_id] if almacen_id is not None else [a["id"] for a in almacenes.listar(sede)]
+    alm, resultado = Almacenes(), []
+    for m in rev.materiales_sin_revisar(ids):
+        ubicacion, de = ficha_stock.ubicacion(m.get("seccion_id")), almacenes.efectivo(m.get("almacen_id"))
+        resultado.append({"id": m["id"], "codigo": m.get("codigo") or "", "nombre": m["nombre"], "ubicacion": ubicacion or "—",
+                          "stock": f"{m['stock_actual']:g} {m.get('unidad') or ''}".strip(), "almacen": alm.nombre(de),
+                          "sede": alm.sede(de), "orden": (alm.nombre(de).lower(), ficha_stock.clave_ubicacion(ubicacion, m["nombre"]))})
+    return sorted(resultado, key=lambda f: f["orden"])
 
 
 def fijar_revision_sede(admin, sede_id, activa):

@@ -158,12 +158,24 @@ def sugerido(usuario, almacen_ids):
     return compras.lineas_sugeridas(almacen_ids=almacen_ids)
 
 
-def precio_estimado(material_id, proveedor_id):
-    """(precio, referencia) de un artículo con ese proveedor: su último precio apuntado o el del artículo."""
+def estimacion(material_id, proveedor_id):
+    """compras.estimacion de un artículo con ese proveedor (al cambiarlo en una línea del pedido sugerido)."""
     material = almacen.obtener_material(material_id)
     if material is None:
-        return None, ""
-    return compras._ultimo_precio_y_referencia(material, proveedor_id)
+        return {"cantidad": 0.0, "precio": None, "referencia": "", "plazo": None, "caducada": None}
+    return compras.estimacion(material, proveedor_id, compras.pendiente_de_llegar(material_id))
+
+
+def texto_precio(linea, moneda=None):
+    """(texto, detalle) del precio estimado de una línea: «—» sin precio y, si la tarifa ha caducado, «⚠️ precio
+    (fecha)» con la explicación en el detalle (si no, detalle vacío)."""
+    if linea["precio"] is None:
+        return "—", ""
+    texto = _importe(linea["precio"], moneda)
+    if not linea.get("caducada"):
+        return texto, ""
+    fecha = idiomas.formato_fecha_localizada(linea["caducada"])
+    return f"⚠️ {texto} ({fecha})", idiomas.t("cmp_sug_tt_caducada").format(fecha=fecha)
 
 
 def texto_total(importes):

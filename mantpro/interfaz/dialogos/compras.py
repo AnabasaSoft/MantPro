@@ -121,15 +121,16 @@ class DialogoPedidoSugerido(QDialog):
             barra_marcas.addWidget(b)
         barra_marcas.addStretch()
         l.addLayout(barra_marcas)
-        self.tabla = _TablaSugerido(0, 10)
+        self.tabla = _TablaSugerido(0, 11)
         self.tabla.setHorizontalHeaderLabels([
             tt("cmp_sug_hdr_pedir", "PEDIR"), tt("hdr_codigo", "CÓDIGO"), tt("hdr_material", "MATERIAL"), tt("hdr_stock", "STOCK"),
             tt("cmp_sug_hdr_pendiente", "YA PEDIDO"), tt("prov_hdr_cantidad", "CANTIDAD"), tt("prov_lbl_proveedor", "Proveedor").upper(),
-            tt("cmp_sug_hdr_precio", "PRECIO EST."), tt("lbl_importe", "Importe").upper(), tt("lbl_almacen", "Almacén").upper()])
-        self.tabla.setColumnHidden(9, not self._varios)
+            tt("cmp_sug_hdr_plazo", "PLAZO (DÍAS)"), tt("cmp_sug_hdr_precio", "PRECIO EST."), tt("lbl_importe", "Importe").upper(), tt("lbl_almacen", "Almacén").upper()])
+        self.tabla.setColumnHidden(10, not self._varios)
         cab = self.tabla.horizontalHeader()
         cab.setSectionResizeMode(2, QHeaderView.ResizeMode.Stretch)
         cab.setSectionResizeMode(6, QHeaderView.ResizeMode.Stretch)
+        cab.setSectionResizeMode(8, QHeaderView.ResizeMode.ResizeToContents)     # cabe «⚠️ precio (fecha)»
         self.tabla.setSelectionBehavior(QAbstractItemView.SelectionBehavior.SelectRows)
         self.tabla.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.tabla.setEditTriggers(QAbstractItemView.EditTrigger.NoEditTriggers)
@@ -194,17 +195,21 @@ class DialogoPedidoSugerido(QDialog):
             self.tabla.setCellWidget(fila, 6, combo)
             self.tabla.setItem(fila, 7, QTableWidgetItem(""))
             self.tabla.setItem(fila, 8, QTableWidgetItem(""))
-            self.tabla.setItem(fila, 9, QTableWidgetItem(self._nombres_almacen.get(ln["almacen_id"], "")))
+            self.tabla.setItem(fila, 9, QTableWidgetItem(""))
+            self.tabla.setItem(fila, 10, QTableWidgetItem(self._nombres_almacen.get(ln["almacen_id"], "")))
         self.tabla.setVisible(bool(self._lineas))
         self.lbl_vacio.setVisible(not self._lineas)
         self.boton_crear.setEnabled(bool(self._lineas))
         self._actualizar_total()
 
     def _cambio_proveedor(self, fila):
-        """Al cambiar de proveedor, el precio estimado es el de ese proveedor."""
-        ln = self._lineas[fila]
-        prov = self.tabla.cellWidget(fila, 6).currentData()
-        ln["precio"], ln["referencia"] = ficha_pedidos.precio_estimado(ln["material_id"], prov)
+        """Al cambiar de proveedor, el precio, el plazo y el múltiplo son los de ese proveedor. La cantidad se vuelve
+        a calcular, salvo que se haya escrito a mano."""
+        ln, spin = self._lineas[fila], self.tabla.cellWidget(fila, 5)
+        sin_tocar = abs(spin.value() - round(ln["cantidad"], 2)) < 1e-9
+        ln.update(ficha_pedidos.estimacion(ln["material_id"], self.tabla.cellWidget(fila, 6).currentData()))
+        if sin_tocar:
+            spin.setValue(ln["cantidad"])
         self._actualizar_total()
 
     def _fila_marcada(self, fila):
@@ -267,9 +272,13 @@ class DialogoPedidoSugerido(QDialog):
         for fila, ln in enumerate(self._lineas):
             cantidad = self.tabla.cellWidget(fila, 5).value()
             precio = ln["precio"]
-            self.tabla.item(fila, 7).setText(consumos.formato_importe(precio, self.moneda) if precio is not None else "—")
+            self.tabla.item(fila, 7).setText(str(ln["plazo"]) if ln["plazo"] else "")
+            texto, detalle = ficha_pedidos.texto_precio(ln, self.moneda)
+            celda = self.tabla.item(fila, 8)
+            celda.setText(texto); celda.setToolTip(detalle)
+            celda.setData(Qt.ItemDataRole.ForegroundRole, QColor("#d98a00") if detalle else None)
             importe = cantidad * precio if precio is not None else None
-            self.tabla.item(fila, 8).setText(consumos.formato_importe(importe, self.moneda) if importe is not None else "—")
+            self.tabla.item(fila, 9).setText(consumos.formato_importe(importe, self.moneda) if importe is not None else "—")
             if self._fila_marcada(fila):
                 marcados.append(importe)
         texto = ficha_pedidos.texto_total(marcados)

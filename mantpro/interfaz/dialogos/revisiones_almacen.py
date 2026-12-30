@@ -150,6 +150,8 @@ class DialogoRevisionesAlmacen(QDialog):
         self.lbl_total = QLabel()
         b.addWidget(self.lbl_total)
         b.addStretch()
+        nunca = QPushButton(tt("rev_btn_nunca", "📋 Artículos nunca revisados…")); nunca.clicked.connect(self._ver_nunca)
+        b.addWidget(nunca)
         exportar = QPushButton(tt("aud_exportar", "📤 Exportar (Excel o CSV)")); exportar.clicked.connect(self._exportar)
         cerrar = QPushButton(t("cerrar")); cerrar.clicked.connect(self.accept)
         b.addWidget(exportar); b.addWidget(cerrar)
@@ -263,6 +265,9 @@ class DialogoRevisionesAlmacen(QDialog):
                     item.setForeground(COLORES_ESTADO[rev.ESTADO_COMPLETA if ln["revisado"] else rev.ESTADO_SIN_EMPEZAR])
                 self.tabla_lineas.setItem(i, col, item)
 
+    def _ver_nunca(self):
+        DialogoNuncaRevisados(self, self._sede(), self.combo_almacen.currentData()).exec()
+
     # ----------------------------------------------------------- exportar
     _cabecera_export = staticmethod(inf.cabecera_exportar)
 
@@ -283,3 +288,38 @@ class DialogoRevisionesAlmacen(QDialog):
                                     tt("aud_exportado", "Exportados {n} registros a:\n{ruta}").format(n=n, ruta=ruta))
         except Exception as e:
             QMessageBox.critical(self, t("title_error"), str(e))
+
+
+class DialogoNuncaRevisados(QDialog):
+    """«Artículos nunca revisados» de los almacenes de [sede] (id, lista o None = todas) o solo de [almacen_id]."""
+    def __init__(self, parent=None, sede=None, almacen_id=None):
+        super().__init__(parent)
+        from ...nucleo import almacenes, sedes
+        self.setWindowTitle(tt("rev_nunca_titulo", "Artículos nunca revisados"))
+        self.resize(860, 520)
+        filas = inf.nunca_revisados(sede, almacen_id)
+        l = QVBoxLayout(self)
+        info = QLabel(tt("rev_nunca_info", "Artículos de los almacenes elegidos que todavía no se han contado en ninguna revisión de MantPro Stock."))
+        info.setWordWrap(True)
+        l.addWidget(info)
+        self.tabla = QTableWidget(len(filas), 6)
+        self.tabla.setHorizontalHeaderLabels([tt("hdr_codigo", "CÓDIGO"), tt("hdr_material", "MATERIAL"),
+                                              tt("lbl_ubicacion", "Ubicación").upper(), tt("hdr_stock", "STOCK"),
+                                              tt("lbl_almacen", "Almacén").upper(), tt("alm_lbl_sede", "Sede").upper()])
+        DialogoRevisionesAlmacen._preparar_tabla(self.tabla, estirar=1)
+        self.tabla.setColumnHidden(4, not almacenes.hay_varios())
+        self.tabla.setColumnHidden(5, not sedes.hay_varias())
+        for i, f in enumerate(filas):
+            for col, clave in enumerate(("codigo", "nombre", "ubicacion", "stock", "almacen", "sede")):
+                self.tabla.setItem(i, col, QTableWidgetItem(f[clave]))
+        self.tabla.setVisible(bool(filas))
+        l.addWidget(self.tabla, 1)
+        self.lbl_vacio = QLabel(tt("rev_nunca_vacio", "Todos los artículos se han revisado alguna vez."))
+        self.lbl_vacio.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.lbl_vacio.setVisible(not filas)
+        l.addWidget(self.lbl_vacio)
+        b = QHBoxLayout()
+        self.lbl_total = QLabel(tt("rev_nunca_total", "Artículos: {n}").format(n=len(filas)))
+        cerrar = QPushButton(t("cerrar")); cerrar.clicked.connect(self.accept)
+        b.addWidget(self.lbl_total); b.addStretch(); b.addWidget(cerrar)
+        l.addLayout(b)

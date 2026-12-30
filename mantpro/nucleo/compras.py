@@ -165,6 +165,40 @@ def _ultimo_precio_y_referencia(material, proveedor_id):
     return precio, referencia
 
 
+def datos_tarifa(material_id, proveedor_id):
+    """Lo que dice del artículo la última tarifa de ese proveedor ({multiplo, plazo, validez, precio, referencia}),
+    o {} si no hay. Sirve la fila del artículo de cualquier almacén."""
+    if material_id is None or proveedor_id is None:
+        return {}
+    con = almacen._conn()
+    fila = con.execute("""SELECT ap.multiplo, ap.plazo, ap.validez, ap.precio, ap.referencia
+                          FROM articulo_proveedor ap JOIN materiales m ON COALESCE(m.articulo_id, m.id) = ap.material_id
+                          WHERE m.id = ? AND ap.proveedor_id = ?""", (material_id, proveedor_id)).fetchone()
+    con.close()
+    return dict(fila) if fila else {}
+
+
+def estimacion(material, proveedor_id, pendiente=0.0, factor=None):
+    """Lo que cambia en una línea del pedido sugerido según el proveedor:
+
+    - cantidad: redondeada al múltiplo del artículo o, si no tiene, al de la tarifa del proveedor.
+    - precio y referencia estimados.
+    - plazo: días de entrega, los de la tarifa para ese artículo o los habituales del proveedor (None si no hay).
+    - caducada: hasta cuándo valía la tarifa ('AAAA-MM-DD') si el precio sale de ella y ya ha caducado, o None.
+    """
+    tarifa = datos_tarifa(material["id"], proveedor_id)
+    precio, referencia = _ultimo_precio_y_referencia(material, proveedor_id)
+    plazo = tarifa.get("plazo") or 0
+    if plazo <= 0 and proveedor_id is not None:
+        plazo = (proveedores.obtener_proveedor(proveedor_id) or {}).get("plazo_entrega") or 0
+    validez = tarifa.get("validez") or ""
+    de_tarifa = precio is not None and tarifa.get("precio") is not None and abs(precio - tarifa["precio"]) < 1e-9
+    return {"cantidad": pedidos.cantidad_sugerida(material, pendiente, factor=factor, multiplo_tarifa=tarifa.get("multiplo")),
+            "precio": precio, "referencia": referencia or tarifa.get("referencia") or "",
+            "plazo": int(plazo) if plazo > 0 else None,
+            "caducada": validez if de_tarifa and _fecha_valida(validez) and validez < _hoy() else None}
+
+
 def lineas_sugeridas(almacen_ids=None):
     """Qué pedir ahora, almacén por almacén (cada artículo de cada almacén con su
     stock y su mínimo). [almacen_ids]: un id, una lista o None (todos). Devuelve (lineas, sin_calculo):
@@ -172,7 +206,8 @@ def lineas_sugeridas(almacen_ids=None):
     - lineas: una por artículo por debajo de su mínimo al que haga falta pedir,
       con material_id, codigo, nombre, unidad, stock, minimo, objetivo, pendiente
       (lo ya pedido), cantidad, proveedor_id (el habitual, o None), precio
-      (estimado), referencia (del proveedor) y almacen_id (el efectivo).
+      (estimado), referencia (del proveedor), plazo, caducada (ver estimacion) y
+      almacen_id (el efectivo).
     - sin_calculo: cuántos artículos por debajo del mínimo no se pueden calcular
       (sin stock mínimo ni objetivo).
     """
@@ -185,18 +220,16 @@ def lineas_sugeridas(almacen_ids=None):
             sin_calculo += 1
             continue
         pend = pendiente.get(m["id"], 0.0)
-        cantidad = pedidos.cantidad_sugerida(m, pend, factor=factor)
-        if cantidad <= 0:
+        if pedidos.cantidad_sugerida(m, pend, factor=factor) <= 0:
             continue
         prov = m.get("proveedor_id")
         if prov is not None and proveedores.obtener_proveedor_de_compras(prov) is None:
             prov = None          # un proveedor borrado, o una contrata: el pedido sugerido no la usa
-        precio, referencia = _ultimo_precio_y_referencia(m, prov)
         lineas.append({"material_id": m["id"], "codigo": m.get("codigo") or "", "nombre": m["nombre"],
                        "unidad": m.get("unidad") or "", "stock": m["stock_actual"], "minimo": m["stock_minimo"],
-                       "objetivo": pedidos.objetivo_efectivo(m), "pendiente": pend, "cantidad": cantidad,
-                       "proveedor_id": prov, "precio": precio, "referencia": referencia,
-                       "almacen_id": almacenes.efectivo(m.get("almacen_id"))})
+                       "objetivo": pedidos.objetivo_efectivo(m), "pendiente": pend,
+                       "proveedor_id": prov, "almacen_id": almacenes.efectivo(m.get("almacen_id")),
+                       **estimacion(m, prov, pend, factor)})
     return lineas, sin_calculo
 
 
@@ -273,6 +306,21 @@ def _lineas(con, pedido_id):
     return [dict(f) for f in con.execute("SELECT * FROM pedidos_lineas WHERE pedido_id = ? ORDER BY id", (pedido_id,))]
 
 
+def _plazo_del_pedido(con, d):
+    """Días que se esperan antes de dar el pedido por retrasado: el plazo más largo de sus artículos pendientes de
+    llegar, cada uno con el de la tarifa del proveedor o, si no trae, el habitual del proveedor. None si no hay."""
+    if d.get("proveedor_id") is None:
+        return None
+    fila = con.execute("SELECT plazo_entrega FROM proveedores WHERE id = ?", (d["proveedor_id"],)).fetchone()
+    general = (fila["plazo_entrega"] if fila else None) or 0
+    de_tarifa = {f["id"]: f["plazo"] for f in con.execute(
+        """SELECT m.id, ap.plazo FROM pedidos_lineas l JOIN materiales m ON m.id = l.material_id
+           JOIN articulo_proveedor ap ON ap.material_id = COALESCE(m.articulo_id, m.id) AND ap.proveedor_id = ?
+           WHERE l.pedido_id = ? AND ap.plazo > 0""", (d["proveedor_id"], d["id"]))}
+    faltan = [l["material_id"] for l in d["lineas"] if l["cantidad"] - l["recibido"] > 1e-9]
+    return max([de_tarifa.get(m, general) for m in faltan], default=general) or None
+
+
 def _resumen(con, p):
     from . import almacenes
     d = dict(p)
@@ -304,16 +352,14 @@ def _resumen(con, p):
     d["diferencia_precio"] = round(diferencia, 6)
     d["con_precio_real"] = any(l.get("precio_real") is not None for l in d["lineas"])
     d["pendiente"] = sum(max(l["cantidad"] - l["recibido"], 0) for l in d["lineas"]) if d["estado"] in ESTADOS_ABIERTOS else 0.0
-    fila = con.execute("SELECT plazo_entrega FROM proveedores WHERE id = ?", (d["proveedor_id"],)).fetchone() \
-        if d.get("proveedor_id") is not None else None
-    d["plazo_entrega"] = fila["plazo_entrega"] if fila else None
+    d["plazo_entrega"] = _plazo_del_pedido(con, d)
     d["dias_retraso"] = dias_retraso(d)
     return d
 
 
 def dias_retraso(pedido, hoy=None):
     """Días que lleva de retraso un pedido abierto y enviado: los que han pasado desde
-    que se envió más allá del plazo de entrega de su proveedor. 0 si va en plazo, no se
+    que se envió más allá de su plazo de entrega (ver _plazo_del_pedido). 0 si va en plazo, no se
     ha enviado, ya llegó o el proveedor no tiene plazo."""
     if pedido.get("estado") not in ESTADOS_ABIERTOS or not pedido.get("canal") or not pedido.get("plazo_entrega"):
         return 0
@@ -494,7 +540,7 @@ def pedidos_sin_enviar(almacen_ids=None):
 
 
 def pedidos_retrasados(almacen_ids=None, hoy=None):
-    """Pedidos enviados que llevan más días que el plazo de entrega de su proveedor sin llegar enteros."""
+    """Pedidos enviados que llevan más días que su plazo de entrega sin llegar enteros."""
     lista = []
     for p in listar_pedidos(solo_abiertos=True, almacen_ids=almacen_ids):
         p["dias_retraso"] = dias_retraso(p, hoy)
