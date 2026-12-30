@@ -40,7 +40,7 @@ from .acciones.exportacion_completa import AccionesExportacionCompleta
 from .acciones.sedes import AccionesSedes
 from .acciones.usuarios import AccionesUsuarios
 from .comun import abrir_url_externa, instalar_traductor_qt, resource_path, tt
-from .dialogos.ayuda import DialogoAyuda
+from .dialogos.ayuda import DialogoAyuda, guardar_manual_pdf
 from .dialogos.sistema import (DialogoPuertoServidor, DialogoQR, DialogoSeleccionPais,
                                DialogoSeleccionRegion)
 from .festivos import GestorFestivos
@@ -362,7 +362,13 @@ class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistra
         msg.setText(texto)
         # Esto permite que los enlaces abran el navegador de KDE (o el por defecto del SO)
         msg.setTextInteractionFlags(Qt.TextInteractionFlag.TextBrowserInteraction)
+        btn_pdf = msg.addButton(t("btn_manual_pdf"), QMessageBox.ButtonRole.ActionRole)
+        btn_aceptar = msg.addButton(t("btn_aceptar"), QMessageBox.ButtonRole.AcceptRole)
+        msg.setDefaultButton(btn_aceptar)
+        msg.setEscapeButton(btn_aceptar)
         msg.exec()
+        if msg.clickedButton() == btn_pdf:
+            guardar_manual_pdf(self)
 
     def comprobar_actualizaciones(self, manual=False):
         # Instalado con el gestor de paquetes de la distribución (OBS: zypper o dnf):

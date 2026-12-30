@@ -48,6 +48,28 @@ def ruta_ayuda(codigo):
     return ruta if os.path.exists(ruta) else os.path.join(CARPETA_AYUDA, "es.html")
 
 
+def guardar_manual_pdf(padre):
+    """Pregunta dónde y guarda el manual entero en PDF (con capturas), en el idioma del programa y sin internet. Lo usan
+    las Instrucciones y «Acerca de»."""
+    ruta, _ = QFileDialog.getSaveFileName(padre, t("manual_pdf_descargar"), manual_pdf.nombre_fichero(), "PDF (*.pdf)")
+    if not ruta:
+        return
+    if not ruta.lower().endswith(".pdf"):
+        ruta += ".pdf"
+    QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
+    try:
+        manual_pdf.generar(ruta, APP_VERSION)
+        error = None
+    except (OSError, ImportError) as e:
+        error = str(e)
+    finally:
+        QApplication.restoreOverrideCursor()
+    if error:
+        QMessageBox.warning(padre, t("title_error"), error)
+    else:
+        QMessageBox.information(padre, t("title_exportado"), t("msg_coste_exportado").format(ruta=ruta))
+
+
 class DialogoAyuda(QDialog):
     def __init__(self, parent=None, seccion=None):
         super().__init__(parent)
@@ -85,7 +107,7 @@ class DialogoAyuda(QDialog):
         l.addWidget(split, 1)
 
         pie = QHBoxLayout()
-        btn_pdf = QPushButton(t("btn_manual_pdf")); btn_pdf.clicked.connect(self._guardar_pdf)
+        btn_pdf = QPushButton(t("btn_manual_pdf")); btn_pdf.clicked.connect(lambda: guardar_manual_pdf(self))
         btn_pdf.setAutoDefault(False)
         pie.addWidget(btn_pdf); pie.addStretch()
         btn_cerrar = QPushButton(t("btn_cerrar")); btn_cerrar.clicked.connect(self.accept)
@@ -99,26 +121,6 @@ class DialogoAyuda(QDialog):
     def _ir_a_seccion(self, item, _anterior=None):
         if item is not None:
             self.texto.scrollToAnchor(item.data(Qt.ItemDataRole.UserRole))
-
-    def _guardar_pdf(self):
-        """El manual entero en PDF, en el idioma del programa."""
-        ruta, _ = QFileDialog.getSaveFileName(self, t("btn_manual_pdf"), manual_pdf.nombre_fichero(), "PDF (*.pdf)")
-        if not ruta:
-            return
-        if not ruta.lower().endswith(".pdf"):
-            ruta += ".pdf"
-        QApplication.setOverrideCursor(Qt.CursorShape.WaitCursor)
-        try:
-            manual_pdf.generar(ruta, APP_VERSION)
-            error = None
-        except (OSError, ImportError) as e:
-            error = str(e)
-        finally:
-            QApplication.restoreOverrideCursor()
-        if error:
-            QMessageBox.warning(self, t("title_error"), error)
-        else:
-            QMessageBox.information(self, t("title_exportado"), t("msg_coste_exportado").format(ruta=ruta))
 
     def _buscar_siguiente(self):
         texto = self.buscar.text().strip()

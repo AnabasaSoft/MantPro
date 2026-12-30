@@ -2372,7 +2372,7 @@
   "inf_mov_traslado": "库位变更",
   "inf_nota_sin_precio_alm": "有物料未设置价格：实际价值更高。",
   "inf_precio_actual": "按当前价格计价",
-  "btn_manual_pdf": "📄 保存为 PDF…",
+  "btn_manual_pdf": "📄 下载 PDF 版手册",
   "manual_pdf_indice": "目录",
   "manual_pdf_version": "版本 {v}",
   "manual_pdf_descargar": "下载 PDF 版手册"

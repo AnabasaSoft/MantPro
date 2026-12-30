@@ -2372,7 +2372,7 @@
   "inf_mov_traslado": "Смена места хранения",
   "inf_nota_sin_precio_alm": "У некоторых позиций нет цены: реальная стоимость выше.",
   "inf_precio_actual": "По текущей цене",
-  "btn_manual_pdf": "📄 Сохранить в PDF…",
+  "btn_manual_pdf": "📄 Скачать руководство в PDF",
   "manual_pdf_indice": "Содержание",
   "manual_pdf_version": "Версия {v}",
   "manual_pdf_descargar": "Скачать руководство в PDF"

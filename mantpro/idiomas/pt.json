@@ -2372,7 +2372,7 @@
   "inf_mov_traslado": "Mudança de localização",
   "inf_nota_sin_precio_alm": "Há itens sem preço: o valor real é maior.",
   "inf_precio_actual": "Avaliado pelo preço atual",
-  "btn_manual_pdf": "📄 Salvar em PDF…",
+  "btn_manual_pdf": "📄 Baixar o manual em PDF",
   "manual_pdf_indice": "Sumário",
   "manual_pdf_version": "Versão {v}",
   "manual_pdf_descargar": "Baixar o manual em PDF"
