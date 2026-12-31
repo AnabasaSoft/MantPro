@@ -294,7 +294,7 @@ class EditDialog(QDialog):
 
 
 class DialogoEditarPendiente(QDialog):
-    def __init__(self, parent=None, titulo="", detalles="", ruta_foto="", prioridad="Media", asignado_a=None, especialidad_id=None, fotos_coleccion=None, checklist_id=None, sede_id=None, maquina_id=None, pendiente_id=None):
+    def __init__(self, parent=None, titulo="", detalles="", ruta_foto="", prioridad="Media", asignado_a=None, especialidad_id=None, fotos_coleccion=None, checklist_id=None, sede_id=None, maquina_id=None, pendiente_id=None, fecha_limite=None):
         super().__init__(parent)
         self.setWindowTitle(t("title_editar_tarea_pendiente"))
         self.fotos_coleccion_iniciales = fotos_coleccion or []
@@ -310,6 +310,11 @@ class DialogoEditarPendiente(QDialog):
             parent._llenar_combo_prioridad(self.combo_prioridad, prioridad)
         fila_prioridad.addWidget(self.combo_prioridad, 1)
         l.addLayout(fila_prioridad)
+        from ..widgets.fecha_limite import CampoFechaLimite
+        self.campo_fecha = CampoFechaLimite()                # solo la cambia un administrador
+        self.campo_fecha.poner(fecha_limite)
+        self.campo_fecha.setEnabled(usuarios.es_admin())
+        l.addWidget(self.campo_fecha)
         fila_asig = QHBoxLayout()
         fila_asig.addWidget(QLabel(tt("lbl_asignar_a", "Asignar a") + ":"))
         self.combo_asignar = QComboBox()

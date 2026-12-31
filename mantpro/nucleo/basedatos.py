@@ -24,7 +24,7 @@ from .conexion_bd import sqlite3, conectar
 import os
 import re
 
-from . import usuarios, almacen, maquinas, checklists, contadores
+from . import usuarios, almacen, maquinas, checklists, contadores, ordenes
 from . import sedes as _sedes
 from .rutas import DATA_DIR
 
@@ -289,7 +289,8 @@ class GestorBaseDatos:
         except: return False
 
     def agregar_tarea(self, f, d, t, usuario_id=None, usuario_nombre=None, maquina_id=None, horas_paro=None, sede_id=None,
-                     firma=None, firma_nombre=None, firma_motivo=None, aviso_id=None, sin_autor=False):
+                     firma=None, firma_nombre=None, firma_motivo=None, aviso_id=None, sin_autor=False, fecha_limite=None,
+                     pendiente_uuid=None):
         """Guarda un registro atribuido al usuario que ha iniciado sesión (con [sin_autor] queda con usuario_id NULL
         y el [usuario_nombre] dado, sin sustituirlo por el usuario del PC). Con máquina, la sede
         es la de la máquina (disparador); sin máquina, [sede_id] (None = la principal). La firma del cliente
@@ -299,10 +300,10 @@ class GestorBaseDatos:
             if usuario_nombre is None: usuario_nombre = usuarios.nombre_actual()
         try:
             conn = self.conectar(); c = conn.cursor()
-            c.execute('INSERT INTO tareas (fecha,descripcion,tags,usuario_id,usuario_nombre,maquina_id,horas_paro,sede_id,firma,firma_nombre,firma_motivo,aviso_id) VALUES (?,?,?,?,?,?,?,?,?,?,?,?)',
+            c.execute('INSERT INTO tareas (fecha,descripcion,tags,usuario_id,usuario_nombre,maquina_id,horas_paro,sede_id,firma,firma_nombre,firma_motivo,aviso_id,fecha_limite,pendiente_uuid) VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?,?)',
                       (f, d, t, usuario_id, usuario_nombre, maquina_id, horas_paro,
                        None if maquina_id else _sedes.guardable(sede_id),
-                       firma or None, firma_nombre or None, firma_motivo or None, aviso_id))
+                       firma or None, firma_nombre or None, firma_motivo or None, aviso_id, fecha_limite, pendiente_uuid))
             nuevo_id = c.lastrowid
             conn.commit(); conn.close(); return nuevo_id   # id del trabajo (cierto, como antes)
         except Exception as e:
@@ -398,12 +399,12 @@ class GestorBaseDatos:
         try: conn=self.conectar(); c=conn.cursor(); c.execute('SELECT fecha,tipo FROM dias_especiales'); return {r[0]:r[1] for r in c.fetchall()}
         except: return {}
     def agregar_pendiente(self, t, d, asignado_a=None, asignado_nombre=None, prioridad="Media", especialidad_id=None, sede_id=None,
-                          creado_por=None, maquina_id=None):
+                          creado_por=None, maquina_id=None, fecha_limite=None):
         """[creado_por]: el id del usuario que lo avisa (un operario ve los que ha avisado él). [maquina_id]: su máquina."""
         try:
             conn = self.conectar(); c = conn.cursor()
-            c.execute('INSERT INTO pendientes (titulo,detalles,asignado_a,asignado_nombre,prioridad,especialidad_id,sede_id,creado_por,maquina_id) VALUES (?,?,?,?,?,?,?,?,?)',
-                      (t, d, asignado_a, asignado_nombre, prioridad, especialidad_id, _sedes.guardable(sede_id), creado_por, maquina_id))
+            c.execute('INSERT INTO pendientes (titulo,detalles,asignado_a,asignado_nombre,prioridad,especialidad_id,sede_id,creado_por,maquina_id,fecha_limite) VALUES (?,?,?,?,?,?,?,?,?,?)',
+                      (t, d, asignado_a, asignado_nombre, prioridad, especialidad_id, _sedes.guardable(sede_id), creado_por, maquina_id, fecha_limite))
             nuevo_id = c.lastrowid
             conn.commit(); conn.close(); return nuevo_id
         except Exception as e:
@@ -412,10 +413,12 @@ class GestorBaseDatos:
         """Devuelve (id, titulo, detalles, asignado_a, asignado_nombre, prioridad, especialidad_id).
         [sede]: solo los de esa sede (None = todos)."""
         try:
-            conn = self.conectar(); c = conn.cursor()
-            c.execute("SELECT id,titulo,detalles,asignado_a,COALESCE(asignado_nombre,''),COALESCE(prioridad,'Media'),especialidad_id FROM pendientes "
-                      "WHERE " + _sedes.condicion(sede) + " ORDER BY id DESC")
-            return c.fetchall()
+            conn = self.conectar()
+            try:
+                return conn.execute("SELECT id,titulo,detalles,asignado_a,COALESCE(asignado_nombre,''),COALESCE(prioridad,'Media'),especialidad_id FROM pendientes "
+                                    "WHERE " + _sedes.condicion(sede) + " ORDER BY id DESC").fetchall()
+            finally:
+                conn.close()     # sin cerrar, la cierra el recolector fuera del cerrojo y puede interbloquear dos hilos
         except: return []
     def asignar_pendiente(self, id_p, asignado_a, asignado_nombre):
         try:
@@ -434,8 +437,9 @@ class GestorBaseDatos:
     def borrar_pendiente(self,i):
         try: conn=self.conectar(); c=conn.cursor(); c.execute('DELETE FROM pendientes WHERE id=?',(i,)); conn.commit(); conn.close(); return True
         except: return False
-    def actualizar_pendiente(self, i, t, d, prioridad="Media", especialidad_id=None, maquina_id=_SIN_CAMBIO):
-        """[maquina_id]: _SIN_CAMBIO = no la toca; None = la quita; un id = la pone."""
+    def actualizar_pendiente(self, i, t, d, prioridad="Media", especialidad_id=None, maquina_id=_SIN_CAMBIO,
+                             fecha_limite=_SIN_CAMBIO):
+        """[maquina_id] y [fecha_limite]: _SIN_CAMBIO = no la toca; None = la quita; un valor = la pone."""
         try:
             conn = self.conectar(); c = conn.cursor()
             if maquina_id is _SIN_CAMBIO:
@@ -443,6 +447,8 @@ class GestorBaseDatos:
             else:
                 c.execute('UPDATE pendientes SET titulo=?, detalles=?, prioridad=?, especialidad_id=?, maquina_id=? WHERE id=?',
                           (t, d, prioridad, especialidad_id, maquina_id, i))
+            if fecha_limite is not _SIN_CAMBIO:
+                c.execute('UPDATE pendientes SET fecha_limite=? WHERE id=?', (fecha_limite, i))
             conn.commit(); conn.close(); return True
         except: return False
 
@@ -486,19 +492,25 @@ _ETIQ_TAREA = {"fecha": "Fecha", "descripcion": "Descripción", "tags": "Etiquet
 def _foto_pendiente(db, i):
     try:
         con = db.conectar()
-        f = con.execute("SELECT titulo, detalles, asignado_nombre, prioridad, especialidad_id, maquina_id FROM pendientes WHERE id=?", (i,)).fetchone()
+        f = con.execute("SELECT titulo, detalles, asignado_nombre, prioridad, especialidad_id, maquina_id, estado, espera_motivo, "
+                        "estado_desde, fecha_limite FROM pendientes WHERE id=?", (i,)).fetchone()
         con.close()
     except Exception:
         return {}
     if not f:
         return {}
-    return {"titulo": f[0], "detalles": _limpiar_desc(f[1]), "asignado": f[2] or "", "prioridad": f[3] or "",
+    estado = ordenes.estado_valido(f[6])
+    motivo = (f[7] or "") if estado == "en_espera" else ""
+    return {"estado": "" if estado == "sin_empezar" and not f[8] else estado,      # recién creado: no se apunta
+            "espera_motivo": motivo, "fecha_limite": f[9] or "",
+            "titulo": f[0], "detalles": _limpiar_desc(f[1]), "asignado": f[2] or "", "prioridad": f[3] or "",
             "especialidad": _nombre_especialidad(f[4]),
             "maquina": maquinas.mapa_rutas_completas().get(f[5], "") if f[5] else ""}
 
 
 _ETIQ_PENDIENTE = {"titulo": "Título", "detalles": "Detalles", "asignado": "Asignado a", "prioridad": "Prioridad",
-                   "especialidad": "Especialidad", "maquina": "Máquina"}
+                   "especialidad": "Especialidad", "maquina": "Máquina", "estado": "Estado",
+                   "espera_motivo": "Motivo de espera", "fecha_limite": "Fecha límite"}
 
 
 def _foto_aviso(db, i):

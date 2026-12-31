@@ -25,7 +25,7 @@ datos() junta todo lo que enseña el Dashboard para un usuario y una sede; la in
 from datetime import date
 
 from . import avisos as _avisos
-from . import contadores, costes, maquinas, pendientes as _pendientes, presupuestos, trabajos as _trabajos, usuarios
+from . import contadores, costes, maquinas, ordenes, pendientes as _pendientes, presupuestos, sedes, trabajos as _trabajos, usuarios
 
 # Tipos de la distribución, en el orden del PC, con lo que se busca en las etiquetas del trabajo (en minúsculas).
 # «urgente» cuenta también las averías.
@@ -57,10 +57,17 @@ def datos(db, usuario, sede=None, hoy=None):
     quien = _trabajos.solo_de(usuario)         # un técnico, solo los suyos (registros, ranking y averías por mes)
     registros = db.obtener_todas_cronologico(sede=sede, solo_de=quien)
     indicadores = maquinas.indicadores_fiabilidad_global(sede=sede)
+    por_hacer = _pendientes.visibles(db.obtener_pendientes(sede=sede), usuario)
+    con = sedes._conn()
+    try:
+        orden = ordenes.datos_pendientes(con)
+    finally:
+        con.close()
     return {
+        "vencidas": sum(1 for f in por_hacer if ordenes.vencido(orden.get(f[0], {}).get("fecha_limite"), hoy)),
         "avisos_pendientes": _avisos.pendientes_hoy(_avisos.visibles(db.obtener_avisos(sede=sede), usuario),
                                                     contadores.estados_avisos(), hoy),
-        "por_hacer": len(_pendientes.visibles(db.obtener_pendientes(sede=sede), usuario)),
+        "por_hacer": len(por_hacer),
         "registros_mes": registros_del_mes(registros, hoy),
         "mtbf_dias": indicadores["mtbf_dias"],
         "mttr_horas": indicadores["mttr_horas"],

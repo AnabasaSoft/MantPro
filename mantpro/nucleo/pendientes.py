@@ -35,7 +35,7 @@ import re
 from datetime import datetime
 
 from .. import idiomas
-from . import adjuntos, almacen, checklists, consumos, contratas, firmas as _firmas, fotos as _fotos, mano_obra, maquinas, papelera, sedes, usuarios
+from . import adjuntos, almacen, checklists, consumos, contratas, firmas as _firmas, fotos as _fotos, mano_obra, maquinas, ordenes, papelera, sedes, usuarios
 
 PRIORIDADES = ("Baja", "Media", "Alta", "Crítica")          # en el orden de los desplegables
 _ORDEN = {"Crítica": 0, "Alta": 1, "Media": 2, "Baja": 3}
@@ -44,6 +44,7 @@ CLAVES_PRIORIDAD = {"Baja": "prioridad_baja", "Media": "prioridad_media", "Alta"
                     "Crítica": "prioridad_critica"}
 TODOS = "TODOS"            # filtro «Ver los de: Todos» (None es «Sin asignar»)
 MANTENER = object()        # al editar o reasignar: deja el valor que tenía
+PROPUESTA = ordenes.PROPUESTA   # al crear: la fecha límite según la prioridad
 
 
 def hay_foto(descripcion, carpeta_fotos):
@@ -70,20 +71,35 @@ def visibles(filas, usuario):
     return [f for f in filas if usuarios.asignacion_visible(usuario, f[3], f[6])]
 
 
-def lista(db, sede=None, asignado=TODOS, carpeta_fotos=None, usuario=None):
+def lista(db, sede=None, asignado=TODOS, carpeta_fotos=None, usuario=None, estado=None):
     """Pendientes de [sede] (id, lista de ids o None = todas) ordenados por prioridad, como los enseña el PC.
     [asignado]: TODOS, None (sin asignar) o el id de un usuario. [usuario]: si se pasa, solo los que ve (ver
     visibles); el PC y la API del móvil lo pasan siempre. Cada uno es un dict con id, titulo, detalles
     (sin marcas), descripcion (con ellas), asignado_id, asignado_nombre, prioridad, especialidad_id, tiene_foto,
     lista (nombre de su lista de comprobación o None), a_medias ((hechos, total) o None), borrador (True si es un
-    trabajo empezado en el móvil; los borradores van primero), maquina_id y maquina (su ruta, «Padre > Hija», o "")."""
+    trabajo empezado en el móvil), maquina_id y maquina (su ruta, «Padre > Hija», o ""), estado, espera_motivo,
+    estado_desde, fecha_limite y vencido. [estado]: None (todos), uno de ordenes.ESTADOS o «vencidos».
+    Orden: borradores, vencidos y prioridad."""
+    if estado and estado != ordenes.VENCIDOS and estado not in ordenes.ESTADOS:
+        raise ValueError("estado_no_valido")
     filas = db.obtener_pendientes(sede=sede)
     if usuario is not None:
         filas = visibles(filas, usuario)
     if asignado != TODOS:
         filas = [f for f in filas if f[3] == asignado]
     borradores = ids_con_borrador()
-    filas = sorted(filas, key=lambda f: (f[0] not in borradores, _ORDEN.get(f[5], 2)))   # borradores primero
+    con = sedes._conn()
+    try:
+        orden = ordenes.datos_pendientes(con)
+    finally:
+        con.close()
+    sin_datos = {"estado": "sin_empezar", "espera_motivo": None, "estado_desde": None, "fecha_limite": None}
+    vencidos = {i for i, d in orden.items() if ordenes.vencido(d["fecha_limite"])}
+    if estado == ordenes.VENCIDOS:
+        filas = [f for f in filas if f[0] in vencidos]
+    elif estado:
+        filas = [f for f in filas if orden.get(f[0], sin_datos)["estado"] == estado]
+    filas = sorted(filas, key=lambda f: (f[0] not in borradores, f[0] not in vencidos, _ORDEN.get(f[5], 2)))
     con_lista = checklists.checklists_de("pendiente")
     a_medias = checklists.resumen_borradores("pendiente")
     plantillas = {pl["id"]: pl["nombre"] for pl in checklists.listar_plantillas()}
@@ -101,24 +117,66 @@ def lista(db, sede=None, asignado=TODOS, carpeta_fotos=None, usuario=None):
                           "especialidad_id": especialidad_id, "tiene_foto": hay_foto(desc, carpeta_fotos),
                           "lista": nombre_lista, "a_medias": a_medias.get(pid) if nombre_lista else None,
                           "borrador": pid in borradores, "maquina_id": con_maquina.get(pid),
-                          "maquina": rutas.get(con_maquina.get(pid), "")})
+                          "maquina": rutas.get(con_maquina.get(pid), ""), "vencido": pid in vencidos,
+                          **orden.get(pid, sin_datos)})
     return resultado
 
 
 def avisados_por(db, usuario):
     """Los pendientes que ha avisado [usuario] y siguen sin hacer (lo único que ve un operario), los más nuevos
-    primero: dicts con id, titulo, detalles (sin marcas), prioridad y especialidad (nombre o "")."""
+    primero: dicts con id, titulo, detalles (sin marcas), prioridad, especialidad (nombre o "") y estado."""
     if not usuario:
         return []
     especialidades = {e["id"]: e["nombre"] for e in usuarios.listar_especialidades()}
     con = db.conectar()
     try:
-        filas = con.execute("SELECT id, titulo, detalles, COALESCE(prioridad, 'Media'), especialidad_id FROM pendientes "
+        filas = con.execute("SELECT id, titulo, detalles, COALESCE(prioridad, 'Media'), especialidad_id, estado FROM pendientes "
                             "WHERE creado_por = ? ORDER BY id DESC", (usuario["id"],)).fetchall()
     finally:
         con.close()
     return [{"id": f[0], "titulo": f[1] or "", "detalles": detalles_visibles(f[2]), "prioridad": f[3],
-             "especialidad": especialidades.get(f[4], "")} for f in filas]
+             "especialidad": especialidades.get(f[4], ""), "estado": ordenes.estado_valido(f[5])} for f in filas]
+
+
+# Estados y motivos fijos (nucleo/ordenes.py) -> clave de su texto
+CLAVES_ESTADO = {"sin_empezar": "estado_sin_empezar", "en_curso": "estado_en_curso", "en_espera": "estado_en_espera"}
+CLAVES_MOTIVO = {m: f"motivo_espera_{m}" for m in ordenes.MOTIVOS}
+_ICONOS_ESTADO = {"en_curso": "▶️", "en_espera": "⏸️"}
+
+
+def texto_motivo(motivo):
+    """El motivo de espera tal como se enseña: el fijo, en el idioma activo; el propio, tal cual."""
+    if motivo in CLAVES_MOTIVO:
+        return idiomas.t(CLAVES_MOTIVO[motivo])
+    return (motivo or "").removeprefix(ordenes.PREFIJO_PROPIO)
+
+
+def opciones_motivo(actuales=()):
+    """[(valor, texto)] del desplegable «Motivo de espera»: los fijos, los propios de la empresa y los [actuales] que
+    ya se hayan quitado de la lista (para no perderlos)."""
+    valores = list(ordenes.MOTIVOS) + [ordenes.PREFIJO_PROPIO + x for x in ordenes.motivos_propios()]
+    valores += [m for m in dict.fromkeys(actuales) if m and m not in valores]
+    return [(v, texto_motivo(v)) for v in valores]
+
+
+def texto_estado(fila, con_motivo=True):
+    """«▶️ En curso» o «⏸️ En espera · Esperando repuesto»; "" si está sin empezar."""
+    estado = fila.get("estado")
+    if estado not in _ICONOS_ESTADO:
+        return ""
+    linea = f"{_ICONOS_ESTADO[estado]} {idiomas.t(CLAVES_ESTADO[estado])}"
+    if con_motivo and estado == "en_espera" and fila.get("espera_motivo"):
+        linea += f" · {texto_motivo(fila['espera_motivo'])}"
+    return linea
+
+
+def texto_limite(fila):
+    """«📅 Fecha límite: …» o «⏰ Vencido: …»; "" sin fecha límite."""
+    fecha = fila.get("fecha_limite")
+    if not fecha:
+        return ""
+    clave = "ord_linea_vencido" if fila.get("vencido") else "ord_linea_limite"
+    return idiomas.t(clave).format(fecha=idiomas.formato_fecha_localizada(fecha))
 
 
 def texto(fila):
@@ -133,6 +191,9 @@ def texto(fila):
         linea += f"\n   ↳ {fila['detalles']}"
     if fila["tiene_foto"]:
         linea += "  (📸 Foto)"
+    for extra in (texto_estado(fila), texto_limite(fila)):
+        if extra:
+            linea += f"\n   {extra}"
     if fila.get("maquina"):
         linea += f"\n   🛠️ {fila['maquina']}"
     if fila["asignado_nombre"]:
@@ -256,11 +317,14 @@ def normalizar_borrador(datos):
     return resultado
 
 
-def guardar_borrador(pendiente_id, datos):
+def guardar_borrador(pendiente_id, datos, momento=None):
     """Guarda en el pendiente los datos del trabajo empezado (ver normalizar_borrador), añadiendo a cada
     material su uuid (el mismo en el PC y en la nube) para encontrarlo aunque su id local sea otro. Los
     materiales NO se descuentan del stock: eso solo ocurre al completar. [datos] None o vacío: no toca nada.
-    Devuelve True si guardó algo."""
+    Devuelve True si guardó algo.
+    Un pendiente sin empezar pasa a «en_curso». Con [momento] (cuándo se guardó en el móvil) solo si no es anterior al
+    del último cambio de estado, y ese es el momento que queda; sin él (apps ya publicadas) no se toca estado_desde,
+    para que gane cualquier cambio posterior de su cola."""
     limpio = normalizar_borrador(datos)
     if limpio is None:
         return False
@@ -279,8 +343,21 @@ def guardar_borrador(pendiente_id, datos):
         con_alma.close()
     con = sedes._conn()
     try:
+        con.execute("BEGIN IMMEDIATE")
         cur = con.execute("UPDATE pendientes SET borrador = ? WHERE id = ?",
                           (json.dumps(limpio, ensure_ascii=False), pendiente_id))
+        f = con.execute("SELECT estado, estado_desde FROM pendientes WHERE id = ?", (pendiente_id,)).fetchone()
+        if f and ordenes.estado_valido(f[0]) == "sin_empezar":
+            desde = f[1]
+            if momento:
+                cuando, anterior = ordenes.momento_efectivo(momento), ordenes.interpretar_momento(desde)
+                empieza = anterior is None or ordenes.interpretar_momento(cuando) >= anterior
+                desde = cuando
+            else:
+                empieza = True
+            if empieza:
+                con.execute("UPDATE pendientes SET estado = 'en_curso', espera_motivo = NULL, estado_desde = ? "
+                            "WHERE id = ?", (desde, pendiente_id))
         con.commit()
         return cur.rowcount > 0
     finally:
@@ -377,16 +454,39 @@ def maquina_de(pendiente_id):
     return f[0] if f else None
 
 
+def _fecha_limite_de(pendiente_id):
+    con = sedes._conn()
+    try:
+        f = con.execute("SELECT fecha_limite FROM pendientes WHERE id = ?", (pendiente_id,)).fetchone()
+    finally:
+        con.close()
+    return f[0] if f else None
+
+
+def _uuid_de(pendiente_id):
+    """El uuid del pendiente, o None si la base no está preparada para sincronizar."""
+    con = sedes._conn()
+    try:
+        if "uuid" not in {c[1] for c in con.execute("PRAGMA table_info(pendientes)")}:
+            return None
+        f = con.execute("SELECT uuid FROM pendientes WHERE id = ?", (pendiente_id,)).fetchone()
+    finally:
+        con.close()
+    return f[0] if f else None
+
+
 # ---------------------------------------------------------------- escribir
 
 def crear(db, usuario, titulo, detalles, asignado_id=None, prioridad="Media", especialidad_id=None,
-          checklist_id=None, sede=None, fotos=(), maquina_id=None, conservar_ref=False):
+          checklist_id=None, sede=None, fotos=(), maquina_id=None, conservar_ref=False, fecha_limite=PROPUESTA):
     """Da de alta un pendiente y devuelve su id. [conservar_ref]: deja la marca [REF:...] del texto (la API del móvil,
     que la usa para no duplicar); el resto de marcas de foto que el usuario no ve se quitan siempre. [sede]: la elegida en el selector (id, lista o None); el
     pendiente va a esa sede o, con varias, a la principal si el usuario la ve (como en el PC). Se apunta quién
     lo avisa. Un operario solo avisa: no asigna técnico ni lista de comprobación (los pone después un admin). Un
     usuario solo de almacén no puede crear pendientes (ValueError «sin_permiso»). [maquina_id]: su máquina (debe
-    existir y ser de una sede que el usuario ve, si no «maquina_no_existe»); el pendiente pasa a la sede de la máquina."""
+    existir y ser de una sede que el usuario ve, si no «maquina_no_existe»); el pendiente pasa a la sede de la máquina.
+    [fecha_limite]: PROPUESTA (la de su prioridad, si hay plazos), None (sin fecha) o AAAA-MM-DD; la de un operario es
+    siempre la propuesta."""
     titulo = _fotos.limpiar_marcas(db, usuario, titulo, conservar_ref).strip()
     if not titulo:
         raise ValueError("titulo_obligatorio")
@@ -394,9 +494,12 @@ def crear(db, usuario, titulo, detalles, asignado_id=None, prioridad="Media", es
         raise ValueError("sin_permiso")            # p. ej. un usuario solo de almacén: solo usa el almacén
     if usuarios.es_operario(usuario):
         asignado_id, checklist_id, maquina_id = None, None, None     # los pone después un admin
+        fecha_limite = PROPUESTA
     asignado_id, asignado_nombre = _usuario_asignable(asignado_id)
     prioridad, especialidad_id = _prioridad(prioridad), _especialidad(especialidad_id)
     checklist_id = _lista(checklist_id)
+    fecha_limite = ordenes.fecha_propuesta(prioridad) if fecha_limite is PROPUESTA \
+        else ordenes.fecha_limite_valida(fecha_limite)
     permitidas = sedes.permitidas(usuario)
     if isinstance(sede, int) and permitidas is not None and sede not in permitidas:
         raise ValueError("sede_no_permitida")
@@ -416,7 +519,8 @@ def crear(db, usuario, titulo, detalles, asignado_id=None, prioridad="Media", es
                                                  refs=_fotos.refs_en(detalles) if conservar_ref else ())
     nuevo = db.agregar_pendiente(titulo, detalles, asignado_id, asignado_nombre, prioridad,
                                  especialidad_id, sede_id=sede_nuevo,
-                                 creado_por=usuario["id"] if usuario else None, maquina_id=maquina_id)
+                                 creado_por=usuario["id"] if usuario else None, maquina_id=maquina_id,
+                                 fecha_limite=fecha_limite)
     if not nuevo:
         raise ValueError("no_guardado")
     if checklist_id:
@@ -447,12 +551,13 @@ def descripcion_editada(original, detalles, foto=MANTENER, fotos=MANTENER, carpe
 
 def editar(db, usuario, pendiente_id, titulo, detalles, prioridad="Media", asignado_id=MANTENER,
            especialidad_id=MANTENER, checklist_id=MANTENER, sede_id=None, foto=MANTENER, fotos=MANTENER,
-           carpeta_fotos=None, maquina_id=MANTENER, en_papelera=None):
+           carpeta_fotos=None, maquina_id=MANTENER, en_papelera=None, fecha_limite=MANTENER):
     """Guarda los cambios de un pendiente. Las fotos que se quitan van a la papelera; sus ids se añaden a la lista
     [en_papelera]. [maquina_id]: MANTENER no la toca, None la quita y un id la pone (debe
     existir y ser de una sede que el usuario ve; si cambia, el pendiente pasa a la sede de la máquina y eso
     prevalece sobre [sede_id]; si no cambia pero [sede_id] manda el pendiente a otra sede, la máquina se quita). La asignación y la especialidad de un pendiente que ya existe solo
-    las cambia un administrador (un técnico las fija al crearlo). [sede_id]: la sede nueva (None = no cambia)."""
+    las cambia un administrador (un técnico las fija al crearlo). [sede_id]: la sede nueva (None = no cambia).
+    [fecha_limite]: solo la cambia un administrador (de otro se ignora); None o vacía la quita."""
     fila = _accesibles(db, usuario, [pendiente_id])[0]
     titulo = _fotos.limpiar_marcas(db, usuario, titulo).strip()
     detalles = _fotos.limpiar_marcas(db, usuario, detalles)
@@ -488,6 +593,8 @@ def editar(db, usuario, pendiente_id, titulo, detalles, prioridad="Media", asign
                                                     refs=_fotos.refs_en(fila[2]))
     titulo = _fotos.guardar_descripcion_segura(db, usuario, titulo)
     extra = {"maquina_id": maquina_id} if maquina_id is not MANTENER else {}
+    if admin and fecha_limite is not MANTENER:
+        extra["fecha_limite"] = ordenes.fecha_limite_valida(fecha_limite)
     fotos_quitadas = papelera.apuntar_fotos(usuario, "pendiente", pendiente_id, fila[2] or "", descripcion)
     if not db.actualizar_pendiente(pendiente_id, titulo, descripcion, prioridad, especialidad_id, **extra):
         for pid in fotos_quitadas:
@@ -781,7 +888,8 @@ def completar(db, usuario, pendiente_id, fecha, tags="", repuestos=(), minutos=N
         usuario_id = usuario["id"] if usuario else usuarios.id_actual()
         usuario_nombre = usuario["nombre"] if usuario else usuarios.nombre_actual()
     tarea_id = db.agregar_tarea(fecha, descripcion, tags or "", usuario_id, usuario_nombre,
-                                sede_id=sede_trabajo, maquina_id=maquina_id,
+                                sede_id=sede_trabajo, maquina_id=maquina_id, fecha_limite=_fecha_limite_de(pendiente_id),
+                                pendiente_uuid=_uuid_de(pendiente_id),
                                 firma=firma, firma_nombre=firma_nombre, firma_motivo=firma_motivo, sin_autor=sin_autor)
     if not tarea_id:
         raise ValueError("no_guardado")

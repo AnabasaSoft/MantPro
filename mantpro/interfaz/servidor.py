@@ -49,7 +49,7 @@ from ..nucleo import subidas_temporales
 from ..nucleo import nube
 from ..nucleo import cifrado_ficheros
 from ..nucleo import trabajos as trabajos_nucleo
-from ..nucleo import contratas, criticidad
+from ..nucleo import contratas, criticidad, ordenes
 
 PUERTO_POR_DEFECTO = 5000
 # Cada cuánto, como mucho, pide el PC los anuncios a MantPro Cloud cuando un móvil sincroniza (GET /api/anuncios)
@@ -342,6 +342,7 @@ class ServidorSincronizacion(QThread):
                 "/api/agregar_pendiente": ["pendientes"],
                 "/api/editar_pendiente": ["pendientes"],
                 "/api/eliminar_pendiente": ["pendientes"],
+                "/api/estado_pendiente": ["pendientes"],
                 "/api/completar_aviso": ["avisos", "historial"],
                 "/api/descompletar_aviso": ["avisos", "historial"],
             }.get(ruta, [])
@@ -601,7 +602,10 @@ class ServidorSincronizacion(QThread):
             except BaseException:
                 operaciones_movil.soltar(self.db_path, u["id"], op)
                 raise
-            if resp.status_code >= 500 or resp.is_streamed:
+            # Un pendiente que aún no ha llegado tampoco se memoriza: el reintento, con la misma operación, debe aplicarse
+            sin_llegar = resp.status_code == 404 and resp.is_json \
+                and (resp.get_json() or {}).get("error") == "pendiente_no_llegado"
+            if resp.status_code >= 500 or resp.is_streamed or sin_llegar:
                 operaciones_movil.soltar(self.db_path, u["id"], op)     # no se aplicó: el reintento debe aplicarla
             else:
                 operaciones_movil.terminar(self.db_path, u["id"], op, resp.status_code, resp.get_data(), resp.content_type)
@@ -672,6 +676,13 @@ class ServidorSincronizacion(QThread):
         def _almacenes_permitidos():
             return {a["id"] for a in almacenes.listar(sedes.permitidas(g.usuario_mantpro))}
 
+        def _existe_pendiente(id_p):
+            conn = self._conn()
+            try:
+                return conn.execute("SELECT 1 FROM pendientes WHERE id=?", (id_p,)).fetchone() is not None
+            finally:
+                conn.close()
+
         def requiere_sede(tabla, campo="id"):
             """El registro [tabla].[campo] (de la URL o del formulario) tiene que ser de una sede
             del técnico. Para «materiales», de un almacén que ve."""
@@ -687,6 +698,8 @@ class ServidorSincronizacion(QThread):
                         if not id_canonico(valor):              # «17.0»: no saltarse la comprobación
                             return _sede_no_permitida()
                         registro_id = int(valor) if valor else None
+                        if registro_id is not None and tabla == "pendientes" and not _existe_pendiente(registro_id):
+                            registro_id = None      # completado o borrado: la ruta lo dice (404), no «otra sede»
                         if registro_id is not None:
                             if tabla == "materiales":
                                 m = almacen.obtener_material(registro_id)
@@ -716,6 +729,66 @@ class ServidorSincronizacion(QThread):
             if texto is None:
                 return None
             return fotos_nucleo.guardar_descripcion_segura(self._lector, g.usuario_mantpro, texto, extra=extra, refs=refs)
+
+        def _codigo_sin_pendiente(ref):
+            """Qué le pasó al pendiente de la referencia [ref] que no está: «pendiente_no_existe» si está en el
+            historial (se completó) o en la papelera (se borró); si no se puede saber, «pendiente_no_llegado»."""
+            patron = _like_ref(ref)
+            conn = self._conn()
+            try:
+                hecho = conn.execute("SELECT 1 FROM tareas WHERE descripcion LIKE ? ESCAPE '\\'", (patron,)).fetchone() \
+                    or conn.execute("SELECT 1 FROM papelera WHERE tipo IN ('pendiente', 'trabajo') AND datos LIKE ? "
+                                    "ESCAPE '\\'", (patron,)).fetchone()
+            finally:
+                conn.close()
+            return "pendiente_no_existe" if hecho else "pendiente_no_llegado"
+
+        def _uuid_borrado(uuid):
+            """True si consta que el pendiente de ese uuid se ha completado o borrado (historial, papelera o marca de
+            borrado sin subir)."""
+            if not re.fullmatch(r"[0-9A-Za-z_-]{1,64}", uuid):
+                return False
+            conn = self._conn()
+            try:
+                if conn.execute("SELECT 1 FROM tareas WHERE pendiente_uuid = ?", (uuid,)).fetchone():
+                    return True
+                if conn.execute("SELECT 1 FROM papelera WHERE (tipo = 'pendiente' AND instr(datos, ?) > 0) "
+                                "OR (tipo = 'trabajo' AND instr(datos, ?) > 0)",
+                                (f'"uuid_original":"{uuid}"', f'"pendiente_uuid":"{uuid}"')).fetchone():
+                    return True
+                if not conn.execute("SELECT 1 FROM sqlite_master WHERE name = 'cambios'").fetchone():
+                    return False
+                return conn.execute("SELECT 1 FROM cambios WHERE tabla = 'pendientes' AND uuid = ? AND op = 'd'",
+                                    (uuid,)).fetchone() is not None
+            finally:
+                conn.close()
+
+        def _uuid_sin_llegar():
+            """True si la petición nombra por uuid un pendiente que aún puede llegar y su app sabe entenderlo. Las ya
+            publicadas solo descartan con «pendiente_no_existe»: sin «entiende_no_llegado» no se les dice otra cosa.
+            /api/estado_pendiente es posterior y siempre distingue."""
+            uuid = (request.form.get('uuid') or '').strip().lower()
+            return bool(uuid) and request.form.get('id') == ids_movil.ID_INEXISTENTE \
+                and (request.path == '/api/estado_pendiente' or request.form.get('entiende_no_llegado') == '1') \
+                and not _uuid_borrado(uuid)
+
+        def _sin_pendiente(mensaje="api_pendiente_ya_no_existe"):
+            """404 de un pendiente que no se encuentra: «pendiente_no_llegado» (el móvil reintenta) si ni su uuid ni
+            su referencia constan aquí; «pendiente_no_existe» si se completó o se borró, o si llega solo el id."""
+            ref = (request.form.get('ref') or '').strip()
+            uuid = (request.form.get('uuid') or '').strip().lower()
+            id_p = request.form.get('id') or ''
+            numero = int(id_p) if id_canonico(id_p) and id_p else 0
+            codigo = "pendiente_no_existe"
+            if numero <= 0 and re.fullmatch(r"[0-9A-Za-z_-]{1,40}", ref):
+                codigo, mensaje = _codigo_sin_pendiente(ref), "api_pendiente_ya_no_existe"
+                if uuid and _uuid_borrado(uuid):
+                    codigo = "pendiente_no_existe"
+            elif _uuid_sin_llegar():
+                codigo = "pendiente_no_llegado"
+            if codigo == "pendiente_no_llegado":
+                mensaje = "api_pendiente_no_llegado"
+            return jsonify({"status": "error", "error": codigo, "message": idiomas.t(mensaje)}), 404
 
         def resuelve_ref_pendiente(estricto=False):
             """Un pendiente creado SIN conexión en el móvil tiene un id temporal (<= 0) hasta que se sincroniza;
@@ -747,8 +820,26 @@ class ServidorSincronizacion(QThread):
                             form = MultiDict(request.form)
                             form.setlist('id', [str(fila[0])])
                             request.form = ImmutableMultiDict(form)
-                        elif estricto:
-                            return jsonify({"status": "error", "message": idiomas.t("api_pendiente_no_llegado")}), 404
+                        else:
+                            # Entre los demás, solo si hay exactamente uno que este usuario puede ver (y de su sede)
+                            conn = self._conn()
+                            try:
+                                otros = conn.execute("SELECT 1 FROM pendientes WHERE detalles LIKE ? ESCAPE '\\'",
+                                                     (_like_ref(ref),)).fetchone()
+                                visibles = [f[0] for f in conn.execute(
+                                    "SELECT id, asignado_a, especialidad_id FROM pendientes WHERE detalles LIKE ? ESCAPE '\\' "
+                                    "AND " + sedes.condicion(sedes.permitidas(g.usuario_mantpro)), (_like_ref(ref),))
+                                    if usuarios.asignacion_visible(g.usuario_mantpro, f[1], f[2])]
+                            finally:
+                                conn.close()
+                            if len(visibles) == 1:
+                                form = MultiDict(request.form)
+                                form.setlist('id', [str(visibles[0])])
+                                request.form = ImmutableMultiDict(form)
+                            elif otros:                # está, pero no lo puede ver (o hay varios): sin ningún dato
+                                return _pendiente_de_otro()
+                            elif estricto:
+                                return _sin_pendiente()
                     return func(*args, **kwargs)
                 return envoltorio
             return decorador
@@ -1204,6 +1295,7 @@ class ServidorSincronizacion(QThread):
                 sede_de_pendiente = dict(c.execute("SELECT id, sede_id FROM pendientes").fetchall())
                 filtro = _filtro_sede()
                 filas = [r for r in filas if sedes.de_la_sede(sede_de_pendiente.get(r[0]), filtro)]
+                orden = ordenes.datos_pendientes(conn)
                 conn.close()
                 especialidades_por_id = {e['id']: e['nombre'] for e in usuarios.listar_especialidades()}
                 con_lista = checklists.checklists_de("pendiente")
@@ -1213,7 +1305,7 @@ class ServidorSincronizacion(QThread):
                           "especialidad_id": r[6], "especialidad": especialidades_por_id.get(r[6]),
                           "checklist_id": con_lista.get(r[0]),
                           "maquina_id": r[7], "borrador": con_borrador.get(r[0]),
-                          "sede_id": sedes.efectiva(sede_de_pendiente.get(r[0]))} for r in filas]
+                          "sede_id": sedes.efectiva(sede_de_pendiente.get(r[0])), **orden.get(r[0], {})} for r in filas]
                 return jsonify(datos)
             except Exception: return _error_interno("error")
 
@@ -1235,16 +1327,33 @@ class ServidorSincronizacion(QThread):
                     asignados = conn.execute(consulta.format(extra="asignado_a = ?"), (*parametros, u['id'])).fetchall()
                     urgentes = conn.execute(consulta.format(extra="COALESCE(prioridad,'Media') IN ('Alta','Crítica')"),
                                             parametros).fetchall()
+                    # Vencidos: los asignados al usuario o, si es administrador, todos los que ve
+                    con_fecha = conn.execute(
+                        consulta.format(extra="1" if usuarios.es_admin(u) else "asignado_a = ?"),
+                        parametros if usuarios.es_admin(u) else (*parametros, u['id'])).fetchall()
+                    orden = ordenes.datos_pendientes(conn)
                 finally:
                     conn.close()
                 filtro = _filtro_sede()
+                vencidos = [f for f in con_fecha if ordenes.vencido(orden.get(f[0], {}).get("fecha_limite"))]
                 ids = {f[0] for f in asignados} | {f[0] for f in urgentes}
                 borradores = pendientes_nucleo.borradores_de(ids)
 
-                def _lista(filas):
+                def _lista(filas, excluidos=borradores):
                     return [{"id": f[0], "titulo": f[1], "prioridad": f[2], "maquina": f[4]} for f in filas
-                            if f[0] not in borradores and sedes.de_la_sede(f[3], filtro)]
-                return jsonify({"asignados": _lista(asignados), "urgentes": _lista(urgentes)})
+                            if f[0] not in excluidos and sedes.de_la_sede(f[3], filtro)]
+                # un trabajo empezado también vence: los borradores no se quitan de «vencidos»
+                return jsonify({"asignados": _lista(asignados), "urgentes": _lista(urgentes),
+                                "vencidos": _lista(vencidos, ())})
+            except Exception:
+                return _error_interno("error")
+
+        @self.app.route('/api/ordenes/ajustes', methods=['GET'])
+        @requiere_token
+        def api_ordenes_ajustes():
+            # Motivos de espera propios y plazos por prioridad, para que la app los guarde y trabaje sin conexión
+            try:
+                return jsonify({"motivos": ordenes.motivos_propios(), "plazos": ordenes.plazos()})
             except Exception:
                 return _error_interno("error")
 
@@ -1354,6 +1463,9 @@ class ServidorSincronizacion(QThread):
                 # completa. Se mira antes de guardar fotos y firma
                 if not _pendiente_es_suyo(id_pend):
                     return _pendiente_de_otro()
+                # Sin pendiente no se guarda ningún fichero
+                if not (id_pend and id_canonico(id_pend) and _existe_pendiente(int(id_pend))):
+                    return _sin_pendiente("api_pendiente_no_existe")
 
                 filename, _ = self._procesar_foto(request, 'foto')
                 filename_d, _ = self._procesar_foto(request, 'foto_despues')
@@ -1407,6 +1519,8 @@ class ServidorSincronizacion(QThread):
                     # El pendiente no existe (id inválido, ya completado o aún no sincronizado desde el móvil)
                     # o no es de una sede del técnico: no se crea nada en el historial, para no duplicar.
                     print(f"completar_pendiente rechazado: {e}")
+                    if not (id_pend and id_canonico(id_pend) and _existe_pendiente(int(id_pend))):
+                        return _sin_pendiente("api_pendiente_no_existe")
                     return jsonify({"status": "error", "message": idiomas.t("api_pendiente_no_existe")}), 404
                 if sin_autor:
                     _auditar_autor_generico(titulo, tarea_nueva)
@@ -1459,10 +1573,19 @@ class ServidorSincronizacion(QThread):
                 if ref:
                     conn = self._conn()
                     repetido = conn.execute(
-                        "SELECT 1 FROM pendientes WHERE (asignado_a = ? OR creado_por = ?) AND detalles LIKE ? ESCAPE '\\'",
+                        "SELECT id FROM pendientes WHERE (asignado_a = ? OR creado_por = ?) AND detalles LIKE ? ESCAPE '\\'",
                         (g.usuario_mantpro['id'], g.usuario_mantpro['id'], _like_ref(ref.group(1)))).fetchone()
                     conn.close()
                     if repetido:
+                        # El reenvío puede traer el estado que se le puso después sin conexión
+                        if request.form.get('estado') and not usuarios.es_operario(g.usuario_mantpro):
+                            try:
+                                if ordenes.cambiar_estado(self._lector, g.usuario_mantpro, repetido[0],
+                                                          request.form.get('estado'), request.form.get('motivo'),
+                                                          request.form.get('momento'), estricto=False):
+                                    self.pendiente_actualizado.emit()
+                            except ValueError:
+                                pass            # reasignado o estado no válido: la cola no se atasca
                         return jsonify({"status": "ok", "duplicado": True})
                 filename, ruta_foto = self._procesar_foto(request, 'foto')
                 filename_d, _ = self._procesar_foto(request, 'foto_despues')
@@ -1489,16 +1612,31 @@ class ServidorSincronizacion(QThread):
                 if _maquina_de_otra_sede(maquina_id):
                     conn.close()
                     return _sede_no_permitida()
+                # Fecha límite y estado (un pendiente creado sin conexión y ya empezado). Sin el campo (apps
+                # antiguas), con uno no válido o de un operario: la fecha propuesta y sin empezar; vacía: sin fecha.
+                limite, estado, motivo, desde = ordenes.fecha_propuesta(prioridad), 'sin_empezar', None, None
+                if not operario:
+                    if 'fecha_limite' in request.form:
+                        try:
+                            limite = ordenes.fecha_limite_valida(request.form.get('fecha_limite'))
+                        except ValueError:
+                            pass
+                    estado = ordenes.estado_valido(request.form.get('estado'))
+                    if estado != 'sin_empezar':
+                        desde = ordenes.momento_efectivo(request.form.get('momento'))
+                    if estado == 'en_espera':
+                        motivo = ordenes.motivo_guardable(request.form.get('motivo'))
                 c.execute('INSERT INTO pendientes (titulo, detalles, asignado_a, asignado_nombre, prioridad, especialidad_id, sede_id, '
-                          'creado_por, maquina_id) VALUES (?,?,?,?,?,?,?,?,?)',
+                          'creado_por, maquina_id, fecha_limite, estado, espera_motivo, estado_desde) '
+                          'VALUES (?,?,?,?,?,?,?,?,?,?,?,?,?)',
                           (titulo, detalles, None if operario else usuario['id'], None if operario else usuario['nombre'],
-                           prioridad, especialidad_id, sede_alta, usuario['id'], maquina_id))
+                           prioridad, especialidad_id, sede_alta, usuario['id'], maquina_id, limite, estado, motivo, desde))
                 nuevo_id = c.lastrowid
                 conn.commit()
                 conn.close()
                 # Trabajo empezado en el móvil (borrador): un operario solo avisa, no lo guarda
                 if not operario and (request.form.get('borrador') or '').strip():
-                    pendientes_nucleo.guardar_borrador(nuevo_id, request.form.get('borrador'))
+                    pendientes_nucleo.guardar_borrador(nuevo_id, request.form.get('borrador'), request.form.get('momento'))
                 usuarios.auditar("pendientes", "crear", titulo,
                                  cambios=usuarios.diferencias({}, foto_pendiente(self._lector, nuevo_id), ETIQ_PENDIENTE))
 
@@ -1704,8 +1842,7 @@ class ServidorSincronizacion(QThread):
                     # Ya se completó o se borró (p. ej. la edición esperaba en el móvil por ser demasiado grande
                     # para la nube): antes daba 200 sin guardar nada y el texto se perdía sin aviso. Con este
                     # código el móvil la quita de su cola y le enseña al técnico lo que no se ha guardado.
-                    return jsonify({"status": "error", "error": "pendiente_no_existe",
-                                    "message": idiomas.t("api_pendiente_ya_no_existe")}), 404
+                    return _sin_pendiente()
                 titulo = pendientes_nucleo.recortar_texto(_sin_marcas(request.form.get('titulo')),
                                                           pendientes_nucleo.MAX_TITULO)
                 detalles = pendientes_nucleo.recortar_texto(_sin_marcas(request.form.get('detalles')),
@@ -1757,12 +1894,21 @@ class ServidorSincronizacion(QThread):
                     c.execute('UPDATE pendientes SET maquina_id=? WHERE id=?', (maquina_id, id_p))
                 elif maquina_raw is not None and not maquina_raw.strip():
                     c.execute('UPDATE pendientes SET maquina_id=NULL WHERE id=?', (id_p,))
+                # Fecha límite: solo la cambia un administrador (de otro se ignora). Sin el campo o con una no
+                # válida no se toca; vacía la quita.
+                if 'fecha_limite' in request.form and usuarios.es_admin(g.usuario_mantpro):
+                    try:
+                        limite = ordenes.fecha_limite_valida(request.form.get('fecha_limite'))
+                        c.execute('UPDATE pendientes SET fecha_limite=? WHERE id=?', (limite, id_p))
+                    except ValueError:
+                        pass
                 conn.commit()
                 en_papelera = []          # guardado: ya no hay que deshacer nada
                 conn.close()
                 # Datos del trabajo empezado (materiales, tiempo...): el borrador nuevo sustituye al anterior
                 if (request.form.get('borrador') or '').strip() \
-                        and pendientes_nucleo.guardar_borrador(id_p, request.form.get('borrador')):
+                        and pendientes_nucleo.guardar_borrador(id_p, request.form.get('borrador'),
+                                                              request.form.get('momento')):
                     # Al dejarlo en borrador, un pendiente sin asignar pasa a quien lo empezó (uno ya asignado, no)
                     con_asig = self._conn()
                     try:
@@ -1778,6 +1924,40 @@ class ServidorSincronizacion(QThread):
                 return jsonify({"status": "ok"})
             except Exception:
                 self._descartar_fotos(en_papelera, conn)
+                return _error_interno()
+
+        @self.app.route('/api/estado_pendiente', methods=['POST'])
+        @requiere_token
+        @resuelve_ref_pendiente(estricto=True)
+        @requiere_sede("pendientes")
+        @requiere_tecnico
+        def api_estado_pendiente():
+            try:
+                id_p = request.form.get('id')
+                if not _pendiente_es_suyo(id_p):
+                    return _pendiente_de_otro()
+
+                if not id_p or not id_canonico(id_p):
+                    return _sin_pendiente()
+                try:
+                    # la cola de un móvil: el motivo nunca se rechaza y gana el cambio más reciente
+                    aplicado = ordenes.cambiar_estado(self._lector, g.usuario_mantpro, int(id_p),
+                                                      request.form.get('estado'), request.form.get('motivo'),
+                                                      request.form.get('momento'), estricto=False)
+                except ValueError as e:
+                    if str(e) == "estado_no_valido":
+                        return jsonify({"status": "error", "error": "estado_no_valido",
+                                        "message": idiomas.t("api_datos_no_validos")}), 400
+                    if str(e) == "pendiente_de_otro":
+                        return _pendiente_de_otro()
+                    if str(e) == "no_encontrado":
+                        return _sin_pendiente()
+                    raise
+                if not aplicado:
+                    return jsonify({"status": "ok", "ignorado": True})
+                self.pendiente_actualizado.emit()
+                return jsonify({"status": "ok"})
+            except Exception:
                 return _error_interno()
 
         @self.app.route('/api/eliminar_pendiente', methods=['POST'])
@@ -1797,6 +1977,8 @@ class ServidorSincronizacion(QThread):
                     existe = id_p is not None and conn.execute("SELECT 1 FROM pendientes WHERE id=?", (id_p,)).fetchone()
                 finally:
                     conn.close()
+                if not existe and _uuid_sin_llegar():
+                    return _sin_pendiente()
                 if existe:           # ya borrado (un reintento de la cola del móvil): sigue siendo «ok», como antes
                     if not _pendiente_es_suyo(id_p):      # de otro técnico (p. ej. reasignado con el móvil sin conexión)
                         return _pendiente_de_otro()

@@ -986,7 +986,8 @@ def _nombre_de(cons, tabla, id_):
 
 
 def _elemento_pendiente(cons, fila):
-    from . import pendientes
+    from . import ordenes, pendientes
+    estado = ordenes.estado_valido(fila.get("estado"))
     ref = {c: _id_de(cons, d, fila.get(c)) for c, d in sincronizacion.TABLAS["mant"]["pendientes"]["refs"].items()}
     return {"titulo": fila.get("titulo"), "detalles": fila.get("detalles") or "",
             "asignado_a": ref["asignado_a"], "asignado": fila.get("asignado_nombre") or "",
@@ -994,7 +995,9 @@ def _elemento_pendiente(cons, fila):
             "especialidad": _nombre_de(cons, "especialidades", ref["especialidad_id"]),
             "checklist_id": ref["checklist_id"], "maquina_id": ref["maquina_id"],
             "borrador": pendientes.resolver_borrador(fila.get("borrador")) if fila.get("borrador") else None,
-            "sede_id": sedes.efectiva(ref["sede_id"])}
+            "sede_id": sedes.efectiva(ref["sede_id"]), "estado": estado,
+            "espera_motivo": fila.get("espera_motivo") if estado == "en_espera" else None,
+            "estado_desde": fila.get("estado_desde"), "fecha_limite": fila.get("fecha_limite")}
 
 
 def _elemento_trabajo(cons, datos):

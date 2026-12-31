@@ -88,6 +88,8 @@ _CAMPOS = {
     "Fecha": "aud_f_fecha", "Descripción": "aud_f_descripcion", "Etiquetas": "aud_f_etiquetas",
     "Realizado por": "aud_f_realizado_por", "Máquina": "aud_f_maquina", "Horas de paro": "aud_f_horas_paro",
     "Título": "aud_f_titulo", "Detalles": "aud_f_detalles", "Asignado a": "aud_f_asignado",
+    "Estado": "ord_campo_estado", "Motivo de espera": "ord_campo_motivo", "Fecha límite": "ord_campo_limite",
+    "Motivos de espera": "aud_f_motivos_espera", "Plazos por prioridad": "aud_f_plazos_prioridad",
     "Prioridad": "aud_f_prioridad", "Especialidad": "aud_f_especialidad", "Fecha de inicio": "aud_f_inicio",
     "Frecuencia": "aud_f_frecuencia", "Días de margen": "aud_f_margen", "Nombre": "aud_f_nombre",
     "Roles": "aud_f_roles", "Activo": "aud_f_activo", "Especialidades": "aud_f_especialidades",
@@ -221,12 +223,31 @@ def texto(valor):
 
 
 # Campos cuyo valor escribe el usuario: no se traduce aunque empiece como un texto fijo («Tipo: …»)
-_CAMPOS_LIBRES = ("Ficha técnica", "Notas", "Adjunto añadido", "Adjunto quitado", "Adjunto renombrado")
+_CAMPOS_LIBRES = ("Ficha técnica", "Notas", "Adjunto añadido", "Adjunto quitado", "Adjunto renombrado",
+                  "Motivos de espera")
+# Campos que guardan una clave (nucleo/ordenes.py): valor guardado -> (clave de traducción, texto si aún no la hay)
+_VALORES_DE_CAMPO = {
+    "Estado": {"sin_empezar": ("estado_sin_empezar", "Sin empezar"), "en_curso": ("estado_en_curso", "En curso"),
+               "en_espera": ("estado_en_espera", "En espera")},
+    "Motivo de espera": {"repuesto": ("motivo_espera_repuesto", "Esperando repuesto"),
+                         "contrata": ("motivo_espera_contrata", "Esperando a la contrata"),
+                         "parada": ("motivo_espera_parada", "Esperando una parada"),
+                         "otro": ("motivo_espera_otro", "Otro motivo")},
+}
 
 
 def valor_cambio(c, clave):
     """El valor «antes» o «despues» ([clave]) del cambio [c], tal como se enseña."""
     valor = c.get(clave, "")
+    fijos = _VALORES_DE_CAMPO.get(c.get("campo"))
+    if fijos is not None:
+        if valor in fijos:
+            return _tt(*fijos[valor])
+        return valor.removeprefix("p:")          # un motivo propio de la empresa, tal cual
+    if c.get("campo") == "Fecha límite" and valor:
+        return idiomas.formato_fecha_localizada(valor)
+    if c.get("campo") == "Plazos por prioridad":          # «Alta: 3, Media: 15»: las prioridades, traducidas
+        return re.sub(r"(Crítica|Alta|Media|Baja)(?=: )", lambda m: _tt("prioridad_" + m[1].lower().replace("í", "i"), m[1]), valor)
     return valor if c.get("campo") in _CAMPOS_LIBRES else texto(valor)
 
 

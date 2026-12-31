@@ -56,6 +56,7 @@ import contextlib
 import json
 import os
 import threading
+import time
 import uuid as _uuid
 
 from . import conexion_bd, nube, papelera, sincro_bajada, sincro_fotos, sincronizacion
@@ -73,12 +74,19 @@ NUBE_CON_DATOS = "nube_con_datos"
 COPIA_FALLIDA = "copia_fallida"
 COPIA_RESTAURADA = "copia_restaurada"
 PAGINA = 500                        # registros por petición al bajar (el servidor admite hasta 500)
+_ESPERAS_429 = (2, 4, 8, 16, 30, 30)    # segundos antes de cada reintento si la nube pide ir más despacio
 _TABLAS_CONOCIDAS = {f"{b}.{t}" for b in sincronizacion.TABLAS for t in sincronizacion.TABLAS[b]}
 # Las tablas que ya se sincronizaban antes de que el estado guardara cuáles se habían encolado (las sesiones
 # de móvil, los móviles, la ficha técnica y los adjuntos se añadieron después): un estado antiguo se da por
 # encolado con estas.
 _TABLAS_ANTERIORES = _TABLAS_CONOCIDAS - {"mant.sesiones", "mant.moviles", "mant.maquina_ficha",
                                           "mant.trabajo_adjuntos", "alma.pedido_adjuntos", "mant.presupuestos", "mant.informes"}
+
+# Lo mismo con las columnas y los ajustes compartidos: un estado que no los recuerda se da por hecho sin estos, que
+# llegaron después de empezar a guardarlos (una versión anterior los descartaba al bajar).
+_COLUMNAS_POSTERIORES = {"mant.pendientes": {"estado", "espera_motivo", "estado_desde", "fecha_limite"},
+                         "mant.tareas": {"fecha_limite", "pendiente_uuid"}}
+_CLAVES_POSTERIORES = {"motivos_espera", "plazos_prioridad"}
 
 # Códigos del servidor que significan «esto no cabe»: si un lote da uno de ellos se parte
 # por la mitad hasta dar con el registro que sobra.
@@ -135,6 +143,157 @@ def _conexiones(carpeta=None):
                 pass
 
 
+# ---------------------------------------------------------------- columnas nuevas
+
+def _columnas_sincronizadas(cons):
+    """{«base.tabla»: columnas que viajan} de las tablas con identidad que existen aquí."""
+    resultado = {}
+    for base, tablas in sincronizacion.TABLAS.items():
+        for tabla, espec in tablas.items():
+            if espec["tipo"] == "clave":
+                continue
+            t = sincronizacion._nombre(tabla)
+            cols = {f[1] for f in cons[base].execute(f"PRAGMA table_info({t})")}
+            if cols:
+                cols -= {"uuid", _columna_pk(cons[base], t)} | set(espec.get("derivadas", ())) \
+                    | set(espec.get("ignorar", ()))
+                resultado[f"{base}.{tabla}"] = sorted(cols)
+    return resultado
+
+
+# Qué columnas y ajustes recuerda cada estado (origen), y cuáles están por volver a bajar. Va en la base y no en el
+# JSON del estado; los ajustes se apuntan como columnas de «config».
+_MEMORIA = ("CREATE TABLE IF NOT EXISTS sync_columnas (origen TEXT NOT NULL, tabla TEXT NOT NULL, columna TEXT NOT NULL, "
+            "por_bajar INTEGER NOT NULL DEFAULT 0, PRIMARY KEY (origen, tabla, columna))")
+_AJUSTES = "config"
+# Por dónde va el relleno de cada origen, y las referencias que dejó sin destino
+_CURSOR = "CREATE TABLE IF NOT EXISTS sync_relleno (origen TEXT PRIMARY KEY, desde INTEGER NOT NULL)"
+_REFS_RELLENO = ("CREATE TABLE IF NOT EXISTS sync_refs_relleno (origen TEXT NOT NULL, base TEXT NOT NULL, tabla TEXT NOT NULL, "
+                 "uuid TEXT NOT NULL, columna TEXT NOT NULL, destino TEXT NOT NULL, uuid_destino TEXT NOT NULL, "
+                 "PRIMARY KEY (origen, base, tabla, uuid, columna))")
+
+
+def _apuntar_columnas_nuevas(cons, e):
+    """Si esta versión sincroniza columnas (o ajustes) que el estado no recuerda, apunta que hay que volver a
+    bajarlas (ver sincro_bajada.rellenar_columnas). Un estado nuevo («al_dia») lo baja ya todo con ellas."""
+    con = cons["mant"]
+    for tabla_local in (_MEMORIA, _CURSOR, _REFS_RELLENO):
+        con.execute(tabla_local)
+    actuales = _columnas_sincronizadas(cons)
+    actuales[_AJUSTES] = sorted(sincronizacion.CONFIG_COMPARTIDA)
+    ya = {}
+    for tabla, columna in con.execute("SELECT tabla, columna FROM sync_columnas WHERE origen = ?", (e["origen"],)):
+        ya.setdefault(tabla, set()).add(columna)
+    primera = not ya
+    if primera:
+        posteriores = {} if e.get("al_dia") else {**_COLUMNAS_POSTERIORES, _AJUSTES: _CLAVES_POSTERIORES}
+        ya = {t: set(c) - posteriores.get(t, set()) for t, c in actuales.items()}
+        con.execute("DELETE FROM sync_columnas WHERE origen <> ?", (e["origen"],))
+        con.executemany("INSERT INTO sync_columnas (origen, tabla, columna) VALUES (?, ?, ?)",
+                        [(e["origen"], t, c) for t, cols in ya.items() for c in cols])
+    for tabla, columnas in actuales.items():
+        # Una tabla nueva entera no se vuelve a bajar: _encolar_tablas_nuevas solo SUBE lo que haya aquí
+        nuevas = set(columnas) - ya.get(tabla, set())
+        if nuevas and tabla in ya:
+            con.execute("DELETE FROM sync_relleno WHERE origen = ?", (e["origen"],))      # el relleno, desde el principio
+        con.executemany("INSERT OR IGNORE INTO sync_columnas (origen, tabla, columna, por_bajar) VALUES (?, ?, ?, ?)",
+                        [(e["origen"], tabla, c, 1 if tabla in ya else 0) for c in nuevas])
+    con.commit()
+
+
+def _sello(e):
+    """Qué ajustes compartidos se conocían al bajar por última vez y hasta dónde se llegó. Una versión anterior de
+    MantPro cambia lo segundo sin tocar lo apuntado, así que se nota que ha sincronizado entre medias; una actualización
+    normal no cambia nada (salvo que traiga ajustes nuevos)."""
+    return [sorted(sincronizacion.CONFIG_COMPARTIDA), e.get("bajado_hasta"), e.get("ultima_bajada")]
+
+
+def _repasar_ajustes(cons, e, carpeta=None):
+    """Si ha sincronizado otra versión del programa desde la última vez (o esta conoce ajustes nuevos), se vuelven a
+    pedir los ajustes que no todas conocen (pudo descartarse un cambio hecho en otro equipo)."""
+    if e.get("sello_ajustes") in (None, _sello(e)):
+        return
+    con = cons["mant"]
+    con.executemany("INSERT OR REPLACE INTO sync_columnas (origen, tabla, columna, por_bajar) VALUES (?, ?, ?, 1)",
+                    [(e["origen"], _AJUSTES, k) for k in _CLAVES_POSTERIORES])
+    con.execute("DELETE FROM sync_relleno WHERE origen = ?", (e["origen"],))
+    con.commit()
+    e["sello_ajustes"] = _sello(e)
+    _guardar_estado(e, carpeta)
+
+
+def _bajar_columnas_nuevas(cons, e, bajar, carpeta=None, copia=None):
+    """Recorre la nube solo para rellenar lo apuntado (no mueve `bajado_hasta`). El cursor se guarda con cada página:
+    si se corta, la próxima vez sigue donde se quedó. Devuelve un código de error o None."""
+    columnas, claves = {}, []
+    con = cons["mant"]
+    origen = e["origen"]
+    for tabla, columna in con.execute("SELECT tabla, columna FROM sync_columnas WHERE origen = ? AND por_bajar = 1",
+                                      (origen,)):
+        if tabla == _AJUSTES:
+            claves.append(columna)
+        else:
+            columnas.setdefault(tabla, []).append(columna)
+    if not columnas and not claves:
+        return None
+    fila = con.execute("SELECT desde FROM sync_relleno WHERE origen = ?", (origen,)).fetchone()
+    desde = fila[0] if fila else 0
+    while True:
+        pagina, err = bajar(desde, PAGINA)
+        if err:
+            return err
+        cambios = pagina["cambios"]
+        if e.get("copia_nube") != _hoy() and any(c.get("tabla") in columnas for c in cambios):
+            if not _hacer_copia(carpeta, copia):
+                return COPIA_FALLIDA
+            e["copia_nube"] = _hoy()
+            _guardar_estado(e, carpeta)
+        if pagina["hay_mas"] and pagina["hasta"] <= desde:
+            return nube.RESPUESTA_NO_VALIDA
+
+        def cierre(con_mant, diferidas, pagina=pagina):
+            # Lo que vuelve a llegar sustituye a lo que esperaba de las mismas columnas
+            con_mant.executemany("DELETE FROM sync_refs_relleno WHERE origen = ? AND base = ? AND tabla = ? AND uuid = ? "
+                                 "AND columna = ?",
+                                 [(origen, *c["tabla"].split(".", 1), c.get("uuid"), x) for c in pagina["cambios"]
+                                  if c.get("tabla") in columnas for x in columnas[c["tabla"]]])
+            con_mant.executemany("INSERT OR REPLACE INTO sync_refs_relleno VALUES (?, ?, ?, ?, ?, ?, ?)",
+                                 [(origen, *d) for d in diferidas])
+            if pagina["hay_mas"]:
+                con_mant.execute("INSERT OR REPLACE INTO sync_relleno (origen, desde) VALUES (?, ?)",
+                                 (origen, pagina["hasta"]))
+            else:
+                con_mant.execute("UPDATE sync_columnas SET por_bajar = 0 WHERE origen = ?", (origen,))
+                con_mant.execute("DELETE FROM sync_relleno WHERE origen = ?", (origen,))
+
+        sincro_bajada.rellenar_columnas(cons, cambios, columnas, claves, cierre)
+        if not pagina["hay_mas"]:
+            return None
+        desde = pagina["hasta"]
+
+
+def _olvidar_refs_relleno(cons, e, cambios):
+    """Olvida las referencias que esperaban del relleno en los registros que vuelven a llegar en [cambios]."""
+    con = cons["mant"]
+    con.execute(_REFS_RELLENO)
+    vuelven = [(e["origen"], *str(c.get("tabla")).split(".", 1), c.get("uuid")) for c in cambios or []
+               if isinstance(c, dict) and "." in str(c.get("tabla")) and isinstance(c.get("uuid"), str)]
+    con.executemany("DELETE FROM sync_refs_relleno WHERE origen = ? AND base = ? AND tabla = ? AND uuid = ?", vuelven)
+    con.commit()
+
+
+def _resolver_refs_relleno(cons, e):
+    """Las referencias del relleno cuyo destino ha bajado después (ver sincro_bajada.resolver_relleno)."""
+    con = cons["mant"]
+    con.execute(_REFS_RELLENO)
+    referencias = [tuple(f) for f in con.execute("SELECT base, tabla, uuid, columna, destino, uuid_destino "
+                                                 "FROM sync_refs_relleno WHERE origen = ?", (e["origen"],))]
+    hechas = sincro_bajada.resolver_relleno(cons, referencias)
+    con.executemany("DELETE FROM sync_refs_relleno WHERE origen = ? AND base = ? AND tabla = ? AND uuid = ? AND columna = ?",
+                    [(e["origen"], *h[:4]) for h in hechas])
+    con.commit()
+
+
 # ---------------------------------------------------------------- activación
 
 def _restaurada(cons, e):
@@ -148,6 +307,7 @@ def _estado_base(empresa_uuid):
             "subido_hasta": {b: 0 for b in BASES}, "ultima_subida": None, "omitidos": 0,
             "bajado_hasta": 0, "ultima_bajada": None, "copia_nube": None,
             "tablas": sorted(_TABLAS_CONOCIDAS),        # tablas ya encoladas (una versión nueva puede añadir otras)
+            "al_dia": True,                 # no hay columnas que volver a bajar (ver _apuntar_columnas_nuevas)
             "restaurada": False,            # copia restaurada: ni se sube ni se baja hasta recuperar de la nube
             "inicial_pendiente": False}     # adopción en curso: no se sube nada hasta acabar de bajar
 
@@ -161,6 +321,7 @@ def _estado_nuevo(cons, empresa_uuid, carpeta, restaurada=False):
     e["restaurada"] = restaurada
     for base in BASES:
         sincronizacion.encolar_todo(cons[base], base)
+    _apuntar_columnas_nuevas(cons, e)
     _guardar_estado(e, carpeta)
     return e
 
@@ -387,7 +548,13 @@ def _guardar_aplazados(con, origen, cambios):
 def _bajar_por_red(tk, carpeta=None):
     """Función que pide una página a la nube: (desde, limite) -> (respuesta, código de error)."""
     def bajar(desde, limite=PAGINA):
-        res, err = nube._peticion("GET", f"/sync/bajar?desde={int(desde)}&limite={int(limite)}", None, tk, timeout=60)
+        for espera in (*_ESPERAS_429, None):
+            detalle = {}
+            res, err = nube._peticion("GET", f"/sync/bajar?desde={int(desde)}&limite={int(limite)}", None, tk, timeout=60,
+                                      detalle=detalle)
+            if detalle.get("estado_http") != 429 or espera is None:
+                break
+            time.sleep(espera)
         if err == "no_autorizado":
             nube.cerrar_sesion(carpeta, avisar=False)
             return None, nube.SESION_CADUCADA
@@ -427,6 +594,11 @@ def bajar_y_aplicar(cons, e, bajar, carpeta=None, copia=None):
             del e["registros_aplazados"]
             _guardar_estado(e, carpeta)
         res["_aplazados"] = _leer_aplazados(cons["mant"], e["origen"])   # esperan a un registro obligatorio
+        _apuntar_columnas_nuevas(cons, e)      # antes de subir nada: ver _bajar_columnas_nuevas
+        _repasar_ajustes(cons, e, carpeta)
+        err = _bajar_columnas_nuevas(cons, e, bajar, carpeta, copia)
+        if err:
+            return res, err
     except conexion_bd.sqlite3.Error:
         return res, BD_OCUPADA
     while True:
@@ -442,6 +614,7 @@ def bajar_y_aplicar(cons, e, bajar, carpeta=None, copia=None):
             _guardar_estado(e, carpeta)
         try:
             sincro_bajada.aplicar(cons, cambios, e["origen"], res)
+            _olvidar_refs_relleno(cons, e, cambios)      # lo que vuelve a llegar ya trae su referencia
             _guardar_aplazados(cons["mant"], e["origen"], res["_aplazados"])   # antes de dar la página por bajada
         except conexion_bd.sqlite3.Error:
             return res, BD_OCUPADA
@@ -449,9 +622,14 @@ def bajar_y_aplicar(cons, e, bajar, carpeta=None, copia=None):
             return res, nube.RESPUESTA_NO_VALIDA          # no avanza: no se puede quedar dando vueltas
         e["bajado_hasta"] = max(desde, pagina["hasta"])
         e["refs_pendientes"] = res["_refs"] if pagina["hay_mas"] else []
+        e["sello_ajustes"] = _sello(e)
         _guardar_estado(e, carpeta)
         if not pagina["hay_mas"]:
             break
+    try:
+        _resolver_refs_relleno(cons, e)          # antes de subir nada
+    except conexion_bd.sqlite3.Error:
+        return res, BD_OCUPADA
     # Los que al acabar la bajada siguen sin destino se cuentan una vez como rechazados (se vuelven a intentar
     # en las siguientes, por si el destino aún no había llegado a la nube)
     nuevos = [c for c in res["_aplazados"] if not c.get("contado")]
@@ -478,6 +656,7 @@ def bajar_y_aplicar(cons, e, bajar, carpeta=None, copia=None):
     except conexion_bd.sqlite3.Error:
         pass            # la tabla aún no existe o la base está ocupada: se hará en la próxima bajada
     e["ultima_bajada"] = nube._ahora_iso()
+    e["sello_ajustes"] = _sello(e)
     _guardar_estado(e, carpeta)
     sincro_bajada.olvidar_esquemas()
     res.pop("_tocados", None)        # solo servía para mirar el stock final al acabar
@@ -539,6 +718,7 @@ def _adoptar(cons, empresa_uuid, carpeta, con_copia, copia=None):
         sincronizacion.preparar_base(cons[base], base)
         sincronizacion.vaciar_tablas(cons[base], base)
     e = _estado_base(empresa_uuid)
+    _apuntar_columnas_nuevas(cons, e)
     e["inicial_pendiente"] = True
     if con_copia:
         e["copia_nube"] = _hoy()          # ya hay copia de ahora mismo: no hace falta otra al empezar a bajar

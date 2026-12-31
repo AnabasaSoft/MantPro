@@ -57,6 +57,8 @@ class PestanaDashboard:
         self.card_todos = QGroupBox(t("lbl_tareas_por_hacer")); self.card_todos.setStyleSheet(style_card)
         l_c2 = QVBoxLayout(); self.lbl_count_todos = QLabel("0"); self.lbl_count_todos.setAlignment(Qt.AlignmentFlag.AlignCenter)
         l_c2.addWidget(self.lbl_count_todos); self.card_todos.setLayout(l_c2); h_cards.addWidget(self.card_todos)
+        self.lbl_vencidas = QLabel(); self.lbl_vencidas.setAlignment(Qt.AlignmentFlag.AlignCenter)     # oculta si no hay
+        self.lbl_vencidas.hide(); l_c2.addWidget(self.lbl_vencidas)
         self.card_regs = QGroupBox(t("lbl_registros_este_mes")); self.card_regs.setStyleSheet(style_card)
         l_c3 = QVBoxLayout(); self.lbl_count_regs = QLabel("0"); self.lbl_count_regs.setAlignment(Qt.AlignmentFlag.AlignCenter)
         l_c3.addWidget(self.lbl_count_regs); self.card_regs.setLayout(l_c3); h_cards.addWidget(self.card_regs)
@@ -203,6 +205,11 @@ class PestanaDashboard:
         self.lbl_count_avisos.setText(str(pendientes_reales))
         self.lbl_count_avisos.setStyleSheet("color: #e74c3c; font-size: 32px; font-weight: bold;" if pendientes_reales > 0 else "color: #2ecc71; font-size: 32px; font-weight: bold;")
         self.lbl_count_todos.setText(str(d["por_hacer"])); self.lbl_count_todos.setStyleSheet("color: #f1c40f; font-size: 32px; font-weight: bold;")
+        n = d["vencidas"]
+        self.lbl_vencidas.setText(t("ord_vencidas_una") if n == 1 else t("ord_vencidas_n").format(n=n))
+        rojo = "#ff8a80" if getattr(self, "_tema_actual", "oscuro") == "oscuro" else "#b00020"   # contraste con el fondo
+        self.lbl_vencidas.setStyleSheet(f"color: {rojo}; font-size: 13px; font-weight: bold;")
+        self.lbl_vencidas.setVisible(n > 0)
         self.lbl_count_regs.setText(str(d["registros_mes"])); self.lbl_count_regs.setStyleSheet("color: #3daee9; font-size: 32px; font-weight: bold;")
         self.grafico_ranking_averias.establecer_datos(d["ranking_trabajos"])
         self.grafico_averias_mes.establecer_datos(d["averias_por_mes"])

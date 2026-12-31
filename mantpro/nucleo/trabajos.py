@@ -382,8 +382,13 @@ def revertir(db, usuario, tarea_id):
     permitido, refs = _fotos.nombres_canonicos(desc), _fotos.refs_en(desc)
     titulo = _fotos.guardar_descripcion_segura(db, usuario, titulo, extra=permitido, refs=refs)
     detalles = _fotos.guardar_descripcion_segura(db, usuario, detalles, extra=permitido, refs=refs)
+    con = db.conectar()
+    try:
+        limite = con.execute("SELECT fecha_limite FROM tareas WHERE id=?", (tid,)).fetchone()
+    finally:
+        con.close()
     nuevo = db.agregar_pendiente(titulo, detalles, uid_original, nombre_original or None,
-                                 sede_id=sedes.sede_de("tareas", tid))
+                                 sede_id=sedes.sede_de("tareas", tid), fecha_limite=limite[0] if limite else None)
     if not nuevo:
         raise ValueError("no_guardado")
     papelera.mover_fotos("trabajo", tid, "pendiente", nuevo)

@@ -53,6 +53,7 @@ RUTAS = {
     "/api/completar_pendiente": ("mant", "pendientes"),
     "/api/editar_pendiente": ("mant", "pendientes"),
     "/api/eliminar_pendiente": ("mant", "pendientes"),
+    "/api/estado_pendiente": ("mant", "pendientes"),
     "/api/completar_aviso": ("mant", "avisos_recurrentes"),
     "/api/descompletar_aviso": ("mant", "avisos_recurrentes"),
     "/api/editar_historial": ("mant", "tareas"),

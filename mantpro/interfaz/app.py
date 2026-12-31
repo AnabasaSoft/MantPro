@@ -507,7 +507,8 @@ class MaintenanceApp(Temas, PestanaDashboard, PestanaCalendario, PestanaRegistra
              (tt("menu_revisiones_almacen", "📦 Historial de revisiones del almacén"), self.ver_revisiones_almacen, admin),
              (tt("menu_cifrado_bd", "🔐 Cifrado de las bases de datos…"), self.configurar_cifrado_bd, admin)],
             # Calendario
-            [(tt("menu_checklists", "☑️ Listas de comprobación…"), self.gestionar_checklists, admin)],
+            [(tt("menu_checklists", "☑️ Listas de comprobación…"), self.gestionar_checklists, admin),
+             (t("ord_menu_ajustes"), self.gestionar_plazos_motivos, admin)],
             [(t("menu_gestionar_dias"), self.gest_dias, admin),
              (t("menu_pais_region"), self.cambiar_pais_region, admin)],
             # Limpieza de datos

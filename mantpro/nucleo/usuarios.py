@@ -493,6 +493,10 @@ def inicializar():
         cur.execute(
             "CREATE INDEX IF NOT EXISTS idx_tareas_usuario ON tareas(usuario_id)"
         )
+        if "fecha_limite" not in cols:          # la que tenía el pendiente al completarlo
+            cur.execute("ALTER TABLE tareas ADD COLUMN fecha_limite TEXT")
+        if "pendiente_uuid" not in cols:        # el uuid del pendiente del que salió (para la cola de los móviles)
+            cur.execute("ALTER TABLE tareas ADD COLUMN pendiente_uuid TEXT")
 
     if _tabla_existe(con, "pendientes"):
         cols = _columnas(con, "pendientes")
@@ -510,6 +514,11 @@ def inicializar():
             cur.execute("ALTER TABLE pendientes ADD COLUMN borrador TEXT")
         if "maquina_id" not in cols:            # máquina del trabajo en borrador (pasa a la tarea al completar)
             cur.execute("ALTER TABLE pendientes ADD COLUMN maquina_id INTEGER")
+        if "estado" not in cols:                # estado de la orden (nucleo/ordenes.py)
+            cur.execute("ALTER TABLE pendientes ADD COLUMN estado TEXT DEFAULT 'sin_empezar'")
+        for columna in ("espera_motivo", "estado_desde", "fecha_limite"):
+            if columna not in cols:
+                cur.execute(f"ALTER TABLE pendientes ADD COLUMN {columna} TEXT")
 
     if _tabla_existe(con, "avisos_recurrentes"):
         cols = _columnas(con, "avisos_recurrentes")

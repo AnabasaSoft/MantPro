@@ -48,11 +48,13 @@ Reglas (decididas con el usuario):
     entrando por otro. Si el usuario no ha cambiado en nada de eso, sus sesiones no se tocan.
   * Nada de lo que se aplica se anota en `cambios` (`silenciar`): no se reenvía a la nube."""
 
+import logging
 import re
 
 from . import conexion_bd, sincronizacion as sync
 
 _sqlite3 = conexion_bd.sqlite3
+_log = logging.getLogger(__name__)
 _ID = re.compile(r"^[A-Za-z0-9_.:@ -]{1,200}$")
 MAX_NEGATIVOS = 20                  # artículos que se devuelven en el aviso de recuento urgente
 
@@ -244,6 +246,147 @@ def stock_negativo(con_almacen, uuids):
     return salida[:MAX_NEGATIVOS]
 
 
+# ---------------------------------------------------------------- columnas que una versión anterior descartó
+
+def _por_defecto(con, esq, columna, valor):
+    """¿Tiene [columna] su valor de serie (NULL o el DEFAULT de la tabla)?"""
+    defecto = esq["cols"][columna]["defecto"]
+    return valor is None or (defecto is not None and valor == con.execute(f"SELECT {defecto}").fetchone()[0])
+
+
+# Columnas que solo tienen sentido juntas: con un cambio local sin subir se quedan todas las locales si alguna ya no
+# tiene su valor de serie
+_BLOQUES = {"mant.pendientes": (("estado", "espera_motivo", "estado_desde"),)}
+# Errores de una fila concreta (un valor que aquí no cabe): se salta esa fila. Los demás (disco, base) se propagan.
+_ERRORES_DE_FILA = (_sqlite3.IntegrityError, _sqlite3.DataError, _sqlite3.InterfaceError, _sqlite3.ProgrammingError,
+                    OverflowError)
+
+
+def _rellenar_fila(cons, nombre, uuid, datos, columnas, pendientes, diferidas):
+    base, tabla = nombre.split(".", 1)
+    espec, con = sync.TABLAS[base][tabla], cons[base]
+    esq = _esquema(con, tabla)
+    nuevas = [x for x in columnas if x in esq["cols"]]
+    if not nuevas:
+        return
+    t = sync._nombre(tabla)
+    fila = con.execute(f"SELECT {', '.join(nuevas)} FROM {t} WHERE uuid = ?", (uuid,)).fetchone()
+    if fila is None:
+        return
+    tomar = set(nuevas)
+    if (tabla, uuid) in pendientes[base]:          # cambio local sin subir: solo lo que aquí no se ha tocado
+        tomar = {x for x, v in zip(nuevas, fila) if _por_defecto(con, esq, x, v)}
+        for bloque in _BLOQUES.get(nombre, ()):
+            juntas = set(bloque) & set(nuevas)
+            if juntas - tomar:
+                tomar -= juntas
+    valores = {}
+    for x in nuevas:
+        if x not in tomar or x not in datos or isinstance(datos[x], (dict, list)):
+            continue
+        valor, destino = datos[x], espec.get("refs", {}).get(x)
+        if valor is None and esq["cols"][x]["notnull"]:
+            _log.warning("Relleno de %s: la nube trae «%s» vacía y aquí es obligatoria; se deja la de serie", nombre, x)
+            continue
+        if destino and valor is not None:
+            local = _id_local(cons, destino, valor)
+            if local is None:                      # aún no ha bajado: se reintenta al acabar la bajada
+                diferidas.append((base, tabla, uuid, x, destino, valor))
+                continue
+            valor = local
+        valores[x] = valor
+    if valores:
+        con.execute(f"UPDATE {t} SET {', '.join(f'{x} = ?' for x in valores)} WHERE uuid = ?", (*valores.values(), uuid))
+
+
+def rellenar_columnas(cons, cambios, columnas, claves=(), cierre=None):
+    """Tras actualizar MantPro: la versión anterior descartó al bajar las [columnas] ({«base.tabla»: nombres}) y los
+    ajustes [claves] que no conocía. De la página [cambios] se toman SOLO esas columnas de registros que ya están aquí
+    (no se crea ni se borra nada ni se toca otra columna) y esos ajustes. Con un cambio local sin subir del registro se
+    rellenan solo las columnas que siguen con su valor de serie (ver _BLOQUES); un ajuste con un cambio local sin subir
+    no se toca. Cuenta también lo que subió este PC: la nube pudo conservar lo que la versión anterior no mandaba.
+    [cierre](con_mant, referencias_sin_destino): se ejecuta en la misma transacción que la página (el cursor)."""
+    aislamiento = {b: cons[b].isolation_level for b in cons}
+    try:
+        for con in cons.values():
+            con.isolation_level = None
+            con.execute("BEGIN IMMEDIATE")
+            con.execute("UPDATE sync_estado SET silenciado = 1 WHERE id = 1")
+        pendientes = {b: _pendientes_locales(cons[b]) for b in cons}       # con las bases ya bloqueadas
+        diferidas, n = [], 0
+        for c in cambios or []:
+            if not isinstance(c, dict) or c.get("op") != "u" or not isinstance(c.get("datos"), dict) \
+                    or not isinstance(c.get("uuid"), str) or not _ID.match(c["uuid"]):
+                continue
+            nombre, uuid, datos = c.get("tabla"), c["uuid"], c["datos"]
+            if nombre != "mant.config" and nombre not in columnas:
+                continue
+            con = cons[nombre.split(".", 1)[0]]
+            n += 1
+            con.execute(f"SAVEPOINT c{n}")
+            hasta = len(diferidas)
+            try:
+                if nombre == "mant.config":
+                    valor = datos.get("valor")
+                    if uuid in claves and uuid in sync.CONFIG_COMPARTIDA and ("config", uuid) not in pendientes["mant"] \
+                            and not isinstance(valor, (dict, list)):
+                        con.execute("INSERT OR REPLACE INTO config (clave, valor) VALUES (?, ?)", (uuid, valor))
+                else:
+                    _rellenar_fila(cons, nombre, uuid, datos, columnas[nombre], pendientes, diferidas)
+                con.execute(f"RELEASE c{n}")
+            except _ERRORES_DE_FILA as ex:
+                con.execute(f"ROLLBACK TO c{n}")
+                con.execute(f"RELEASE c{n}")
+                del diferidas[hasta:]
+                _log.warning("Relleno de %s: un registro no se ha podido rellenar (%s)", nombre, type(ex).__name__)
+        if cierre is not None:
+            cierre(cons["mant"], diferidas)
+        for base in sorted(cons, key=lambda b: b == "mant"):   # la del cursor, la última
+            cons[base].execute("UPDATE sync_estado SET silenciado = 0 WHERE id = 1")
+            cons[base].execute("COMMIT")
+    except BaseException:
+        for con in cons.values():
+            try:
+                con.execute("ROLLBACK")
+            except _sqlite3.Error:
+                pass
+        raise
+    finally:
+        for b, con in cons.items():
+            con.isolation_level = aislamiento[b]
+
+
+def resolver_relleno(cons, referencias):
+    """Las referencias que el relleno dejó sin destino ([(base, tabla, uuid, columna, destino, uuid_destino)]): pone las
+    que ya lo tienen. Devuelve las que ya no hay que volver a mirar."""
+    hechas = []
+    for ref in referencias:
+        base, tabla, uuid, columna, destino, uuid_destino = ref
+        con, t = cons[base], sync._nombre(tabla)
+        if columna not in _esquema(con, tabla)["cols"]:
+            continue
+        local = _id_local(cons, destino, uuid_destino)
+        if local is None:
+            fila = con.execute(f"SELECT {columna} FROM {t} WHERE uuid = ?", (uuid,)).fetchone()
+            if fila is not None and fila[0] is None:
+                continue
+        else:
+            con.execute("SAVEPOINT ref_relleno")      # una que no cabe (restricción) no bloquea las demás
+            try:
+                with sync.silenciar(con):
+                    con.execute(f"UPDATE {t} SET {columna} = ? WHERE uuid = ? AND {columna} IS NULL", (local, uuid))
+                con.execute("RELEASE ref_relleno")
+            except _ERRORES_DE_FILA as ex:
+                con.execute("ROLLBACK TO ref_relleno")
+                con.execute("RELEASE ref_relleno")
+                _log.warning("Relleno de %s.%s: una referencia no se ha podido poner (%s)", base, tabla, type(ex).__name__)
+                con.commit()
+                continue
+            con.commit()
+        hechas.append(tuple(ref))
+    return hechas
+
+
 # ---------------------------------------------------------------- aplicar una página
 
 def _pendientes_locales(con):
@@ -269,7 +412,6 @@ def aplicar(cons, cambios, origen_propio, res=None):
             continue                         # lo subió este PC: vuelve en la lista
         por_tabla[nombre].append(c)
 
-    pendientes = {b: _pendientes_locales(cons[b]) for b in cons}
     diferidas, aplazados = [], []
     # Referencias y registros de páginas anteriores aún sin destino: se olvidan los que vuelven a llegar (también
     # si lo que vuelve lo subió este PC: lo de antes ya no vale)
@@ -286,6 +428,8 @@ def aplicar(cons, cambios, origen_propio, res=None):
             con.execute("BEGIN IMMEDIATE")
             # «silenciado» se activa y se desactiva DENTRO de la transacción: si se deshace, vuelve solo
             con.execute("UPDATE sync_estado SET silenciado = 1 WHERE id = 1")
+        # Los cambios sin subir se leen con las bases ya bloqueadas: uno hecho justo antes no se pisa
+        pendientes = {b: _pendientes_locales(cons[b]) for b in cons}
         n = 0
         # Altas y cambios de padres a hijos (la zona antes que su estantería); los borrados, después y de hijos a
         # padres: borrar una zona antes que sus estanterías choca con la clave foránea y el borrado se perdería

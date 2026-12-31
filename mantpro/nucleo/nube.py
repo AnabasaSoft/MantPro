@@ -231,6 +231,8 @@ def _peticion(metodo, ruta, json_cuerpo=None, token_=None, timeout=None, detalle
         r = requests.request(metodo, base + ruta, json=json_cuerpo, headers=cabeceras, timeout=timeout or TIMEOUT)
     except (requests.RequestException, socket.error, OSError):
         return None, SIN_CONEXION
+    if detalle is not None and r.status_code == 429:
+        detalle["estado_http"] = 429          # aunque el cuerpo no sea JSON (nginx): la sincronización reintenta
     try:
         cuerpo = r.json()
     except ValueError:

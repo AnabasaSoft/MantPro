@@ -7,6 +7,7 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 ## Sin publicar
 
 ### Novedades
+- **🔄 Estado y fecha límite de los pendientes** (PC y MantPro Web): cada pendiente puede estar sin empezar, en curso o en espera, con su motivo (repuesto, contrata, parada u otros que añada el administrador). Un técnico que empieza uno sin asignar se lo queda. La fecha límite se propone según la prioridad si el administrador lo activa en «Herramientas → 📅 Plazos y motivos de espera…», y una vez creado el pendiente solo la cambia él. Los vencidos salen los primeros, se filtran y se cuentan en el Dashboard
 - **📖 Manual en PDF**: las ventanas de Instrucciones y «Acerca de» (PC y MantPro Web) guardan el manual entero en PDF con «📄 Descargar el manual en PDF», sin internet y en los 12 idiomas: portada, índice con páginas y enlaces, y capturas de cada pantalla. Sale de la propia ayuda, así que siempre está al día. También se descarga desde la página del manual en la web
 - **🔠 Clasificación ABC de máquinas** (PC, MantPro Web y app MantPro): cada máquina puede ser crítica (A), importante (B) o secundaria (C). La pone el administrador, con una sugerencia según las averías, las horas de parada y el coste de los últimos 12 meses; las submáquinas heredan la de su máquina superior. Se ve y se filtra en el árbol, sirve de columna y de grupo en los informes configurables y, al crear un pendiente de una máquina crítica, se propone prioridad Alta (también en la app sin conexión)
 - **📋 Informes configurables** (PC y MantPro Web, solo administradores): desde el Dashboard se crean y guardan informes propios de trabajos, de máquinas, de los artículos del almacén (stock, valor, entradas y salidas del periodo, bajo mínimo, sin movimientos) o de sus movimientos, eligiendo columnas, periodo (también relativo, como «mes anterior»), filtros, agrupación con totales y orden. Se exportan a PDF y Excel y los comparten todos los administradores
@@ -18,6 +19,9 @@ Las versiones de pruebas (`v3.10.2-dev`, `v3.10.2-dev1`…) se publican como *pr
 - Un pedido se da por retrasado según el plazo más largo de sus artículos pendientes de llegar: el de la tarifa o, si no trae, el habitual del proveedor
 
 ### Correcciones
+- Al sincronizar con la nube, un PC que se actualizaba más tarde que los demás podía borrar a toda la empresa los datos de los campos nuevos; ahora los recupera antes de subir nada
+- El programa podía quedarse bloqueado si se leían los pendientes desde dos sitios a la vez
+- Al cambiar de usuario en el PC, lo escrito en «Nuevo trabajo» ya no le queda al siguiente
 - La ayuda no explicaba la papelera del PC, la ficha técnica de las máquinas, los adjuntos ni los avisos por contrata; ya están, en los 12 idiomas
 - Los datos escritos en chino (nombres de máquinas, artículos, trabajos…) ya salen bien en los PDF generados en cualquier otro idioma; antes salían como cuadraditos
 

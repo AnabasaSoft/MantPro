@@ -891,6 +891,12 @@ def _sustituir_base(con, base, datos):
         con.execute("DELETE FROM claves_nube")
     if base == "mant" and "sync_aplazados" in existentes:  # bajado de la nube y sin aplicar: ya no vale
         con.execute("DELETE FROM sync_aplazados")
+    if base == "mant":      # el relleno de columnas nuevas ya no vale: traería de la nube lo que el fichero no trae
+        for tabla in ("sync_relleno", "sync_refs_relleno"):
+            if tabla in existentes:
+                con.execute(f"DELETE FROM {tabla}")
+        if "sync_columnas" in existentes:
+            con.execute("UPDATE sync_columnas SET por_bajar = 0")
     exportables = _tablas_exportables(base)
     for tabla in exportables + [t for t in datos if t not in exportables]:
         if tabla not in datos:

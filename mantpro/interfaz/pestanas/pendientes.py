@@ -35,7 +35,9 @@ from ..dialogos.trabajos import CompleteDialog, DialogoEditarPendiente
 from ..widgets.deshacer import avisar_error_borrado, mostrar_deshacer, texto_confirmar
 from ..dialogos.firma import firma_para_cierre
 from ..widgets.fotos import GaleriaFotosWidget
-from ...nucleo import adjuntos, usuarios, checklists, sedes, contratas
+from ...nucleo import adjuntos, usuarios, checklists, sedes, contratas, ordenes
+from ..dialogos.estados import DialogoEstadoPendientes, DialogoPlazosMotivos
+from ..widgets.fecha_limite import CampoFechaLimite
 from ...nucleo import pendientes as pendientes_nucleo
 from ..dialogos.checklists import llenar_combo_plantillas, rellenar_para
 from ...nucleo.fotos import fotos_galeria, importar_elegida, FotoNoValida
@@ -57,6 +59,16 @@ class PestanaPendientes:
         self.combo_filtro_todos.currentIndexChanged.connect(self.refresh_todos)
         fila_filtro.addWidget(self.combo_filtro_todos, 1)
         ll.addLayout(fila_filtro)
+        fila_estado = QHBoxLayout()
+        fila_estado.addWidget(QLabel(t("ord_campo_estado") + ":"))
+        self.combo_filtro_estado = QComboBox()
+        self.combo_filtro_estado.addItem(tt("filtro_todos", "Todos"), None)
+        for estado in ordenes.ESTADOS:
+            self.combo_filtro_estado.addItem(t(pendientes_nucleo.CLAVES_ESTADO[estado]), estado)
+        self.combo_filtro_estado.addItem(t("estado_vencidos"), ordenes.VENCIDOS)
+        self.combo_filtro_estado.currentIndexChanged.connect(self.refresh_todos)
+        fila_estado.addWidget(self.combo_filtro_estado, 1)
+        ll.addLayout(fila_estado)
         self.todo_list = QListWidget(); self.configurar_deseleccion(self.todo_list); self.todo_list.setAlternatingRowColors(True)
         self.todo_list.setSelectionMode(QAbstractItemView.SelectionMode.ExtendedSelection)
         self.todo_list.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
@@ -83,6 +95,9 @@ class PestanaPendientes:
         self._llenar_combo_prioridad(self.combo_prioridad_todo)
         fila_prioridad_todo.addWidget(self.combo_prioridad_todo, 1)
         f.addLayout(fila_prioridad_todo)
+        self.fecha_todo = CampoFechaLimite()            # el operario no la ve: el núcleo pone la propuesta
+        self.fecha_todo.proponer("Media")
+        f.addWidget(self.fecha_todo)
         fila_checklist_todo = QHBoxLayout()
         fila_checklist_todo.addWidget(QLabel(tt("lbl_checklist", "Lista de comprobación") + ":"))
         self.combo_checklist_todo = QComboBox()
@@ -115,6 +130,7 @@ class PestanaPendientes:
         self.grupo_nuevo_todo = desplaza_nuevo   # sin él para un usuario solo de almacén (no crea pendientes)
         ga = QGroupBox(t("lbl_acciones")); fa = QVBoxLayout()
         b_ok = QPushButton(t("btn_completar"), clicked=self.complete_todo); b_ok.setStyleSheet("background-color:#27ae60; color: white;"); fa.addWidget(b_ok)
+        b_estado = QPushButton(t("ord_btn_cambiar"), clicked=self.cambiar_estado_todo); b_estado.setStyleSheet("background-color:#d35400; color: white;"); fa.addWidget(b_estado)
         b_edit = QPushButton(t("btn_editar"), clicked=self.edit_todo); b_edit.setStyleSheet("background-color:#2980b9; color: white;"); fa.addWidget(b_edit)
         b_del = QPushButton(t("btn_eliminar"), clicked=self.del_todo); b_del.setStyleSheet("background-color:#c0392b; color: white;"); fa.addWidget(b_del)
         self.b_asig_todo = QPushButton(tt("btn_reasignar", "👤 Reasignar"), clicked=self.reasignar_todo)
@@ -123,7 +139,8 @@ class PestanaPendientes:
         if operario:
             # Un operario solo avisa: sin filtro, sin asignar técnico ni lista, y sin acciones sobre la lista
             # (ve los que ha avisado él; los gestiona un técnico o un administrador)
-            for fila in (fila_filtro, fila_asig, fila_checklist_todo, fila_maquina_todo):
+            self.fecha_todo.hide()
+            for fila in (fila_filtro, fila_estado, fila_asig, fila_checklist_todo, fila_maquina_todo):
                 for i in range(fila.count()):
                     if fila.itemAt(i).widget():
                         fila.itemAt(i).widget().hide()
@@ -135,6 +152,7 @@ class PestanaPendientes:
     def _prioridad_todo_elegida(self, _):
         self._prioridad_todo_a_mano = True
         self.lbl_nota_clase.hide()
+        self.fecha_todo.proponer(self.combo_prioridad_todo.currentData())
 
     def _proponer_prioridad_todo(self, *_):
         if self._prioridad_todo_a_mano:
@@ -145,6 +163,21 @@ class PestanaPendientes:
         self.combo_prioridad_todo.setCurrentIndex(self.combo_prioridad_todo.findData(prioridad))
         self.combo_prioridad_todo.blockSignals(False)
         self.lbl_nota_clase.setVisible(prioridad == "Alta")
+        self.fecha_todo.proponer(prioridad)
+
+    def limpiar_pendientes_usuario(self):
+        """Al cambiar de usuario: filtros en «Todos» y «Nuevo trabajo» vacío (también las fotos y los adjuntos sin
+        guardar), para que nada pase de uno a otro."""
+        if not hasattr(self, "fecha_todo"):
+            return
+        self.combo_filtro_todos.setCurrentIndex(0); self.combo_filtro_estado.setCurrentIndex(0)
+        self.in_todo_t.clear(); self.in_todo_d.clear(); self.galeria_todo.set_nombres([]); self.adjuntos_todo.vaciar()
+        self.combo_asignar.setCurrentIndex(0); self.combo_especialidad_todo.setCurrentIndex(0)
+        self.combo_checklist_todo.setCurrentIndex(0); self._prioridad_todo_a_mano = False
+        self.fecha_todo.a_mano = False
+        self.combo_maquina_todo.setCurrentIndex(0); self.combo_prioridad_todo.setCurrentIndex(1)
+        self._prioridad_todo_a_mano = False               # al fijarla arriba se ha apuntado como elegida
+        self.fecha_todo.proponer(self.combo_prioridad_todo.currentData())
 
     def add_todo(self):
         tit, d = self.in_todo_t.text().strip(), self.in_todo_d.toPlainText().strip()
@@ -153,14 +186,16 @@ class PestanaPendientes:
             nuevo_id = pendientes_nucleo.crear(self.db, usuarios.SESION_ACTUAL, tit, d, self.combo_asignar.currentData(),
                                                self.combo_prioridad_todo.currentData(), self.combo_especialidad_todo.currentData(),
                                                self.combo_checklist_todo.currentData(), sede=self.sede_filtro(),
-                                               fotos=self.galeria_todo.nombres(), maquina_id=self.combo_maquina_todo.currentData())
+                                               fotos=self.galeria_todo.nombres(), maquina_id=self.combo_maquina_todo.currentData(),
+                                               fecha_limite=self.fecha_todo.valor())
         except ValueError:
             nuevo_id = None
         if nuevo_id:
             self.adjuntos_todo.aplicar("pendiente", nuevo_id); self.adjuntos_todo.vaciar()
             self.combo_checklist_todo.setCurrentIndex(0); self.combo_maquina_todo.setCurrentIndex(0)
             self.in_todo_t.clear(); self.in_todo_d.clear(); self.galeria_todo.set_nombres([]); self.combo_prioridad_todo.setCurrentIndex(1)
-            self._prioridad_todo_a_mano = False; self.refresh_todos()
+            self._prioridad_todo_a_mano = False
+            self.fecha_todo.a_mano = False; self.refresh_todos()
 
     def reasignar_todo(self):
         """Cambia el técnico asignado y/o la especialidad del pendiente seleccionado.
@@ -220,6 +255,8 @@ class PestanaPendientes:
         n = len(ids)
 
         menu = QMenu(self)
+        menu.addAction(t("ord_btn_cambiar") if n == 1 else t("ord_ctx_cambiar_n").format(n=n),
+                       lambda: self.cambiar_estado_todo(ids=ids))
         if usuarios.es_admin():
             texto_asignar = tt("ctx_asignar_avisos", "👤 Asignar a...") if n == 1 else \
                              tt("ctx_asignar_trabajos_n", "👤 Asignar a... ({n} trabajos)").format(n=n)
@@ -231,6 +268,41 @@ class PestanaPendientes:
         menu.addAction(texto_borrar, lambda: self._borrar_todos_masivo(ids))
 
         menu.exec(self.todo_list.viewport().mapToGlobal(pos))
+
+    def cambiar_estado_todo(self, _=False, ids=None):
+        """«🔄 Cambiar estado» de los elegidos (administradores y técnicos). Si alguno no se puede (ya no existe o es
+        de otro) se cambian los demás y se dice cuántos no."""
+        if usuarios.es_operario():
+            return
+        filas = [{"id": it.data(Qt.ItemDataRole.UserRole), "asignado_id": it.data(Qt.ItemDataRole.UserRole + 3),
+                  "estado": it.data(Qt.ItemDataRole.UserRole + 6), "espera_motivo": it.data(Qt.ItemDataRole.UserRole + 7)}
+                 for it in self.todo_list.selectedItems() if it.data(Qt.ItemDataRole.UserRole) is not None
+                 and (ids is None or it.data(Qt.ItemDataRole.UserRole) in ids)]
+        if not filas:
+            return
+        dlg = DialogoEstadoPendientes(self, filas)
+        if dlg.exec() != QDialog.DialogCode.Accepted:
+            return
+        estado, motivo = dlg.valores()
+        cambiados = fallos = 0
+        for fila in filas:
+            try:
+                ordenes.cambiar_estado(self.db, usuarios.SESION_ACTUAL, fila["id"], estado, motivo)
+                cambiados += 1
+            except ValueError:
+                fallos += 1
+        self.refresh_todos()
+        if cambiados:
+            self.statusBar().showMessage(t("ord_msg_cambiados").format(n=cambiados), 3000)
+        if fallos:
+            QMessageBox.information(self, t("aviso"), t("ord_msg_no_cambiados").format(n=fallos))
+
+    def gestionar_plazos_motivos(self):
+        """Herramientas → «📅 Plazos y motivos de espera…» (solo administradores)."""
+        if not usuarios.es_admin():
+            return
+        if DialogoPlazosMotivos(self).exec() == QDialog.DialogCode.Accepted:
+            self.refresh_todos()
 
     def _borrar_todos_masivo(self, ids):
         """Borra uno o varios trabajos pendientes, previa confirmación."""
@@ -329,6 +401,9 @@ class PestanaPendientes:
                 texto = f"{pendientes_nucleo.ICONOS.get(fila['prioridad'], '⬜')} {fila['titulo']}"
                 if fila["detalles"]:
                     texto += f"\n   ↳ {fila['detalles']}"
+                estado = pendientes_nucleo.texto_estado(fila, con_motivo=False)
+                if estado:
+                    texto += f"\n   {estado}"
                 if fila["especialidad"]:
                     texto += f"\n   🔧 {fila['especialidad']}"
                 self.todo_list.addItem(QListWidgetItem(texto))
@@ -338,7 +413,9 @@ class PestanaPendientes:
         # Lo que se lista, su orden y su texto salen del núcleo (lo mismo que enseña MantPro Web)
         filtro = self.combo_filtro_todos.currentData() if hasattr(self, 'combo_filtro_todos') else pendientes_nucleo.TODOS
         filas = pendientes_nucleo.lista(self.db, sede=self.sede_filtro(), asignado=filtro, carpeta_fotos=self.carpeta_fotos,
-                                         usuario=usuarios.SESION_ACTUAL)
+                                         usuario=usuarios.SESION_ACTUAL,
+                                         estado=self.combo_filtro_estado.currentData())
+        self.fecha_todo.proponer(self.combo_prioridad_todo.currentData())     # los plazos o el día pueden cambiar
         if not filas:
             self.todo_list.addItem(t("msg_nada"))
         if hasattr(self, 'combo_checklist_todo'):
@@ -356,6 +433,9 @@ class PestanaPendientes:
             it.setData(Qt.ItemDataRole.UserRole + 3, fila["asignado_id"])
             it.setData(Qt.ItemDataRole.UserRole + 4, fila["prioridad"])
             it.setData(Qt.ItemDataRole.UserRole + 5, fila["especialidad_id"])
+            it.setData(Qt.ItemDataRole.UserRole + 6, fila["estado"])
+            it.setData(Qt.ItemDataRole.UserRole + 7, fila["espera_motivo"])
+            it.setData(Qt.ItemDataRole.UserRole + 8, fila["fecha_limite"])
             if fila["tiene_foto"]:
                 it.setToolTip("📸 " + t("cal_tiene_foto"))
             self.todo_list.addItem(it)
@@ -483,7 +563,7 @@ class PestanaPendientes:
                                      fotos_coleccion=fotos_galeria(detalles_raw),
                                      checklist_id=checklists.checklist_de("pendiente", pid),
                                      sede_id=sedes.sede_de("pendientes", pid), maquina_id=pendientes_nucleo.maquina_de(pid),
-                                     pendiente_id=pid)
+                                     pendiente_id=pid, fecha_limite=item.data(Qt.ItemDataRole.UserRole + 8))
 
         if dlg.exec():
             nuevo_t, nuevo_d, nueva_foto, nueva_prioridad, nuevo_asignado_id, nuevo_asignado_nombre, nueva_especialidad_id, fotos_coleccion = dlg.get_data()
@@ -508,7 +588,8 @@ class PestanaPendientes:
                     self.db, usuarios.SESION_ACTUAL, pid, nuevo_t, nuevo_d, nueva_prioridad,
                     asignado_id=nuevo_asignado_id, especialidad_id=nueva_especialidad_id, checklist_id=dlg.checklist_id(),
                     sede_id=dlg.sede_elegida(), foto=nombre_final, fotos=fotos_coleccion, maquina_id=dlg.maquina_elegida(),
-                    en_papelera=fotos_quitadas)
+                    en_papelera=fotos_quitadas,
+                    fecha_limite=dlg.campo_fecha.valor() if dlg.campo_fecha.a_mano else pendientes_nucleo.MANTENER)
             except ValueError:
                 guardado = False
             if guardado:
